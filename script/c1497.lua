@@ -5,11 +5,12 @@
 -- ライフバースト：あなたのトラッシュから＜遊具＞のシグニ１枚を対象とし、それを手札に加える。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- [の間] 【常】 「《緑》を支払う際、代わりにトラッシュに置いてもよい」: 에나 존에서 【マルチエナ】로 근사
+  -- [の間] 【常】 에나 존에서 《緑》 하나로 낼 수 있다
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE)
   e1:SetDescription(aux.Ability(id,0))
-  e1:SetCode(EFFECT_MULTI_ENA)
+  e1:SetCode(EFFECT_ADD_PAY_COLOR)
+  e1:SetValue(COLOR_GREEN)
   e1:SetRange(LOCATION_ENA)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

@@ -30,7 +30,7 @@ function s.initial_effect(c)
   e3:SetDescription(aux.Ability(id,2))
   e3:SetRange(LOCATION_SZONE)
   e3:SetEnaCost("{W}{R}{U}{G}{B}")
-  -- 「無色ではないカードでしか支払えない」는 아직(근사)
+  e3:SetProperty(EFFECT_FLAG_PAY_COLORED)
   e3:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end
     Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,2,2,nil)

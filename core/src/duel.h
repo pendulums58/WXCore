@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "carddata.h"
+#include "cost.h"
 #include "effect.h"
 #include "event.h"
 #include "request.h"
@@ -210,7 +211,10 @@ class Duel {
   bool team_ok(PlayerId p, const std::string& team);
   // 에나 지불에 쓰는 색. 【マルチエナ】면 모든 색(용어집: マルチエナ)
   uint8_t pay_color(CardIdx c);
-  std::vector<uint8_t> ena_colors(PlayerId p);
+  // 에나 지불. for_effect = 지금 코스트를 내는 효과(그 효과의 지불 제한을 본다)
+  std::vector<PaySource> pay_sources(PlayerId p, EffectId for_effect = kNoEffect);
+  bool can_pay(PlayerId p, const std::string& cost, EffectId for_effect = kNoEffect);
+  ZoneId paid_to(CardIdx c);  // 지불한 카드가 가는 곳(키는 루리그 트래시)
   // 【エナチャージＮ】: 덱 위에서 N장을 에나로(용어집: エナチャージ). 옮긴 장수
   std::vector<CardIdx> ena_charge(PlayerId p, uint32_t n, uint32_t reason, PlayerId rp, EffectId re = kNoEffect);
   // 장에 있는 루리그 수(센터 + 어시스트)
@@ -438,7 +442,7 @@ class Duel {
   Task<> forced_turn_end();
   void beat_to_trash();  // 【ビート】를 전부 트래시로(턴 끝)
   Task<> damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src = kNoCard);
-  Task<std::vector<CardIdx>> pay_ena(PlayerId p, const std::string& cost, bool cancelable = false);
+  Task<std::vector<CardIdx>> pay_ena(PlayerId p, const std::string& cost, bool cancelable = false, EffectId for_effect = kNoEffect);
   // 아츠·스펠·【起】 사용(faq.txt 「スペルの使用手順」「アーツの使用手順」). 취소되면 false
   Task<bool> use(Action a);
   // faq.txt 「グロウの手順」. 에나 선택을 취소하면 false

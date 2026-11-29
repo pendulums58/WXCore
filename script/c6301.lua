@@ -38,5 +38,12 @@ function s.initial_effect(c)
     e91:SetLabelObject(g)
     c:RegisterEffect(e91)
   end
-  -- 【常】「エナコストを支払う際、このキーを…好きな色のエナ２つ」는 아직(지불 수단이 에나 존 카드뿐이다)
+  -- [の間] 【常】 이 키를 루리그 트래시에 놓고 아무 색 에나 2개를 낸다
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_SINGLE)
+  e2:SetDescription(aux.Ability(id,2))
+  e2:SetCode(EFFECT_PAY_MULTI)
+  e2:SetRange(LOCATION_KEY)
+  e2:SetValue(COLOR_WHITE|COLOR_RED|COLOR_BLUE|COLOR_GREEN|COLOR_BLACK|(2<<8)|(2<<12)|(1<<16))
+  c:RegisterEffect(e2)
 end

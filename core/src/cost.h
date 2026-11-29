@@ -19,4 +19,21 @@ bool ena_pays(const std::vector<uint8_t>& cost, const std::vector<uint8_t>& colo
 // 가진 에나 중 일부로 낼 수 있는가
 bool ena_can_pay(const std::vector<uint8_t>& cost, const std::vector<uint8_t>& colors);
 
+// 지불 수단 하나: 에나 존의 카드, 또는 「…を支払える」 카드(WXK02-023의 키)
+struct PaySource {
+  uint32_t card = 0;
+  uint8_t colors = 0;     // 기호 하나로 낼 때의 색
+  bool colorless = true;  // 기호 하나로 《無》를 낼 수 있다
+  bool single = true;     // 기호 하나로 낼 수 있다
+  // 한 장으로 여러 기호(「《緑》《緑》を支払う際、代わりに…」 WX09-032, 「好きな色のエナ２つ」 WXK02-023). multi_max 0이면 없음
+  uint8_t multi_colors = 0;
+  bool multi_colorless = false;
+  uint8_t multi_min = 0, multi_max = 0;
+};
+
+// 고른 수단(picked)을 모두 써서 비용을 정확히 낼 수 있는가
+bool pay_exact(const std::vector<uint8_t>& cost, const std::vector<PaySource>& picked);
+// 가진 수단 중 일부로 낼 수 있는가
+bool pay_possible(const std::vector<uint8_t>& cost, const std::vector<PaySource>& all);
+
 }  // namespace wx

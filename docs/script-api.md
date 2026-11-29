@@ -144,6 +144,10 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `RESET_ATTACK` · `RESET_PHASE + PHASE_*` | 「そのアタックの間」(그 어택이 끝나면) · 그 페이즈가 끝나면(엔드 페이즈뿐 아니라 모든 페이즈). 「次のあなたのターン終了時まで」는 `RESET_PHASE+PHASE_END`에 횟수(내 턴이면 3, 상대 턴이면 2) |
 | `EFFECT_SKIP_MAIN` · `EFFECT_SKIP_ATTACK_PHASE` · `EFFECT_DRAW_LIMIT` · `EVENT_LRIG_ATTACK_STEP` | 메인 페이즈 스킵 · 어택 페이즈 스킵 · 「カードを合計Ｎ枚までしか引けない」(그 턴 합계) · 「ルリグアタックステップ開始時」 |
 | `Duel.AddAttackPhase()` · `Duel.IsExtraAttackPhase()` · `Duel.EndAttackPhase()` | 「追加のアタックフェイズを加える」(이 턴의 어택 페이즈 뒤에) · 지금 그 추가 어택 페이즈인가 · 「このアタックフェイズを終了する」 |
+| `EFFECT_PAY_MULTI` | 한 장으로 여러 기호를 낸다. value = 색 \| 최소<<8 \| 최대<<12 \| 《無》 가능<<16. 에나 존 카드에 FIELD로(「《緑》《緑》を支払う際、代わりに…」), 에나 존 밖의 카드에 SINGLE로 걸면 그 카드가 지불 수단(키는 루리그 트래시로) |
+| `EFFECT_PAY_SUBSTITUTE` | 「《赤》か《青》を支払う際、代わりに《白》」: 플레이어에. value = 그 색 \| 더 낼 수 있는 색<<8 |
+| `e:SetPayLimit(f)` · `EFFECT_FLAG_PAY_COLORED` · `EFFECT_PAY_COLORED_ONLY` | 「《無》コストは…でしか支払えない」(f(e, c) → 색 비트) · 「この能力の使用コストは無色ではないカードでしか」(효과 속성) · 「無色のカードでエナコストを支払えず」(플레이어에) |
+| `EFFECT_COIN_COST_ZERO` · `aux.CenterColor(p)` | 키를 낼 코인 코스트 0(루리그 덱에서 SINGLE) · 센터 루리그의 색 |
 | `EFFECT_FLAG_EICHI` · `aux.EichiCon(n)` · `aux.eichi_level[cid]` | 【英知】 능력 표시. `SetCondition(aux.EichiCon(n))`이면 저절로 붙는다(함수로 감싸면 `SetProperty`를 직접). 【英知】 조건이 레벨을 다르게 볼 때는 `aux.eichi_level[cid] = function(x, atk) return lo, hi end` |
 | `EFFECT_FLAG_LAYER` · `aux.LayerProp(n)` · `aux.HasLayer(c)` · `aux.SelectLayer(tp, src)` · `Duel.GainLayer(c, src, n, reset)` · `c:GetLayerIndices()` | 【レイヤー】로 주는 효과에 `SetProperty(aux.LayerProp(n))`(n = 카드 안의 번호). 「【レイヤー】を持つ」는 이 표시로 본다. 「それの《レイヤーアイコン》能力１つを得る」: SelectLayer로 번호를 고르고 GainLayer(n = 0이면 전부). 둘 이상이면 strings.json에 선택지 문자열 |
 | `EVENT_ABILITY_FIRED` · `e:IsHasProperty(prop)` · `c:GetTriggerDescs(prop, kind)` | 트리거 능력이 발동했다(eg = 그 카드, ep = 그 능력의 플레이어, re = 그 능력). 「【自】の【英知】能力が発動したとき」 = `re:IsHasProperty(EFFECT_FLAG_EICHI) and re:IsAbilityType(ABILITY_AUTO)` |

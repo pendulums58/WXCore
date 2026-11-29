@@ -439,3 +439,66 @@ case("真幸の冥者　ハナレ: 상대 효과로 시그니 파워는 ＋되�
   t:field(EFFECT_UPDATE_POWER, 2000, 0, LOCATION_SZONE, 0, 0)
   t:expect(t:power(a) == 2500, "내 효과의 ＋는 된다 " .. t:power(a))
 end)
+
+-- ── 에나 지불 ──
+
+-- 【起】 코스트만 있는 시험용 시그니. limit이면 《無》는 그 색으로만
+local PAYER = 909300
+local function payer(t, cost, limit)
+  t:card{cid = PAYER, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(PAYER, string.format([[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetEnaCost("%s")
+  %s
+  e1:SetOperation(function() end)
+  c:RegisterEffect(e1)
+end]], cost, limit and ("e1:SetPayLimit(function() return " .. limit .. " end)") or ""))
+end
+
+case("アイヤイ★ディール: 이 키를 루리그 트래시에 놓고 아무 색 에나 2개를 낸다", "WXK02-023", function(t)
+  base(t)
+  payer(t, "{R}{U}")
+  local k = t:put(t:no("WXK02-023"), 0, "key")
+  local x = t:put(PAYER, 0, "signi_left")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, x, 0)), "에나가 없어도 쓸 수 있다")
+  t:expect(t:wait(HINT_PAY_ENA) and t:answer(k))
+  t:expect(until_hint(t, HINT_MAIN) and t:is_in(k, 0, "lrig_trash"), "키는 루리그 트래시로")
+end)
+
+case("幻獣　コサキ: 에나의 《オサキ》 1장으로 《緑》《緑》를 낸다(《無》는 안 된다)", "WX09-032", function(t)
+  base(t)
+  payer(t, "{G}{G}")
+  t:put(t:no("WX09-032"), 0, "signi_center")
+  local o = t:put(t:no("WX01-033"), 0, "ena")
+  local x = t:put(PAYER, 0, "signi_left")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, x, 0)))
+  t:expect(t:wait(HINT_PAY_ENA) and t:answer(o), "《緑》《緑》를 1장으로")
+  t:expect(until_hint(t, HINT_MAIN) and t:is_in(o, 0, "trash"))
+end)
+
+case("SetPayLimit: 《無》는 정한 색으로만 낼 수 있다", "WX19-004", function(t)
+  base(t)
+  payer(t, "{C}", "COLOR_WHITE|COLOR_BLACK")
+  t:card{cid = 909301, power = 1000, level = 1, color = COLOR_RED}
+  local r = t:put(909301, 0, "ena")
+  local x = t:put(PAYER, 0, "signi_left")
+  main(t)
+  t:expect(t:action(ACT_ABILITY, x, 0) == nil, "적 에나로는 못 낸다")
+end)
+
+case("サポーター　鈴原るる: 《赤》·《青》를 낼 때 《白》를 대신 낼 수 있다", "WXK10-015", function(t)
+  base(t)
+  payer(t, "{R}{U}")
+  t:put(t:no("WXK10-015"), 0, "key")
+  local a, b = t:put(WS, 0, "ena"), t:put(WS, 0, "ena")
+  local x = t:put(PAYER, 0, "signi_left")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, x, 0)))
+  t:expect(t:wait(HINT_PAY_ENA) and t:answer(a, b), "백 2장으로 적·청")
+end)

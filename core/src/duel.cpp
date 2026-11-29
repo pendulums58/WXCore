@@ -560,8 +560,9 @@ bool Duel::can_play_key(PlayerId p, CardIdx key) {
   const ZoneId kz = state.zones.find(p, ZoneKind::Key);
   if (kz == kNoZone || state.zones.get(kz).absent || !(type_of(key) & TYPE_KEY)) return false;
   const CardData& d = data(text_of(key));
-  return limit_cond_ok(key, p) && !has_keyword(key, EFFECT_CANNOT_PLAY) && players[p].coins >= d.cost_coin &&
-         ena_can_pay(parse_ena_cost(d.cost_ena), ena_colors(p));
+  const uint32_t coin = has_keyword(key, EFFECT_COIN_COST_ZERO) ? 0 : d.cost_coin;
+  return limit_cond_ok(key, p) && !has_keyword(key, EFFECT_CANNOT_PLAY) && players[p].coins >= coin &&
+         can_pay(p, d.cost_ena);
 }
 
 // 복제한 【起】의 원래 루리그가 아직 그곳(루리그 트래시 / 이 카드 아래)에 있는가

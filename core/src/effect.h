@@ -124,7 +124,14 @@ enum EffectCode : uint32_t {
   EFFECT_NO_PUT_NONHAND = 893,     // 「自身の効果によって手札以外からシグニを場に出せない」(FIELD를 플레이어에)
   EFFECT_GROW_ONLY = 894,          // 「このルリグは…にしかグロウできない」(SINGLE, target_ref = (e, 다음 루리그))
   EFFECT_CRUSH_LIMIT = 895,
-  EFFECT_NO_BURST_CRUSH = 896,     // 「このシグニによってクラッシュされたカードのライフバーストは発動しない」(SINGLE, WX16-067)        // 「ライフクロスは１ターンに１枚までしかクラッシュされない」(FIELD를 플레이어에, value = 장수)
+  EFFECT_NO_BURST_CRUSH = 896,
+  EFFECT_PAY_SUBSTITUTE = 897,     // 「《赤》か《青》を支払う際、代わりに《白》を支払ってもよい」(플레이어에, value = 그 색 비트 | 더 낼 수 있는 색 << 8)
+  // 한 장으로 여러 기호를 낸다. value = 색 | 최소 << 8 | 최대 << 12 | 《無》 가능 << 16.
+  // 에나 존 카드에 걸면 「…を支払う際、代わりにエナゾーンから…トラッシュに置いてもよい」(WX09-032),
+  // 에나 존 밖의 카드에 SINGLE로 걸면 그 카드가 지불 수단이 된다(WXK02-023: 키 → 루리그 트래시)
+  EFFECT_PAY_MULTI = 898,
+  EFFECT_PAY_COLORED_ONLY = 899,
+  EFFECT_COIN_COST_ZERO = 900,     // 「このキーを場に出すためのコストは《コインアイコン×0》になる」(SINGLE, 루리그 덱에서. WXK10-015)   // 「無色のカードでエナコストを支払えず」(플레이어에, WXK07-001)     // 「このシグニによってクラッシュされたカードのライフバーストは発動しない」(SINGLE, WX16-067)        // 「ライフクロスは１ターンに１枚までしかクラッシュされない」(FIELD를 플레이어에, value = 장수)
   EFFECT_DAMAGE_SUBSTITUTE = 875,  // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(플레이어에, handler = 그 카드)   // 루리그의 【起】 사용 코스트가 ena_cost만큼 늘어난다(플레이어에)
   EFFECT_GROW_LEVEL_FREE = 872,    // 레벨 N(value)의 루리그에서 이 루리그로 그로우할 수 있다(SINGLE은 그 루리그에, FIELD는 플레이어에 target = 그 루리그)
   EFFECT_USE_AS_LDECK = 871,       // 「このターン、それをあなたのルリグデッキにあるかのように使用してもよい」(아츠에. value = 쓸 수 있는 플레이어, 색은 무시)
@@ -198,6 +205,7 @@ constexpr uint32_t EFFECT_FLAG_NEXT_USE = 0x1;
 constexpr uint32_t EFFECT_FLAG_EICHI = 0x2;  // 【英知】 능력(「英知＝Ｎ」 조건이 붙은 능력. aux.EichiCon을 걸면 붙는다)
 constexpr uint32_t EFFECT_FLAG_LAYER = 0x4;  // 《レイヤーアイコン》 능력(【レイヤー】로 주는 능력). 비트 8~15 = 그 카드 안의 레이어 번호(1부터, aux.LayerProp)
 constexpr uint32_t layer_index(uint32_t property) { return (property >> 8) & 0xff; }
+constexpr uint32_t EFFECT_FLAG_PAY_COLORED = 0x10000;  // 「この能力の使用コストは無色ではないカードでしか支払えない」(WX20-027)
 
 // 능력의 분류(비트). 타입·코드에서 정하고(ability_type_of), 다르면 SetAbilityType으로 정한다.
 // 능력이 아닌 것(생성된 지속 효과·크로스 조건 등)은 0
@@ -260,7 +268,8 @@ struct Effect {
   int cost_ref = 0;       // 에나 외 코스트. 확정 뒤, 대상보다 먼저 돈다
   int declare_ref = 0;    // 사용 선언 때(코스트 전, 취소 가능) 모드 선택. (e,tp,eg,ep,ev,re,r,rp). 트리거는 대상 바로 앞에
   int check_ref = 0;      // EFFECT_RESONA: 고른 출현 조건 조합 (g) → bool
-  int min_cost_ref = 0;   // 아츠·스펠의 「使用コストは…減る」: (e,tp) → 가장 많이 줄였을 때의 에나 코스트(쓸 수 있는지 볼 때만)
+  int min_cost_ref = 0;
+  int pay_limit_ref = 0;  // 「使用コストに含まれる《無》コストは…でしか支払えない」: (e, c) → 《無》를 낼 수 있는 색 비트(WX16-006)   // 아츠·스펠의 「使用コストは…減る」: (e,tp) → 가장 많이 줄였을 때의 에나 코스트(쓸 수 있는지 볼 때만)
   std::string ena_cost;   // 【起】의 에나 코스트. 아츠·스펠은 카드 데이터의 비용
   uint32_t timing = 0;    // 【起】의 사용 타이밍(TIMING_*). 0이면 메인 페이즈
 

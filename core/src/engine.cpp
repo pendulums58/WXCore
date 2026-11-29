@@ -396,7 +396,7 @@ bool Duel::can_grow(ZoneId z, CardIdx next) {
     if (g->cost_ref && !call_trigger_check(g->cost_ref, t, true)) return false;
     if (g->min_cost_ref) cost = call_cost(g->min_cost_ref, g->id, p, cost);
   }
-  return ena_can_pay(parse_ena_cost(cost), ena_colors(p));
+  return can_pay(p, cost);
 }
 
 bool Duel::grow_level_ok(PlayerId p, CardIdx base, CardIdx next) {
@@ -537,8 +537,7 @@ Task<bool> Duel::grow(PlayerId p, ZoneId z, CardIdx next, bool cancelable) {
     if (proc) chain.pop_back();
     co_return false;
   }
-  const ZoneId trash = state.zones.find(p, ZoneKind::Trash);
-  for (CardIdx e : paid) move_card(e, trash, REASON_COST, p);
+  for (CardIdx e : paid) move_card(e, paid_to(e), REASON_COST, p);
   if (proc) {
     chain.back().cancelable = false;
     if (proc->cost_ref) co_await run_lua(proc->cost_ref, t, true);
@@ -562,16 +561,25 @@ Task<bool> Duel::grow(PlayerId p, ZoneId z, CardIdx next, bool cancelable) {
   co_return true;
 }
 
-Task<std::vector<CardIdx>> Duel::pay_ena(PlayerId p, const std::string& cost, bool cancelable) {
+Task<std::vector<CardIdx>> Duel::pay_ena(PlayerId p, const std::string& cost, bool cancelable, EffectId for_effect) {
   const auto sym = parse_ena_cost(cost);
   if (sym.empty()) co_return std::vector<CardIdx>{};
-  const auto& ena = state.zones.get(state.zones.find(p, ZoneKind::Ena)).cards;
-  Request r = cards_req(p, HINT_PAY_ENA, ena, static_cast<uint32_t>(sym.size()), static_cast<uint32_t>(sym.size()));
+  const auto srcs = pay_sources(p, for_effect);
+  std::vector<CardIdx> cands;
+  bool multi = false;
+  for (const PaySource& s : srcs) {
+    cands.push_back(s.card);
+    multi |= s.multi_max > 1;
+  }
+  const auto n = static_cast<uint32_t>(sym.size());
+  Request r = cards_req(p, HINT_PAY_ENA, cands, multi ? 1 : n, n);
   r.cancelable = cancelable;
-  r.check = [this, sym](const std::vector<uint32_t>& picks, std::string& why) {
-    std::vector<uint8_t> colors;
-    for (uint32_t c : picks) colors.push_back(pay_color(c));
-    if (ena_pays(sym, colors)) return true;
+  r.check = [sym, srcs](const std::vector<uint32_t>& picks, std::string& why) {
+    std::vector<PaySource> picked;
+    for (uint32_t c : picks)
+      for (const PaySource& s : srcs)
+        if (s.card == c) picked.push_back(s);
+    if (picked.size() == picks.size() && pay_exact(sym, picked)) return true;
     why = "고른 에나가 비용 색과 맞지 않음";
     return false;
   };
@@ -1100,8 +1108,8 @@ bool Duel::can_use(const Action& a) {
   if (!exceed_ok(a.player, *e)) return false;
   std::string cost = a.kind == ActionKind::UseCard ? use_cost(a.player, a.card) : ability_cost(a.player, *e);
   if (a.kind == ActionKind::UseCard && e->min_cost_ref) cost = call_cost(e->min_cost_ref, e->id, a.player, cost);
-  if (ena_can_pay(parse_ena_cost(cost), ena_colors(a.player))) return true;
-  return can_bet(a) && e->has_bet_cost && ena_can_pay(parse_ena_cost(e->bet_cost), ena_colors(a.player));
+  if (can_pay(a.player, cost, e->id)) return true;
+  return can_bet(a) && e->has_bet_cost && can_pay(a.player, e->bet_cost, e->id);
 }
 
 // ベット할 수 있는가: 아츠에 ベット가 있고 코스트 코인 + ベット 코인을 가졌다
@@ -1111,12 +1119,71 @@ bool Duel::can_bet(const Action& a) {
          !player_affected(a.player, EFFECT_NO_ENCORE_BET);
 }
 
-std::vector<uint8_t> Duel::ena_colors(PlayerId p) {
-  std::vector<uint8_t> colors;
+std::vector<PaySource> Duel::pay_sources(PlayerId p, EffectId for_effect) {
+  std::vector<PaySource> out;
   // 「１以上のエナコストを支払えない」: 0인 코스트만 낼 수 있다(SPK01-10 FAQ 1)
-  if (effects.seen(EFFECT_NO_ENA_PAY) && player_affected(p, EFFECT_NO_ENA_PAY)) return colors;
-  for (CardIdx c : state.zones.get(state.zones.find(p, ZoneKind::Ena)).cards) colors.push_back(pay_color(c));
-  return colors;
+  if (effects.seen(EFFECT_NO_ENA_PAY) && player_affected(p, EFFECT_NO_ENA_PAY)) return out;
+  // 제한: 무색 카드로는 못 낸다 / 《無》를 낼 수 있는 색
+  bool colored_only = effects.seen(EFFECT_PAY_COLORED_ONLY) && player_affected(p, EFFECT_PAY_COLORED_ONLY);
+  int32_t colorless_mask = -1;
+  if (const Effect* fe = effects.get(for_effect)) {
+    colored_only |= (fe->property & EFFECT_FLAG_PAY_COLORED) != 0;
+    if (fe->pay_limit_ref) colorless_mask = call_value(fe->pay_limit_ref, fe->id, fe->handler);
+  }
+  auto decode = [](PaySource& s, int32_t v) {
+    s.multi_colors = static_cast<uint8_t>(v & 0xff);
+    s.multi_min = static_cast<uint8_t>((v >> 8) & 0xf);
+    s.multi_max = static_cast<uint8_t>((v >> 12) & 0xf);
+    s.multi_colorless = ((v >> 16) & 1) != 0;
+  };
+  auto finish = [&](PaySource& s) {
+    if (colored_only && color_of(s.card) == 0) return false;
+    if (colorless_mask >= 0) {
+      s.colorless = (s.colors & colorless_mask) != 0;
+      s.multi_colorless = s.multi_colorless && (s.multi_colors & colorless_mask) != 0;
+    }
+    return true;
+  };
+  for (CardIdx c : state.zones.get(state.zones.find(p, ZoneKind::Ena)).cards) {
+    PaySource s;
+    s.card = c;
+    s.colors = pay_color(c);
+    if (effects.seen(EFFECT_PAY_SUBSTITUTE))
+      for (Effect* e : player_effects(p, EFFECT_PAY_SUBSTITUTE))
+        if (s.colors & (e->value & 0xff)) s.colors |= static_cast<uint8_t>((e->value >> 8) & 0xff);
+    if (effects.seen(EFFECT_PAY_MULTI))
+      for (Effect* e : affecting(c, EFFECT_PAY_MULTI)) decode(s, eval_value(*e, c));
+    if (finish(s)) out.push_back(s);
+  }
+  // 에나 존 밖의 지불 수단(SINGLE EFFECT_PAY_MULTI)
+  if (effects.seen(EFFECT_PAY_MULTI)) {
+    std::vector<CardIdx> extra;
+    effects.for_each([&](Effect& e) {
+      if (e.code == EFFECT_PAY_MULTI && (e.type & EFFECT_TYPE_SINGLE) && e.handler != kNoCard && effect_live(e) &&
+          state.cards.get(e.handler).controller == p && !(location_of(e.handler) & LOCATION_ENA) &&
+          std::find(extra.begin(), extra.end(), e.handler) == extra.end())
+        extra.push_back(e.handler);
+    });
+    for (CardIdx c : extra) {
+      const auto list = affecting(c, EFFECT_PAY_MULTI);
+      if (list.empty()) continue;
+      PaySource s;
+      s.card = c;
+      s.single = false;
+      decode(s, eval_value(*list.front(), c));
+      if (finish(s)) out.push_back(s);
+    }
+  }
+  return out;
+}
+
+bool Duel::can_pay(PlayerId p, const std::string& cost, EffectId for_effect) {
+  return pay_possible(parse_ena_cost(cost), pay_sources(p, for_effect));
+}
+
+ZoneId Duel::paid_to(CardIdx c) {
+  const bool lrig = (type_of(c) & (TYPE_KEY | TYPE_LRIG | TYPE_ASSIST_LRIG)) != 0;
+  return state.zones.find(state.cards.get(c).owner, lrig ? ZoneKind::LrigTrash : ZoneKind::Trash);
 }
 
 // 1 선언 → 2 코스트 → 3 대상 → 4 컷인(스펠) → 5 효과 → 6 트래시(faq.txt 「スペルの使用手順」).
@@ -1221,8 +1288,8 @@ Task<bool> Duel::play_key(PlayerId p, CardIdx key) {
     canceled = true;
   }
   if (canceled) co_return false;
-  for (CardIdx c : paid) move_card(c, state.zones.find(state.cards.get(c).owner, ZoneKind::Trash), REASON_COST, p);
-  pay_coin(p, data(text_of(key)).cost_coin);
+  for (CardIdx c : paid) move_card(c, paid_to(c), REASON_COST, p);
+  if (!has_keyword(key, EFFECT_COIN_COST_ZERO)) pay_coin(p, data(text_of(key)).cost_coin);
   put_key(p, key, REASON_RULE, kNoEffect);
   co_return true;
 }
@@ -1454,7 +1521,7 @@ Task<bool> Duel::use(Action a) {
     if (free) cost.clear();
     if (free_card) cost.clear();
     if (!free_card && can_bet(a)) {
-      const bool must = ue.has_bet_cost && !ena_can_pay(parse_ena_cost(cost), ena_colors(p));
+      const bool must = ue.has_bet_cost && !can_pay(p, cost, eid);
       if (must) {
         chain.back().bet = true;
       } else {
@@ -1470,14 +1537,14 @@ Task<bool> Duel::use(Action a) {
     if (ue.declare_ref) co_await run_lua(ue.declare_ref, t, false);
     if (chain.back().use_cost) cost = *chain.back().use_cost;
     // 에나로 내는 앙코르도 카드 코스트와 같이 낸다(WD14-010 FAQ 1)
-    if (is_card && !ue.encore_cost.empty() && !player_affected(p, EFFECT_NO_ENCORE_BET) && ena_can_pay(parse_ena_cost(cost + ue.encore_cost), ena_colors(p))) {
+    if (is_card && !ue.encore_cost.empty() && !player_affected(p, EFFECT_NO_ENCORE_BET) && can_pay(p, cost + ue.encore_cost, eid)) {
       Request r = yesno_req(p, HINT_ENCORE);
       r.cancelable = true;
       Response res = co_await ask(std::move(r));
       encore = res.picks[0] == 1;
       if (encore) cost += ue.encore_cost;
     }
-    paid = co_await pay_ena(p, cost, !free_card);
+    paid = co_await pay_ena(p, cost, !free_card, eid);
     exceed = co_await pick_exceed(p, effects.get(eid)->exceed, !free_card, effects.get(eid)->check_ref);
     // 앙코르 코스트는 카드 코스트와 같이 낸다(WDK09-006 FAQ 2, 용어집: アンコール)
     const uint32_t bet = chain.back().bet ? effects.get(eid)->bet : 0;
@@ -1513,7 +1580,7 @@ Task<bool> Duel::use(Action a) {
     for (Effect* r : cost_reducers(p, a.card))
       if (r->property & EFFECT_FLAG_NEXT_USE) delete_effect(r->id);
   if (is_card) move_card(a.card, state.zones.find(p, ZoneKind::Check), REASON_RULE, p);
-  for (CardIdx c : paid) move_card(c, state.zones.find(state.cards.get(c).owner, ZoneKind::Trash), REASON_COST, p);
+  for (CardIdx c : paid) move_card(c, paid_to(c), REASON_COST, p);
   for (CardIdx c : exceed)
     move_card(c, state.zones.find(state.cards.get(c).owner, ZoneKind::LrigTrash), REASON_COST | REASON_EXCEED, p);
   if (!free_card) pay_coin(p, coins + (chain.back().bet ? effects.get(eid)->bet : 0) + (encore ? effects.get(eid)->encore : 0));
@@ -1810,7 +1877,7 @@ Task<> Duel::resolve_trigger(Pending t) {
     // 코스트가 있으면 낼 수 있을 때만, 내지 않고 발동하지 않을 수도 있다(WXDi-D01-010, WXDi-D01-015 FAQ 1)
     const bool has_cost = !e->ena_cost.empty() || e->cost_ref || e->coin_cost || e->exceed;
     if (use && has_cost)
-      use = ena_can_pay(parse_ena_cost(e->ena_cost), ena_colors(t.player)) &&
+      use = can_pay(t.player, e->ena_cost, e->id) &&
             players[t.player].coins >= e->coin_cost && exceed_ok(t.player, *e) &&
             (!e->cost_ref || call_trigger_check(e->cost_ref, t, true));
     if (use && (has_cost || (e->type & EFFECT_TYPE_TRIGGER_O))) {
@@ -1850,9 +1917,8 @@ Task<> Duel::resolve_trigger(Pending t) {
       chain.push_back(ActCtx{t.effect, t.player, t.handler, {}, false});
       chain.back().event_source = t.event.source;
       if (has_cost) {
-        const auto paid = co_await pay_ena(t.player, e->ena_cost);
-        for (CardIdx c : paid)
-          move_card(c, state.zones.find(state.cards.get(c).owner, ZoneKind::Trash), REASON_COST, t.player);
+        const auto paid = co_await pay_ena(t.player, e->ena_cost, false, e->id);
+        for (CardIdx c : paid) move_card(c, paid_to(c), REASON_COST, t.player);
         for (CardIdx c : co_await pick_exceed(t.player, e->exceed, false, e->check_ref))
           move_card(c, state.zones.find(state.cards.get(c).owner, ZoneKind::LrigTrash), REASON_COST | REASON_EXCEED, t.player);
         pay_coin(t.player, e->coin_cost);

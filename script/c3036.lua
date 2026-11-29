@@ -10,7 +10,8 @@ function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_ACTIVATE)
   e1:SetDescription(aux.Ability(id,0))
-  -- 「《無》は白か黒でしか払えない」는 아직(근사)
+  -- 사용 코스트의 《無》는 백이나 흑으로만
+  e1:SetPayLimit(function() return COLOR_WHITE|COLOR_BLACK end)
   e1:SetDeclare(function(e,tp)
     local m=0
     for _,i in ipairs(Duel.SelectModes(tp,1,2,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2))) do m=m|(1<<i) end
