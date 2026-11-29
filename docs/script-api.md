@@ -110,7 +110,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.SelectTarget(sel, f, tp, self_loc, opp_loc, min, max, ex, ...)` | 대상 지정. `Duel.GetFirstTarget()` `Duel.GetTargets()`로 꺼낸다 |
 | `Duel.SelectCards(sel, g, min, max)` | 대상이 아닌 선택. 고르는 사람이 모르는 카드(상대 패 등)는 뒷면으로 보인다(「見ないで選ぶ」) |
 | `Duel.SelectDiscard(p, min, max, f, ...)` | p가 자기 패에서 고른다. 버리기는 `Duel.SendToTrash(g, REASON_DISCARD+…)` |
-| `Duel.SelectOption(p, aux.Stringid(id,0), aux.Stringid(id,1), ...)` | 모드 선택. 0부터 번호. 선택지에 str 문장(①②는 DB에 자동으로 들어 있다). 문자열을 넘기면(테스트용) 설명 없이 번호만 |
+| `Duel.SelectOption(p, aux.Stringid(id,0), aux.Stringid(id,1), ...)` | 모드 선택. 0부터 번호. 선택지에 str 문장(①②는 DB에 자동으로 들어 있다). 문자열을 넘기면(테스트용) 설명 없이 번호만. `Duel.SelectOption(p, c, ...)`처럼 둘째에 카드를 넘기면 그 카드에 대한 선택으로 요청에 붙는다(「それぞれ手札に加えるかエナゾーンに置き」) |
 | `Duel.SelectYesNo(p)` | |
 | `Duel.GetBanisher()` | `EVENT_BANISHED`의 조건·대상·처리에서: 바니시한 시그니(배틀한 시그니, 또는 장의 시그니 능력). 룰·아츠·스펠·라이프 버스트면 nil |
 | `Duel.GetCrusher()` | `EVENT_CRUSHED`의 조건·대상·처리에서: 크러시한 시그니·루리그(어택·【ランサー】·장의 카드 능력). 없으면 nil |

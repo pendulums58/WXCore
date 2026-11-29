@@ -303,6 +303,8 @@ aux.NAMES = {
   ["アン"] = {44, 97, 466, 467, 468, 469, 523, 635, 829, 948, 1073, 1095, 1107, 2002, 2081, 2137, 2250, 2262, 2394, 2682, 3047, 3236, 3521, 3604, 4486, 4536, 4537, 4569, 4718, 5415, 5416, 5788, 5794, 5795, 6049, 6130},
   ["タウィル"] = {100, 109, 113, 197, 263, 287, 301, 354, 383, 496, 497, 498, 499, 500, 501, 598, 599, 634, 721, 894, 964, 965, 966, 967, 1068, 1682, 1751, 1752, 1753, 1754, 2135, 2334, 2537, 3042, 3231, 3883, 4701, 4702, 4839, 4840, 4841, 4842, 4843, 4844, 5144, 5205, 5371, 5445, 5964, 6037, 6800, 6801, 6802, 6803},
   ["ユラギ"] = {2565, 3253, 3546, 5404, 6164, 6907, 6930, 7098},
+  ["サユラギ"] = {2565, 3546, 5404, 7098},
+  ["槍"] = {9, 235, 520, 1235, 1236, 1511, 1514, 1515, 1567, 2091, 2110, 2143, 2346, 2790, 2850, 2871, 5184, 5281, 5771, 5933, 6087, 6141, 6910},
 }
 aux.LAYER_CIDS = {[543]=true,[1469]=true,[1470]=true,[1471]=true,[1474]=true,[1476]=true,[1479]=true,[1480]=true,[1481]=true,[1482]=true,[1483]=true,[2765]=true,[2867]=true,[2868]=true,[2922]=true,[2935]=true,[2936]=true,[6066]=true,[6146]=true,[6172]=true}
 function aux.HasLayer(c) return c:IsSigni() and aux.LAYER_CIDS[c:GetCode()] == true end
@@ -352,9 +354,26 @@ end
 
 -- 사용(그로우) 코스트를 f(e,tp,base) → 코스트 문자열로 정한다. base = 다른 카드의 감소까지 뺀 코스트.
 -- f는 무엇이든 볼 수 있다(장·패·트래시·에나·턴). 카드를 고르거나 버리며 정하는 것은 SetMinCost·SetDeclare를 직접 쓴다
+-- 모드를 고르는 SetDeclare와 같이 써도 된다(순서 무관): 모드를 먼저 고르고 그다음 코스트를 정한다
+local declare_of = setmetatable({}, {__mode = "k"})
+local cost_of = setmetatable({}, {__mode = "k"})
+local raw_set_declare = Effect.SetDeclare
+local function set_declare(e)
+  local d, f = declare_of[e], cost_of[e]
+  if not f then return raw_set_declare(e, d) end
+  raw_set_declare(e, function(e, tp)
+    if d then d(e, tp) end
+    Duel.SetUseCost(f(e, tp, Duel.GetUseCost()))
+  end)
+end
+function Effect.SetDeclare(e, d)
+  declare_of[e] = d
+  set_declare(e)
+end
 function aux.SetCostBy(e, f)
   e:SetMinCost(f)
-  e:SetDeclare(function(e, tp) Duel.SetUseCost(f(e, tp, Duel.GetUseCost())) end)
+  cost_of[e] = f
+  set_declare(e)
 end
 
 -- 「《ダウン》」: 업 상태의 자신을 다운한다. e:SetCost(aux.SelfDownCost)

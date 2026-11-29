@@ -96,3 +96,21 @@ case("幻竜　ドラーミー: 메인 페이즈에 패에서 트래시로 가�
   t:expect(#t:cards(0, "ena") == ena + 1, "에나 차지")
   t:expect(h ~= HINT_MAIN, "메인 페이즈가 끝났다")
 end)
+
+case("ドーナ　SUPPORT: 고른 카드마다 패·에나를 물을 때 그 카드가 요청에 붙는다", "WXK06-011", function(t)
+  base(t)
+  local k = t:put(t:no("WXK06-011"), 0, "lrig_deck")
+  t:put(WS, 0, "ena")
+  t:add_coin(0, 1)
+  main(t)
+  t:expect(t:answer(t:action(ACT_KEY, k)))
+  t:expect(until_hint(t, HINT_SELECT))
+  local a, b = t:request().options[1], t:request().options[2]
+  t:expect(t:answer(a, b))
+  for i, x in ipairs{a, b} do
+    t:expect(t:wait(HINT_MODE) and t:request().source == x, "카드 " .. i)
+    t:expect(t:answer(i == 1 and 0 or 1))
+  end
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:is_in(a, 0, "hand") and t:is_in(b, 0, "ena"))
+end)

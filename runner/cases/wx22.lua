@@ -41,3 +41,22 @@ case("全戦全焼: 루리그 트래시의 아츠 1장당 《赤×1》《無×1�
     t:expect((t:action(ACT_USE, arts) ~= nil) == (n == 7), "에나 0장: 아츠 7장이면 쓸 수 있다")
   end
 end)
+
+case("彷徨変異の中悪　シユラギ: 트래시에 《サユラギ》가 있으면 모든 트래시 4장마다 －1000", "WX22-031 FAQ 1", function(t)
+  for _, with in ipairs{true, false} do
+    wd(t)
+    t:lrig(300201, 4, 11, {"アルフォウ"}, COLOR_BLACK)  -- アルフォウ限定
+    t:put(300201, 0, "lrig_center")
+    t:signi(101500, 9000, COLOR_GREEN, 3)
+    local s = t:put(t:no("WX22-031"), 0, "signi_left")
+    local x = t:put(101500, 1, "signi_left")
+    t:put(with and t:no("WX12-039") or WS, 0, "trash")  -- 彷徨変異の小悪　サユラギ
+    for _ = 1, 2 do t:put(WS, 0, "trash") end
+    for _ = 1, 5 do t:put(OPP, 1, "trash") end
+    t:begin(0, PHASE_ATTACK)
+    t:expect(t:wait(HINT_ATTACK_SIGNI) and t:answer(s))
+    t:expect(t:wait(HINT_TARGET) and t:answer(x))
+    t:expect(t:wait(HINT_ATTACK_LRIG), "처리가 끝나 루리그 어택")
+    t:expect(t:power(x) == (with and 7000 or 9000), "3+5=8장: －2000 " .. t:power(x))
+  end
+end)

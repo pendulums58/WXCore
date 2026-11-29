@@ -30,7 +30,7 @@ function s.initial_effect(c)
       Duel.ConfirmCards(tp,g)
       local x=Duel.SelectCards(tp,g,0,1):GetFirst()
       if x then
-        if Duel.SelectOption(tp,aux.Stringid(id,3),aux.Stringid(id,4))==0 then Duel.SendToHand(x) else Duel.SendToEna(x) end
+        if Duel.SelectOption(tp,x,aux.Stringid(id,3),aux.Stringid(id,4))==0 then Duel.SendToHand(x) else Duel.SendToEna(x) end
       end
       local r=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil)
       if r:GetCount()>0 then Duel.SendToDeckBottom(Duel.SelectOrder(tp,r),false) end

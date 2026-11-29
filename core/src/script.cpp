@@ -866,8 +866,14 @@ int d_SelectOption(lua_State* L) {
   r.type = ReqType::SelectOption;
   r.player = check_player(L, 1);
   r.hint = HINT_MODE;
-  for (int i = 2; i <= lua_gettop(L); ++i) {
-    r.options.push_back(static_cast<uint32_t>(i - 2));
+  // SelectOption(p, card, desc, ...): 「それぞれ」처럼 카드마다 물을 때 그 카드를 요청에 붙인다(화면이 보여 준다)
+  int first = 2;
+  if (luaL_testudata(L, 2, kCardMeta)) {
+    r.source = check_card(L, 2);
+    first = 3;
+  }
+  for (int i = first; i <= lua_gettop(L); ++i) {
+    r.options.push_back(static_cast<uint32_t>(i - first));
     r.option_descs.push_back(lua_type(L, i) == LUA_TNUMBER ? static_cast<uint32_t>(lua_tointeger(L, i)) : 0);
   }
   if (r.options.empty()) {

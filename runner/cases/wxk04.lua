@@ -60,3 +60,15 @@ case("ゼラチン・ボディ: 베트하면 이 턴 다음 대미지 2번을 �
   t:expect(until_hint(t, HINT_MAIN, HINT_GROW, HINT_ENA_CHARGE, HINT_ATTACK_LRIG) or true)
   t:expect(t:count(0, "life_cloth") == 5, "막았다 " .. t:count(0, "life_cloth"))
 end)
+
+case("カーニバル　－Ｋ－: 덱에서 「レベル４として扱ってもよい」 시그니도 레벨 4로 찾는다", "WXK04-005, WX18-067", function(t)
+  base(t)
+  local k = t:put(t:no("WXK04-005"), 0, "lrig_deck")
+  local any = t:put(t:no("WX18-067"), 0, "main_deck")  -- 羅星　≡コニプラ≡(레벨 1)
+  t:add_coin(0, 2)
+  main(t)
+  t:expect(t:answer(t:action(ACT_KEY, k)))
+  t:expect(until_hint(t, HINT_SELECT))
+  local o = t:request().options
+  t:expect(#o == 1 and o[1] == any, "≡コニプラ≡만")
+end)
