@@ -5,15 +5,17 @@
 -- ライフバースト：対戦相手の場にある【チャーム】の数に１を加えた枚数のカードを引く。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- [の間] 【常】 둘. 「新たに得られない」는 능력 상실로 근사
-  local e1=Effect.CreateEffect(c)
-  e1:SetType(EFFECT_TYPE_FIELD)
-  e1:SetDescription(aux.Ability(id,0))
-  e1:SetCode(EFFECT_LOSE_ABILITY)
-  e1:SetRange(LOCATION_SZONE)
-  e1:SetTargetRange(0,LOCATION_SZONE)
-  e1:SetTarget(function(e,x) return x:GetCharm()~=nil end)
-  c:RegisterEffect(e1)
+  -- [の間] 【常】 둘. 【チャーム】가 붙은 상대 시그니는 능력을 잃고 새로 얻지 못한다(【レイヤー】로 얻던 것도 잃는다. FAQ 1)
+  for _,code in ipairs{EFFECT_LOSE_ABILITY,EFFECT_NO_GAIN_ABILITY} do
+    local e1=Effect.CreateEffect(c)
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetDescription(aux.Ability(id,0))
+    e1:SetCode(code)
+    e1:SetRange(LOCATION_SZONE)
+    e1:SetTargetRange(0,LOCATION_SZONE)
+    e1:SetTarget(function(e,x) return x:GetCharm()~=nil end)
+    c:RegisterEffect(e1)
+  end
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_FIELD)
   e2:SetDescription(aux.Ability(id,1))

@@ -272,6 +272,18 @@ int32_t Duel::limit_of(CardIdx c) {
 // 인쇄 능력이 바탕이고, 획득·상실을 타임스탬프 순서로 적용한다.
 // 상실은 그 시점에 가진 능력만 지우고 나중에 얻은 능력은 남는다(SPK01-13 FAQ 5, SP23-009 FAQ 3).
 
+bool Duel::gain_blocked(CardIdx c, const Effect& e) {
+  if (!effects.seen(EFFECT_NO_GAIN_ABILITY)) return false;
+  const PlayerId ctrl = state.cards.get(c).controller;
+  for (Effect* ng : affecting(c, EFFECT_NO_GAIN_ABILITY)) {
+    if (ng->value == 1 && e.owner_player == ctrl) continue;  // 「対戦相手の効果によって」
+    // 계속 주어지는 부여(EFFECT_GRANT 복제·다른 카드의 FIELD 키워드)는 언제든 막는다. 한 번 준 것은 이 효과보다 나중 것만
+    const bool continuous = e.grant_parent != kNoEffect || (e.type & EFFECT_TYPE_FIELD);
+    if (continuous || time_of(e) > time_of(*ng)) return true;
+  }
+  return false;
+}
+
 std::vector<EffectId> Duel::abilities_of(CardIdx c) {
   auto [text, copy] = text_source(c);
   std::vector<EffectId> set;
@@ -306,9 +318,17 @@ std::vector<EffectId> Duel::abilities_of(CardIdx c) {
       // 루리그 트래시에서 복제한 【起】는 원래 루리그가 아직 루리그 트래시에 있을 때만
       if (e->grant_src && !grant_source_ok(*e)) continue;
     }
+    if (gain_blocked(c, *e)) continue;
     ops.push_back({time_of(*e), e->id});
   }
-  for (Effect* e : affecting(c, EFFECT_LOSE_ABILITY)) ops.push_back({time_of(*e), kNoEffect});
+  // 「能力を失わない」: 막는 쪽이 있으면 그 상실은 없다(value 1이면 상대 효과로 잃는 것만)
+  std::vector<Effect*> keep;
+  if (effects.seen(EFFECT_NO_LOSE_ABILITY)) keep = affecting(c, EFFECT_NO_LOSE_ABILITY);
+  const PlayerId ctrl = state.cards.get(c).controller;
+  for (Effect* e : affecting(c, EFFECT_LOSE_ABILITY)) {
+    const bool kept = std::any_of(keep.begin(), keep.end(), [&](Effect* k) { return k->value != 1 || e->owner_player != ctrl; });
+    if (!kept) ops.push_back({time_of(*e), kNoEffect});
+  }
   std::stable_sort(ops.begin(), ops.end(), [](const Op& a, const Op& b) { return a.t < b.t; });
   for (const Op& op : ops) {
     if (op.add == kNoEffect)
@@ -371,7 +391,17 @@ int32_t Duel::power_raw(CardIdx c) {
 int32_t Duel::power_of(CardIdx c) { return std::max(0, power_raw(c)); }
 
 bool Duel::has_keyword(CardIdx c, uint32_t code) {
-  if (affecting(c, code).empty()) return false;
+  auto list = affecting(c, code);
+  if (list.empty()) return false;
+  // 키워드 능력(【ランサー】 등)을 다른 카드의 【常】(FIELD)으로 얻는 것도 「新たに得られない」로 막는다.
+  // 이 카드에 준 것(aux.GrantKeyword)은 abilities_of에서 걸러진다
+  static constexpr uint32_t kKeywordAbilities[] = {EFFECT_LANCER, EFFECT_S_LANCER, EFFECT_DOUBLE_CRUSH, EFFECT_TRIPLE_CRUSH,
+                                                  EFFECT_ASSASSIN, EFFECT_SHADOW};
+  if (effects.seen(EFFECT_NO_GAIN_ABILITY) &&
+      std::find(std::begin(kKeywordAbilities), std::end(kKeywordAbilities), code) != std::end(kKeywordAbilities)) {
+    std::erase_if(list, [&](Effect* e) { return e->handler != c && gain_blocked(c, *e); });
+    if (list.empty()) return false;
+  }
   if (effects.seen(EFFECT_LOSE_KEYWORD))
     for (Effect* e : affecting(c, EFFECT_LOSE_KEYWORD))
       if (static_cast<uint32_t>(eval_value(*e, c)) == code) return false;

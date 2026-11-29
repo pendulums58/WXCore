@@ -20,11 +20,12 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetRiser()
     if not (tc and tc:IsLocation(LOCATION_SZONE) and aux.NameHas(tc,"オダノブ")) then return end
-    -- [まで] 「手札に戻らず·ダウンせず」(「新たに能力を得られない」는 아직)
-    for _,code in ipairs({EFFECT_NO_BOUNCE,EFFECT_NO_DOWN_BY_OPP}) do
+    -- [まで] 「対戦相手の効果によって、手札に戻らずダウンせず新たに能力を得られない」
+    for _,code in ipairs({EFFECT_NO_BOUNCE,EFFECT_NO_DOWN_BY_OPP,EFFECT_NO_GAIN_ABILITY}) do
       local e1=Effect.CreateEffect(e:GetHandler())
       e1:SetType(EFFECT_TYPE_SINGLE)
       e1:SetCode(code)
+      if code==EFFECT_NO_GAIN_ABILITY then e1:SetValue(1) end
       e1:SetReset(RESET_PHASE+PHASE_END)
       tc:RegisterEffect(e1)
     end

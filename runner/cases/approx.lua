@@ -136,3 +136,45 @@ case("超罠　チュモーイ: 패로 되돌린 【トラップ】가 있던 �
   t:expect(t:wait(HINT_MAIN), "존은 묻지 않는다")
   t:expect(t:trap(0, "signi_center") == pick)
 end)
+
+-- ── 「能力を新たに得られない」·「能力を失わない」(용어집: 能力を新たに得られない) ──
+
+case("コードメイズ　セレドゥ: 대상은 턴 끝까지 능력을 잃고, 그 뒤 한 번 주는 부여도 계속 주는 부여도 얻지 못한다", "WX11-057, 용어집: 能力を新たに得られない", function(t)
+  base(t, {"イオナ"})
+  local x = t:put(OPP, 1, "signi_left")
+  local s = t:put(t:no("WX11-057"), 0, "hand")
+  main(t)
+  t:expect(t:answer(t:action(ACT_PLAY, s, "signi_left")))
+  t:expect(until_hint(t, HINT_TARGET) and t:answer(x))
+  t:expect(until_hint(t, HINT_MAIN))
+  t:grant(x, EFFECT_ASSASSIN, 0, 1)
+  t:field(EFFECT_LANCER, 0, 1, LOCATION_SZONE, 0, 0)
+  t:expect(not t:keyword(x, EFFECT_ASSASSIN), "한 번 주는 부여는 못 얻는다")
+  t:expect(not t:keyword(x, EFFECT_LANCER), "계속 주는 부여도 못 얻는다")
+end)
+
+case("コードキャッスル　ヴェルサ: 상대 시그니는 그 상대(이쪽)의 효과로만 새로 능력을 못 얻는다. 먼저 얻은 한 번짜리는 남는다", "WX14-023 FAQ 2, 용어집: 能力を新たに得られない", function(t)
+  base(t, {"イオナ"}, COLOR_WHITE, 5)
+  local x = t:put(OPP, 1, "signi_left")
+  t:grant(x, EFFECT_DOUBLE_CRUSH, 0, 0)  -- 이쪽 효과로 먼저 얻었다
+  t:put(t:no("WX14-023"), 0, "signi_left")
+  main(t)
+  t:grant(x, EFFECT_ASSASSIN, 0, 0)  -- 이쪽(상대) 효과
+  t:grant(x, EFFECT_LANCER, 0, 1)    -- 자기 효과
+  t:expect(t:keyword(x, EFFECT_DOUBLE_CRUSH), "먼저 얻은 한 번짜리는 남는다")
+  t:expect(not t:keyword(x, EFFECT_ASSASSIN), "상대 효과로는 못 얻는다")
+  t:expect(t:keyword(x, EFFECT_LANCER), "자기 효과로는 얻는다")
+end)
+
+case("古代の炎魔　グレンデ: 내 다른 빨강 시그니는 상대 효과로 능력을 잃지 않는다(자기 효과로는 잃는다)", "WXK10-024 FAQ 1", function(t)
+  for _, by in ipairs{1, 0} do
+    base(t, {"タマ"}, COLOR_RED)
+    t:signi(201003, 1000, COLOR_RED, 1)
+    t:put(t:no("WXK10-024"), 0, "signi_left")
+    local y = t:put(201003, 0, "signi_center")
+    t:grant(y, EFFECT_LANCER, 0, 0)
+    t:single(y, EFFECT_LOSE_ABILITY, 0, by)
+    main(t)
+    t:expect(t:keyword(y, EFFECT_LANCER) == (by == 1), by == 1 and "상대 효과로는 안 잃는다" or "자기 효과로는 잃는다")
+  end
+end)

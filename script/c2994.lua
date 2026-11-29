@@ -2,6 +2,16 @@
 -- 【起】《アタックフェイズアイコン》《白》トラッシュにあるこのカードをゲームから除外する：対戦相手のシグニ１体を対象とし、ターン終了時まで、それは能力を失い、新たに得られない。この能力はあなたのセンタールリグが＜イオナ＞の場合にしか使用できない。
 -- ライフバースト：対戦相手のシグニ１体を対象とし、ターン終了時まで、それは能力を失い、新たに得られない。カードを１枚引く。
 local s,id=GetID()
+-- [まで] ターン終了時まで 能力を失い、新たに得られない
+function s.seal(e,tc)
+  for _,code in ipairs{EFFECT_LOSE_ABILITY,EFFECT_NO_GAIN_ABILITY} do
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_SINGLE)
+    e1:SetCode(code)
+    e1:SetReset(RESET_PHASE+PHASE_END)
+    tc:RegisterEffect(e1)
+  end
+end
 function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_IGNITION)
@@ -20,12 +30,8 @@ function s.initial_effect(c)
   end)
   e1:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then local e1=Effect.CreateEffect(e:GetHandler())
-    e1:SetType(EFFECT_TYPE_SINGLE)
-    e1:SetCode(EFFECT_LOSE_ABILITY)
-    e1:SetReset(RESET_PHASE+PHASE_END)
-    tc:RegisterEffect(e1) end
-  end)  -- [まで] 「新たに得られない」는 근사
+    if tc and tc:IsRelateToEffect(e) then s.seal(e,tc) end
+  end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_LIFEBURST)
@@ -35,13 +41,7 @@ function s.initial_effect(c)
   end)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then
-    local e1=Effect.CreateEffect(e:GetHandler())
-    e1:SetType(EFFECT_TYPE_SINGLE)
-    e1:SetCode(EFFECT_LOSE_ABILITY)
-    e1:SetReset(RESET_PHASE+PHASE_END)
-    tc:RegisterEffect(e1)
-    end
+    if tc and tc:IsRelateToEffect(e) then s.seal(e,tc) end
     Duel.Draw(tp,1)
   end)
   c:RegisterEffect(e2)

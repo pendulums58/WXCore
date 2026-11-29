@@ -5,7 +5,16 @@
 -- ライフバースト：あなたのトラッシュから赤のカード１枚を対象とし、それを手札に加える。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】「あなたの他の赤のシグニは対戦相手の効果によって能力を失わない」는 아직
+  -- [の間] 【常】
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EFFECT_NO_LOSE_ABILITY)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetTargetRange(LOCATION_SZONE,0)
+  e1:SetTarget(function(e,x) return x~=e:GetHandler() and x:IsSigni() and x:IsColor(COLOR_RED) end)
+  e1:SetValue(1)  -- 「対戦相手の効果によって」
+  c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
   e2:SetDescription(aux.Ability(id,1))

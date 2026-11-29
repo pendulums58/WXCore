@@ -41,11 +41,15 @@ function s.initial_effect(c)
   end)
   e3:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then local e1=Effect.CreateEffect(e:GetHandler())
-        e1:SetType(EFFECT_TYPE_SINGLE)
-        e1:SetCode(EFFECT_LOSE_ABILITY)
-        e1:SetReset(RESET_PHASE+PHASE_END)
-        tc:RegisterEffect(e1) end
-  end)  -- [まで] 「新たに得られない」는 능력 상실로 근사
+    if not (tc and tc:IsRelateToEffect(e)) then return end
+    -- [まで] ターン終了時まで 能力を失い、新たに得られない
+    for _,code in ipairs{EFFECT_LOSE_ABILITY,EFFECT_NO_GAIN_ABILITY} do
+      local e1=Effect.CreateEffect(e:GetHandler())
+      e1:SetType(EFFECT_TYPE_SINGLE)
+      e1:SetCode(code)
+      e1:SetReset(RESET_PHASE+PHASE_END)
+      tc:RegisterEffect(e1)
+    end
+  end)
   c:RegisterEffect(e3)
 end

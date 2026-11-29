@@ -59,14 +59,16 @@ function s.initial_effect(c)
     for _,z in ipairs(Duel.GetSigniZones(1-tp)) do zones[#zones+1]=z end
     local z=Duel.SelectZone(tp,zones)
     if not z then return end
-    -- [の間] 「このターンと次のターンの間」 나중에 놓인 시그니도(FAQ 4). 「新たに得られない」는 능력 상실로 근사
-    local e1=Effect.CreateEffect(e:GetHandler())
-    e1:SetType(EFFECT_TYPE_FIELD)
-    e1:SetCode(EFFECT_LOSE_ABILITY)
-    e1:SetTargetRange(LOCATION_SIGNI,LOCATION_SIGNI)
-    e1:SetTarget(function(ef,x) return x:IsSigni() and x:GetZone()==z end)
-    e1:SetReset(RESET_PHASE+PHASE_END,2)
-    Duel.RegisterEffect(e1,tp)
+    -- [の間] 「このターンと次のターンの間」 나중에 놓인 시그니도(FAQ 4). 「効果を受けない」여도 얻은 능력은 잃는다(FAQ 1)
+    for _,code in ipairs{EFFECT_LOSE_ABILITY,EFFECT_NO_GAIN_ABILITY} do
+      local e1=Effect.CreateEffect(e:GetHandler())
+      e1:SetType(EFFECT_TYPE_FIELD)
+      e1:SetCode(code)
+      e1:SetTargetRange(LOCATION_SIGNI,LOCATION_SIGNI)
+      e1:SetTarget(function(ef,x) return x:IsSigni() and x:GetZone()==z end)
+      e1:SetReset(RESET_PHASE+PHASE_END,2)
+      Duel.RegisterEffect(e1,tp)
+    end
   end)
   c:RegisterEffect(e3)
 end

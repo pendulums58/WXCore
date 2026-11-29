@@ -5,7 +5,16 @@
 -- ライフバースト：対戦相手のシグニ１体を対象とし、それをデッキの一番下に置く。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- [の間] 【常】 둘. 「新たに能力を得られない」는 아직(근사 없음)
+  -- [の間] 【常】 둘
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_FIELD)
+  e0:SetDescription(aux.Ability(id,1))
+  e0:SetCode(EFFECT_NO_GAIN_ABILITY)
+  e0:SetRange(LOCATION_SZONE)
+  e0:SetTargetRange(0,LOCATION_SZONE)
+  e0:SetTarget(function(e,x) return x:IsSigni() end)
+  e0:SetValue(1)  -- 「対戦相手の効果によって」: 상대(그 시그니 컨트롤러의 상대)의 효과로 얻는 것만
+  c:RegisterEffect(e0)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD)
   e1:SetDescription(aux.Ability(id,0))

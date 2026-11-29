@@ -15,9 +15,8 @@ function s.initial_effect(c)
   e1:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
   e1:SetOperation(function(e,tp)
     local m=Duel.SelectModes(tp,1,1,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2),aux.Stringid(id,3))[1]
-    -- ③ 「新たに能力を得られない」는 아직(근사 없음)
-    local code=({EFFECT_CANNOT_BANISH,EFFECT_NO_BOUNCE,nil,EFFECT_NO_DOWN_BY_OPP})[m+1]
-    if not code then return end
+    -- ③ 「新たに能力を得られない」. 다른 모드의 효과는 각 시그니가 능력을 얻는 것이 아니다(FAQ 1)
+    local code=({EFFECT_CANNOT_BANISH,EFFECT_NO_BOUNCE,EFFECT_NO_GAIN_ABILITY,EFFECT_NO_DOWN_BY_OPP})[m+1]
     -- [の間] 「このターン」
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_FIELD)
