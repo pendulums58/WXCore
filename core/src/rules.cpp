@@ -244,7 +244,20 @@ Task<bool> Duel::rule_processing() {
     }
   }
 
-  // 8. 놓인·붙은 카드 상한 초과: 상한이 있는 붙는 카드 종류를 넣을 때 구현한다
+  // 8. 놓인·붙은 카드 상한 초과: 【アクセ】가 붙일 수 있는 장수보다 많으면 시그니 쪽 플레이어가 골라 트래시(WX16-031 FAQ 2)
+  for (PlayerId p : order)
+    for (CardIdx s : field_signi(p, true)) {
+      const size_t cap = acce_cap(s), n = state.acce_count(s);
+      if (n <= cap) continue;
+      std::vector<CardIdx> acces;
+      for (CardIdx a : state.cards.get(s).attached)
+        if (state.cards.get(a).acce) acces.push_back(a);
+      Request r = pick_one(p, HINT_RULE_TRASH, acces);
+      r.min = r.max = static_cast<uint32_t>(n - cap);
+      Response res = co_await ask(std::move(r));
+      for (uint32_t a : res.picks) move_card(a, zone_of(a, ZoneKind::Trash), REASON_RULE, kNoPlayer);
+      any = true;
+    }
 
   // 9. 시그니·키의 한정 조건이 센터 루리그 타입과 다르면 트래시
   for (PlayerId p : order) {

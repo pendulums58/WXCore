@@ -89,11 +89,20 @@ case("アクセ: 이미 붙은 시그니에는 붙일 수 없다", "WX20-002 FAQ
   local h, b = t:put(CHOURI, 0, "signi_left"), t:put(N["015"], 0, "ena")
   acce(t, "013", h)
   main(t)
+  -- 붙일 시그니는 사용할 때 고른다(WX16-044 FAQ 1). 이미 붙은 시그니는 후보가 아니다
   t:expect(t:answer(ability(t, b)))
-  t:expect(t:wait(HINT_TARGET))
-  t:expect(t:answer(h))
-  t:expect(t:wait(HINT_MAIN))
-  t:expect(t:is_in(b, 0, "ena") and t:power(h) == 9000)
+  local offered = false
+  for _ = 1, 10 do
+    t:step()
+    local r = t:request()
+    if not r or r.hint == HINT_MAIN then break end
+    if r.hint == HINT_TARGET then
+      for _, o in ipairs(r.options) do offered = offered or o == h end
+    end
+    t:answer(r.options[1])
+  end
+  t:expect(not offered, "h는 대상 후보가 아니다")
+  t:expect(t:power(h) == 9000)
 end)
 
 case("アクセ: 붙은 시그니가 장을 떠나면 룰 처리로 트래시. 【常】도 끝난다", "용어집: アクセ, ルール処理 3", function(t)
@@ -357,10 +366,10 @@ case("コードイート　ケチャ: 자신을 코스트로 내면 붙일 수 �
     local h, a, g = t:put(CHOURI, 0, "signi_left"), t:put(N["013"], 0, "ena"), t:put(GREEN, 0, "ena")
     main(t)
     t:expect(t:answer(ability(t, a)))
-    t:expect(t:wait(HINT_PAY_ENA))
-    t:expect(t:answer(self and a or g))
     t:expect(t:wait(HINT_TARGET))
     t:expect(t:answer(h))
+    t:expect(t:wait(HINT_PAY_ENA))
+    t:expect(t:answer(self and a or g))
     t:expect(t:wait(HINT_MAIN))
     t:expect(t:power(h) == (self and 4000 or 9000))
     t:expect(t:is_in(a, 0, "trash") == self)

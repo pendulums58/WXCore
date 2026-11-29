@@ -185,6 +185,11 @@ bool State::has_acce(CardIdx host) const {
   return std::any_of(list.begin(), list.end(), [&](CardIdx a) { return cards.get(a).acce; });
 }
 
+size_t State::acce_count(CardIdx host) const {
+  const auto& list = cards.get(host).attached;
+  return static_cast<size_t>(std::count_if(list.begin(), list.end(), [&](CardIdx a) { return cards.get(a).acce; }));
+}
+
 CardIdx State::charm_of(CardIdx host) const {
   for (CardIdx a : cards.get(host).attached)
     if (cards.get(a).charm) return a;

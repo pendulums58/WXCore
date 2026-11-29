@@ -235,9 +235,17 @@ function aux.AddAcce(c, desc, cost)
   e2:SetDescription(desc)
   e2:SetRange(LOCATION_ENA)
   if cost then e2:SetEnaCost(cost) end
-  e2:SetTarget(function(e, tp, eg, ep, ev, re, r, rp, chk)
-    if chk == 0 then return true end
-    Duel.SelectTarget(tp, Card.IsSigni, tp, LOCATION_SZONE, 0, 1, 1, nil)
+  -- 붙일 시그니는 선언할 때 고른다: 「このシグニにアクセするための…コストは《緑×1》減る」(WX16-044)가 그 시그니에 따라 코스트를 바꾼다
+  local function can(x) return x:IsSigni() and x:CanAcce() end
+  e2:SetDeclare(function(e, tp) Duel.SelectTarget(tp, can, tp, LOCATION_SZONE, 0, 1, 1, nil) end)
+  local function down(base) return (base:gsub("{G}", "", 1)) end
+  aux.SetCostBy(e2, function(e, tp, base)
+    local tc = Duel.GetFirstTarget()
+    return tc and tc:HasKeyword(EFFECT_ACCE_COST_DOWN) and down(base) or base
+  end)
+  e2:SetMinCost(function(e, tp, base)
+    local cheap = Duel.GetMatchingGroup(function(x) return can(x) and x:HasKeyword(EFFECT_ACCE_COST_DOWN) end, tp, LOCATION_SZONE, 0, nil):GetCount() > 0
+    return cheap and down(base) or base
   end)
   e2:SetOperation(function(e, tp)
     local tc, h = Duel.GetFirstTarget(), e:GetHandler()
@@ -278,7 +286,7 @@ function aux.AddDecore(c, desc)
   end)
   e1:SetOperation(function(e, tp)
     local tc = Duel.GetFirstTarget()
-    if not (tc and tc:IsRelateToEffect(e)) or tc:IsAcce() then return end
+    if not (tc and tc:IsRelateToEffect(e)) or not tc:CanAcce() then return end
     local ac = Duel.SelectCards(tp, Duel.GetMatchingGroup(aux.ClassFilter(0, RACE_CHOURI), tp, LOCATION_HAND, 0, nil), 0, 1):GetFirst()
     if ac then Duel.Acce(ac, tc) end
   end)

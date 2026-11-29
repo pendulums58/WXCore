@@ -12,7 +12,7 @@ function s.initial_effect(c)
     Duel.SelectTarget(tp,s.chouri,tp,LOCATION_SZONE,0,0,2,nil)
   end)
   e1:SetOperation(function(e,tp)
-    local hosts=Duel.GetTargets():Filter(function(x) return x:IsRelateToEffect(e) and not x:IsAcce() end,nil)
+    local hosts=Duel.GetTargets():Filter(function(x) return x:IsRelateToEffect(e) and x:CanAcce() end,nil)
     for ac in aux.Search(tp,s.chouri,2):Iter() do
       local h=hosts:GetFirst()
       if hosts:GetCount()>1 then h=Duel.SelectCards(tp,hosts,1,1):GetFirst() end

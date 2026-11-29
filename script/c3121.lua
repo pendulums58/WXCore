@@ -5,14 +5,21 @@
 -- ライフバースト：あなたのデッキから《アクセアイコン》を持つカードを２枚まで探してエナゾーンに置き、デッキをシャッフルする。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】 「好きな枚数の【アクセ】」는 아직(근사 없음)
+  -- [の間] 【常】 【アクセ】를 몇 장이든
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_SINGLE)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_ACCE_LIMIT)
+  e0:SetRange(LOCATION_SZONE)
+  e0:SetValue(0)
+  c:RegisterEffect(e0)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,1))
   e1:SetCode(EVENT_ATTACK)
   e1:SetOperation(function(e,tp)
     local h=e:GetHandler()
-    local acc=Duel.GetMatchingGroup(function(a) return a:GetAcceHost()==h end,tp,LOCATION_ACCE,0,nil)
+    local acc=h:GetAcceGroup()
     if acc:GetCount()<3 then return end
     local g=acc
     g:Merge(Duel.GetMatchingGroup(nil,tp,0,LOCATION_ENA,nil))

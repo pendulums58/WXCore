@@ -5,7 +5,14 @@
 -- ライフバースト：あなたのトラッシュから＜調理＞のシグニ１枚と《アクセアイコン》を持つシグニ１枚をそれぞれ１枚まで対象とし、それらを手札に加える。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】 「２枚まで【アクセ】」는 아직(근사 없음)
+  -- [の間] 【常】 【アクセ】를 2장까지
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_SINGLE)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_ACCE_LIMIT)
+  e0:SetRange(LOCATION_SZONE)
+  e0:SetValue(2)
+  c:RegisterEffect(e0)
   -- [の間] 【常】
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD)

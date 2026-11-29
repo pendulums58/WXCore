@@ -1107,7 +1107,7 @@ bool Duel::can_use(const Action& a) {
   if (players[a.player].coins < coin_cost(a)) return false;
   if (!exceed_ok(a.player, *e)) return false;
   std::string cost = a.kind == ActionKind::UseCard ? use_cost(a.player, a.card) : ability_cost(a.player, *e);
-  if (a.kind == ActionKind::UseCard && e->min_cost_ref) cost = call_cost(e->min_cost_ref, e->id, a.player, cost);
+  if (e->min_cost_ref) cost = call_cost(e->min_cost_ref, e->id, a.player, cost);
   if (can_pay(a.player, cost, e->id)) return true;
   return can_bet(a) && e->has_bet_cost && can_pay(a.player, e->bet_cost, e->id);
 }

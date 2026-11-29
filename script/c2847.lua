@@ -10,7 +10,7 @@ function s.initial_effect(c)
   e1:SetOperation(function(e,tp)
     local acc=Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:HasAcceIcon() end,tp,LOCATION_ENA,0,0,3,nil)
     for x in acc:Iter() do
-      local hosts=Duel.GetMatchingGroup(function(h) return h:IsSigni() and not h:IsAcce() end,tp,LOCATION_SZONE,0,nil)
+      local hosts=Duel.GetMatchingGroup(function(h) return h:IsSigni() and h:CanAcce() end,tp,LOCATION_SZONE,0,nil)
       if hosts:GetCount()==0 then break end
       local h=Duel.SelectCards(tp,hosts,0,1):GetFirst()
       if h then Duel.Acce(x,h) end

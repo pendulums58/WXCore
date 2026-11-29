@@ -21,5 +21,26 @@ function s.initial_effect(c)
     end
   end)
   c:RegisterEffect(e1)
-  -- 【常】「これにアクセされているシグニは…を得る」는 아직
+  -- [の間] 【常】 이 카드가 아크세된 시그니가 【自】를 얻는다
+  local g=Effect.CreateEffect(c)
+  g:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  g:SetDescription(aux.Ability(id,1))
+  g:SetCode(EVENT_ATTACK)
+  g:SetOperation(function(e,tp)
+    local h=e:GetHandler()
+    local hand=Duel.GetMatchingGroup(nil,tp,0,LOCATION_HAND,nil)
+    if hand:GetCount()==0 then return end
+    Duel.ConfirmCards(tp,hand)
+    local cand=hand:Filter(function(x) return x:IsSigni() and x:GetPower()<h:GetPower() end,nil)
+    if cand:GetCount()>0 then Duel.SendToTrash(Duel.SelectCards(tp,cand,1,1),REASON_EFFECT+REASON_DISCARD) end
+  end)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_FIELD)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EFFECT_GRANT)
+  e2:SetRange(LOCATION_ACCE)
+  e2:SetTargetRange(LOCATION_SZONE,0)
+  e2:SetTarget(function(e,x) return x==e:GetHandler():GetAcceHost() end)
+  e2:SetLabelObject(g)
+  c:RegisterEffect(e2)
 end

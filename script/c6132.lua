@@ -32,7 +32,7 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp)
     local x=Duel.SelectCards(tp,Duel.GetMatchingGroup(function(w) return w:IsSigni() and w:HasAcceIcon() end,tp,LOCATION_SZONE,0,nil),1,1):GetFirst()
     if not x then return end
-    local host=Duel.SelectCards(tp,Duel.GetMatchingGroup(function(w) return w~=x and w:IsSigni() and w:IsClass(0,RACE_CHOURI) and not w:IsAcce() end,tp,LOCATION_SZONE,0,nil),1,1):GetFirst()
+    local host=Duel.SelectCards(tp,Duel.GetMatchingGroup(function(w) return w~=x and w:IsSigni() and w:IsClass(0,RACE_CHOURI) and w:CanAcce() end,tp,LOCATION_SZONE,0,nil),1,1):GetFirst()
     if host and Duel.Acce(x,host) then Duel.Draw(tp,1) end
   end)
   c:RegisterEffect(e2)

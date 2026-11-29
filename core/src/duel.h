@@ -277,6 +277,7 @@ class Duel {
   std::unordered_map<ObjId, bool> power_reached_;  // EFFECT_POWER_WATCH: 지난번에 값 이상이었나
   bool bloom(CardIdx c);  // 【シード】를 개화한다(용어집: 開花する). 같은 존에 시그니가 있으면 false
   void open_trap(CardIdx c);
+  size_t acce_cap(CardIdx host);  // 붙일 수 있는 【アクセ】 장수(보통 1. EFFECT_ACCE_LIMIT)
   bool fire_trap_icon(CardIdx c);  // 체크 존의 카드도(WX19-025). 그 뒤 체크 존에 남아 있으면 트래시로
   EffectId gain_trap(CardIdx c, CardIdx src);  // src의 인쇄된 트랩 능력을 c가 얻는다
   Task<bool> fire_trap_of(CardIdx c, CardIdx src);

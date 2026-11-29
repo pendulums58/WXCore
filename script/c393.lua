@@ -31,7 +31,7 @@ function s.initial_effect(c)
         if x:IsLocation(LOCATION_SZONE) then aux.GrantKeyword(e,x,EFFECT_LOSE_ABILITY) end  -- [まで] ターン終了時まで
       end
       local a=aux.Search(tp,cook,1):GetFirst()
-      local host=Duel.SelectTarget(tp,function(c) return cook(c) and not c:IsAcce() end,tp,LOCATION_SZONE,0,1,1,nil):GetFirst()
+      local host=Duel.SelectTarget(tp,function(c) return cook(c) and c:CanAcce() end,tp,LOCATION_SZONE,0,1,1,nil):GetFirst()
       if a and host then Duel.Acce(a,host) end
       aux.ShuffleDeck(tp)
     end

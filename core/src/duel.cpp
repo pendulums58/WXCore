@@ -287,7 +287,7 @@ void Duel::reveal(const std::vector<CardIdx>& cards) {
 bool Duel::attach_acce(CardIdx c, CardIdx host) {
   const Card& card = state.cards.get(c);
   if (c == host || card.zone == kNoZone || card.host != kNoCard || state.is_leftover(c)) return false;
-  if (!(location_of(host) & LOCATION_SZONE) || !state.cards.get(host).face_up || state.has_acce(host)) return false;
+  if (!(location_of(host) & LOCATION_SZONE) || !state.cards.get(host).face_up || state.acce_count(host) >= acce_cap(host)) return false;
   state.attach(c, host, true);
   Event ev;
   ev.code = EVENT_ACCE;
@@ -295,6 +295,16 @@ bool Duel::attach_acce(CardIdx c, CardIdx host) {
   ev.player = state.cards.get(host).controller;
   raise(ev);
   return true;
+}
+
+size_t Duel::acce_cap(CardIdx host) {
+  size_t cap = 1;
+  if (effects.seen(EFFECT_ACCE_LIMIT))
+    for (Effect* e : affecting(host, EFFECT_ACCE_LIMIT)) {
+      if (e->value <= 0) return SIZE_MAX;
+      cap = std::max(cap, static_cast<size_t>(e->value));
+    }
+  return cap;
 }
 
 bool Duel::attach_charm(CardIdx c, CardIdx host) {

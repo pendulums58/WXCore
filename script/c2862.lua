@@ -4,7 +4,13 @@
 -- 【自】：各ターン終了時、このシグニに付いている【アクセ】１枚を対象とし、それをトラッシュに置く。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】 아크세 코스트 감소는 아직(근사 없음)
+  -- [の間] 【常】 이 시그니에 아크세하는 【起】의 코스트 《緑×1》 감소(aux.AddAcce가 본다)
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_SINGLE)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_ACCE_COST_DOWN)
+  e0:SetRange(LOCATION_SZONE)
+  c:RegisterEffect(e0)
   -- [の間] 【常】
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE)

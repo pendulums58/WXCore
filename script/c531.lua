@@ -37,7 +37,7 @@ function s.initial_effect(c)
     if x then
       Duel.SendToEna(x)
       local tc=Duel.GetFirstTarget()
-      if tc and tc:IsRelateToEffect(e) and not tc:IsAcce() and x:IsLocation(LOCATION_ENA) and Duel.SelectYesNo(tp) then
+      if tc and tc:IsRelateToEffect(e) and tc:CanAcce() and x:IsLocation(LOCATION_ENA) and Duel.SelectYesNo(tp) then
         Duel.Acce(x,tc)
       end
     end
