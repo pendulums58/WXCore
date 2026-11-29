@@ -65,3 +65,39 @@ case("神技の鞭刑 ≡アナフィエル≡: ＜天使＞의 색이 2종류 �
     t:expect(t:is_in(x, 1, "signi_center") == not two, two and "바니시" or "남는다")
   end
 end)
+
+-- 荒ぶる海洋　§ポセイドナ§: 【出】로 트래시의 ＜天使＞를 아래에 둔다. 답할 것을 고른다
+local function poseidona(t, under_no)
+  wd(t, TAW4)
+  local u = t:put(t:no(under_no), 0, "trash")
+  local h = t:put(t:no("WX21-024"), 0, "hand")
+  return u, h
+end
+
+local function play_poseidona(t, u, h)
+  t:begin(0, PHASE_MAIN)
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:answer(t:action(ACT_PLAY, h, "signi_center")))
+  t:step()
+  while t:request().hint ~= HINT_MAIN do
+    local r = t:request()
+    t:expect(r.hint == HINT_TARGET and t:answer(u) or t:answer(table.unpack(r.options, 1, r.min)) or t:answer(t:action(ACT_END)))
+    t:step()
+  end
+end
+
+case("§ポセイドナ§: 아래 ＜天使＞의 【常】을 얻는다", "WX21-024", function(t)
+  local u, h = poseidona(t, "WX03-037")  -- 【常】 他の＜天使＞ ＋2000
+  local x = t:put(t:no("WX21-055"), 0, "signi_left")
+  t:expect(t:power(x) == 3000, "트래시에선 효과 없음")
+  play_poseidona(t, u, h)
+  t:expect(t:is_in(h, 0, "signi_center"), "장에 남는다")
+  t:expect(t:power(x) == 5000, ("얻은 【常】 ＋2000 power=%d"):format(t:power(x)))
+  t:expect(t:power(h) == 12000, ("자기 자신은 他 아님 power=%d"):format(t:power(h)))
+end)
+
+case("§ポセイドナ§: 아래 카드의 한정 조건도 얻어 룰 처리로 트래시", "WX21-024 FAQ 2", function(t)
+  local u, h = poseidona(t, "WD13-013")  -- タマ限定
+  play_poseidona(t, u, h)
+  t:expect(t:is_in(h, 0, "trash"), "タマ限定을 얻어 트래시")
+end)

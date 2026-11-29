@@ -93,13 +93,29 @@ int32_t Duel::total_limit(PlayerId p) {
 
 // 한정 조건이 센터 루리그의 루리그 타입과 맞는가(용어집: 限定条件, ルール処理 9)
 bool Duel::limit_cond_ok(CardIdx c, PlayerId p) {
-  const auto& conds = data(text_of(c)).limit_cond;
-  if (conds.empty()) return true;
-  CardIdx center = center_lrig(p);
-  if (center == kNoCard) return false;
-  for (uint32_t t : lrig_types_of(center))
-    if (std::find(conds.begin(), conds.end(), t) != conds.end()) return true;
-  return false;
+  auto ok = [&](const std::vector<uint32_t>& conds) {
+    if (conds.empty()) return true;
+    CardIdx center = center_lrig(p);
+    if (center == kNoCard) return false;
+    for (uint32_t t : lrig_types_of(center))
+      if (std::find(conds.begin(), conds.end(), t) != conds.end()) return true;
+    return false;
+  };
+  if (!ok(data(text_of(c)).limit_cond)) return false;
+  // 「…の能力と、限定条件を得る」(WX21-024 FAQ 2): 얻은 한정 조건도 각각 맞아야 한다
+  if (effects.seen(EFFECT_UNDER_ABILITY)) {
+    std::vector<EffectId> holds;
+    effects.for_each([&](Effect& e) {
+      if (e.code == EFFECT_UNDER_ABILITY && e.handler == c && e.label && effect_live(e)) holds.push_back(e.id);
+    });
+    for (EffectId id : holds) {
+      Effect& e = *effects.get(id);
+      if (!ability_active(e)) continue;
+      for (CardIdx u : state.cards.get(c).under)
+        if ((!e.target_ref || call_filter(e.target_ref, e.id, u)) && !ok(data(text_of(u)).limit_cond)) return false;
+    }
+  }
+  return true;
 }
 
 // 메인 페이즈에 패에서 시그니를 낼 수 있는가(용어집: メインフェイズ 1, リミット)
@@ -503,7 +519,7 @@ bool Duel::grant_source_ok(const Effect& x) {
   const Effect* src = effects.get(x.grant_src);
   const Effect* parent = effects.get(x.grant_parent);
   if (!src || !parent) return false;
-  if (parent->code == EFFECT_UNDER_IGNITION) {
+  if (parent->code == EFFECT_UNDER_IGNITION || parent->code == EFFECT_UNDER_ABILITY) {
     const auto& u = state.cards.get(x.handler).under;
     return std::find(u.begin(), u.end(), src->handler) != u.end();
   }
@@ -519,12 +535,14 @@ void Duel::sync_grants() {
     ~Done() { f = false; }
   } done{in_sync_};
   // 「ルリグトラッシュにあるルリグの【起】能力を持つ」(WX05-002 등): 루리그 트래시 루리그의 인쇄된 【起】를 복제한다
-  // 「このカードの下にあるルリグの【起】能力を持つ」(WX12-001)도 같은 방법으로 한다
-  if (effects.seen(EFFECT_LTRASH_IGNITION) || effects.seen(EFFECT_UNDER_IGNITION)) {
+  // 「このカードの下にあるルリグの【起】能力を持つ」(WX12-001)도 같은 방법으로 한다.
+  // 「このカードの下にある…の【常】と【自】と【起】の能力…を得る」(WX21-024)는 시그니가 아래 카드의 그 분류 능력을 복제한다
+  if (effects.seen(EFFECT_LTRASH_IGNITION) || effects.seen(EFFECT_UNDER_IGNITION) || effects.seen(EFFECT_UNDER_ABILITY)) {
     std::vector<std::pair<EffectId, CardIdx>> holders;
     effects.for_each([&](Effect& e) {
-      if ((e.code == EFFECT_LTRASH_IGNITION || e.code == EFFECT_UNDER_IGNITION) && e.handler != kNoCard && effect_live(e) &&
-          (location_of(e.handler) & LOCATION_LRIG))
+      if ((e.code == EFFECT_LTRASH_IGNITION || e.code == EFFECT_UNDER_IGNITION || e.code == EFFECT_UNDER_ABILITY) &&
+          e.handler != kNoCard && effect_live(e) &&
+          (location_of(e.handler) & (e.code == EFFECT_UNDER_ABILITY && e.range ? e.range : LOCATION_LRIG)))
         holders.emplace_back(e.id, e.handler);
     });
     // 원래 루리그가 루리그 트래시를 떠났거나 가진 쪽이 바뀌었으면 복제를 지운다
@@ -540,13 +558,16 @@ void Duel::sync_grants() {
       const ObjId oid = state.cards.get(c).oid;
       const PlayerId p = state.cards.get(c).controller;
       std::vector<EffectId> srcs;
-      const bool under = effects.get(pid)->code == EFFECT_UNDER_IGNITION;
+      const uint32_t code = effects.get(pid)->code;
+      const bool under = code != EFFECT_LTRASH_IGNITION;
+      // 얻는 능력 분류. 루리그의 【起】만이 기본
+      const uint32_t kinds = code == EFFECT_UNDER_ABILITY ? static_cast<uint32_t>(effects.get(pid)->value) : ABILITY_IGNITION;
       for (CardIdx l : under ? state.cards.get(c).under : state.zones.get(state.zones.find(p, ZoneKind::LrigTrash)).cards) {
-        if (!(type_of(l) & TYPE_LRIG)) continue;
+        if (code != EFFECT_UNDER_ABILITY && !(type_of(l) & TYPE_LRIG)) continue;
         // SetTarget이 있으면 그 루리그만(「カード名に《ピルルク》を含むルリグ」, WXEX2-12)
         if (const Effect* pe = effects.get(pid); pe->target_ref && !call_filter(pe->target_ref, pe->id, l)) continue;
         effects.for_each([&](Effect& e) {
-          if (e.handler == l && e.printed && (e.type & EFFECT_TYPE_IGNITION)) srcs.push_back(e.id);
+          if (e.handler == l && e.printed && (ability_type_of(e) & kinds)) srcs.push_back(e.id);
         });
       }
       for (EffectId sid : srcs) {
