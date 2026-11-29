@@ -164,6 +164,9 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   card.prev_loc = seed ? LOCATION_SEED : set ? LOCATION_TRAP : from != kNoZone && !leftover ? loc_bit(state.zones.get(from).kind) : 0;
 
   state.move(c, to, pos);
+  // 뒤집힌 양면 카드가 장(과 뒤집는 체크 존) 밖으로 나가면 앞면으로: 양면 레조나는 루리그 덱에서 다시 어느 면으로든(WX13-005A FAQ),
+  // REV:アンコーリング 「場以外の領域にあるかぎり、このカードは≪白熱する黒白≫である」(PR-Di017B)
+  if (card.front && !state.zones.has_group(to, ZG_FIELD) && state.zones.get(to).kind != ZoneKind::Check) flip(c, card.front, kNoPlayer);
   if (base != kNoCard) state.stack_on(base, c);
   for (const auto& [m, _] : extra_bases) state.stack_on(m, c);
   if (enter_down_ && state.zones.has_group(to, ZG_FIELD)) set_flags(c, state.cards.get(c).flags | CF_DOWN);

@@ -25,6 +25,7 @@ enum CardFlag : uint32_t {
 struct Card {
   CardIdx idx = kNoCard;
   Cid cid = 0;
+  Cid front = 0;  // 양면 카드가 뒤집혀 있으면 앞면 cid(루리그 덱으로 돌아가면 앞면으로)
   PlayerId owner = kNoPlayer;
   PlayerId controller = kNoPlayer;
   ObjId oid = kNoObj;

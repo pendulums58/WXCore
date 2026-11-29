@@ -244,7 +244,10 @@ class Duel {
   void set_trap(CardIdx c, ZoneId z);
   void set_seed(CardIdx c, ZoneId z);
   // 효과로 그로우한다(코스트 없이, 같은 레벨도 된다. 공통 루리그 타입은 필요). WX03-024
-  bool grow_by_effect(PlayerId p, CardIdx next);
+  // strict: 통상 그로우 조건(레벨이 하나 위)을 지킨다. 체크 존의 카드(뒤집은 피스)도 된다(WXDi-P16-001A FAQ 2)
+  bool grow_by_effect(PlayerId p, CardIdx next, bool strict = false);
+  bool grow_level_ok(PlayerId p, CardIdx base, CardIdx next);
+  uint32_t center_grew_turn_[2] = {0, 0};  // 센터 루리그가 그로우한 턴(turn_count + 1. 0 = 아직). 「このターンにグロウしていない」
   bool grow_cost_zero(PlayerId p, CardIdx next);
   EffectId activate_effect(CardIdx c);
   bool next_attack_negated();

@@ -221,6 +221,7 @@ struct Effect {
 
   uint32_t range = 0;  // 핸들러가 있어야 하는 LOCATION. 0 = 어디서나
   uint32_t target_self = 0, target_opp = 0;  // FIELD 대상 범위
+  Cid flip_to = 0;  // EFFECT_RESONA: 이 출현 조건으로 내면 이 면(양면 레조나의 다른 면)으로 낸다
 
   int32_t value = 0;
   int value_ref = 0;      // Lua 함수(e,c) → 값

@@ -780,6 +780,8 @@ bool Duel::flip(CardIdx c, Cid to, PlayerId by) {
   effects.for_each([&](Effect& e) {
     if (e.handler == c && e.registered && !e.deleted) delete_effect(e.id);
   });
+  if (!card.front) card.front = from;
+  if (to == card.front) card.front = 0;
   card.cid = to;
   card.print = 1;
   run_initial_effect(c, to, kNoEffect);

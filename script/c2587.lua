@@ -6,6 +6,10 @@
 local s,id=GetID()
 function s.initial_effect(c)
   aux.AddResonaProc(c,3,aux.NonResonaClass(RACE_KYOUCHU),LOCATION_HAND+LOCATION_SZONE)
+  -- 양면 레조나: B면의 출현 조건으로 내면 B면으로 장에 나온다(FAQ 「両方の面があるレゾナ」. 조건은 c2588과 같다)
+  local b=aux.AddResonaProc(c,2,aux.NonResonaClass(RACE_KYOUCHU),LOCATION_HAND+LOCATION_ENA+LOCATION_SZONE,TIMING_CUTIN)
+  b:SetDescription(aux.Ability(2588,0))
+  b:SetFlipTo(2588)
   -- [の間] 【常】
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD)

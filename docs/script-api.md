@@ -137,6 +137,8 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.SendToDeckPosition(c, n)` | 덱 위에서 n번째(1 = 맨 위). 덱이 n-1장보다 적으면 맨 아래 |
 | `Duel.SendToDeckShuffle(g, p)` | 「デッキに加えてシャッフルする」. 옮긴 카드가 없어도 p의 덱을 섞는다 |
 | `Duel.MoveSigni(c, zone)` | 같은 주인의 빈 시그니 존으로(같은 객체). 치어 존의 시그니도 시그니 존으로 옮길 수 있다 |
+| `e:SetFlipTo(cid)` | 레조나 출현 조건(`EFFECT_RESONA`): 이 조건으로 내면 다른 면 cid로 장에 나온다(양면 레조나의 B면 조건을 A면에) |
+| `Duel.CenterGrewThisTurn(p)` | 이 턴에 p의 센터 루리그가 그로우했는가(그로우 페이즈·효과 모두. 「このターンにセンタールリグをグロウしていない場合」) |
 | `Duel.Flip(c, cid)` | 「このルリグを裏返す」: 양면 카드 c가 다른 면 cid가 된다(같은 핸들·자리·밑의 카드). 이 카드에 걸린 효과는 인쇄된 능력까지 모두 사라지고 그 면의 능력을 새로 얻는다(rule_240419). `EVENT_FLIPPED`(ev = 전의 cid). 됐으면 true |
 | `Duel.Cheer(c)` · `aux.AddCheer(c, desc, cost)` | 「このシグニをチアガールにする」: 시그니 존 → 빈 치어 존(같은 객체). 옮겼으면 true · 「【出】(cost)：このシグニをチアガールにする。」 |
 | `Duel.GetAttackZone()` | 지금 어택이 정면 대신 어택한 존(치어 존의 시그니, `EFFECT_ATTACK_ZONE`). 없으면 nil(「正面以外のシグニゾーンにアタックしたとき」) |
@@ -241,7 +243,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.Damage(p)` `Duel.GetDownLog(p)` · `EVENT_ARTS_HIT` | 효과로 대미지 / 이 턴 메인 페이즈에 다운된 카드 표 · 장의 시그니가 상대 아츠의 효과를 받았다 |
 | `Duel.ExtraTurn(p)` `Duel.EndTurn()` `c:HasAbility()` `Duel.Crush(p, n, refill, no_burst)` `Duel.Down(c, reason)` | 추가 턴 / 턴 종료 / 능력을 가졌나 / 버스트 없는 크러시 / 다운(`EVENT_DOWN`. 코스트면 r에 `REASON_COST`) |
 | `EFFECT_LTRASH_IGNITION` `EFFECT_IGNORE_LIMIT` `EFFECT_NO_HAND_ADD` `EFFECT_NO_OPP_POWER` `EFFECT_NEGATE_NEXT_ATTACK` · `EVENT_DOWN` `EVENT_GUARDED` `EVENT_NEGATED` | WX05(값은 effect.h·event.h) |
-| `Duel.GrowByEffect(c, p, no_play)` | 「グロウコストを支払わず…グロウする」: 센터를 c로(같은 레벨도, 공통 루리그 타입은 필요, 다운이면 다운으로). no_play면 【出】이 발동하지 않는다 |
+| `Duel.GrowByEffect(c, p, no_play, strict)` | 「グロウコストを支払わず…グロウする」: 센터를 c로(같은 레벨도, 공통 루리그 타입은 필요, 다운이면 다운으로). no_play면 【出】이 발동하지 않는다. strict면 통상 그로우 조건(레벨이 하나 위)을 지키고 체크 존의 뒤집은 카드로도 된다(WXDi-P16-001A FAQ 2) |
 | `EFFECT_GROW_COST_ZERO` · `EFFECT_POWER_WATCH`·`EVENT_POWER_REACHED` | 그로우 코스트 《無×0》(플레이어에, target = 그 루리그) · 「パワーがN以上になったとき」(SINGLE 값 N, 넘을 때 이벤트) |
 | `Duel.GetTurnCount()` | 게임의 몇 번째 턴인가(「次のあなたのターン」을 셀 때) |
 | `Duel.SetSeed(c, p)` `Duel.Bloom(c)` | 【シード】로 낸다(존은 p가 고른다) / 開花する(같은 존에 시그니가 있으면 false). 위치는 `LOCATION_SEED`, 개화하면 `EVENT_BLOOM`. 장에 새로 나온 것이 아니다 |

@@ -184,6 +184,12 @@ int e_SetDeclare(lua_State* L) {
 }
 
 // e:SetCheck(f) — EFFECT_RESONA: 고른 출현 조건 조합을 검증한다. f(g) → bool
+// e:SetFlipTo(cid) — EFFECT_RESONA: 이 출현 조건으로 내면 다른 면 cid로 낸다(양면 레조나)
+int e_SetFlipTo(lua_State* L) {
+  check_effect(L, 1).flip_to = static_cast<Cid>(luaL_checkinteger(L, 2));
+  return 0;
+}
+
 int e_SetCheck(lua_State* L) {
   Effect& e = check_effect(L, 1);
   e.check_ref = ref_function(L, 2, e.check_ref);
@@ -1202,12 +1208,19 @@ int d_SetSeed(lua_State* L) {
 }
 // Duel.Bloom(c) — 【シード】를 개화한다. 같은 존에 시그니가 있으면 그대로이고 false
 int d_Bloom(lua_State* L) { lua_pushboolean(L, D(L).bloom(check_card(L, 1))); return 1; }
+// Duel.CenterGrewThisTurn(p) — 이 턴에 p의 센터 루리그가 그로우했는가(그로우 페이즈·효과 모두)
+int d_CenterGrewThisTurn(lua_State* L) {
+  Duel& d = D(L);
+  lua_pushboolean(L, d.center_grew_turn_[check_player(L, 1)] == d.turn_count + 1);
+  return 1;
+}
 // Duel.GrowByEffect(c, p) — 효과로 센터 루리그를 c로 그로우한다(코스트 없이, 같은 레벨도). 못 하면 false
 int d_GrowByEffect(lua_State* L) {
   Duel& d = D(L);
   const PlayerId p = lua_isnoneornil(L, 2) ? reason_player(d) : check_player(L, 2);
   d.no_play_trigger = lua_toboolean(L, 3);  // 「この方法でグロウしたルリグの【出】能力は発動しない」
-  lua_pushboolean(L, d.grow_by_effect(p, check_card(L, 1)));
+  // 네 번째 값: 통상 그로우 조건을 지킨다(체크 존의 뒤집은 카드로도. 「…にグロウコストを支払わずにグロウする」)
+  lua_pushboolean(L, d.grow_by_effect(p, check_card(L, 1), lua_toboolean(L, 4)));
   d.no_play_trigger = false;
   return 1;
 }
@@ -1925,7 +1938,7 @@ void Duel::init_lua() {
   static const luaL_Reg effect_funcs[] = {
       {"CreateEffect", e_CreateEffect}, {"SetType", e_SetType}, {"SetCode", e_SetCode},
       {"SetProperty", e_SetProperty}, {"SetAbilityType", e_SetAbilityType}, {"GetAbilityType", e_GetAbilityType}, {"IsAbilityType", e_IsAbilityType}, {"SetRange", e_SetRange}, {"SetTargetRange", e_SetTargetRange},
-      {"SetValue", e_SetValue}, {"SetTarget", e_SetTarget}, {"SetDeclare", e_SetDeclare}, {"SetMinCost", e_SetMinCost}, {"SetCheck", e_SetCheck}, {"SetCondition", e_SetCondition},
+      {"SetValue", e_SetValue}, {"SetTarget", e_SetTarget}, {"SetDeclare", e_SetDeclare}, {"SetMinCost", e_SetMinCost}, {"SetCheck", e_SetCheck}, {"SetFlipTo", e_SetFlipTo}, {"SetCondition", e_SetCondition},
       {"SetReset", e_SetReset}, {"SetOperation", e_SetOperation}, {"SetTiming", e_SetTiming}, {"SetEnaCost", e_SetEnaCost}, {"SetCountLimit", e_SetCountLimit},
       {"SetCoinCost", e_SetCoinCost}, {"SetExceedCost", e_SetExceedCost}, {"SetEncore", e_SetEncore}, {"SetEncoreCost", e_SetEncoreCost}, {"SetBet", e_SetBet}, {"SetBetCost", e_SetBetCost},
       {"SetLabelObject", e_SetLabelObject}, {"GetLabelObject", e_GetLabelObject},
@@ -1963,7 +1976,7 @@ void Duel::init_lua() {
                                         {"MoveSigni", d_MoveSigni}, {"Cheer", d_Cheer}, {"Flip", d_Flip}, {"GetAttackZone", d_GetAttackZone}, {"AnnounceNumber", d_AnnounceNumber},
                                         {"SelectOrder", d_SelectOrder}, {"GetDeckMovedCount", d_GetDeckMovedCount},
                                         {"HasGate", d_HasGate}, {"PlaceGate", d_PlaceGate},
-                                        {"BloodArm", d_BloodArm}, {"GetSpellsUsedCount", d_GetSpellsUsedCount}, {"GetRefreshCount", d_GetRefreshCount}, {"Damage", d_Damage}, {"GetBanishedCount", d_GetBanishedCount}, {"FireLifeBurst", d_FireLifeBurst}, {"IsExtraTurn", d_IsExtraTurn}, {"GetDownLog", d_GetDownLog}, {"ExtraTurn", d_ExtraTurn}, {"EndTurn", d_EndTurn}, {"UseFree", d_UseFree}, {"SwapSigni", d_SwapSigni}, {"IsPlayerAffected", d_IsPlayerAffected}, {"GetPaidEna", d_GetPaidEna}, {"GrowByEffect", d_GrowByEffect}, {"SetSeed", d_SetSeed}, {"Bloom", d_Bloom}, {"GetDeckbottomGroup", d_GetDeckbottomGroup}, {"NegateAttack", d_NegateAttack}, {"PutKey", d_PutKey}, {"Ride", d_Ride}, {"SetTrap", d_SetTrap}, {"OpenTrap", d_OpenTrap}, {"FireTrapIcon", d_FireTrapIcon}, {"GetTrap", d_GetTrap}, {"CanPutAll", d_CanPutAll},
+                                        {"BloodArm", d_BloodArm}, {"GetSpellsUsedCount", d_GetSpellsUsedCount}, {"GetRefreshCount", d_GetRefreshCount}, {"Damage", d_Damage}, {"GetBanishedCount", d_GetBanishedCount}, {"FireLifeBurst", d_FireLifeBurst}, {"IsExtraTurn", d_IsExtraTurn}, {"GetDownLog", d_GetDownLog}, {"ExtraTurn", d_ExtraTurn}, {"EndTurn", d_EndTurn}, {"UseFree", d_UseFree}, {"SwapSigni", d_SwapSigni}, {"IsPlayerAffected", d_IsPlayerAffected}, {"GetPaidEna", d_GetPaidEna}, {"GrowByEffect", d_GrowByEffect}, {"CenterGrewThisTurn", d_CenterGrewThisTurn}, {"SetSeed", d_SetSeed}, {"Bloom", d_Bloom}, {"GetDeckbottomGroup", d_GetDeckbottomGroup}, {"NegateAttack", d_NegateAttack}, {"PutKey", d_PutKey}, {"Ride", d_Ride}, {"SetTrap", d_SetTrap}, {"OpenTrap", d_OpenTrap}, {"FireTrapIcon", d_FireTrapIcon}, {"GetTrap", d_GetTrap}, {"CanPutAll", d_CanPutAll},
                                         {"GetAttackDrawCount", d_GetAttackDrawCount}, {"GetCutinSpell", d_GetCutinSpell}, {"NegateSpell", d_NegateSpell},
                                         {"AnnounceCard", d_AnnounceCard}, {"GetLeaveGuards", d_GetLeaveGuards}, {"SelectModes", d_SelectModes}, {"CharmGuard", d_CharmGuard}, {"Charm", d_Charm}, {"SetLrigType", d_SetLrigType}, {"GetPhase", d_GetPhase}, {"GetCrushedCount", d_GetCrushedCount}, {"Exclude", d_Exclude}, {"Beat", d_Beat}, {"SkipTurn", d_SkipTurn}, {"Acce", d_Acce}, {"HasVirus", d_HasVirus}, {"PlaceVirus", d_PlaceVirus}, {"RemoveVirus", d_RemoveVirus},
                                         {"GetSigniZones", d_GetSigniZones}, {"SelectZone", d_SelectZone},

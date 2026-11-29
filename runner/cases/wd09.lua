@@ -259,3 +259,29 @@ case("D09-018: 장에 레조나가 있으면 1장 더 찾는다", "WD09-018", fu
   t:expect(t:wait(HINT_MAIN))
   t:expect(t:count(0, "hand") == 2)
 end)
+
+-- ── 양면 레조나 ──
+
+case("양면 레조나: 메인에는 A면, 상대 스펠 컷인에는 B면 조건으로 B면으로 나오고, 루리그 덱으로 돌아가면 A면", "WX13-005A FAQ 「両方の面があるレゾナ」", function(t)
+  wd(t, "001")
+  local fm = t:put(t:no("WX13-005A"), 0, "lrig_deck")  -- 白羅星 フルムーン / ニュームーン
+  local a = t:put(200, 0, "signi_left")
+  local b = t:put(200, 0, "signi_center")
+  local sp = t:put(465, 1, "hand")  -- 包括する知識《無×2》
+  for _ = 1, 2 do t:put(101, 1, "ena") end
+  t:begin(1, PHASE_MAIN)
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:answer(t:action(ACT_USE, sp)))
+  t:expect(t:wait(HINT_PAY_ENA) and t:answer(table.unpack(t:cards(1, "ena"), 1, 2)))
+  t:expect(t:wait(HINT_CUTIN), "컷인 창")
+  local act = t:action(ACT_RESONA, fm)
+  t:expect(act ~= nil, "B면(스펠 컷인) 조건으로 낼 수 있다")
+  t:expect(t:answer(act))
+  t:expect(t:wait(HINT_RESONA) and t:answer(a, b))
+  t:expect(t:wait(HINT_ZONE) and t:answer(t:request().options[1]))
+  t:step()
+  t:expect(t:cid(fm) == t:no("WX13-005B"), "B면으로 장에")
+  t:move(fm, 0, "trash")  -- 룰 처리가 루리그 덱으로 옮긴다(용어집: レゾナ 2)
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:is_in(fm, 0, "lrig_deck") and t:cid(fm) == t:no("WX13-005A"), "루리그 덱에서는 A면")
+end)

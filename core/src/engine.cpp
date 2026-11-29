@@ -325,6 +325,12 @@ Task<> Duel::ena_phase() {
 Task<> Duel::grow_phase() {
   if (player_affected(turn_player, EFFECT_SKIP_GROW)) co_return;
   enter_phase(PHASE_GROW);
+  // 「グロウフェイズ開始時」(WX12-011, WXDi-P11-010A). 그로우하기 전에 처리한다
+  Event start;
+  start.code = EVENT_PHASE_START + PHASE_GROW;
+  start.player = turn_player;
+  raise(start);
+  if (!pending_[0].empty() || !pending_[1].empty()) co_await resolve();
   const ZoneId cz = state.zones.find(turn_player, ZoneKind::LrigCenter);
   if (occupant(cz) != kNoCard && !grew_this_turn_) {
     std::vector<CardIdx> cands;
@@ -360,14 +366,7 @@ bool Duel::can_grow(ZoneId z, CardIdx next) {
   } else {
     return false;
   }
-  if (level_of(next) != level_of(base) + 1) {
-    // 「レベル０のルリグからこのルリグにグロウできる」(PR-469)·「レベルを無視してグロウできる」(PR-477)
-    bool ok = false;
-    for (Effect* e : affecting(next, EFFECT_GROW_LEVEL_FREE)) ok |= eval_value(*e, next) == level_of(base);
-    for (Effect* e : player_effects(p, EFFECT_GROW_LEVEL_FREE))
-      ok |= (!e->target_ref || call_filter(e->target_ref, e->id, next)) && eval_value(*e, next) == level_of(base);
-    if (!ok) return false;
-  }
+  if (!grow_level_ok(p, base, next)) return false;
   const auto base_types = lrig_types_of(base);
   const auto types = lrig_types_of(next);
   if (std::none_of(types.begin(), types.end(), [&](uint32_t x) {
@@ -386,17 +385,30 @@ bool Duel::can_grow(ZoneId z, CardIdx next) {
   return ena_can_pay(parse_ena_cost(cost), ena_colors(p));
 }
 
+bool Duel::grow_level_ok(PlayerId p, CardIdx base, CardIdx next) {
+  if (level_of(next) == level_of(base) + 1) return true;
+  // 「レベル０のルリグからこのルリグにグロウできる」(PR-469)·「レベルを無視してグロウできる」(PR-477)
+  bool ok = false;
+  for (Effect* e : affecting(next, EFFECT_GROW_LEVEL_FREE)) ok |= eval_value(*e, next) == level_of(base);
+  for (Effect* e : player_effects(p, EFFECT_GROW_LEVEL_FREE))
+    ok |= (!e->target_ref || call_filter(e->target_ref, e->id, next)) && eval_value(*e, next) == level_of(base);
+  return ok;
+}
+
 bool Duel::grow_cost_zero(PlayerId p, CardIdx next) {
   for (Effect* e : player_effects(p, EFFECT_GROW_COST_ZERO))
     if (!e->target_ref || call_filter(e->target_ref, e->id, next)) return true;
   return false;
 }
 
-bool Duel::grow_by_effect(PlayerId p, CardIdx next) {
+bool Duel::grow_by_effect(PlayerId p, CardIdx next, bool strict) {
   const ZoneId z = state.zones.find(p, ZoneKind::LrigCenter);
   const CardIdx base = occupant(z);
-  if (base == kNoCard || state.cards.get(next).zone != state.zones.find(p, ZoneKind::LrigDeck)) return false;
+  const ZoneId from = state.cards.get(next).zone;
+  const bool from_ok = from == state.zones.find(p, ZoneKind::LrigDeck) || (strict && from == state.zones.find(p, ZoneKind::Check));
+  if (base == kNoCard || !from_ok) return false;
   if (!(type_of(next) & TYPE_LRIG) || (type_of(next) & TYPE_ASSIST_LRIG)) return false;
+  if (strict && (player_affected(p, EFFECT_CANNOT_GROW) || !grow_level_ok(p, base, next))) return false;
   const auto base_types = lrig_types_of(base);
   const auto types = lrig_types_of(next);
   if (std::none_of(types.begin(), types.end(), [&](uint32_t x) {
@@ -409,6 +421,7 @@ bool Duel::grow_by_effect(PlayerId p, CardIdx next) {
   state.stack_on(base, next);
   if (down) set_flags(next, state.cards.get(next).flags | CF_DOWN);
   gain_coin(p, data(text_of(next)).coin);
+  center_grew_turn_[p] = turn_count + 1;
   Event ev;
   ev.code = EVENT_GROW;
   ev.cards = {next};
@@ -520,7 +533,10 @@ Task<bool> Duel::grow(PlayerId p, ZoneId z, CardIdx next, bool cancelable) {
   move_card(next, z, REASON_RULE, p);
   state.stack_on(base, next);
   // 센터로 장에 나오면 코인 아이콘만큼(PR-322 FAQ)
-  if (state.zones.get(z).kind == ZoneKind::LrigCenter) gain_coin(p, data(text_of(next)).coin);
+  if (state.zones.get(z).kind == ZoneKind::LrigCenter) {
+    gain_coin(p, data(text_of(next)).coin);
+    center_grew_turn_[p] = turn_count + 1;
+  }
   Event ev;
   ev.code = EVENT_GROW;
   ev.cards = {next};
@@ -1351,6 +1367,8 @@ Task<bool> Duel::play_resona(PlayerId p, CardIdx c, EffectId eid) {
     z = static_cast<ZoneId>((co_await ask(std::move(zr))).picks[0]);
   }
   play_value_ = levels;
+  // 양면 레조나: 고른 면의 출현 조건으로 냈으면 그 면으로 장에 나온다(WX13-005A FAQ 「両方の面があるレゾナ」)
+  if (const Cid face = effects.get(eid)->flip_to; face && z != kNoZone) flip(c, face, p);
   if (z != kNoZone) move_card(c, z, REASON_RULE, p);
   play_value_ = 0;
   co_return true;
@@ -1469,7 +1487,7 @@ Task<bool> Duel::use(Action a) {
     if (c.zone != kNoZone && state.zones.get(c.zone).kind == ZoneKind::Check) {
       // 아츠는 루리그 트래시, 피스는 게임에서 제외(용어집: ピース), 스펠은 트래시
       // 앙코르를 냈으면 루리그 덱으로 돌아간다
-      const uint32_t type = data(c.cid).type;
+      const uint32_t type = data(c.front ? c.front : c.cid).type;  // 뒤집혔어도 앞면(사용한 카드)으로(WXDi-P16-001A FAQ 2)
       const ZoneKind to = encore                ? ZoneKind::LrigDeck
                           : (type & TYPE_PIECE) ? ZoneKind::Exclude
                           : (type & TYPE_ARTS)  ? ZoneKind::LrigTrash

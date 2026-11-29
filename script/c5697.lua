@@ -1,0 +1,41 @@
+-- WXDi-P13-003B 未知の巫女　マユ
+-- 【出】：このルリグの下からカード１枚をルリグトラッシュに置く。ターン終了時まで、対戦相手のすべてのシグニは能力を失う。
+-- 【出】：あなたはこのターンの次に、追加の１ターンを得る。そのターンの間、あなたはシグニを１体までしか場に出せない。（場に２体以上ある場合は１体になるようにシグニをトラッシュに置く）
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_ON_PLAY)
+  e1:SetOperation(function(e,tp)
+    local u=e:GetHandler():GetUnderGroup()
+    if u:GetCount()>0 then Duel.SendToLrigTrash(Duel.SelectCards(tp,u,1,1),REASON_EFFECT) end
+    -- [まで] ターン終了時まで: 지금 있는 시그니만(FAQ 2)
+    for x in Duel.GetMatchingGroup(Card.IsSigni,tp,0,LOCATION_SZONE,nil):Iter() do
+      local e1=Effect.CreateEffect(e:GetHandler())
+      e1:SetType(EFFECT_TYPE_SINGLE)
+      e1:SetCode(EFFECT_LOSE_ABILITY)
+      e1:SetReset(RESET_PHASE+PHASE_END)
+      x:RegisterEffect(e1)
+    end
+  end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EVENT_ON_PLAY)
+  e2:SetOperation(function(e,tp)
+    Duel.ExtraTurn(tp)
+    -- [の間] 「そのターンの間」 시그니 상한 1(넘으면 룰 처리로 트래시. FAQ 3)
+    local now=Duel.GetTurnCount()
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetCode(EFFECT_SIGNI_LIMIT)
+    e1:SetTargetRange(1,0)
+    e1:SetValue(1)
+    e1:SetCondition(function() return Duel.GetTurnCount()==now+1 and Duel.IsExtraTurn() end)
+    e1:SetReset(RESET_PHASE+PHASE_END,2)
+    Duel.RegisterEffect(e1,tp)
+  end)
+  c:RegisterEffect(e2)
+end
