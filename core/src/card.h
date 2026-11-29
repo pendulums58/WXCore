@@ -25,7 +25,8 @@ enum CardFlag : uint32_t {
 struct Card {
   CardIdx idx = kNoCard;
   Cid cid = 0;
-  Cid front = 0;  // 양면 카드가 뒤집혀 있으면 앞면 cid(루리그 덱으로 돌아가면 앞면으로)
+  Cid front = 0;
+  uint32_t effect_up_turn = 0;  // 효과로 다운에서 업한 턴(turn_count + 1. 「このターンに効果によってダウン状態からアップしていた」 WX14-070)  // 양면 카드가 뒤집혀 있으면 앞면 cid(루리그 덱으로 돌아가면 앞면으로)
   PlayerId owner = kNoPlayer;
   PlayerId controller = kNoPlayer;
   ObjId oid = kNoObj;

@@ -1784,6 +1784,14 @@ Task<> Duel::resolve_trigger(Pending t) {
       use = r.picks[0] == 1;
     }
     if (use) {
+      // 「【出】能力が発動したとき」(WXEX1-77)
+      if (ability_type_of(*e) == ABILITY_ON_PLAY) {
+        Event fired;
+        fired.code = EVENT_ON_PLAY_FIRED;
+        fired.cards = {t.handler};
+        fired.player = t.player;
+        raise(fired);
+      }
       if (t.trap_card != kNoCard || t.trap_icon) {
         Event tr;
         tr.code = EVENT_TRAP;

@@ -21,6 +21,7 @@ Request pick_one(PlayerId p, uint32_t hint, const std::vector<CardIdx>& cands) {
 
 Task<bool> Duel::rule_processing() {
   bool any = false;
+  check_power();  // 「パワーが０以下になったとき」: 바니시되기 전에(계속 효과로 0이 된 것도)
   const PlayerId order[2] = {turn_player, opponent(turn_player)};
   // 「ゲームに敗北する」(PR-422). 「敗北しない」가 우선한다
   if (lose_request != kNoPlayer) {

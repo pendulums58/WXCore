@@ -196,6 +196,13 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   ev.reason_player = rp;
   ev.reason_effect = re;
 
+  // 「ライフクロスが他の領域に移動したとき」(WXK08-028): 크러시·효과 모두
+  if (from != kNoZone && state.zones.get(from).kind == ZoneKind::LifeCloth && state.zones.get(to).kind != ZoneKind::LifeCloth) {
+    Event left = ev;
+    left.code = EVENT_LIFE_LEFT;
+    left.player = card.owner;
+    collect(left, nullptr);
+  }
   if (from_field && !to_field && !set) {  // 【トラップ】·【シード】는 시그니가 아니다
     ev.code = EVENT_LEAVE_FIELD;
     collect(ev, &before);

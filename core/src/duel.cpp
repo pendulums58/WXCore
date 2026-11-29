@@ -375,6 +375,11 @@ void Duel::set_trap(CardIdx c, ZoneId z) {
     move_card(old, state.zones.find(state.cards.get(old).owner, ZoneKind::Trash), REASON_RULE, kNoPlayer);
   state.cards.get(c).prev_loc = location_of(c);
   state.set_face_down(c, z);
+  Event ev;
+  ev.code = EVENT_TRAP_SET;
+  ev.cards = {c};
+  ev.player = zone.owner;
+  raise(ev);
 }
 
 EffectId Duel::trap_ability(CardIdx c) {
@@ -707,6 +712,10 @@ uint32_t Duel::location_of(CardIdx c) const {
 void Duel::register_effect(EffectId id, CardIdx handler) {
   Effect& e = *effects.get(id);
   Card& card = state.cards.get(handler);
+  // 효과로 거는 파워 변경(인쇄된 능력이 아닌 것): 등록 전후 파워로 EVENT_POWER_DOWN·EVENT_POWER_ZERO
+  const bool power = handler != init_card_ &&
+                     (e.code == EFFECT_UPDATE_POWER || e.code == EFFECT_SET_POWER || e.code == EFFECT_SET_BASE_POWER);
+  if (power) check_power();
   e.handler = handler;
   e.registered = true;
   effects.mark(e.code);
@@ -719,6 +728,7 @@ void Duel::register_effect(EffectId id, CardIdx handler) {
     e.timestamp = state.cards.tick();
   }
   if (e.owner_player == kNoPlayer) e.owner_player = card.controller;
+  if (power) check_power(e.owner_player);
 }
 
 void Duel::grant_effect(EffectId id, CardIdx handler) {
@@ -733,13 +743,49 @@ void Duel::grant_effect(EffectId id, CardIdx handler) {
   if (e.owner_player == kNoPlayer) e.owner_player = card.controller;
 }
 
+void Duel::check_power(PlayerId by) {
+  // 존 순서대로 본다(이벤트 순서가 늘 같게)
+  std::vector<std::pair<ObjId, int32_t>> seen;
+  for (PlayerId p : {PlayerId{0}, PlayerId{1}})
+    for (ZoneId z : state.zones.zones_of(p, ZoneKind::Signi))
+      if (CardIdx c = occupant(z); c != kNoCard && (type_of(c) & TYPE_SIGNI)) seen.push_back({state.cards.get(c).oid, power_of(c)});
+  std::unordered_map<ObjId, int32_t> now(seen.begin(), seen.end());
+  for (const auto& [oid, pw] : seen) {
+    auto it = last_power_.find(oid);
+    if (it == last_power_.end()) continue;  // 막 나온 시그니는 비교하지 않는다
+    Card* card = state.cards.by_oid(oid);
+    if (!card) continue;
+    if (by != kNoPlayer && pw < it->second) {
+      Event ev;
+      ev.code = EVENT_POWER_DOWN;
+      ev.cards = {card->idx};
+      ev.player = card->controller;
+      ev.value = it->second - pw;
+      ev.reason = REASON_EFFECT;
+      ev.reason_player = by;
+      raise(ev);
+    }
+    if (it->second > 0 && pw <= 0) {
+      Event ev;
+      ev.code = EVENT_POWER_ZERO;
+      ev.cards = {card->idx};
+      ev.player = card->controller;
+      raise(ev);
+    }
+  }
+  last_power_ = std::move(now);
+}
+
 void Duel::register_player_effect(EffectId id, PlayerId p) {
   Effect& e = *effects.get(id);
+  const bool power = e.code == EFFECT_UPDATE_POWER || e.code == EFFECT_SET_POWER || e.code == EFFECT_SET_BASE_POWER;
+  if (power) check_power();  // 등록 직전 값을 기억한다
   e.handler = kNoCard;
   e.registered = true;
   effects.mark(e.code);
   e.timestamp = state.cards.tick();
   if (e.owner_player == kNoPlayer) e.owner_player = p;
+  if (power) check_power(e.owner_player);
 }
 
 void Duel::delete_effect(EffectId id) {

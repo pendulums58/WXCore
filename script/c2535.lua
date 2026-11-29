@@ -19,5 +19,15 @@ function s.initial_effect(c)
     if tc and tc:IsRelateToEffect(e) then Duel.Up(tc) end
   end)
   c:RegisterEffect(e1)
-  -- 「アップ状態になったとき」(근사: 효과로 업했을 때는 EVENT 없음 → 자신의 어택 때만 처리된다)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,2))
+  e2:SetCode(EVENT_UP)
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetCondition(function(e,tp,eg,ep) return ep==tp and eg:GetFirst():IsSigni() end)
+  e2:SetOperation(function(e,tp)
+    local h=e:GetHandler()
+    if h:IsLocation(LOCATION_SZONE) then Duel.Up(h) end
+  end)
+  c:RegisterEffect(e2)
 end

@@ -5,11 +5,10 @@
 -- ライフバースト：対戦相手のシグニ１体を対象とし、それをダウンする。カードを１枚引く。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- トラップ設置イベントはまだ(トラップ発動時で近似)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,0))
-  e1:SetCode(EVENT_TRAP)
+  e1:SetCode(EVENT_TRAP_SET)
   e1:SetRange(LOCATION_SZONE)
   e1:SetCountLimit(1)
   e1:SetCondition(function(e,tp,eg,ep) return ep==tp end)

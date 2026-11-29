@@ -152,8 +152,18 @@ void Duel::on_shuffle(ZoneId z) {
 }
 
 void Duel::set_flags(CardIdx c, uint32_t flags) {
-  if (state.cards.get(c).flags == flags) return;
-  state.cards.get(c).flags = flags;
+  Card& card = state.cards.get(c);
+  if (card.flags == flags) return;
+  const bool up = (card.flags & CF_DOWN) && !(flags & CF_DOWN) && card.zone != kNoZone && card.host == kNoCard &&
+                  state.zones.has_group(card.zone, ZG_FIELD) && !state.is_set(c);
+  card.flags = flags;
+  if (up) {
+    Event ev;
+    ev.code = EVENT_UP;
+    ev.cards = {c};
+    ev.player = card.controller;
+    raise(ev);
+  }
   emit(WX_MSG_FLAGS, [&](Writer& w, int) {
     w.u32(handle(c));
     w.u32(flags);

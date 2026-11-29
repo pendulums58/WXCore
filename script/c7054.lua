@@ -22,5 +22,27 @@ function s.initial_effect(c)
     end
   end)
   c:RegisterEffect(e1)
-  -- 【自】「このカードがあなたの効果によって手札から公開されたとき」는 아직
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EVENT_REVEALED_FROM_HAND)
+  e2:SetCondition(function(e,tp,eg,ep,ev,re,r,rp) return rp==tp end)  -- 「あなたの効果によって」
+  e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:IsClass(0,RACE_SUIJU) end,tp,LOCATION_SZONE,0,1,1,nil)
+  end)
+  e2:SetOperation(function(e,tp)
+    local tc=Duel.GetFirstTarget()
+    local h=Duel.GetMatchingGroup(function(x) return x:IsCardName(id) end,tp,LOCATION_HAND,0,nil)
+    if not (tc and tc:IsRelateToEffect(e)) or h:GetCount()==0 or not Duel.SelectYesNo(tp) then return end
+    if Duel.SendToTrash(Duel.SelectCards(tp,h,1,1),REASON_EFFECT+REASON_DISCARD)==0 then return end
+    -- [まで] ターン終了時まで 「【常】：対戦相手のシグニの効果を受けない。」를 얻는다
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_SINGLE)
+    e1:SetCode(EFFECT_IMMUNE)
+    e1:SetValue(function(ef,sc,sp) return sp~=ef:GetHandlerPlayer() and sc and sc:IsSigni() end)
+    e1:SetReset(RESET_PHASE+PHASE_END)
+    tc:RegisterEffect(e1)
+  end)
+  c:RegisterEffect(e2)
 end

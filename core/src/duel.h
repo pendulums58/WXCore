@@ -162,7 +162,11 @@ class Duel {
   int32_t level_of(CardIdx c);
   int32_t limit_of(CardIdx c);
   int32_t base_value(CardIdx c, uint32_t code, int32_t printed);
-  bool gain_blocked(CardIdx c, const Effect& e);  // EFFECT_NO_GAIN_ABILITY로 e(얻는 능력)를 얻지 못하는가
+  bool gain_blocked(CardIdx c, const Effect& e);
+  // 파워 이벤트: 마지막으로 본 파워와 비교해 0 이하가 된 시그니에 EVENT_POWER_ZERO.
+  // by가 있으면(파워 효과를 막 등록했다) 줄어든 시그니마다 EVENT_POWER_DOWN(rp = by)도
+  void check_power(PlayerId by = kNoPlayer);
+  std::unordered_map<ObjId, int32_t> last_power_;  // EFFECT_NO_GAIN_ABILITY로 e(얻는 능력)를 얻지 못하는가
   int32_t limit_cost_of(CardIdx c);  // 시그니가 리미트 합계에 더하는 값: 사용 리미트, 없으면 레벨
   uint32_t type_of(CardIdx c);
   std::vector<EffectId> abilities_of(CardIdx c);

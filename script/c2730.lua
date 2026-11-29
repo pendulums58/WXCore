@@ -3,7 +3,6 @@
 -- 【起】＜毒牙＞のシグニ１体を場からトラッシュに置く：このシグニをアップする。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 「このターンにこのシグニが効果によってダウン状態からアップしていた」는 업 이벤트가 없어 −5000만(근사)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_IGNITION)
   e1:SetDescription(aux.Ability(id,0))
@@ -15,7 +14,8 @@ function s.initial_effect(c)
   end)
   e1:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then aux.AddPower(e,tc,-5000) end
+    -- 이 턴에 효과로 다운에서 업했으면 대신 －7000
+    if tc and tc:IsRelateToEffect(e) then aux.AddPower(e,tc,e:GetHandler():IsUpByEffectThisTurn() and -7000 or -5000) end
   end)  -- [まで] ターン終了時まで
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

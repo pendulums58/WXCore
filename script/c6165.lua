@@ -4,7 +4,17 @@
 -- 【起】《ターン１回》《黒》：あなたのトラッシュからパワーの合計がこのシグニのパワー以下になるように＜毒牙＞のシグニを２枚まで対象とし、それらを場に出す。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【自】 「あなたの効果によって対戦相手のシグニのパワーが減ったとき…」는 아직(파워가 줄었을 때의 이벤트가 없다)
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EVENT_POWER_DOWN)
+  e0:SetRange(LOCATION_SZONE)
+  e0:SetCondition(function(e,tp,eg,ep,ev,re,r,rp) return rp==tp and ep~=tp end)
+  e0:SetOperation(function(e,tp,eg,ep,ev)
+    local h=e:GetHandler()
+    if h:IsLocation(LOCATION_SZONE) then aux.AddPower(e,h,ev) end  -- [まで] ターン終了時まで 줄어든 값만큼
+  end)
+  c:RegisterEffect(e0)
   aux.AddCheer(c,aux.Ability(id,1),"{B}")
   local e3=Effect.CreateEffect(c)
   e3:SetType(EFFECT_TYPE_IGNITION)

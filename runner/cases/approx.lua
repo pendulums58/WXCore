@@ -178,3 +178,81 @@ case("古代の炎魔　グレンデ: 내 다른 빨강 시그니는 상대 효�
     t:expect(t:keyword(y, EFFECT_LANCER) == (by == 1), by == 1 and "상대 효과로는 안 잃는다" or "자기 효과로는 잃는다")
   end
 end)
+
+-- ── 이벤트: 업·파워 감소·파워 0 이하·【トラップ】 설치·【出】 발동·라이프 클로스 이동 ──
+
+case("緑肆ノ遊　フリーフォール: 내 시그니가 업 상태가 되면 이 시그니를 업(효과로 업해도)", "WX12-006", function(t)
+  base(t, {"アイヤイ"}, COLOR_GREEN)
+  local f = t:put(t:no("WX12-006"), 0, "signi_left")
+  local x = t:put(WS, 0, "signi_center")
+  t:set_flags(x, 1)  -- 다운
+  t:begin(0, PHASE_ATTACK)
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI) and t:answer(f), "フリーフォール가 어택(다운)")
+  t:expect(until_hint(t, HINT_TARGET) and t:answer(x), "【自】로 x를 업")
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI) or true)
+  t:expect(t:flags(f) & 1 == 0, "x가 업되어 フリーフォール도 업")
+end)
+
+case("アイン＝テトロド: 상대 시그니의 파워가 0 이하가 되면(바니시되기 전에) 1장 뽑는다", "WX21-067", function(t)
+  base(t, {"タマ"}, COLOR_BLACK)
+  t:put(t:no("WX21-067"), 0, "signi_left")
+  local x = t:put(OPP, 1, "signi_left")
+  main(t)
+  local before = t:count(0, "hand")
+  t:single(x, EFFECT_UPDATE_POWER, -3000, 0)
+  t:expect(t:answer(t:action(ACT_END)))  -- 다음 처리에서 트리거와 룰 처리
+  t:expect(until_hint(t, HINT_PRE_ATTACK))
+  t:expect(t:is_in(x, 1, "ena") and t:count(0, "hand") == before + 1, "바니시되고 1장")
+end)
+
+case("フィア＝パトラ: 내 효과로 상대 시그니의 파워가 줄면 줄어든 값만큼 이 시그니 +(상대 효과로는 아니다)", "WX13-036", function(t)
+  for _, by in ipairs{0, 1} do
+    base(t, {"ハナレ"}, COLOR_BLACK)
+    local p = t:put(t:no("WX13-036"), 0, "signi_left")
+    local x = t:put(t:no("WX13-036"), 1, "signi_left")
+    main(t)
+    t:single(x, EFFECT_UPDATE_POWER, -2000, by)
+    t:expect(t:answer(t:action(ACT_END)))
+    t:expect(until_hint(t, HINT_PRE_ATTACK))
+    t:expect(t:power(p) == (by == 0 and 14000 or 12000), (by == 0 and "+2000 " or "그대로 ") .. t:power(p))
+  end
+end)
+
+case("超罠　ビリリガン: 내 【トラップ】이 설치되면 1장 뽑거나 에나 차지(턴 1회)", "WXEX1-41", function(t)
+  base(t, {"あや"}, COLOR_BLUE)
+  t:put(t:no("WXEX1-41"), 0, "signi_left")
+  local trap = t:put(WS, 0, "hand")
+  main(t)
+  local before = t:count(0, "hand")
+  t:set_trap(trap, 0, "signi_center")
+  t:expect(until_hint(t, HINT_MODE) and t:answer(0))
+  t:expect(until_hint(t, HINT_MAIN))
+  t:expect(t:count(0, "hand") == before, "설치로 1장 줄고 1장 뽑았다")
+end)
+
+case("アイン＝シュミット: 상대 장의 시그니의 【出】 능력이 발동하면 상대가 1장 버린다", "WXEX1-77", function(t)
+  base(t, {"ハナレ"}, COLOR_BLACK)
+  t:put(t:no("WXEX1-77"), 0, "signi_left")
+  local o = t:put(t:no("WX13-036"), 1, "hand")  -- フィア＝パトラ(【出】: 트래시의 레벨 1 ＜毒牙＞를 패에)
+  t:card{cid = 205001, power = 1000, level = 1, classes = {"精武：毒牙"}, color = COLOR_BLACK}
+  t:put(205001, 1, "trash")
+  t:put(OPP, 1, "hand")
+  t:put(OPP, 1, "hand")
+  t:begin(1, PHASE_MAIN)
+  t:expect(t:wait(HINT_MAIN) and t:answer(t:action(ACT_PLAY, o, "signi_left")))
+  t:expect(until_hint(t, HINT_DISCARD) and t:request().player == 1, "상대가 버린다")
+  t:expect(t:answer(t:request().options[1]))
+  t:expect(until_hint(t, HINT_MAIN) and t:count(1, "trash") == 1)
+end)
+
+case("炎魔の巨人　スルト: 【出】로 라이프 클로스를 패에 넣으면(다른 영역으로) 【自】가 발동한다", "WXK08-028", function(t)
+  base(t, {"タマ"}, COLOR_RED)
+  local s = t:put(t:no("WXK08-028"), 0, "hand")
+  for _ = 1, 3 do t:put(201003, 0, "ena") end
+  t:signi(201003, 1000, COLOR_RED, 1)
+  local x = t:put(OPP, 1, "signi_left")
+  main(t)
+  t:expect(t:answer(t:action(ACT_PLAY, s, "signi_left")))
+  t:expect(until_hint(t, HINT_TARGET), "라이프 클로스가 옮겨져 【自】")
+  t:expect(t:answer(x))
+end)
