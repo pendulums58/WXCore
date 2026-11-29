@@ -867,9 +867,10 @@ int d_SelectOption(lua_State* L) {
   r.player = check_player(L, 1);
   r.hint = HINT_MODE;
   // SelectOption(p, card, desc, ...): 「それぞれ」처럼 카드마다 물을 때 그 카드를 요청에 붙인다(화면이 보여 준다)
+  // 카드 자리에 nil이 와도(카드를 못 찾았을 때) 선택지로 세지 않는다
   int first = 2;
-  if (luaL_testudata(L, 2, kCardMeta)) {
-    r.source = check_card(L, 2);
+  if (lua_isnil(L, 2) || luaL_testudata(L, 2, kCardMeta)) {
+    if (!lua_isnil(L, 2)) r.source = check_card(L, 2);
     first = 3;
   }
   for (int i = first; i <= lua_gettop(L); ++i) {

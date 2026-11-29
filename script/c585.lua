@@ -43,7 +43,7 @@ function s.initial_effect(c)
     end
     local tc=Duel.SelectTarget(tp,aux.ClassFilter(0,RACE_AKUMA),tp,LOCATION_TRASH,0,1,1,nil):GetFirst()
     if not tc then return end
-    if Duel.SelectOption(tp,aux.Stringid(id,2),aux.Stringid(id,3))==0 then Duel.SendToHand(tc) else Duel.PutOnField(tc,tp) end
+    if Duel.SelectOption(tp,tc,aux.Stringid(id,2),aux.Stringid(id,3))==0 then Duel.SendToHand(tc) else Duel.PutOnField(tc,tp) end
   end)
   c:RegisterEffect(e3)
 end

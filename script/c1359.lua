@@ -31,7 +31,7 @@ function s.initial_effect(c)
     Duel.RevealCards(g)
     local tc=Duel.SelectCards(tp,g:Filter(s.yugu,nil),1,1):GetFirst()
     if tc then
-      if Duel.SelectOption(tp,aux.Stringid(id,2),aux.Stringid(id,3))==0 then Duel.SendToHand(tc) else Duel.PutOnField(tc,tp) end
+      if Duel.SelectOption(tp,tc,aux.Stringid(id,2),aux.Stringid(id,3))==0 then Duel.SendToHand(tc) else Duel.PutOnField(tc,tp) end
     end
     local rest=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then Duel.SendToDeckBottom(Duel.SelectOrder(tp,rest),false) end

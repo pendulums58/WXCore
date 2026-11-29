@@ -181,10 +181,32 @@ void App::draw_field(ImVec2 pos, ImVec2 size) {
   draw_side(1 - viewer_, ImVec2(cx, cy - kBar / 2), -1, cw);
   draw_side(viewer_, ImVec2(cx, cy + kBar / 2), 1, cw);
   draw_middle_bar(ImVec2(o.x, cy - kBar / 2), ImVec2(o.x + W, cy + kBar / 2));
+  draw_exit_button(ImVec2(pos.x + size.x - 8, pos.y + 8));
   ImGui::End();
   draw_zone_window();
   draw_host_window();
   draw_action_menu();
+}
+
+// 대전을 끝내는 버튼은 장 오른쪽 위 끝에 따로 둔다(가운데 줄의 턴 종료와 헷갈리지 않게). right_top = 버튼의 오른쪽 위
+void App::draw_exit_button(ImVec2 right_top) {
+  // 온라인: 방장은 방으로 돌아가고, 게스트는 나간다
+  const bool hosting = host_ && host_->is_open();
+  const char* label = hosting ? "방으로" : game_.remote() ? "나가기" : "새 대전";
+  ImGui::SetCursorScreenPos(ImVec2(right_top.x - ImGui::CalcTextSize(label).x - ImGui::GetStyle().FramePadding.x * 2, right_top.y));
+  if (!ImGui::SmallButton(label)) return;
+  if (hosting) {
+    host_->back_to_room();
+    screen_ = Screen::Host;
+  } else if (game_.remote()) {
+    leave_online();
+    screen_ = Screen::Menu;
+  } else {
+    game_.reset();  // 혼자 하기 설정 화면으로
+    screen_ = Screen::Solo;
+    open_zone_ = -1;
+    open_host_ = 0;
+  }
 }
 
 void App::draw_middle_bar(ImVec2 a, ImVec2 b) {
@@ -224,23 +246,6 @@ void App::draw_middle_bar(ImVec2 a, ImVec2 b) {
     x -= 6;
     return ImGui::Button(label, ImVec2(w, bh));
   };
-  // 온라인: 방장은 방으로 돌아가고, 게스트는 나간다
-  if (host_ && host_->is_open()) {
-    if (button("방으로")) {
-      host_->back_to_room();
-      screen_ = Screen::Host;
-    }
-  } else if (game_.remote()) {
-    if (button("나가기")) {
-      leave_online();
-      screen_ = Screen::Menu;
-    }
-  } else if (button("새 대전")) {
-    game_.reset();  // 혼자 하기 설정 화면으로
-    screen_ = Screen::Solo;
-    open_zone_ = -1;
-    open_host_ = 0;
-  }
   if (game_.practice() && button("되돌리기")) {
     game_.undo();
     picks_.clear();

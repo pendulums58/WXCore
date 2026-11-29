@@ -27,7 +27,7 @@ function s.initial_effect(c)
     Duel.RevealCards(g)
     if not x:IsSigni() then return end
     -- 낼 수 없으면 패에(FAQ 2·3)
-    if not (Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==1 and Duel.PutOnField(x,tp)) then Duel.SendToHand(x) end
+    if not (Duel.SelectOption(tp,x,aux.Stringid(id,0),aux.Stringid(id,1))==1 and Duel.PutOnField(x,tp)) then Duel.SendToHand(x) end
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)

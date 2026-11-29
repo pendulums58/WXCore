@@ -48,7 +48,7 @@ function s.initial_effect(c)
   e9:SetOperation(function(e,tp,eg)
     local tc=Duel.GetFirstTarget()
     if tc and tc:IsRelateToEffect(e) then
-      if not (Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==1 and Duel.PutOnField(tc,tp)) then Duel.SendToHand(tc) end
+      if not (Duel.SelectOption(tp,tc,aux.Stringid(id,0),aux.Stringid(id,1))==1 and Duel.PutOnField(tc,tp)) then Duel.SendToHand(tc) end
     end
   end)
   c:RegisterEffect(e9)

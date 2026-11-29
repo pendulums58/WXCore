@@ -109,6 +109,7 @@ class App {
   void draw_card_face(const wx_card_info& c, ImVec2 ctr, float w, bool rot, bool lrig_back);
   void draw_zone_window();
   void draw_host_window();  // 붙은 카드·밑의 카드
+  void draw_exit_button(ImVec2 right_top);  // 새 대전·나가기·방으로(장 오른쪽 위)
   void draw_action_menu();
   void toggle_pick(uint32_t handle);
   void click_pick(uint32_t handle);  // 후보 카드를 눌렀다(더블클릭이면 확정)

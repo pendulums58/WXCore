@@ -25,7 +25,7 @@ function s.initial_effect(c)
     local x=g:GetFirst()
     if not x then return end
     Duel.ConfirmCards(tp,g)
-    if Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.SetSeed(x,tp) else Duel.SendToEna(x) end
+    if Duel.SelectOption(tp,x,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.SetSeed(x,tp) else Duel.SendToEna(x) end
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)

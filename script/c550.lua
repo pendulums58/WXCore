@@ -23,7 +23,7 @@ function s.initial_effect(c)
     if seen:GetCount()==0 then return end
     Duel.RevealCards(seen)
     if hit then
-      if not (Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==1 and Duel.PutOnField(hit,tp)) then Duel.SendToHand(hit) end
+      if not (Duel.SelectOption(tp,hit,aux.Stringid(id,0),aux.Stringid(id,1))==1 and Duel.PutOnField(hit,tp)) then Duel.SendToHand(hit) end
     end
     local rest=seen:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then Duel.SendToDeckBottom(rest,true) end

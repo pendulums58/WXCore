@@ -22,7 +22,7 @@ function s.initial_effect(c)
     local tc=Duel.GetDecktopGroup(tp,1):GetFirst()
     if not tc then return end
     Duel.ConfirmCards(tp,tc)
-    if Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.SendToHand(tc) else Duel.SetTrap(tc,tp) end
+    if Duel.SelectOption(tp,tc,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.SendToHand(tc) else Duel.SetTrap(tc,tp) end
   end)
   c:RegisterEffect(e2)
 end
