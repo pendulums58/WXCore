@@ -259,7 +259,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.NegateAttack()` | 「そのアタックを無効にする」. 가드에 추가로 버리게 하는 것은 `EFFECT_GUARD_EXTRA`(플레이어에, 값 = 장수) |
 | `Duel.GetDeckbottomGroup(p, n)` | 덱 아래 n장(맨 아래가 첫째) |
 | `aux.AddAcce(c, desc, cost)` | 《アクセアイコン》와 에나 존에서 붙이는 【起】. cost가 없으면 《緑×0》 |
-| `aux.AddRise(c, filter, count, check)` | 라이즈 조건 「あなたの…のシグニＮ体の上に置く」(`EFFECT_RISE` 키워드 효과. value = count, `SetCheck` = check). filter는 소재 하나, check(g)는 소재 전체(「レベルの異なる」면 `aux.DistinctLevels`). 2체 이상이면 낼 존을 고른 뒤 나머지 소재를 고르고(손에서 낼 때·`Duel.PutOnField` 모두), 모두 한 존에 겹친다. 트래시에서 겹치는 것은 아직 |
+| `aux.AddRise(c, filter, count, check, from)` | 라이즈 조건 「あなたの…のシグニＮ体の上に置く」(`EFFECT_RISE` 키워드 효과. value = count, `SetCheck` = check). filter는 소재 하나, check(g)는 소재 전체(「レベルの異なる」면 `aux.DistinctLevels`). 2체 이상이면 낼 존을 고른 뒤 나머지 소재를 고르고(손에서 낼 때·`Duel.PutOnField` 모두), 모두 한 존에 겹친다. from이면 나머지 소재를 그 위치에서(「トラッシュにある…３枚を重ね」면 `LOCATION_TRASH`. 트래시에서 깐 카드는 트리거하지 않는다, WXEX1-35) |
 | `aux.AddCross(c, cid, side)` | 크로스 조건 「《X》の右／左」(`EFFECT_CROSS` 등록). side는 `CROSS_RIGHT`/`CROSS_LEFT`, 여러 번 부르면 「か」 |
 | `aux.AddResonaProc(c, n, filter, loc, timing, min, check)` | 장수가 여러 가지면 min~n장과 조합 검증 `check(g)`(`e:SetCheck`). 【出】의 `ev` = 출현 조건으로 트래시한 시그니의 레벨 합계. 레조나 출현 조건: loc의 filter 시그니 n체를 트래시. timing은 `TIMING_MAIN`/`TIMING_ATTACK`. `EFFECT_RESONA`를 등록 |
 | `aux.NonResonaClass(race)` | 「レゾナでない＜X＞のシグニ」 필터 |

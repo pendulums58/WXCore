@@ -5,8 +5,20 @@
 -- ライフバースト：対戦相手のシグニ１体を対象とし、それをバニッシュする。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- トラッシュから3枚重ねる複合ライズはまだ(単体ライズで近似)
-  aux.AddRise(c,function(x) return x:IsSigni() and x:IsColor(COLOR_RED) and x:GetLevel()<=3 end)
+  -- 장의 레벨 3 이하 빨강 1체 + 트래시의 빨강 3장(트래시 것끼리만 레벨이 다르다. FAQ 3). 라이즈 조건은 효과가 아니라 「レベル４として」는 안 된다(FAQ 4)
+  aux.AddRise(c,function(x) return x:IsSigni() and x:IsColor(COLOR_RED) end,4,function(g)
+    local seen={}
+    for x in g:Iter() do
+      if x:IsLocation(LOCATION_SZONE) then
+        if x:GetLevel()>3 then return false end
+      elseif seen[x:GetLevel()] then
+        return false
+      else
+        seen[x:GetLevel()]=true
+      end
+    end
+    return true
+  end,LOCATION_TRASH)
   -- [の間] 【常】
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE)

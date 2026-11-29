@@ -142,7 +142,8 @@ enum EffectCode : uint32_t {
   // 「使用コストは…減る」(카드 밖에서). FIELD, SetTargetRange(1,0), target_ref = (e,c) 어느 카드, ena_cost = 빼는 기호, value = 몇 번
   EFFECT_REDUCE_COST = 821,
   // ライズ条件(용어집: ライズ. 코스트도 효과도 아니다). SINGLE. target_ref = (e,c) 밑이 될 자기 시그니. 그 시그니가 있는 존에 낸다.
-  // value = 밑에 깔 시그니 수(0·1 = 1체), check_ref = 그 시그니들 (g) → bool(「レベルの異なる」 등). 2체 이상이면 나머지는 낼 때 고른다
+  // value = 밑에 깔 시그니 수(0·1 = 1체), check_ref = 그 시그니들 (g) → bool(「レベルの異なる」 등). 2체 이상이면 나머지는 낼 때 고른다.
+  // target_self = 나머지 소재의 위치(0 = 자기 시그니 존. 「トラッシュにある…３枚を重ね」면 LOCATION_TRASH, WXEX1-35)
   EFFECT_RISE = 823,
   EFFECT_ACCE = 824,              // 《アクセアイコン》를 가졌다(SINGLE 표시)
   // 「正面にアタックする場合、正面に加えてその隣のシグニゾーン１つにアタックしてもよい」(SINGLE)

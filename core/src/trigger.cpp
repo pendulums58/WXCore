@@ -156,8 +156,10 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   if (state.zones.get(to).kind == ZoneKind::Signi && occupant(to) != kNoCard && occupant(to) != c && has_rise(c)) {
     base = occupant(to);
     base_before = active_single_triggers(base);
+    // 트래시에서 겹치는 소재(WXEX1-35)는 장에 나온 것이 아니라 트리거하지 않는다(FAQ 2·5)
     for (CardIdx m : rise_extra_)
-      if (m != base && m != c && (location_of(m) & LOCATION_SIGNI)) extra_bases.push_back({m, active_single_triggers(m)});
+      if (m != base && m != c && (location_of(m) & (LOCATION_SIGNI | LOCATION_TRASH)))
+        extra_bases.push_back({m, (location_of(m) & LOCATION_SIGNI) ? active_single_triggers(m) : std::vector<EffectId>{}});
   }
   rise_extra_.clear();
   card.prev_zone = from;
@@ -228,6 +230,7 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
     rise.source = c;
     collect(rise, &base_before);
     for (const auto& [m, before_m] : extra_bases) {
+      if (before_m.empty()) continue;
       rise.cards = {m};
       collect(rise, &before_m);
     }

@@ -157,6 +157,11 @@ Effect* Duel::rise_effect(CardIdx c, ZoneId z, PlayerId p) {
 
 std::vector<CardIdx> Duel::rise_candidates(CardIdx c, ZoneId z, PlayerId p, const Effect& e) {
   std::vector<CardIdx> out;
+  if (e.target_self) {
+    for (CardIdx x : cards_in(p, e.target_self, 0))
+      if (x != c && (!e.target_ref || call_filter(e.target_ref, e.id, x))) out.push_back(x);
+    return out;
+  }
   for (ZoneId s : state.zones.zones_of(p, ZoneKind::Signi)) {
     const CardIdx o = occupant(s);
     if (s == z || o == kNoCard || o == c || !state.cards.get(o).face_up) continue;

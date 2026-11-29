@@ -157,3 +157,25 @@ case("夢限　-Ｐ-: 【起】는 상대 센터 루리그를 대상으로, 그 
   t:expect(until_hint(t, HINT_MAIN))
   t:expect(t:level(p) == 5, "기본 레벨이 상대 센터(4)가 되고 +1은 그대로 " .. t:level(p))
 end)
+
+case("神聖なる美将　ジャンヌ: 장의 레벨 3 이하 빨강 1체 + 트래시의 레벨이 서로 다른 빨강 3장을 겹쳐 낸다", "WXEX1-35 FAQ 2·3", function(t)
+  for _, ok in ipairs{true, false} do
+    base(t, {types = {"リル"}, color = COLOR_RED})
+    t:signi(203001, 1000, COLOR_RED, 1)
+    t:signi(203002, 1000, COLOR_RED, 2)
+    t:signi(203003, 1000, COLOR_RED, 3)
+    local j = t:put(t:no("WXEX1-35"), 0, "hand")
+    local f = t:put(203003, 0, "signi_left")  -- 장의 레벨 3(트래시에도 레벨 3이 있어도 된다. FAQ 3)
+    local tr = {t:put(203001, 0, "trash"), t:put(203003, 0, "trash"), t:put(ok and 203002 or 203001, 0, "trash")}
+    main(t)
+    local act = t:action(ACT_PLAY, j, "signi_left")
+    t:expect((act ~= nil) == ok, ok and "1·3·2면 낸다" or "1·3·1이면 못 낸다")
+    if ok then
+      t:expect(t:answer(act))
+      t:expect(t:wait(HINT_SELECT) and t:request().source == j)
+      t:expect(t:answer(table.unpack(tr)))
+      t:expect(t:wait(HINT_MAIN))
+      t:expect(t:is_in(j, 0, "signi_left") and #t:under(j) == 4 and t:count(0, "trash") == 0, "4장 모두 아래에")
+    end
+  end
+end)

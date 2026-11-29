@@ -15,7 +15,7 @@ function s.initial_effect(c)
     local x=aux.Search(tp,function(x) return x:IsSigni() and (x:IsClass(0,RACE_TENSHI)) end,1):GetFirst()
     if x then
       Duel.RevealCards(Group.CreateGroup(x))
-      if Duel.SelectYesNo(tp) then Duel.PutOnField(x,tp) else Duel.SendToHand(x) end
+      if not (Duel.SelectOption(tp,x,aux.Stringid(id,0),aux.Stringid(id,1))==1 and Duel.PutOnField(x,tp)) then Duel.SendToHand(x) end
     end
     aux.ShuffleDeck(tp)
   end)

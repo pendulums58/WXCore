@@ -77,13 +77,15 @@ end
 -- 「【ライズ】あなたの…のシグニ１体の上に置く」: filter(c) → bool, 밑이 될 자기 시그니. 효과로 낼 때도 이 조건을 채워야 한다
 -- count = 밑에 깔 시그니 수(기본 1. 「シグニ２体の上に置く」면 2), check(g) = 그 시그니들의 조합 검증(「レベルの異なる」 등).
 -- 2체 이상이면 낼 존의 시그니 말고 나머지를 낼 때 고르고, 모두 한 존에 겹친다(WX16-027 FAQ 1)
-function aux.AddRise(c, filter, count, check)
+-- from = 나머지 소재의 위치(기본 자기 시그니 존. 「トラッシュにある…を重ね」면 LOCATION_TRASH)
+function aux.AddRise(c, filter, count, check, from)
   local e1 = Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE)
   e1:SetCode(EFFECT_RISE)
   if filter then e1:SetTarget(function(e, x) return filter(x) end) end
   if count and count > 1 then e1:SetValue(count) end
   if check then e1:SetCheck(check) end
+  if from then e1:SetTargetRange(from, 0) end
   c:RegisterEffect(e1)
   return e1
 end
