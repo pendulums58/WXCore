@@ -94,6 +94,8 @@ case("§ポセイドナ§: 아래 ＜天使＞의 【常】을 얻는다", "WX21
   t:expect(t:is_in(h, 0, "signi_center"), "장에 남는다")
   t:expect(t:power(x) == 5000, ("얻은 【常】 ＋2000 power=%d"):format(t:power(x)))
   t:expect(t:power(h) == 12000, ("자기 자신은 他 아님 power=%d"):format(t:power(h)))
+  local g = t:granted(h)
+  t:expect(#g == 1 and g[1] == t:no("WX03-037") * 32 + 16, "좌측 칸에 아크홀드의 【常】 설명")  -- aux.Ability(id, 0)
 end)
 
 case("§ポセイドナ§: 아래 카드의 한정 조건도 얻어 룰 처리로 트래시", "WX21-024 FAQ 2", function(t)

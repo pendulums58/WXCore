@@ -356,9 +356,16 @@ size_t wx_query_granted(wx_duel* duel, uint8_t view, uint32_t handle, wx_granted
   Card* card = d.state.cards.by_oid(handle);
   if (!card || !view_sees(d, view, card->idx)) return 0;
   size_t n = 0;
+  // 한 능력을 효과 여러 개로 만든 경우(아래 카드에서 복제한 능력 등) 같은 출처의 같은 설명은 한 줄로
+  std::vector<std::pair<uint32_t, CardIdx>> shown;
   for (EffectId id : d.abilities_of(card->idx)) {
     const Effect* e = d.effects.get(id);
     if (!e || !e->granted) continue;
+    if (e->desc) {
+      const std::pair<uint32_t, CardIdx> key{e->desc, e->owner_card};
+      if (std::find(shown.begin(), shown.end(), key) != shown.end()) continue;
+      shown.push_back(key);
+    }
     if (buf && n < cap) {
       wx_granted_info& g = buf[n];
       g.desc = e->desc;

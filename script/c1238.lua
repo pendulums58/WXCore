@@ -5,10 +5,11 @@
 local s,id=GetID()
 function s.initial_effect(c)
   -- [の間] 【常】
-  aux.BasePower(c,15000,function(e) return Duel.GetTurnPlayer()~=e:GetHandlerPlayer() end)
+  aux.BasePower(c,15000,function(e) return Duel.GetTurnPlayer()~=e:GetHandlerPlayer() end):SetDescription(aux.Ability(id,0))
   -- [の間] 【常】
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_FIELD)
+  e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EFFECT_GUARD_ICON)
   e2:SetRange(LOCATION_SZONE)
   e2:SetTargetRange(LOCATION_HAND,0)

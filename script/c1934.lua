@@ -3,5 +3,5 @@
 local s,id=GetID()
 function s.initial_effect(c)
   -- [の間] 【常】
-  aux.BasePowerWhileClass(c,RACE_TENSHI,8000)
+  aux.BasePowerWhileClass(c,RACE_TENSHI,8000):SetDescription(aux.Ability(id,0))
 end
