@@ -677,11 +677,11 @@ Task<> Duel::attack_phase() {
     if (signi_attacks >= 1 && player_affected(tp, EFFECT_SIGNI_ATTACK_ONCE)) break;
     std::vector<CardIdx> attackers;
     for (ZoneId z : state.zones.zones_of(tp, ZoneKind::Signi))
-      if (CardIdx c = occupant(z); c != kNoCard && !(state.cards.get(c).flags & CF_DOWN) && can_attack(c))
+      if (CardIdx c = occupant(z); c != kNoCard && !(state.cards.get(c).flags & CF_DOWN) && can_attack(c) && attack_cost_ok(c))
         attackers.push_back(c);
     // 치어 존의 시그니도 어택한다(용어집: チアゾーン 4)
     if (CardIdx c = occupant(state.zones.find(tp, ZoneKind::Cheer));
-        c != kNoCard && !(state.cards.get(c).flags & CF_DOWN) && can_attack(c))
+        c != kNoCard && !(state.cards.get(c).flags & CF_DOWN) && can_attack(c) && attack_cost_ok(c))
       attackers.push_back(c);
     if (attackers.empty()) break;
     // 「可能ならばアタックしなければならない」 시그니가 어택할 수 있으면 스텝을 끝낼 수 없다(WD07-004 FAQ 1)
@@ -689,6 +689,15 @@ Task<> Duel::attack_phase() {
     Response r = co_await ask(cards_req(tp, HINT_ATTACK_SIGNI, attackers, must ? 1 : 0, 1));
     if (r.picks.empty()) break;
     const CardIdx a = r.picks[0];
+    // 어택 코스트를 낸다(「…を支払わないかぎりアタックできない」)
+    if (const auto [ena, discard] = attack_cost(a); !ena.empty() || discard) {
+      for (CardIdx c : co_await pay_ena(tp, ena)) move_card(c, paid_to(c), REASON_COST, tp);
+      if (discard) {
+        const auto hand = state.zones.get(state.zones.find(tp, ZoneKind::Hand)).cards;
+        Response d = co_await ask(cards_req(tp, HINT_DISCARD, hand, discard, discard));
+        for (uint32_t c : d.picks) move_card(c, state.zones.find(tp, ZoneKind::Trash), REASON_COST | REASON_DISCARD, tp);
+      }
+    }
     const ObjId oid = state.cards.get(a).oid;
     // 옆 존에도 어택할지는 어택할 때 정한다. 그 뒤 능력을 잃어도 그대로(WD20-009 FAQ 2, WX19-027 FAQ)
     const ZoneId neighbor = co_await attack_neighbor(a, tp);

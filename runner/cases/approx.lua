@@ -715,3 +715,29 @@ case("緑子: 어택한 시그니와 색이 같은 시그니를 버리면 그 �
   end
   t:expect(t:is_in(r, 0, "trash") and t:count(0, "life_cloth") == 5, "버리고 대미지 없음 " .. t:count(0, "life_cloth"))
 end)
+
+-- ── 「…しないかぎりアタックできない」 ──
+
+case("EFFECT_ATTACK_COST: 패 3장을 버리지 않으면 어택할 수 없다(어택할 때 낸다)", "SP38-003 FAQ 1", function(t)
+  for _, n in ipairs{2, 3} do
+    base(t)
+    local x = t:put(OPP, 1, "signi_left")
+    for _ = 1, n do t:put(OPP, 1, "hand") end
+    t:field(EFFECT_ATTACK_COST, 3, 0, 0, LOCATION_SZONE, 0)
+    t:begin(1, PHASE_ATTACK)
+    local offered = false
+    for _ = 1, 30 do
+      t:step()
+      local r = t:request()
+      if not r or r.hint == HINT_ATTACK_LRIG then break end
+      if r.hint == HINT_ATTACK_SIGNI then
+        for _, o in ipairs(r.options) do offered = offered or o == x end
+        if offered then t:answer(x) else t:answer() end
+      elseif r.hint == HINT_DISCARD then t:answer(table.unpack(r.options))
+      elseif r.hint == HINT_PRE_ATTACK or r.hint == HINT_DEFENSE then t:answer(t:action(ACT_END))
+      else t:answer(r.options[1]) end
+    end
+    t:expect(offered == (n == 3), "패 " .. n .. "장")
+    if n == 3 then t:expect(t:count(1, "hand") == 0 and t:count(0, "life_cloth") == 4, "3장 버리고 어택") end
+  end
+end)

@@ -21,20 +21,13 @@ function s.initial_effect(c)
     if picked:GetCount()>0 then Duel.SendToTrash(picked,REASON_COST+REASON_DISCARD) end
   end)
   e1:SetOperation(function(e,tp)
-    -- [の間] 「このターン」 「手札を３枚捨てないかぎりアタックできない」(근사: 어택할 때 버리지 않으면 무효. 어택할지는 상대가 정한다, FAQ 1)
+    -- [の間] 「このターン」 상대 시그니는 어택마다 패 3장을 버려야 어택할 수 있다(어택할지는 상대가 정한다, FAQ 1)
     local e1=Effect.CreateEffect(e:GetHandler())
-    e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
-    e1:SetCode(EVENT_ATTACK)
-    e1:SetCondition(function(e2,tp2,eg) local x=eg:GetFirst() return x:IsSigni() and x:GetControler()~=tp end)
-    e1:SetOperation(function()
-      local p=1-tp
-      local h=Duel.GetMatchingGroup(nil,p,LOCATION_HAND,0,nil)
-      if h:GetCount()>=3 and Duel.SelectYesNo(p) then
-        Duel.SendToTrash(Duel.SelectCards(p,h,3,3),REASON_COST+REASON_DISCARD)
-      else
-        Duel.NegateAttack()
-      end
-    end)
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetCode(EFFECT_ATTACK_COST)
+    e1:SetTargetRange(0,LOCATION_SZONE)
+    e1:SetTarget(function(e2,x) return x:IsSigni() end)
+    e1:SetValue(3)
     e1:SetReset(RESET_PHASE+PHASE_END)
     Duel.RegisterEffect(e1,tp)
   end)

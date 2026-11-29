@@ -297,6 +297,23 @@ bool Duel::attach_acce(CardIdx c, CardIdx host) {
   return true;
 }
 
+std::pair<std::string, uint32_t> Duel::attack_cost(CardIdx c) {
+  std::pair<std::string, uint32_t> out;
+  if (!effects.seen(EFFECT_ATTACK_COST)) return out;
+  for (Effect* e : affecting(c, EFFECT_ATTACK_COST)) {
+    out.first += e->ena_cost;
+    out.second += static_cast<uint32_t>(std::max(0, e->value));
+  }
+  return out;
+}
+
+bool Duel::attack_cost_ok(CardIdx c) {
+  const auto [ena, discard] = attack_cost(c);
+  const PlayerId p = state.cards.get(c).controller;
+  return (ena.empty() || can_pay(p, ena)) &&
+         state.zones.get(state.zones.find(p, ZoneKind::Hand)).cards.size() >= discard;
+}
+
 size_t Duel::acce_cap(CardIdx host) {
   size_t cap = 1;
   if (effects.seen(EFFECT_ACCE_LIMIT))

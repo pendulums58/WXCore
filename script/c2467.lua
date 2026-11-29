@@ -13,22 +13,13 @@ function s.initial_effect(c)
     local tc=Duel.GetFirstTarget()
     if not (tc and tc:IsRelateToEffect(e)) then return end
     local n=(function() local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst() return lc and lc:IsLrigType(LRIG_TAMA) end)() and 4 or 3
-    -- 「…を支払わないかぎりアタックできない」(근사: 어택할 때 낼지 묻고 안 내면 그 어택을 무효)
+    -- [まで] ターン終了時まで
     local e1=Effect.CreateEffect(e:GetHandler())
-    e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
-    e1:SetCode(EVENT_ATTACK)
-    e1:SetCondition(function(e2,tp2,eg) return eg:GetFirst()==tc end)
-    e1:SetOperation(function()
-      local p=1-tp
-      local cost=string.rep("{C}",n)
-      if Duel.CanPayEna(p,cost) and Duel.SelectYesNo(p) then
-        Duel.SendToTrash(Duel.SelectEnaCost(p,cost),REASON_COST)
-      else
-        Duel.NegateAttack()
-      end
-    end)
+    e1:SetType(EFFECT_TYPE_SINGLE)
+    e1:SetCode(EFFECT_ATTACK_COST)
+    e1:SetEnaCost(string.rep("{C}",n))
     e1:SetReset(RESET_PHASE+PHASE_END)
-    Duel.RegisterEffect(e1,tp)
+    tc:RegisterEffect(e1)
   end)
   c:RegisterEffect(e1)
 end

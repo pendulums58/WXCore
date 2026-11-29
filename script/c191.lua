@@ -21,11 +21,12 @@ function s.initial_effect(c)
       if tc and lc then aux.AddPower(e,tc,-2000*lc:GetLevel()) end
     end
     if m&2~=0 then
-      -- 「《無》を支払わないかぎりアタックできない」: 어택 금지로 근사
+      -- [まで] 지금 있는 상대 시그니 모두가 「《無》を支払わないかぎりアタックできない」를 얻는다
       for tc in Duel.GetMatchingGroup(Card.IsSigni,tp,0,LOCATION_SZONE,nil):Iter() do
-    local e1=Effect.CreateEffect(e:GetHandler())
+        local e1=Effect.CreateEffect(e:GetHandler())
         e1:SetType(EFFECT_TYPE_SINGLE)
-        e1:SetCode(EFFECT_CANNOT_ATTACK)
+        e1:SetCode(EFFECT_ATTACK_COST)
+        e1:SetEnaCost("{C}")
         e1:SetReset(RESET_PHASE+PHASE_END)
         tc:RegisterEffect(e1)
       end

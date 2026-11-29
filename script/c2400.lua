@@ -25,21 +25,13 @@ function s.initial_effect(c)
     if not (tc and tc:IsRelateToEffect(e)) then return end
     local top=Duel.GetDecktopGroup(1-tp,1):GetFirst()
     if top and not tc:GetCharm() then Duel.Charm(top,tc) end
-    -- 「このターン、《無》《無》《無》を支払わないかぎりアタックできない」(근사: 어택할 때 낼 수 없으면 무효)
+    -- [まで] 「このターン」 《無》《無》《無》를 내지 않으면 어택할 수 없다
     local e1=Effect.CreateEffect(e:GetHandler())
-    e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
-    e1:SetCode(EVENT_ATTACK)
-    e1:SetCondition(function(e2,tp2,eg) return eg:GetFirst()==tc end)
-    e1:SetOperation(function()
-      local p=1-tp
-      if Duel.CanPayEna(p,"{C}{C}{C}") and Duel.SelectYesNo(p) then
-        Duel.SendToTrash(Duel.SelectEnaCost(p,"{C}{C}{C}"),REASON_COST)
-      else
-        Duel.NegateAttack()
-      end
-    end)
+    e1:SetType(EFFECT_TYPE_SINGLE)
+    e1:SetCode(EFFECT_ATTACK_COST)
+    e1:SetEnaCost("{C}{C}{C}")
     e1:SetReset(RESET_PHASE+PHASE_END)
-    Duel.RegisterEffect(e1,tp)
+    tc:RegisterEffect(e1)
   end)
   c:RegisterEffect(e1)
 end
