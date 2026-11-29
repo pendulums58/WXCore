@@ -53,6 +53,7 @@ TEST_CASE("online: 방장·게스트가 끝까지 두고, 중간에 들어온 �
     wxframe::OnlineGuest guest(db(), gg), spec(db(), sg);
     const uint16_t port = static_cast<uint16_t>(27911 + seed);
     CHECK(host.open(port, "방장", "방", "", err, true, static_cast<uint16_t>(28911 + seed)));
+    CHECK(host.room().seat[0].name == "방장" && host.room().seat[0].host && !host.room().host_watching);  // 방을 열자마자
     CHECK(guest.connect("127.0.0.1", port, "게스트", "", false, err));
     guest.send_deck(deck_text("WDK09_blue_umr"));
     auto pump = [&] {

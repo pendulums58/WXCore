@@ -86,6 +86,7 @@ bool OnlineHost::open(uint16_t port, const std::string& name, const std::string&
   // 같은 PC에서 방을 두 개 열면 방 찾기 포트는 먼저 연 쪽만 쓴다(직접 IP 접속은 된다)
   lan_.open(lan_port, local_only, lan_err);
   status = "포트 " + std::to_string(port) + "에서 기다리는 중" + (lan_.is_open() ? "" : " (LAN 방 찾기에는 안 보임)");
+  send_room();  // 자리 이름(방장 P1)을 채운다. 아직 받을 사람은 없다
   return true;
 }
 
