@@ -144,6 +144,12 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `RESET_ATTACK` · `RESET_PHASE + PHASE_*` | 「そのアタックの間」(그 어택이 끝나면) · 그 페이즈가 끝나면(엔드 페이즈뿐 아니라 모든 페이즈). 「次のあなたのターン終了時まで」는 `RESET_PHASE+PHASE_END`에 횟수(내 턴이면 3, 상대 턴이면 2) |
 | `EFFECT_SKIP_MAIN` · `EFFECT_SKIP_ATTACK_PHASE` · `EFFECT_DRAW_LIMIT` · `EVENT_LRIG_ATTACK_STEP` | 메인 페이즈 스킵 · 어택 페이즈 스킵 · 「カードを合計Ｎ枚までしか引けない」(그 턴 합계) · 「ルリグアタックステップ開始時」 |
 | `Duel.AddAttackPhase()` · `Duel.IsExtraAttackPhase()` · `Duel.EndAttackPhase()` | 「追加のアタックフェイズを加える」(이 턴의 어택 페이즈 뒤에) · 지금 그 추가 어택 페이즈인가 · 「このアタックフェイズを終了する」 |
+| `EFFECT_FLAG_EICHI` · `aux.EichiCon(n)` · `aux.eichi_level[cid]` | 【英知】 능력 표시. `SetCondition(aux.EichiCon(n))`이면 저절로 붙는다(함수로 감싸면 `SetProperty`를 직접). 【英知】 조건이 레벨을 다르게 볼 때는 `aux.eichi_level[cid] = function(x, atk) return lo, hi end` |
+| `EFFECT_FLAG_LAYER` · `aux.LayerProp(n)` · `aux.HasLayer(c)` · `aux.SelectLayer(tp, src)` · `Duel.GainLayer(c, src, n, reset)` · `c:GetLayerIndices()` | 【レイヤー】로 주는 효과에 `SetProperty(aux.LayerProp(n))`(n = 카드 안의 번호). 「【レイヤー】を持つ」는 이 표시로 본다. 「それの《レイヤーアイコン》能力１つを得る」: SelectLayer로 번호를 고르고 GainLayer(n = 0이면 전부). 둘 이상이면 strings.json에 선택지 문자열 |
+| `EVENT_ABILITY_FIRED` · `e:IsHasProperty(prop)` · `c:GetTriggerDescs(prop, kind)` | 트리거 능력이 발동했다(eg = 그 카드, ep = 그 능력의 플레이어, re = 그 능력). 「【自】の【英知】能力が発動したとき」 = `re:IsHasProperty(EFFECT_FLAG_EICHI) and re:IsAbilityType(ABILITY_AUTO)` |
+| `EFFECT_NO_BURST_CRUSH` | 「このシグニによってクラッシュされたカードのライフバーストは発動しない」(가진 시그니가 크러시한 카드) |
+| `EFFECT_NO_OPP_POWER` / `_CARD`의 value | 0 = 증감 모두, 1 = 감소만(「減少しない」), 2 = 증가만(「＋されない」) |
+| `EFFECT_UNDER_ABILITY`의 property | 얻는 쪽에 `EFFECT_FLAG_EICHI`·`LAYER`를 주면 아래 카드의 그 속성 능력만 얻는다(「…の【常】の【英知】能力を得る」) |
 | `EFFECT_NO_MOVE` · `aux.NoMoveByOpp(c, desc, range, to, filter, cond, extra)` | 「…によって…に移動しない」: 효과에 의한 이동만(크러시·룰·코스트는 아니다). value = (e, c, to_loc, reason, rp) → true면 막는다 · 「対戦相手の効果によって」 헬퍼(to = 막을 목적지, 0이면 전부). `aux.LOCATION_NONFIELD` = 「場以外の領域」 |
 | `EFFECT_NO_UP` · `EFFECT_NO_ENCORE_BET` · `EFFECT_NO_PUT_NONHAND` · `EFFECT_GROW_ONLY` · `EFFECT_CRUSH_LIMIT` | 「アップしない」 · 「アンコールとベットをできない」 · 「自身の効果によって手札以外からシグニを場に出せない」 · 「…にしかグロウできない」(target = 다음 루리그) · 「ライフクロスは１ターンにＮ枚までしかクラッシュされない」 |
 | `Duel.Flip(c, cid)` | 「このルリグを裏返す」: 양면 카드 c가 다른 면 cid가 된다(같은 핸들·자리·밑의 카드). 이 카드에 걸린 효과는 인쇄된 능력까지 모두 사라지고 그 면의 능력을 새로 얻는다(rule_240419). `EVENT_FLIPPED`(ev = 전의 cid). 됐으면 true |

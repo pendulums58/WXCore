@@ -63,7 +63,8 @@ constexpr uint32_t EVENT_POWER_ZERO = 1045;  // 시그니의 파워가 0 이하�
 constexpr uint32_t EVENT_TRAP_SET = 1046;    // 【トラップ】이 설치됐다(eg = 그 카드, ep = 설치한 존의 주인)
 constexpr uint32_t EVENT_ON_PLAY_FIRED = 1047;  // 【出】 능력이 발동했다(eg = 그 카드, ep = 그 능력의 플레이어)
 constexpr uint32_t EVENT_LIFE_LEFT = 1048;
-constexpr uint32_t EVENT_LRIG_ATTACK_STEP = 1049;  // 「ルリグアタックステップ開始時」(ep = 턴 플레이어)   // 라이프 클로스의 카드가 다른 영역으로 옮겨졌다(크러시 포함. eg = 그 카드, ep = 주인)  // 양면 카드가 「裏返す」로 다른 면이 됐다(eg = 그 카드, ev = 전의 cid)
+constexpr uint32_t EVENT_LRIG_ATTACK_STEP = 1049;
+constexpr uint32_t EVENT_ABILITY_FIRED = 1050;  // 트리거 능력이 발동했다(eg = 그 카드, ep = 그 능력의 플레이어, re = 그 능력)  // 「ルリグアタックステップ開始時」(ep = 턴 플레이어)   // 라이프 클로스의 카드가 다른 영역으로 옮겨졌다(크러시 포함. eg = 그 카드, ep = 주인)  // 양면 카드가 「裏返す」로 다른 면이 됐다(eg = 그 카드, ev = 전의 cid)
 constexpr uint32_t EVENT_COIN_GAINED = 1041;  // 《コインアイコン》을 얻었다(ep = 얻은 플레이어. 상한 5로 늘지 않았으면 아니다)
 constexpr uint32_t EVENT_SHUFFLE = 1040;  // 덱이 셔플됐다(ep = 덱 주인. 리프레시 포함)
 constexpr uint32_t EVENT_BEAT = 1039;  // 【ビート】가 됐다(eg = 그 카드)

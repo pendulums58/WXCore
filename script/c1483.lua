@@ -7,9 +7,8 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetEnaCost("{W}")
-  -- 「【レイヤー】を持つ」는 ＜怪異＞ 시그니로 근사
   e1:SetOperation(function(e,tp)
-    aux.SearchToHand(tp,function(x) return x:IsSigni() and (x:IsClass(0,RACE_KAII)) end,1)
+    aux.SearchToHand(tp,aux.HasLayer,1)
   end)
   c:RegisterEffect(e1)
 end

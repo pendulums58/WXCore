@@ -366,3 +366,76 @@ case("アロス＆コードピルルク　ＫＥＹ: 엔나 존에 둔 시그니
   t:expect(until_hint(t, HINT_MAIN) and t:turn_player() == 1)
   t:expect(t:action(ACT_PLAY, same, "signi_left") == nil, "다음 턴에 같은 이름은 못 낸다")
 end)
+
+-- ── 【英知】·【レイヤー】 ──
+
+-- 【自】英知=N: 어택했을 때(아무것도 안 한다)
+local EI = 909200
+local function eichi_signi(t, level, n)
+  t:card{cid = EI, power = 1000, level = level, classes = {"精像：英知"}, color = COLOR_WHITE}
+  t:script(EI, string.format([[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetCode(EVENT_ATTACK)
+  e1:SetCondition(aux.EichiCon(%d))
+  e1:SetOperation(function() end)
+  c:RegisterEffect(e1)
+end]], n))
+end
+
+case("答英の採点: 내 【自】의 【英知】 능력이 발동하면 이 시그니를 업한다", "WX19-066", function(t)
+  base(t)
+  eichi_signi(t, 3, 6)
+  local a = t:put(t:no("WX19-066"), 0, "signi_left")
+  local x = t:put(EI, 0, "signi_center")
+  t:set_flags(a, 1)
+  t:begin(0, PHASE_ATTACK)
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI) and t:answer(x))
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI))
+  t:expect(t:flags(a) & 1 == 0, "英知=6(3+3) 【自】가 발동해 업")
+end)
+
+case("追英の文章: 英知=8이면 이 시그니가 크러시한 카드의 라이프 버스트는 발동하지 않는다", "WX16-067", function(t)
+  base(t, nil, nil, 5)
+  eichi_signi(t, 5, 99)
+  t:card{cid = 909201, power = 1000, level = 1, color = COLOR_WHITE, burst = 1}
+  local a = t:put(t:no("WX16-067"), 0, "signi_left")
+  local x = t:put(EI, 0, "signi_center")
+  t:put(909201, 1, "life_cloth")
+  t:begin(0, PHASE_ATTACK)
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI) and t:answer(a))
+  local burst = false
+  for _ = 1, 30 do
+    t:step()
+    local r = t:request()
+    if not r or r.hint == HINT_ATTACK_SIGNI then break end
+    if r.hint == HINT_LIFEBURST then burst = true end
+    if r.hint == HINT_MODE then t:answer(2) else t:answer(r.options[1]) end  -- 레벨은 바꾸지 않는다
+  end
+  t:expect(not burst, "버스트를 묻지 않는다")
+end)
+
+case("幻怪　フゥライ: 트래시의 ＜怪異＞의 《レイヤーアイコン》 능력을 얻는다", "WDA-F04-19", function(t)
+  base(t, {"ドーナ"})
+  local f = t:put(t:no("WDA-F04-19"), 0, "signi_left")
+  t:put(t:no("WX16-052"), 0, "trash")
+  t:put(WS, 0, "ena")
+  main(t)
+  local p = t:power(f)
+  t:expect(t:answer(t:action(ACT_ABILITY, f, 0)))
+  t:expect(until_hint(t, HINT_MAIN))
+  t:expect(t:power(f) == p + 1000, "カラカサ의 ＋1000 " .. t:power(f))
+end)
+
+case("真幸の冥者　ハナレ: 상대 효과로 시그니 파워는 ＋되지 않는다(－는 된다)", "WX22-013", function(t)
+  base(t)
+  t:put(t:no("WX22-013"), 0, "lrig_center")
+  local a, b = t:put(WS, 0, "signi_left"), t:put(OPP, 1, "signi_left")
+  t:field(EFFECT_UPDATE_POWER, 1000, 1, LOCATION_SZONE, LOCATION_SZONE, 0)
+  t:field(EFFECT_UPDATE_POWER, -500, 1, LOCATION_SZONE, LOCATION_SZONE, 0)
+  t:expect(t:power(a) == 500 and t:power(b) == 2500, "＋1000은 무시, －500만 " .. t:power(a) .. "/" .. t:power(b))
+  t:field(EFFECT_UPDATE_POWER, 2000, 0, LOCATION_SZONE, 0, 0)
+  t:expect(t:power(a) == 2500, "내 효과의 ＋는 된다 " .. t:power(a))
+end)

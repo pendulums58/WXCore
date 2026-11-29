@@ -13,12 +13,29 @@ function s.initial_effect(c)
   e1:SetRange(LOCATION_SZONE)
   e1:SetTargetRange(LOCATION_SZONE,0)
   e1:SetTarget(function(e,x) return (function(x) return x:IsSigni() and (x:IsClass(0,RACE_KAII)) end)(x) end)
+  e1:SetProperty(aux.LayerProp(1))
   c:RegisterEffect(e1)
-  -- 【起】 「それの《レイヤーアイコン》能力１つを得る」는 아직(근사 없음)
+  -- [まで] 【起】 트래시의 ＜怪異＞의 《レイヤーアイコン》 능력 하나를 턴 종료 시까지 얻는다
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_IGNITION)
+  e3:SetDescription(aux.Ability(id,1))
+  e3:SetRange(LOCATION_SZONE)
+  e3:SetTiming(TIMING_MAIN+TIMING_ATTACK)
+  e3:SetEnaCost("{W}")
+  e3:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    local f=function(x) return x:IsSigni() and x:IsClass(0,RACE_KAII) end
+    if chk==0 then return Duel.IsExistingTarget(f,tp,LOCATION_TRASH,0,1,nil) end
+    Duel.SelectTarget(tp,f,tp,LOCATION_TRASH,0,1,1,nil)
+  end)
+  e3:SetOperation(function(e,tp)
+    local tc,h=Duel.GetFirstTarget(),e:GetHandler()
+    if tc and tc:IsRelateToEffect(e) and h:IsLocation(LOCATION_SZONE) then Duel.GainLayer(h,tc,aux.SelectLayer(tp,tc),RESET_PHASE+PHASE_END) end
+  end)
+  c:RegisterEffect(e3)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_LIFEBURST)
   e2:SetOperation(function(e,tp)
-    local x=aux.Search(tp,function(x) return x:IsSigni() and (x:IsClass(0,RACE_KAII)) end,1):GetFirst()  -- 「【レイヤー】を持つ」는 ＜怪異＞로 근사
+    local x=aux.Search(tp,aux.HasLayer,1):GetFirst()
     if x then
       Duel.RevealCards(Group.CreateGroup(x))
       if Duel.SelectYesNo(tp) then Duel.PutOnField(x,tp) else Duel.SendToHand(x) end

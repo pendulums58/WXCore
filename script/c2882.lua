@@ -3,7 +3,14 @@
 -- 【自】：このシグニがアタックしたとき、あなたの＜英知＞のシグニ１体を対象とし、ターン終了時まで、それのレベルを＋１するか－１してもよい。この効果でレベルは０以下にはならない。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】 英知=8 「クラッシュされたカードのライフバーストは発動しない」는 아직(근사 없음)
+  -- [の間] 【常】 英知=8
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_SINGLE)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_NO_BURST_CRUSH)
+  e0:SetRange(LOCATION_SZONE)
+  e0:SetCondition(aux.EichiCon(8))
+  c:RegisterEffect(e0)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,1))

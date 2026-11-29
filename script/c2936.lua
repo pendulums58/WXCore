@@ -22,5 +22,6 @@ function s.initial_effect(c)
   e1:SetCode(EFFECT_GRANT)
   e1:SetAbilityType(ABILITY_AUTO)
   e1:SetLabelObject(g)
+  e1:SetProperty(aux.LayerProp(1))
   c:RegisterEffect(e1)
 end

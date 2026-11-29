@@ -616,8 +616,10 @@ void Duel::sync_grants() {
         if (code != EFFECT_UNDER_ABILITY && !(type_of(l) & TYPE_LRIG)) continue;
         // SetTarget이 있으면 그 루리그만(「カード名に《ピルルク》を含むルリグ」, WXEX2-12)
         if (const Effect* pe = effects.get(pid); pe->target_ref && !call_filter(pe->target_ref, pe->id, l)) continue;
+        // 얻는 쪽이 속성 플래그를 가졌으면 그 속성의 능력만(「…の【常】の【英知】能力を得る」 WX19-027)
+        const uint32_t prop = effects.get(pid)->property & (EFFECT_FLAG_EICHI | EFFECT_FLAG_LAYER);
         effects.for_each([&](Effect& e) {
-          if (e.handler == l && e.printed && (ability_type_of(e) & kinds)) srcs.push_back(e.id);
+          if (e.handler == l && e.printed && (ability_type_of(e) & kinds) && (!prop || (e.property & prop))) srcs.push_back(e.id);
         });
       }
       for (EffectId sid : srcs) {
@@ -873,6 +875,29 @@ void Duel::gain_abilities(CardIdx c, Cid cid) {
     x.copy_of = kNoEffect;
     x.text_cid = 0;
     x.bind_oid = oid;
+    x.timestamp = state.cards.tick();
+  });
+}
+
+void Duel::gain_layer(CardIdx c, CardIdx src, uint32_t index, uint32_t reset) {
+  EffectId mark = effects.create();
+  Effect& m = *effects.get(mark);
+  m.type = EFFECT_TYPE_SINGLE;
+  m.code = EFFECT_SUPPRESS + 1;  // 표식(어떤 효과도 아니다)
+  run_initial_effect(c, text_of(src), mark);
+  const ObjId oid = state.cards.get(c).oid;
+  effects.for_each([&](Effect& x) {
+    if (x.copy_of != mark || x.handler != c) return;
+    if (!(x.property & EFFECT_FLAG_LAYER) || (index && layer_index(x.property) != index)) {
+      delete_effect(x.id);
+      return;
+    }
+    x.printed = false;
+    x.granted = true;
+    x.copy_of = kNoEffect;
+    x.text_cid = 0;
+    x.bind_oid = oid;
+    x.reset = reset;
     x.timestamp = state.cards.tick();
   });
 }

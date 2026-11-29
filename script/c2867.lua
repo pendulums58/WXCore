@@ -12,5 +12,6 @@ function s.initial_effect(c)
   e1:SetTarget(function(e,x) return (function(x) return x:IsSigni() and (x:IsClass(0,RACE_KAII)) end)(x) end)
   e1:SetCode(EFFECT_UPDATE_POWER)
   e1:SetValue(2000)
+  e1:SetProperty(aux.LayerProp(1))
   c:RegisterEffect(e1)
 end

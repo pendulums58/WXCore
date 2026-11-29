@@ -4,9 +4,6 @@
 -- ①あなたの手札から＜怪異＞のシグニ１枚を場に出す。
 -- ②ターン終了時まで、あなたの【レイヤー】を持つすべての＜怪異＞のシグニは「《レイヤーアイコン》【自】：このシグニが場を離れたとき、対戦相手のシグニ１体を対象とし、それを手札に戻す。」を得る。
 local s,id=GetID()
--- 【レイヤー】을 가진 카드(근사: 카드 목록)
-s.layer={}
-for _,v in ipairs({1469,1470,1471,1474,1476,1479,1480,1481,1482,1483,2765,2867,2868,2922,2935,2936,6039,6066,6146,6172}) do s.layer[v]=true end
 function s.kaii(x) return x:IsSigni() and x:IsClass(0,RACE_KAII) end
 function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
@@ -28,7 +25,7 @@ function s.initial_effect(c)
       if h:GetCount()>0 then Duel.PutOnField(Duel.SelectCards(tp,h,1,1):GetFirst(),tp) end
     end
     if m&2==0 then return end
-    for x in Duel.GetMatchingGroup(function(y) return s.kaii(y) and s.layer[y:GetCode()] end,tp,LOCATION_SZONE,0,nil):Iter() do
+    for x in Duel.GetMatchingGroup(function(y) return s.kaii(y) and aux.HasLayer(y) end,tp,LOCATION_SZONE,0,nil):Iter() do
       -- 《レイヤーアイコン》 능력: 이 시그니가 있는 동안 내 ＜怪異＞가 얻는다
       local g=Effect.CreateEffect(e:GetHandler())
       g:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)

@@ -355,13 +355,18 @@ int32_t Duel::power_raw(CardIdx c) {
   if (!g.active) return base;
   int32_t v = base;
   // 「対戦相手の効果によって、シグニのパワーは増減しない」(WX05-024): 그 능력을 가진 플레이어의 상대가 만든 변경은 무시
-  uint8_t blocked = 0;  // 비트 p: p가 만든 변경은 무시
+  // value 0 = 증감 모두, 1 = 감소만(「減少しない」 WX22-Re04), 2 = 증가만(「＋されない」 WX22-013)
+  uint8_t blocked = 0, block_dec = 0, block_inc = 0;  // 비트 p: p가 만든 변경은 무시
+  auto add_block = [&](int32_t mode, PlayerId by) {
+    const uint8_t bit = static_cast<uint8_t>(1u << by);
+    (mode == 1 ? block_dec : mode == 2 ? block_inc : blocked) |= bit;
+  };
   if (effects.seen(EFFECT_NO_OPP_POWER))
     for (PlayerId p = 0; p < 2; ++p)
-      if (player_affected(p, EFFECT_NO_OPP_POWER)) blocked |= static_cast<uint8_t>(1u << opponent(p));
+      for (Effect* e : player_effects(p, EFFECT_NO_OPP_POWER)) add_block(e->value, opponent(p));
   // 「対戦相手の効果によって、あなたの＜空獣＞…のパワーは増減しない」(WX12-033): 이 카드에 걸렸으면 컨트롤러의 상대가 만든 것은 무시
-  if (effects.seen(EFFECT_NO_OPP_POWER_CARD) && !affecting(c, EFFECT_NO_OPP_POWER_CARD).empty())
-    blocked |= static_cast<uint8_t>(1u << opponent(state.cards.get(c).controller));
+  if (effects.seen(EFFECT_NO_OPP_POWER_CARD))
+    for (Effect* e : affecting(c, EFFECT_NO_OPP_POWER_CARD)) add_block(e->value, opponent(state.cards.get(c).controller));
   auto ok = [&](const Effect* e) {
     if (!blocked) return true;
     const PlayerId by = e->handler != kNoCard && (e->type & EFFECT_TYPE_FIELD) ? state.cards.get(e->handler).controller : e->owner_player;
@@ -379,6 +384,11 @@ int32_t Duel::power_raw(CardIdx c) {
   for (Effect* e : affecting(c, EFFECT_UPDATE_POWER)) {
     if (!ok(e)) continue;
     int32_t x = eval_value(*e, c);
+    if (block_dec | block_inc) {
+      const PlayerId by = e->handler != kNoCard && (e->type & EFFECT_TYPE_FIELD) ? state.cards.get(e->handler).controller : e->owner_player;
+      const bool own = e->printed && e->handler == c;
+      if (!own && by < 2 && (((x < 0) && (block_dec & (1u << by))) || ((x > 0) && (block_inc & (1u << by))))) continue;
+    }
     if (x > 0 && owner_c < 2 && (invert & (1u << owner_c))) {
       const PlayerId by = e->handler != kNoCard && (e->type & EFFECT_TYPE_FIELD) ? state.cards.get(e->handler).controller : e->owner_player;
       if (by == owner_c) x = -x;

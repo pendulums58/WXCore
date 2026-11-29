@@ -14,6 +14,7 @@ function s.initial_effect(c)
   e1:SetTargetRange(LOCATION_SZONE,0)
   e1:SetTarget(function(e,x) return (function(x) return x:IsSigni() and (x:IsClass(0,RACE_KAII)) end)(x) end)
   e1:SetCondition(function(e) return Duel.GetTurnPlayer()~=e:GetHandlerPlayer() and Duel.GetPhase()==PHASE_ATTACK end)
+  e1:SetProperty(aux.LayerProp(1))
   c:RegisterEffect(e1)
   -- [の間] 【常】
   local e2=Effect.CreateEffect(c)

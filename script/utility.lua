@@ -130,24 +130,41 @@ end
 
 aux.eichi_always = {}  -- [tp] = 턴 번호: 어택 페이즈 동안 【英知】 조건 무시(WXEX1-18)
 
+-- 【英知】 조건이 레벨을 볼 때 다른 값으로 다루는 카드: [cid] = function(x, atk) → lo, hi(nil이면 실제 레벨)
+aux.eichi_level = {
+  -- 「アタックフェイズの間…レベル０～４」(WXEX1-62)
+  [6160] = function(x, atk) if atk then return 0, 4 end end,
+  -- 「レベルは１であり２であり３であるとして扱う」(WX20-044)
+  [3133] = function(x, atk) return 1, 3 end,
+  -- 「アタックフェイズの間…レベルは１～９」(WX21-029)
+  [3192] = function(x, atk) if atk then return 1, 9 end end,
+}
+local eichi_cons = setmetatable({}, {__mode = "k"})
 -- 「英知=N」: 자기 장의 ＜英知＞ 시그니 레벨 합계가 꼭 n인 동안 유효. e:SetCondition(aux.EichiCon(7))
+-- SetCondition에 그대로 넘기면 그 효과는 【英知】 능력(EFFECT_FLAG_EICHI)이 된다. 함수로 감싸면 SetProperty를 직접
 function aux.EichiCon(n)
-  return function(e)
+  local f = function(e)
     local tp = e:GetHandlerPlayer()
     if aux.eichi_always[tp] == Duel.GetTurnCount() and Duel.GetPhase() == PHASE_ATTACK then return true end
     local lo, hi = 0, 0
     local atk = Duel.GetPhase() == PHASE_ATTACK
     for x in Duel.GetMatchingGroup(aux.ClassFilter(0, RACE_EICHI), tp, LOCATION_SZONE, 0, nil):Iter() do
-      if atk and x:GetCode() == 6160 and x:HasAbility() then
-        hi = hi + 4
-      else
-        local lv = x:GetLevel()
-        lo = lo + lv
-        hi = hi + lv
-      end
+      local alt = aux.eichi_level[x:GetCode()]
+      local a, b
+      if alt and x:HasAbility() then a, b = alt(x, atk) end
+      if not a then a = x:GetLevel(); b = a end
+      lo = lo + a
+      hi = hi + b
     end
     return n >= lo and n <= hi
   end
+  eichi_cons[f] = true
+  return f
+end
+local raw_set_condition = Effect.SetCondition
+function Effect.SetCondition(e, f)
+  if eichi_cons[f] then e:SetProperty(e:GetProperty() | EFFECT_FLAG_EICHI) end
+  return raw_set_condition(e, f)
 end
 
 -- ── 비트(용어집: ビート) ──
@@ -335,8 +352,18 @@ aux.NAMES = {
   ["アロス"] = {234, 828, 1423, 1424, 1425, 1426, 1506, 1585, 2909, 2910, 3312, 4397, 5558, 5577, 5667, 5787, 5792, 5793, 5926, 6125, 6196, 6206, 6387, 6559, 6993},
   ["槍"] = {9, 235, 520, 1235, 1236, 1511, 1514, 1515, 1567, 2091, 2110, 2143, 2346, 2790, 2850, 2871, 5184, 5281, 5771, 5933, 6087, 6141, 6910},
 }
-aux.LAYER_CIDS = {[543]=true,[1469]=true,[1470]=true,[1471]=true,[1474]=true,[1476]=true,[1479]=true,[1480]=true,[1481]=true,[1482]=true,[1483]=true,[2765]=true,[2867]=true,[2868]=true,[2922]=true,[2935]=true,[2936]=true,[6066]=true,[6146]=true,[6172]=true}
-function aux.HasLayer(c) return c:IsSigni() and aux.LAYER_CIDS[c:GetCode()] == true end
+-- 【レイヤー】: 《レイヤーアイコン》 능력을 주는 효과에 e:SetProperty(aux.LayerProp(n))(n = 그 카드 안의 번호, 1부터)
+function aux.LayerProp(n) return EFFECT_FLAG_LAYER | ((n or 1) << 8) end
+-- 「【レイヤー】を持つシグニ」
+function aux.HasLayer(c) return c:IsSigni() and #c:GetLayerIndices() > 0 end
+-- 「それの《レイヤーアイコン》能力１つ」: src의 레이어 번호 하나를 고른다(둘 이상이면 src의 Stringid 0, 1, …로 묻는다)
+function aux.SelectLayer(tp, src)
+  local list = src:GetLayerIndices()
+  if #list <= 1 then return list[1] or 0 end
+  local descs = {}
+  for i = 1, #list do descs[i] = aux.Stringid(src:GetCode(), i - 1) end
+  return list[Duel.SelectOption(tp, src, table.unpack(descs)) + 1]
+end
 -- 덱 위에서 정해진 장수를 공개할 때의 장수. 「代わりに１枚多く公開してもよい」(WX06-033)가 걸려 있으면 물어본다
 function aux.RevealCount(tp, n)
   if Duel.IsPlayerAffected(tp, EFFECT_REVEAL_PLUS) and Duel.SelectYesNo(tp) then return n + 1 end

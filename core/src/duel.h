@@ -288,6 +288,8 @@ class Duel {
   void gain_coin(PlayerId p, int32_t n);
   void gain_subscribers(PlayerId p, uint32_t n);
   void gain_abilities(CardIdx c, Cid cid);
+  // 「それの《レイヤーアイコン》能力１つを得る」: src의 레이어 효과(index가 0이 아니면 그 번호만)를 c가 얻는다
+  void gain_layer(CardIdx c, CardIdx src, uint32_t index, uint32_t reset);
   void restore_zone(ZoneId z);  // 없앤 시그니 존을 되살린다
   // 「それの【自】能力１つを発動させる」(PR-366): 조건을 채운 것으로 그 트리거 능력을 대기열에
   bool fire_trigger(CardIdx c, uint32_t desc);

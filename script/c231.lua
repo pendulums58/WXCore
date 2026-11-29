@@ -33,10 +33,11 @@ function s.initial_effect(c)
   e3:SetCondition(aux.EichiCon(10))
   -- 다른 시그니의 【自】【英知】 능력 하나를 조건을 채운 것으로 발동한다(식이 맞지 않아도 된다. FAQ 4·5)
   e3:SetOperation(function(e,tp)
-    -- 그 시그니의 인쇄된 【自】 중 하나(＜英知＞의 【自】는 【英知】 능력으로 근사)
-    local tc=Duel.SelectTarget(tp,function(x) return x:IsSigni() and #x:GetTriggerDescs()>0 end,tp,LOCATION_SZONE,0,1,1,e:GetHandler()):GetFirst()
+    -- 그 시그니의 인쇄된 【自】의 【英知】 능력 중 하나
+    local f=function(x) return #x:GetTriggerDescs(EFFECT_FLAG_EICHI,ABILITY_AUTO)>0 end
+    local tc=Duel.SelectTarget(tp,function(x) return x:IsSigni() and f(x) end,tp,LOCATION_SZONE,0,1,1,e:GetHandler()):GetFirst()
     if not tc then return end
-    local list=tc:GetTriggerDescs()
+    local list=tc:GetTriggerDescs(EFFECT_FLAG_EICHI,ABILITY_AUTO)
     local i=#list==1 and 1 or Duel.SelectOption(tp,table.unpack(list))+1
     Duel.FireTrigger(tc,list[i])
   end)

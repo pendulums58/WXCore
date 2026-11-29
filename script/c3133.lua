@@ -3,5 +3,10 @@
 -- （実際のレベルは変わらない。例えばこのシグニの他にレベル２と３の＜英知＞のシグニがある場合、【英知＝６】と【英知＝７】と【英知＝８】はすべてその条件を満たす）
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】 「【英知】の条件でレベルは１であり２であり３である」는 아직(근사 없음)
+  -- [の間] 【常】 aux.EichiCon이 aux.eichi_level로 본다(분류용 표시)
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_FIELD)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetRange(LOCATION_SZONE)
+  c:RegisterEffect(e0)
 end

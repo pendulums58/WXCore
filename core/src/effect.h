@@ -123,7 +123,8 @@ enum EffectCode : uint32_t {
   EFFECT_NO_ENCORE_BET = 892,      // 「アンコールとベットをできない」(FIELD를 플레이어에)
   EFFECT_NO_PUT_NONHAND = 893,     // 「自身の効果によって手札以外からシグニを場に出せない」(FIELD를 플레이어에)
   EFFECT_GROW_ONLY = 894,          // 「このルリグは…にしかグロウできない」(SINGLE, target_ref = (e, 다음 루리그))
-  EFFECT_CRUSH_LIMIT = 895,        // 「ライフクロスは１ターンに１枚までしかクラッシュされない」(FIELD를 플레이어에, value = 장수)
+  EFFECT_CRUSH_LIMIT = 895,
+  EFFECT_NO_BURST_CRUSH = 896,     // 「このシグニによってクラッシュされたカードのライフバーストは発動しない」(SINGLE, WX16-067)        // 「ライフクロスは１ターンに１枚までしかクラッシュされない」(FIELD를 플레이어에, value = 장수)
   EFFECT_DAMAGE_SUBSTITUTE = 875,  // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(플레이어에, handler = 그 카드)   // 루리그의 【起】 사용 코스트가 ena_cost만큼 늘어난다(플레이어에)
   EFFECT_GROW_LEVEL_FREE = 872,    // 레벨 N(value)의 루리그에서 이 루리그로 그로우할 수 있다(SINGLE은 그 루리그에, FIELD는 플레이어에 target = 그 루리그)
   EFFECT_USE_AS_LDECK = 871,       // 「このターン、それをあなたのルリグデッキにあるかのように使用してもよい」(아츠에. value = 쓸 수 있는 플레이어, 색은 무시)
@@ -194,6 +195,9 @@ constexpr int32_t CRUSH_NON_DAMAGE = 1;
 
 // SetProperty. EFFECT_REDUCE_COST: 「次に…を使用する場合」 한 번 쓰면 사라진다
 constexpr uint32_t EFFECT_FLAG_NEXT_USE = 0x1;
+constexpr uint32_t EFFECT_FLAG_EICHI = 0x2;  // 【英知】 능력(「英知＝Ｎ」 조건이 붙은 능력. aux.EichiCon을 걸면 붙는다)
+constexpr uint32_t EFFECT_FLAG_LAYER = 0x4;  // 《レイヤーアイコン》 능력(【レイヤー】로 주는 능력). 비트 8~15 = 그 카드 안의 레이어 번호(1부터, aux.LayerProp)
+constexpr uint32_t layer_index(uint32_t property) { return (property >> 8) & 0xff; }
 
 // 능력의 분류(비트). 타입·코드에서 정하고(ability_type_of), 다르면 SetAbilityType으로 정한다.
 // 능력이 아닌 것(생성된 지속 효과·크로스 조건 등)은 0

@@ -25,6 +25,7 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EVENT_CRUSHED)
   e2:SetRange(LOCATION_SZONE)
+  e2:SetProperty(EFFECT_FLAG_EICHI)
   e2:SetCondition(function(e,tp,eg,ep) return ep~=tp and Duel.GetCrusher()==e:GetHandler() and aux.EichiCon(11)(e) end)
   e2:SetOperation(function(e,tp)
     if Duel.CanPayEna(tp,"{G}{G}") and Duel.SelectYesNo(tp) then

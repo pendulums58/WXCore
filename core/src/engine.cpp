@@ -1637,6 +1637,7 @@ void Duel::crush(PlayerId p, uint32_t n, PlayerId by, bool damage, CardIdx src) 
     if (c == kNoCard) break;
     move_card(c, check, REASON_DAMAGE, by);
     crushed_.push_back(c);
+    if (src != kNoCard && has_keyword(src, EFFECT_NO_BURST_CRUSH)) no_burst_.push_back(c);
     ++players[p].crushed_this_turn;
     Event ev;
     ev.code = EVENT_CRUSHED;
@@ -1820,6 +1821,15 @@ Task<> Duel::resolve_trigger(Pending t) {
       use = r.picks[0] == 1;
     }
     if (use) {
+      // 「…能力が発動したとき」(WX19-066 「【自】の【英知】能力」 등): re로 그 능력을 본다
+      {
+        Event fired;
+        fired.code = EVENT_ABILITY_FIRED;
+        fired.cards = {t.handler};
+        fired.player = t.player;
+        fired.reason_effect = t.effect;
+        raise(fired);
+      }
       // 「【出】能力が発動したとき」(WXEX1-77)
       if (ability_type_of(*e) == ABILITY_ON_PLAY) {
         Event fired;
