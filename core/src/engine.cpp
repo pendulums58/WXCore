@@ -697,6 +697,7 @@ Task<> Duel::attack_phase() {
     set_flags(a, state.cards.get(a).flags | CF_DOWN);
     attacked_.insert(oid);
     ++attacks_this_turn_;
+    attacking = a;
     msg_attack(a);
     ++signi_attacks;
     attack_negated = next_attack_negated();
@@ -881,7 +882,8 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
     }
     if (def == kNoCard && target == kNoZone) {
       // 정면 존이 지워졌어도 데미지(WXK03-005 FAQ 4). 【ダブルクラッシュ】는 몇 개여도 2장(용어집)
-      co_await damage(opp, crush_count(a), tp, a);
+      // 「それはこのアタックでダメージを与えない」
+      if (!has_keyword(a, EFFECT_NO_ATTACK_DAMAGE)) co_await damage(opp, crush_count(a), tp, a);
     }
   }
 }
@@ -945,6 +947,7 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
       set_flags(center, state.cards.get(center).flags | CF_DOWN);
       attacked_.insert(oid);
       ++attacks_this_turn_;
+      attacking = center;
       msg_attack(center);
       attack_negated = next_attack_negated();
       Event ev;

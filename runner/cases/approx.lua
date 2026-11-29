@@ -695,3 +695,23 @@ case("コードオーダー　ウェディング: 【アクセ】 2장, 한도�
   local gone = (t:is_in(a, 0, "trash") and 1 or 0) + (t:is_in(b, 0, "trash") and 1 or 0)
   t:expect(gone == 1, "1장만 트래시 " .. gone)
 end)
+
+-- ── 「このアタックで…ダメージを与えない」 ──
+
+case("緑子: 어택한 시그니와 색이 같은 시그니를 버리면 그 어택으로는 대미지를 받지 않는다", "WX14-003", function(t)
+  base(t)
+  t:put(t:no("WX14-003"), 0, "lrig_center")
+  local x = t:put(OPP, 1, "signi_left")
+  local r = t:put(OPP, 0, "hand")
+  t:begin(1, PHASE_ATTACK)
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI) and t:answer(x))
+  for _ = 1, 20 do
+    t:step()
+    local q = t:request()
+    if not q or q.hint == HINT_ATTACK_SIGNI or q.hint == HINT_ATTACK_LRIG then break end
+    if q.hint == HINT_SCRIPT then t:answer(1)  -- 버린다
+    elseif q.hint == HINT_DEFENSE or q.hint == HINT_GUARD then t:answer(t:action(ACT_END) or q.options[1])
+    else t:answer(q.options[1]) end
+  end
+  t:expect(t:is_in(r, 0, "trash") and t:count(0, "life_cloth") == 5, "버리고 대미지 없음 " .. t:count(0, "life_cloth"))
+end)

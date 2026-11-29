@@ -37,16 +37,22 @@ function s.initial_effect(c)
   local e3=Effect.CreateEffect(c)
   e3:SetType(EFFECT_TYPE_TRAP)
   e3:SetDescription(aux.Ability(id,2))
+  e3:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    local a=Duel.GetAttacker()
+    if a and a:IsSigni() then Duel.SelectTargetGroup(tp,Group.CreateGroup(a),1,1) end
+  end)
   e3:SetOperation(function(e,tp)
+    local a=Duel.GetFirstTarget()
+    if not (a and a:IsRelateToEffect(e)) then return end
     if Duel.GetMatchingGroup(nil,tp,LOCATION_LIFE,0,nil):GetCount()>2 then return end
-    if Duel.CanPayEna(tp,"{U}") and Duel.SelectYesNo(tp) then
-      Duel.SendToTrash(Duel.SelectEnaCost(tp,"{U}"),REASON_COST)
+    if Duel.CanPayEna(tp,"{U}") and Duel.SelectYesNo(tp) and Duel.PayEna(tp,"{U}") then
+      -- [の間] 「このアタックで」
       local e1=Effect.CreateEffect(e:GetHandler())
-      e1:SetType(EFFECT_TYPE_FIELD)
-      e1:SetCode(EFFECT_PREVENT_DAMAGE)
-      e1:SetTargetRange(1,0)
-      e1:SetReset(RESET_PHASE+PHASE_END)
-      Duel.RegisterEffect(e1,tp)  -- 「このアタックでダメージを与えない」: 다음 대미지 1번 방지(근사)
+      e1:SetType(EFFECT_TYPE_SINGLE)
+      e1:SetCode(EFFECT_NO_ATTACK_DAMAGE)
+      e1:SetReset(RESET_ATTACK)
+      a:RegisterEffect(e1)
     end
   end)
   c:RegisterEffect(e3)

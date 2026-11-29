@@ -16,14 +16,13 @@ function s.initial_effect(c)
     local a=eg:GetFirst()
     local g=Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:GetColor()&a:GetColor()~=0 end,tp,LOCATION_HAND,0,nil)
     if g:GetCount()==0 or not Duel.SelectYesNo(tp) then return end
-    if Duel.SendToTrash(Duel.SelectCards(tp,g,1,1),REASON_EFFECT+REASON_DISCARD)==0 then return end
-    -- 「このアタックであなたにダメージを与えない」: 다음 대미지 1번을 막는 것으로 근사
+    if Duel.SendToTrash(Duel.SelectCards(tp,g,1,1),REASON_EFFECT+REASON_DISCARD)==0 or not a:IsLocation(LOCATION_SZONE) then return end
+    -- [の間] 「このアタックで」
     local e1=Effect.CreateEffect(e:GetHandler())
-    e1:SetType(EFFECT_TYPE_FIELD)
-    e1:SetCode(EFFECT_PREVENT_DAMAGE)
-    e1:SetTargetRange(1,0)
-    e1:SetReset(RESET_PHASE+PHASE_END)
-    Duel.RegisterEffect(e1,tp)
+    e1:SetType(EFFECT_TYPE_SINGLE)
+    e1:SetCode(EFFECT_NO_ATTACK_DAMAGE)
+    e1:SetReset(RESET_ATTACK)
+    a:RegisterEffect(e1)
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

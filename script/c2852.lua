@@ -17,17 +17,23 @@ function s.initial_effect(c)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_TRAP)
   e2:SetDescription(aux.Ability(id,1))
+  e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    local a=Duel.GetAttacker()
+    if a and a:IsSigni() then Duel.SelectTargetGroup(tp,Group.CreateGroup(a),1,1) end
+  end)
   e2:SetOperation(function(e,tp)
+    local a=Duel.GetFirstTarget()
+    if not (a and a:IsRelateToEffect(e)) then return end
     local g=Duel.GetMatchingGroup(function(x) return x:IsSigni() and (x:IsClass(0,RACE_TRICK)) end,tp,LOCATION_HAND,0,nil)
     if g:GetCount()==0 or not Duel.SelectYesNo(tp) then return end
-    Duel.SendToTrash(Duel.SelectCards(tp,g,1,1),REASON_EFFECT+REASON_DISCARD)
-    -- 「このアタックであなたにダメージを与えない」: 다음 대미지 1번을 막는 것으로 근사
+    if Duel.SendToTrash(Duel.SelectCards(tp,g,1,1),REASON_EFFECT+REASON_DISCARD)==0 then return end
+    -- [の間] 「このアタックで」
     local e1=Effect.CreateEffect(e:GetHandler())
-    e1:SetType(EFFECT_TYPE_FIELD)
-    e1:SetCode(EFFECT_PREVENT_DAMAGE)
-    e1:SetTargetRange(1,0)
-    e1:SetReset(RESET_PHASE+PHASE_END)
-    Duel.RegisterEffect(e1,tp)
+    e1:SetType(EFFECT_TYPE_SINGLE)
+    e1:SetCode(EFFECT_NO_ATTACK_DAMAGE)
+    e1:SetReset(RESET_ATTACK)
+    a:RegisterEffect(e1)
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)

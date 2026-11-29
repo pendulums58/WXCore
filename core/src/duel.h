@@ -554,6 +554,9 @@ class Duel {
   std::vector<CardIdx> crushed_;  // 크러시되어 버스트 여부를 기다리는 카드
   // 「アタックしているシグニとして場に出す」로 나온 시그니(WDK-F03-15 FAQ 2). 어택한 시그니 대신 배틀·데미지
   std::vector<std::pair<CardIdx, ObjId>> extra_attackers_;
+ public:
+  CardIdx attacking = kNoCard;  // 지금 어택하고 있는 카드(「アタックしているシグニ」). 어택이 끝나면 kNoCard
+ private:
   bool end_turn_requested_ = false;
   bool end_main_requested_ = false;
   std::unordered_set<ObjId> attacked_;  // 이 턴에 어택한 객체

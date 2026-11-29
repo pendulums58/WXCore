@@ -990,6 +990,7 @@ EffectId Duel::suppress_opponent_effects(PlayerId by, uint32_t reset) {
 }
 
 void Duel::reset_attack() {
+  attacking = kNoCard;
   effects.for_each([&](Effect& e) {
     if (effect_live(e) && (e.reset & RESET_ATTACK)) delete_effect(e.id);
   });

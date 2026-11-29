@@ -44,18 +44,19 @@ function s.initial_effect(c)
     a:SetCode(EVENT_ATTACK)
     a:SetRange(LOCATION_LRIG)
     a:SetCondition(function(e2,tp2,eg) local x=eg:GetFirst() return x:GetControler()~=tp2 and x:IsSigni() end)
-    -- 「このアタックであなたにダメージを与えない」: 다음 대미지 1번 막기로 근사
     a:SetOperation(function(e2,tp2,eg)
       local lv=eg:GetFirst():GetLevel()
       local f=function(x) return x:IsSigni() and x:GetLevel()==lv end
       if Duel.GetMatchingGroup(f,tp2,LOCATION_HAND,0,nil):GetCount()==0 or not Duel.SelectYesNo(tp2) then return end
-      Duel.SendToTrash(Duel.SelectDiscard(tp2,1,1,f),REASON_EFFECT+REASON_DISCARD)
+      if Duel.SendToTrash(Duel.SelectDiscard(tp2,1,1,f),REASON_EFFECT+REASON_DISCARD)==0 then return end
+      local x=eg:GetFirst()
+      if not x:IsLocation(LOCATION_SZONE) then return end
+      -- [の間] 「このアタックで」
       local e1=Effect.CreateEffect(e2:GetHandler())
-      e1:SetType(EFFECT_TYPE_FIELD)
-      e1:SetCode(EFFECT_PREVENT_DAMAGE)
-      e1:SetTargetRange(1,0)
-      e1:SetReset(RESET_PHASE+PHASE_END)
-      Duel.RegisterEffect(e1,tp2)
+      e1:SetType(EFFECT_TYPE_SINGLE)
+      e1:SetCode(EFFECT_NO_ATTACK_DAMAGE)
+      e1:SetReset(RESET_ATTACK)
+      x:RegisterEffect(e1)
     end)
     a:SetReset(RESET_PHASE+PHASE_END)
     lc:GrantEffect(a)
