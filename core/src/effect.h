@@ -100,6 +100,8 @@ enum EffectCode : uint32_t {
   // 「このシグニはこのカードの下にある…の【常】と【自】と【起】の能力と、限定条件を得る」(SINGLE, WX21-024).
   // value = 얻는 능력 분류(ABILITY_*), label 1이면 한정 조건도, SetTarget = 아래 카드 필터 (e,c)
   EFFECT_UNDER_ABILITY = 881,
+  // 「あなたはキーを好きな枚数場に出すことができる」(FIELD를 플레이어에. WXK03-003A). 없어지면 룰 처리로 1장만 남긴다(FAQ 5)
+  EFFECT_MULTI_KEY = 882,
   EFFECT_DAMAGE_SUBSTITUTE = 875,  // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(플레이어에, handler = 그 카드)   // 루리그의 【起】 사용 코스트가 ena_cost만큼 늘어난다(플레이어에)
   EFFECT_GROW_LEVEL_FREE = 872,    // 레벨 N(value)의 루리그에서 이 루리그로 그로우할 수 있다(SINGLE은 그 루리그에, FIELD는 플레이어에 target = 그 루리그)
   EFFECT_USE_AS_LDECK = 871,       // 「このターン、それをあなたのルリグデッキにあるかのように使用してもよい」(아츠에. value = 쓸 수 있는 플레이어, 색은 무시)

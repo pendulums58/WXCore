@@ -770,6 +770,29 @@ EffectId Duel::become_copy(CardIdx c, Cid cid, PlayerId by, uint32_t reset) {
   return id;
 }
 
+// 「裏返す」(양면 카드). 2024-04-27 룰 변경(rule_240419)부터 앞면이 받던 효과는 뒷면이 이어받지 않는다:
+// 이 카드에 걸린 효과(인쇄된 능력·얻은 능력·수정)를 모두 지우고 뒷면의 인쇄된 능력을 새로 등록한다.
+// 「～まで」로 이미 끝난 효과는 이 카드에 걸린 것이 아니면 남는다. 자리·밑의 카드·상태는 그대로(같은 핸들. 화면은 UPDATE가 cid를 고친다)
+bool Duel::flip(CardIdx c, Cid to, PlayerId by) {
+  Card& card = state.cards.get(c);
+  if (to == 0 || card.cid == to) return false;
+  const Cid from = card.cid;
+  effects.for_each([&](Effect& e) {
+    if (e.handler == c && e.registered && !e.deleted) delete_effect(e.id);
+  });
+  card.cid = to;
+  card.print = 1;
+  run_initial_effect(c, to, kNoEffect);
+  Event ev;
+  ev.code = EVENT_FLIPPED;
+  ev.cards = {c};
+  ev.player = card.controller;
+  ev.value = from;
+  ev.reason_player = by;
+  raise(ev);
+  return true;
+}
+
 // 「…の【常】【自】【起】能力を得る」(PR-K065B): cid의 스크립트를 이 카드에서 돌려 얻은 능력으로 바꾼다(라이프 버스트는 뺀다)
 void Duel::gain_abilities(CardIdx c, Cid cid) {
   EffectId mark = effects.create();

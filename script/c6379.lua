@@ -5,7 +5,14 @@
 local s,id=GetID()
 s.used={}  -- 이 게임에서 【起】를 쓴 횟수(플레이어별)
 function s.initial_effect(c)
-  -- 【常】「キーを好きな枚数場に出す」는 아직(키 존이 하나)
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_FIELD)
+  -- [の間] 【常】 잃으면 룰 처리로 키 1장만 남긴다(FAQ 5·6)
+  e0:SetDescription(aux.Ability(id,1))
+  e0:SetCode(EFFECT_MULTI_KEY)
+  e0:SetRange(LOCATION_LRIG)
+  e0:SetTargetRange(1,0)
+  c:RegisterEffect(e0)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_IGNITION)
   e1:SetDescription(aux.Ability(id,2))
@@ -32,12 +39,8 @@ function s.initial_effect(c)
     end
     s.used[tp]=(s.used[tp] or 0)+1
     if s.used[tp]<5 then return end
-    -- 「このルリグを裏返す」: 《夢限　-Ｅ-》를 만들어 그로우하는 것으로 근사. 루리그 트래시의 아츠를 아래에(-E-의 【自】)
-    local back=Duel.AddCraft(6380,tp)
-    if back and Duel.GrowByEffect(back,tp) then
-      local a=Duel.GetMatchingGroup(function(x) return x:IsType(TYPE_ARTS) end,tp,LOCATION_LTRASH,0,nil)
-      if a:GetCount()>0 then Duel.PutUnder(back,a) end
-    end
+    -- 「このルリグを裏返す」: 뒷면 《夢限　-Ｅ-》가 된다. 레벨·리미트는 -E-에 적힌 값(-E- FAQ 2, rule_240419)
+    if h:IsLocation(LOCATION_LRIG) then Duel.Flip(h,6380) end
   end)
   c:RegisterEffect(e1)
 end

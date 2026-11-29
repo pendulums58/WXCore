@@ -69,6 +69,13 @@ function Common.check(deck)
   if pieces > 2 then add(p, "피스는 2장까지(지금 %d장)", pieces) end
   -- 【チーム】·【ドリームチーム】 아이콘을 가진 피스끼리는 같이 넣을 수 없다(용어집: チームアイコン, ドリームチームアイコン)
   if team > 1 then add(p, "【チーム】·【ドリームチーム】 피스는 1장까지(지금 %d장)", team) end
+  -- 「このカードをルリグデッキに入れる場合、あなたのルリグデッキにはアーツを３枚までしか入れられない」(WXK03-003A 夢限 -Ｐ-. 구축 규칙, FAQ 8)
+  local arts, mugen_p = 0, false
+  for _, c in ipairs(deck.lrig) do
+    if c.arts then arts = arts + 1 end
+    if c.cid == 6379 then mugen_p = true end
+  end
+  if mugen_p and arts > 3 then add(p, "《夢限　-Ｐ-》를 넣으면 아츠는 3장까지(지금 %d장)", arts) end
 
   -- 시작 루리그: 레벨 0 센터 루리그 1장, 어시스트를 쓰면 레벨 0 루리그 2장을 더해 3장(설계: 포맷과 덱 검증).
   -- 디바의 어시스트는 카드 종류가 아니라 자리라 보통 루리그 카드가 온다(WXDi-D01: 타윌=놀·움르=놀)

@@ -89,3 +89,58 @@ case("極装　EXカリバン: 레벨이 다른 빨강 시그니 2체 위에만 
     end
   end
 end)
+
+-- ── 夢限 -Ｐ-/-Ｅ-: 양면 카드, 키 여러 장 ──
+
+-- 지금 메인 페이즈를 끝내고 다음 내 메인 페이즈까지(상대 턴은 넘긴다)
+local function next_my_main(t)
+  t:expect(t:answer(t:action(ACT_END)))
+  local opp_seen = false
+  for _ = 1, 400 do
+    t:step()
+    local r = t:request()
+    if not r then return false end
+    opp_seen = opp_seen or t:turn_player() == 1
+    if r.hint == HINT_MAIN and r.player == 0 and opp_seen then return true end
+    local pass = t:action(ACT_END)
+    if pass then t:answer(pass) else t:answer(table.unpack(r.options, 1, math.max(r.min, 1))) end
+  end
+  return false
+end
+
+case("夢限　-Ｐ-: 키를 여러 장 내고, 【起】 5번째에 -Ｅ-로 뒤집힌다(앞면 효과는 안 이어받고 아츠를 아래에)", "WXK03-003A FAQ 1·4, WXK03-003B FAQ 2, rule_240419", function(t)
+  local p = base(t, {center = 6379})
+  local k1, k2 = t:put(6384, 0, "lrig_deck"), t:put(6393, 0, "lrig_deck")  -- リメンバ·ハナレ 키(코인 1)
+  local arts = t:put(6381, 0, "lrig_trash")
+  t:add_coin(0, 2)
+  for _ = 1, 8 do t:put(WS, 0, "ena") end
+  main(t)
+  for _, k in ipairs{k1, k2} do
+    t:expect(t:answer(t:action(ACT_KEY, k)))
+    t:expect(until_hint(t, HINT_MAIN))
+  end
+  t:expect(#t:cards(0, "key") == 2, "키 2장이 함께 장에")
+  for n = 1, 5 do
+    t:expect(t:cid(p) == 6379, "아직 -Ｐ- " .. n)
+    t:expect(t:answer(t:action(ACT_ABILITY, p, 0)), "【起】 " .. n)
+    t:expect(until_hint(t, HINT_MAIN))
+    if n == 1 then t:expect(t:level(p) == 4, "상대 센터와 같은 레벨") end
+    if n < 5 then t:expect(next_my_main(t), "다음 내 턴 " .. n) end
+  end
+  t:expect(t:cid(p) == 6380 and t:is_in(p, 0, "lrig_center"), "같은 카드가 -Ｅ-로")
+  t:expect(t:level(p) == 5, "레벨은 -Ｅ-에 적힌 5(-Ｐ-가 받던 효과는 없다) " .. t:level(p))
+  local u = t:under(p)
+  t:expect(u[#u] == arts and t:is_in(arts, 0, "lrig_center") == false, "루리그 트래시의 아츠를 아래에")
+  t:expect(#t:cards(0, "key") == 2, "-Ｅ-도 키 여러 장")
+end)
+
+case("夢限　-Ｐ-: 능력을 잃으면 룰 처리로 키 1장만 남기고 루리그 트래시에", "WXK03-003A FAQ 5", function(t)
+  local p = base(t, {center = 6379})
+  local k1, k2 = t:put(6384, 0, "key"), t:put(6393, 0, "key")
+  t:single(p, EFFECT_LOSE_ABILITY, 0, 0)
+  t:begin(0, PHASE_MAIN)
+  t:expect(t:wait(HINT_RULE_TRASH), "남기지 않을 키를 고른다")
+  t:expect(t:answer(k1))
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:is_in(k1, 0, "lrig_trash") and t:is_in(k2, 0, "key"))
+end)

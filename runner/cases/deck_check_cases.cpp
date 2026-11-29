@@ -220,3 +220,13 @@ TEST_CASE("deck check: 양면 카드는 앞면으로만 넣고, 뒷면은 에디
   d.lrig.push_back(e);
   CHECK(has(wxtest::check_deck(db(), d), "뒷면"));
 }
+
+TEST_CASE("deck check: 夢限 -Ｐ-를 넣으면 루리그 덱의 아츠는 3장까지", "WXK03-003A 텍스트, FAQ 8") {
+  auto d = load("WXK03_mugen");
+  CHECK(!has(wxtest::check_deck(db(), d), "아츠는 3장까지"));
+  d.lrig.push_back(13);
+  d.lrig.push_back(14);
+  CHECK(!has(wxtest::check_deck(db(), d), "아츠는 3장까지"));  // フラクタル・ケージ + 2 = 3장
+  d.lrig.push_back(15);
+  CHECK(has(wxtest::check_deck(db(), d), "아츠는 3장까지"));
+}

@@ -251,10 +251,21 @@ Task<bool> Duel::rule_processing() {
     std::vector<CardIdx> bad;
     for (CardIdx s : field_signi(p, true))
       if (!limit_cond_ok(s, p)) bad.push_back(s);
-    if (CardIdx key = occupant(state.zones.find(p, ZoneKind::Key)); key != kNoCard && !limit_cond_ok(key, p))
-      bad.push_back(key);
+    for (CardIdx key : state.zones.get(state.zones.find(p, ZoneKind::Key)).cards)
+      if (!limit_cond_ok(key, p)) bad.push_back(key);
     for (CardIdx s : bad) move_card(s, zone_of(s, ZoneKind::Trash), REASON_RULE, kNoPlayer);
     any |= !bad.empty();
+  }
+
+  // 키가 여러 장인데 「キーを好きな枚数」가 없어졌으면 1장만 남기고 루리그 트래시에(WXK03-003A FAQ 5·6, WXK03-003B FAQ 3)
+  for (PlayerId p : order) {
+    const ZoneId kz = state.zones.find(p, ZoneKind::Key);
+    while (state.zones.get(kz).cards.size() > 1 && !player_affected(p, EFFECT_MULTI_KEY)) {
+      Response r = co_await ask(pick_one(p, HINT_RULE_TRASH, state.zones.get(kz).cards));
+      const CardIdx out = static_cast<CardIdx>(r.picks[0]);
+      move_card(out, zone_of(out, ZoneKind::LrigTrash), REASON_RULE, kNoPlayer);
+      any = true;
+    }
   }
 
   // 10. 루리그 타입이 완전히 같은 루리그가 여럿이면 센터가 아닌 쪽 묶음을 루리그 트래시로

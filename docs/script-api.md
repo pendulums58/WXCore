@@ -137,6 +137,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.SendToDeckPosition(c, n)` | 덱 위에서 n번째(1 = 맨 위). 덱이 n-1장보다 적으면 맨 아래 |
 | `Duel.SendToDeckShuffle(g, p)` | 「デッキに加えてシャッフルする」. 옮긴 카드가 없어도 p의 덱을 섞는다 |
 | `Duel.MoveSigni(c, zone)` | 같은 주인의 빈 시그니 존으로(같은 객체). 치어 존의 시그니도 시그니 존으로 옮길 수 있다 |
+| `Duel.Flip(c, cid)` | 「このルリグを裏返す」: 양면 카드 c가 다른 면 cid가 된다(같은 핸들·자리·밑의 카드). 이 카드에 걸린 효과는 인쇄된 능력까지 모두 사라지고 그 면의 능력을 새로 얻는다(rule_240419). `EVENT_FLIPPED`(ev = 전의 cid). 됐으면 true |
 | `Duel.Cheer(c)` · `aux.AddCheer(c, desc, cost)` | 「このシグニをチアガールにする」: 시그니 존 → 빈 치어 존(같은 객체). 옮겼으면 true · 「【出】(cost)：このシグニをチアガールにする。」 |
 | `Duel.GetAttackZone()` | 지금 어택이 정면 대신 어택한 존(치어 존의 시그니, `EFFECT_ATTACK_ZONE`). 없으면 nil(「正面以外のシグニゾーンにアタックしたとき」) |
 | `Duel.FireTrapIcon(c)` | 장의 시그니의 《トラップアイコン》을 발동시킨다(장에 남는다). `EVENT_TRAP`도 난다 |
@@ -222,6 +223,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `aux.LEAVE_GUARD_OPS[cid]` `aux.BANISH_SUBST[cid]` | `EFFECT_LEAVE_GUARD`의 대체 행동이 파워 －가 아닐 때 `function(ge, c)` / 「このシグニがバニッシュされる場合、代わりに…」 `function(c, raw)` → 대신했으면 true(효과의 바니시만) |
 | `EVENT_TO_LTRASH`(엑시드 코스트면 r에 `REASON_EXCEED`) `EVENT_SIGNI_MOVED` | 루리그 트래시에 놓였다 / 장의 시그니가 효과로 다른 존으로(`Duel.SwapSigni`) |
 | `EFFECT_UNDER_IGNITION` `EFFECT_LOSE_GUARD` `EFFECT_NO_OPP_POWER_CARD` `EFFECT_CANNOT_LOSE` | 아래 루리그의 【起】를 가진다 / 【ガード】를 잃는다 / 그 카드에 상대가 주는 파워 증감 무시 / 이 턴 패배하지 않는다 |
+| `EFFECT_MULTI_KEY` | 「あなたはキーを好きな枚数場に出すことができる」(FIELD를 플레이어에, `SetTargetRange(1,0)`). 없으면 새 키를 낼 때 먼저 것을 치우고, 효과가 사라져 키가 여러 장이면 룰 처리로 1장만 남긴다 |
 | `EFFECT_UNDER_ABILITY` | 「このカードの下にある…の【常】と【自】と【起】の能力と、限定条件を得る」(SINGLE). 값 = 얻는 `ABILITY_*`, `SetLabel(1)`이면 한정 조건도(각각 맞아야 한다), `SetTarget` (e,c) = 아래 카드 필터. 【出】은 얻지 않는다 |
 | `Duel.UseFree(c, p, pay)` | `pay`면 코스트를 내고 쓴다(타이밍은 무시) |
 | `EFFECT_CANNOT_GROW` | 「グロウできない」(플레이어에, 효과로 그로우하는 것도) |

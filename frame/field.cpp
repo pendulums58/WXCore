@@ -490,6 +490,20 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
   if (trap) card_widget(trap, tc, tw, CardOpt{});
   if (seed) card_widget(seed, sc, tw, CardOpt{});
   if (!cards.empty()) card_widget(cards.back(), c, cw, opt);
+  // 키를 여러 장 낼 수 있을 때(夢限 -Ｐ-): 맨 위 키만 그리고 장 수 배지를 누르면 모두 펼쳐 본다
+  if (cards.size() > 1) {
+    const std::string label = zone_label(name) + " " + std::to_string(cards.size()) + "장";
+    const ImVec2 bc(c.x, c.y + S / 2 - fs * 0.7f);
+    badge(dl, fs, bc, IM_COL32(0, 0, 0, 200), label);
+    const float bw = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, label.c_str()).x + fs;
+    ImGui::SetCursorScreenPos(ImVec2(bc.x - bw / 2, bc.y - fs * 0.7f));
+    ImGui::PushID(name);
+    if (ImGui::InvisibleButton("stack", ImVec2(bw, fs * 1.4f))) {
+      open_zone_ = z;
+      zone_focus_ = true;
+    }
+    ImGui::PopID();
+  }
   auto set_layer = [&](uint32_t h, ImVec2 p, ImU32 color) {
     if (!h) return;
     draw_card_face(game_.card(viewer_, h), p, tw, false, false);

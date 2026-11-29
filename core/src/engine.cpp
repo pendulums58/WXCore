@@ -1184,9 +1184,10 @@ bool Duel::put_key(PlayerId p, CardIdx key, uint32_t reason, EffectId re) {
   // 「このキーは…の場合にしか新たに場に出すことができない」(EFFECT_CANNOT_PLAY)는 효과로 낼 때도(WDK16-05H)
   if (!(type_of(key) & TYPE_KEY) || !limit_cond_ok(key, p) || has_keyword(key, EFFECT_CANNOT_PLAY)) return false;
   const ZoneId kz = state.zones.find(p, ZoneKind::Key);
-  // 키는 1장까지. 2장째를 내면 먼저 것을 루리그 트래시에(용어집: キー)
-  if (CardIdx old = occupant(kz); old != kNoCard)
-    move_card(old, state.zones.find(state.cards.get(old).owner, ZoneKind::LrigTrash), REASON_RULE, p);
+  // 키는 1장까지. 2장째를 내면 먼저 것을 루리그 트래시에(용어집: キー). 「キーを好きな枚数」면 그대로 둔다(WXK03-003A)
+  if (!player_affected(p, EFFECT_MULTI_KEY))
+    for (CardIdx old : std::vector<CardIdx>(state.zones.get(kz).cards))
+      move_card(old, state.zones.find(state.cards.get(old).owner, ZoneKind::LrigTrash), REASON_RULE, p);
   return move_card(key, kz, reason, p, Pos::Top, re);
 }
 

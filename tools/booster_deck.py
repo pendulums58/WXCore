@@ -82,7 +82,7 @@ def lb(no):
     return any('ライフバースト：' in s for s in by[no]['skills'])
 
 
-cards = [c for c in A if re.fullmatch(SET + (r'\d{2}-\d{3}' if SET == 'SP' else r'\d{2}-\d{2}[AB]?' if SET == 'SPK' else r'\d{3}[AB]?' if SET.endswith('K') else r'-\d{2}(Re)?' if SET.startswith('WXEX') else r'-\d{3}'), c['card_no'])]
+cards = [c for c in A if re.fullmatch(SET + (r'\d{2}-\d{3}' if SET == 'SP' else r'\d{2}-\d{2}[AB]?' if SET == 'SPK' else r'\d{3}[AB]?' if SET.endswith('K') else r'-\d{2}(Re)?' if SET.startswith('WXEX') else r'-\d{3}A?'), c['card_no'])]  # A = 양면 카드의 앞면(WXK03-003A)
 if SET in ('SP', 'SPK'):  # 재록이 아닌 것(번외에만 나온 카드)만
     import collections as _co
     _all = _co.defaultdict(list)

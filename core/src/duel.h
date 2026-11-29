@@ -485,6 +485,10 @@ class Duel {
   void init_lua();
   bool load_script(Cid cid);
   void run_initial_effect(CardIdx c, Cid text, EffectId copy_of);
+ public:
+  // 「裏返す」: 양면 카드 c가 다른 면(cid)이 된다. 거짓이면 아무 일도 없었다
+  bool flip(CardIdx c, Cid to, PlayerId by);
+ private:
   bool call_filter(int ref, EffectId e, CardIdx c);
   bool call_condition(int ref, EffectId e);
   bool call_trigger_check(int ref, const Pending& t, bool is_target);
