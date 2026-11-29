@@ -90,6 +90,23 @@ bool try_load(const std::string& path, Table& t, Lib& lib, unsigned& major, unsi
 
 }  // namespace
 
+// 저장소 코어는 임시 폴더의 복사본을 불러온다. Windows는 불러온 DLL을 잠가서, 원본을 불러오면
+// 저장소 갱신(git reset)이 그 파일을 못 바꿔 예전 코어가 계속 남는다(테스터 보고 2026-11-30: Duel.Cheer 없음).
+// 복사하지 못하면 빈 문자열(그 저장소 코어는 쓰지 않는다)
+std::string repo_copy(const std::string& path) {
+  std::error_code ec;
+  const fs::path src(path);
+  if (!fs::is_regular_file(src, ec)) return "";
+  const auto size = fs::file_size(src, ec);
+  const auto time = fs::last_write_time(src, ec).time_since_epoch().count();
+  if (ec) return "";
+  const fs::path dir = fs::temp_directory_path(ec) / "WXCore";
+  fs::create_directories(dir, ec);
+  const fs::path dst = dir / ("wxcore-" + std::to_string(size) + "-" + std::to_string(time) + ".dll");
+  if (!fs::exists(dst, ec)) fs::copy_file(src, dst, fs::copy_options::overwrite_existing, ec);
+  return ec ? "" : dst.string();
+}
+
 bool load_core(CoreInfo& info, std::string& err) {
   info = CoreInfo{};
   // 저장소 코어: configs.json에서 has_core인 저장소의 bin/wxcore.dll만(적힌 순서로 앞이 우선).
@@ -111,7 +128,12 @@ bool load_core(CoreInfo& info, std::string& err) {
     Lib lib = nullptr;
     unsigned major = 0, minor = 0;
     std::string why;
-    if (try_load(path, t, lib, major, minor, why)) {
+    const std::string load_path = from_repo ? repo_copy(path) : path;
+    if (load_path.empty()) {
+      if (info.skipped.empty()) info.skipped = path + ": 복사하지 못함";
+      continue;
+    }
+    if (try_load(load_path, t, lib, major, minor, why)) {
       g_t = t;
       g_lib = lib;
       info.path = path;

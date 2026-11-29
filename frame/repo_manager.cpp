@@ -146,8 +146,16 @@ RepoStatus RepoManager::update_one(const RepoConfig& cfg, const std::atomic<bool
         st.state = RepoStatus::Failed;
         st.message = "원격 기본 가지를 못 찾음";
       } else if (has_head && git_oid_equal(&target, &head)) {
-        st.state = RepoStatus::Done;
-        st.message = "최신";
+        // 예전 갱신이 파일을 못 바꾸고 HEAD만 옮겼을 수 있다(불러온 DLL이 잠겨 있던 때). 작업 폴더를 HEAD에 맞춘다
+        git_checkout_options co = GIT_CHECKOUT_OPTIONS_INIT;
+        co.checkout_strategy = GIT_CHECKOUT_FORCE;
+        if (git_checkout_head(repo, &co) != 0) {
+          st.state = RepoStatus::Failed;
+          st.message = git_message("파일 맞추기 실패");
+        } else {
+          st.state = RepoStatus::Done;
+          st.message = "최신";
+        }
       } else {
         git_object* obj = nullptr;
         if (git_object_lookup(&obj, repo, &target, GIT_OBJECT_COMMIT) != 0 ||

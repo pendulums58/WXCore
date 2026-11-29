@@ -78,6 +78,12 @@ TEST_CASE("repos: 저장소를 처음엔 받고, 원본이 바뀌면 갱신하�
   r = wxframe::RepoManager::update_one(cfg);
   CHECK(r.state == wxframe::RepoStatus::Done && !r.changed && r.message == "최신");
 
+  // HEAD는 최신인데 파일이 예전 것이면(불러온 코어 DLL이 잠겨 갱신이 파일을 못 바꿨던 경우) 파일을 HEAD에 맞춘다(테스터 보고 2026-11-30)
+  std::ofstream(dst / "cards.txt", std::ios::binary) << "v1";
+  r = wxframe::RepoManager::update_one(cfg);
+  CHECK(r.state == wxframe::RepoStatus::Done && r.message == "최신");
+  CHECK(read_all(dst / "cards.txt") == "v2");
+
   // 없는 저장소는 실패로 알린다
   wxframe::RepoConfig bad = cfg;
   bad.url = (root / "none").string();
