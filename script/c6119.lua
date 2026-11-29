@@ -4,7 +4,7 @@
 -- 【起】エスケープ《コインアイコン》：次の対戦相手のターン終了時まで、あなたは対戦相手のルリグによってダメージを受けず、あなたの手札とエナゾーンにあるカードは対戦相手の効果によってデッキとトラッシュに移動しない。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【自】 어느 쪽 시그니든(FAQ 1). 「クラスを失い」는 ＜怪異＞를 더하는 것으로 근사(c3210과 같다)
+  -- 【自】 어느 쪽 시그니든(FAQ 1)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,0))
@@ -20,7 +20,7 @@ function s.initial_effect(c)
     -- [まで] ターン終了時まで
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_SINGLE)
-    e1:SetCode(EFFECT_ADD_CLASS)
+    e1:SetCode(EFFECT_SET_CLASS)
     e1:SetValue(aux.Class(SYS_SEISEI,RACE_KAII))
     e1:SetReset(RESET_PHASE+PHASE_END)
     tc:RegisterEffect(e1)
@@ -49,13 +49,22 @@ function s.initial_effect(c)
   e3:SetRange(LOCATION_LRIG)
   e3:SetCoinCost(1)
   e3:SetOperation(function(e,tp)
-    -- [まで] 次の対戦相手のターン終了時まで. 「手札とエナゾーンのカードは…移動しない」는 아직
+    -- [まで] 次の対戦相手のターン終了時まで
+    local n=Duel.GetTurnPlayer()==tp and 2 or 1
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_FIELD)
     e1:SetCode(EFFECT_NO_LRIG_DAMAGE)
     e1:SetTargetRange(1,0)
-    e1:SetReset(RESET_PHASE+PHASE_END,Duel.GetTurnPlayer()==tp and 2 or 1)
+    e1:SetReset(RESET_PHASE+PHASE_END,n)
     Duel.RegisterEffect(e1,tp)
+    -- 패·에나 존의 카드는 상대 효과로 덱·트래시에 가지 않는다
+    local e2=Effect.CreateEffect(e:GetHandler())
+    e2:SetType(EFFECT_TYPE_FIELD)
+    e2:SetCode(EFFECT_NO_MOVE)
+    e2:SetTargetRange(LOCATION_HAND+LOCATION_ENA,0)
+    e2:SetValue(function(ef,x,to_loc,reason,rp) return rp~=tp and to_loc&(LOCATION_MDECK+LOCATION_TRASH)~=0 end)
+    e2:SetReset(RESET_PHASE+PHASE_END,n)
+    Duel.RegisterEffect(e2,tp)
   end)
   c:RegisterEffect(e3)
 end

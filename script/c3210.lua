@@ -2,7 +2,6 @@
 -- 【起】《メインフェイズアイコン》《アタックフェイズアイコン》《ダウン》：シグニ１体を対象とし、ターン終了時まで、それはクラスを失い、＜怪異＞を得る。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【起】 「クラスを失い＜怪異＞を得る」: ＜怪異＞를 더하는 것으로 근사
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_IGNITION)
   e1:SetDescription(aux.Ability(id,0))
@@ -18,7 +17,8 @@ function s.initial_effect(c)
     if not (tc and tc:IsRelateToEffect(e)) then return end
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_SINGLE)
-    e1:SetCode(EFFECT_ADD_CLASS)
+    -- [まで] 클래스를 잃고 ＜怪異＞를 얻는다
+    e1:SetCode(EFFECT_SET_CLASS)
     e1:SetValue(RACE_KAII)
     e1:SetReset(RESET_PHASE+PHASE_END)
     tc:RegisterEffect(e1)

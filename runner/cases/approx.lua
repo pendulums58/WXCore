@@ -741,3 +741,49 @@ case("EFFECT_ATTACK_COST: 패 3장을 버리지 않으면 어택할 수 없다(�
     if n == 3 then t:expect(t:count(1, "hand") == 0 and t:count(0, "life_cloth") == 4, "3장 버리고 어택") end
   end
 end)
+
+-- ── 클래스 상실 ──
+
+-- 【起】: 시그니 존 가운데의 시그니가 ＜怪異＞·＜アーム＞인지 전역 CLS에 적는다
+local CLSPROBE = 909700
+local function cls_probe(t)
+  t:card{cid = CLSPROBE, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(CLSPROBE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp)
+    local x=Duel.GetMatchingGroup(function(y) return y:GetCode()~=id and y:IsSigni() end,tp,LOCATION_SZONE,0,nil)
+    local r=""
+    for y in x:Iter() do r=r..(y:IsClass(0,RACE_KAII) and "K" or "-")..(y:IsClass(0,RACE_ARM) and "A" or "-")..(y:IsClass(0,RACE_UCHU) and "U" or "-").." " end
+    CLS=r
+  end)
+  c:RegisterEffect(e1)
+end]])
+end
+
+case("幻怪　ヒトダマ: 대상은 클래스를 잃고 ＜怪異＞만 갖는다", "WX21-049", function(t)
+  base(t, {"ドーナ"})
+  cls_probe(t)
+  t:card{cid = 909701, power = 1000, level = 1, classes = {"精武：アーム"}, color = COLOR_RED}
+  local h = t:put(t:no("WX21-049"), 0, "signi_left")
+  local x = t:put(909701, 0, "signi_center")
+  local p = t:put(CLSPROBE, 0, "signi_right")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, h, 0)))
+  t:expect(until_hint(t, HINT_TARGET) and t:answer(x) and until_hint(t, HINT_MAIN))
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN))
+  t:expect(t:global("CLS") == "K-- K-- ", "＜アーム＞를 잃고 ＜怪異＞ " .. tostring(t:global("CLS")))
+end)
+
+case("羅星姫　リゲルル: 모든 클래스를 가진다", "WX21-021", function(t)
+  base(t)
+  cls_probe(t)
+  t:put(t:no("WX21-021"), 0, "signi_left")
+  local p = t:put(CLSPROBE, 0, "signi_right")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN))
+  t:expect(t:global("CLS") == "KAU ", "＜怪異＞·＜アーム＞·＜宇宙＞ 모두 " .. tostring(t:global("CLS")))
+end)

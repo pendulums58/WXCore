@@ -40,10 +40,9 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp,eg)
     -- [まで] ターン終了時まで 처리할 때의 시그니
     for x in Duel.GetMatchingGroup(function(y) return y:IsSigni() and (y:IsColor(COLOR_RED) or y:IsColor(COLOR_BLUE) or y:IsColor(COLOR_GREEN)) end,tp,LOCATION_SZONE,0,nil):Iter() do
-      -- 「クラスを失い」는 아직(클래스를 잃는 효과가 없다): ＜天使＞를 더하기만
       local e2=Effect.CreateEffect(e:GetHandler())
       e2:SetType(EFFECT_TYPE_SINGLE)
-      e2:SetCode(EFFECT_ADD_CLASS)
+      e2:SetCode(EFFECT_SET_CLASS)
       e2:SetValue(RACE_TENSHI)
       e2:SetReset(RESET_PHASE+PHASE_END)
       x:RegisterEffect(e2)

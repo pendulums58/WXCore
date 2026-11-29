@@ -209,14 +209,23 @@ std::vector<uint32_t> Duel::classes_of(CardIdx c) {
   std::vector<uint32_t> v = data(text_of(c)).classes;
   Guard g(*this, c, Calc::Classes);
   if (!g.active) return v;
-  for (Effect* e : affecting(c, EFFECT_ADD_CLASS)) {
+  std::vector<Effect*> list = affecting(c, EFFECT_ADD_CLASS);
+  if (effects.seen(EFFECT_SET_CLASS)) {
+    auto set = affecting(c, EFFECT_SET_CLASS);
+    list.insert(list.end(), set.begin(), set.end());
+    std::stable_sort(list.begin(), list.end(), [&](Effect* a, Effect* b) { return time_of(*a) < time_of(*b); });
+  }
+  for (Effect* e : list) {
     const uint32_t id = static_cast<uint32_t>(eval_value(*e, c));
-    if (std::find(v.begin(), v.end(), id) == v.end()) v.push_back(id);
+    if (e->code == EFFECT_SET_CLASS) v.clear();
+    if (id && std::find(v.begin(), v.end(), id) == v.end()) v.push_back(id);
   }
   return v;
 }
 
 bool Duel::has_class(CardIdx c, uint32_t sys, uint32_t race) {
+  // 「すべてのクラスを持つ」(WX21-021)
+  if ((sys || race) && effects.seen(EFFECT_ALL_CLASS) && has_keyword(c, EFFECT_ALL_CLASS)) return true;
   for (uint32_t code : classes_of(c))
     if (class_matches(code, sys, race)) return true;
   return false;

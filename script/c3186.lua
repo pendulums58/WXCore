@@ -5,7 +5,12 @@
 -- ライフバースト：あなたのデッキからカード１枚を探して手札に加え、デッキをシャッフルする。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】 「すべてのクラスを持つ」는 아직(근사 없음)
+  -- [の間] 【常】
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_SINGLE)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_ALL_CLASS)
+  c:RegisterEffect(e0)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,1))
