@@ -88,6 +88,12 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
       phase != PHASE_GROW && from != kNoZone && state.zones.get(from).kind != ZoneKind::Hand &&
       player_affected(turn_player, EFFECT_NO_HAND_ADD))
     return false;
+  // 「…によって…に移動しない」(EFFECT_NO_MOVE): 효과에 의한 이동만
+  if ((reason & REASON_EFFECT) && effects.seen(EFFECT_NO_MOVE) && from != kNoZone) {
+    const uint32_t to_loc = loc_bit(state.zones.get(to).kind);
+    for (Effect* e : affecting(c, EFFECT_NO_MOVE))
+      if (!e->value_ref || call_no_move(e->value_ref, e->id, c, to_loc, reason, rp)) return false;
+  }
   // 「このターン、あなたのシグニは場から手札に戻らない」(WX13-029)
   if (state.zones.get(to).kind == ZoneKind::Hand && (location_of(c) & LOCATION_SZONE) && has_keyword(c, EFFECT_NO_BOUNCE)) return false;
   // 「自分でこのシグニを場からトラッシュに置くことができない」(WX07-033): 자기 코스트·효과로

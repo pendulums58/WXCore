@@ -512,6 +512,7 @@ class Duel {
   bool call_trigger_check(int ref, const Pending& t, bool is_target);
   int32_t call_value(int ref, EffectId e, CardIdx c);
   bool call_immune(int ref, EffectId e, CardIdx src, PlayerId p, bool burst = false);
+  bool call_no_move(int ref, EffectId e, CardIdx c, uint32_t to_loc, uint32_t reason, PlayerId rp);
   bool call_group_check(int ref, const std::vector<CardIdx>& g);
   std::string call_cost(int ref, EffectId e, PlayerId p, const std::string& base);
   // Lua 함수를 코루틴으로 돌린다. fn_ref == 0이면 __wx_resolve(대상 → 처리)

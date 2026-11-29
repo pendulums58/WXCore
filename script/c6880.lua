@@ -18,7 +18,18 @@ function s.initial_effect(c)
       local x=Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:IsClass(0,RACE_TENSHI) end,tp,LOCATION_TRASH,0,1,1,nil):GetFirst()
       if x then Duel.SendToHand(x) end
     elseif m==1 then
-      -- 「次の対戦相手のターンの間、対戦相手のアーツとスペルの使用コストは《無×2》増える」는 아직
+      -- [の間] 「次の対戦相手のターンの間」 상대의 아츠·스펠 사용 코스트 《無×2》 증가
+      local now=Duel.GetTurnCount()
+      local e1=Effect.CreateEffect(e:GetHandler())
+      e1:SetType(EFFECT_TYPE_FIELD)
+      e1:SetCode(EFFECT_REDUCE_COST)
+      e1:SetTargetRange(0,1)
+      e1:SetTarget(function(e2,x) return x:IsType(TYPE_ARTS) or x:IsType(TYPE_SPELL) end)
+      e1:SetEnaCost("{C}")
+      e1:SetValue(-2)
+      e1:SetCondition(function() return Duel.GetTurnCount()==now+1 end)
+      e1:SetReset(RESET_PHASE+PHASE_END,2)
+      Duel.RegisterEffect(e1,tp)
     else
       local x=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
       if x and Duel.GetMatchingGroup(nil,1-tp,LOCATION_HAND,0,nil):GetCount()==0 then Duel.Banish(x) end

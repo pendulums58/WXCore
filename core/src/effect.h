@@ -116,6 +116,14 @@ enum EffectCode : uint32_t {
   EFFECT_SKIP_ATTACK_PHASE = 888,  // 「アタックフェイズをスキップする」(FIELD를 플레이어에. 개시 시 트리거·아츠 창도 없다)
   // 「カードを合計Ｎ枚までしか引けない」(FIELD를 플레이어에, value = 이 턴에 뽑을 수 있는 장수. 드로 페이즈·효과 모두)
   EFFECT_DRAW_LIMIT = 889,
+  // 「…によって…に移動しない」: 효과에 의한 이동(REASON_EFFECT. 크러시·룰·코스트는 아니다)을 막는다.
+  // FIELD/SINGLE로 카드에. value_ref = (e, c, to_loc, reason, rp) → true면 그 이동은 일어나지 않는다
+  EFFECT_NO_MOVE = 890,
+  EFFECT_NO_UP = 891,              // 「アップしない」(카드에. 업 페이즈·효과 모두)
+  EFFECT_NO_ENCORE_BET = 892,      // 「アンコールとベットをできない」(FIELD를 플레이어에)
+  EFFECT_NO_PUT_NONHAND = 893,     // 「自身の効果によって手札以外からシグニを場に出せない」(FIELD를 플레이어에)
+  EFFECT_GROW_ONLY = 894,          // 「このルリグは…にしかグロウできない」(SINGLE, target_ref = (e, 다음 루리그))
+  EFFECT_CRUSH_LIMIT = 895,        // 「ライフクロスは１ターンに１枚までしかクラッシュされない」(FIELD를 플레이어에, value = 장수)
   EFFECT_DAMAGE_SUBSTITUTE = 875,  // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(플레이어에, handler = 그 카드)   // 루리그의 【起】 사용 코스트가 ena_cost만큼 늘어난다(플레이어에)
   EFFECT_GROW_LEVEL_FREE = 872,    // 레벨 N(value)의 루리그에서 이 루리그로 그로우할 수 있다(SINGLE은 그 루리그에, FIELD는 플레이어에 target = 그 루리그)
   EFFECT_USE_AS_LDECK = 871,       // 「このターン、それをあなたのルリグデッキにあるかのように使用してもよい」(아츠에. value = 쓸 수 있는 플레이어, 색은 무시)

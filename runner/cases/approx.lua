@@ -300,3 +300,69 @@ case("ネクスト・フューチャー: 어택 페이즈 뒤에 어택 페이�
   t:expect(until_hint(t, HINT_ATTACK_SIGNI), "추가 어택 페이즈에 다시 어택할 수 있다(업)")
   t:expect(t:request().options[1] == s)
 end)
+
+-- ── 「…移動しない」·「…できない」 ──
+
+-- 상대(P1)가 쓰는 시험용 시그니: 【出】으로 P0의 에나·패를 모두 트래시에
+local TRASHER = 909100
+local function trasher(t)
+  t:card{cid = TRASHER, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(TRASHER, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetCode(EVENT_ON_PLAY)
+  e1:SetOperation(function(e,tp)
+    Duel.SendToTrash(Duel.GetMatchingGroup(nil,tp,0,LOCATION_ENA+LOCATION_HAND,nil),REASON_EFFECT)
+  end)
+  c:RegisterEffect(e1)
+end]])
+end
+
+case("大盾　ランタン: 상대 효과로 내 에나·패의 카드는 트래시로 가지 않는다", "WX19-047", function(t)
+  base(t)
+  trasher(t)
+  t:put(t:no("WX19-047"), 0, "signi_left")
+  local en, hd = t:put(WS, 0, "ena"), t:put(WS, 0, "hand")
+  local x = t:put(TRASHER, 1, "hand")
+  t:begin(1, PHASE_MAIN)
+  t:expect(t:wait(HINT_MAIN) and t:answer(t:action(ACT_PLAY, x, "signi_left")))
+  t:expect(until_hint(t, HINT_MAIN))
+  t:expect(t:is_in(en, 0, "ena") and t:is_in(hd, 0, "hand"), "그대로")
+end)
+
+case("EFFECT_NO_UP: 업 페이즈에도 업하지 않는다", "WXK10-012", function(t)
+  base(t)
+  local x = t:put(OPP, 1, "signi_left")
+  t:set_flags(x, 1)
+  t:field(EFFECT_NO_UP, 0, 0, 0, LOCATION_SZONE)
+  t:begin(1, PHASE_UP)
+  t:expect(until_hint(t, HINT_ENA_CHARGE))
+  t:expect(t:flags(x) & 1 == 1, "다운 그대로")
+end)
+
+case("聖笏の威光　ハシュマル: 내 라이프 클로스는 한 턴에 1장까지만 크러시된다", "WX20-032", function(t)
+  local c = base(t)
+  t:put(t:no("WX20-032"), 1, "signi_left")
+  t:grant(c, EFFECT_DOUBLE_CRUSH, 0, 0)
+  t:begin(0, PHASE_ATTACK)
+  t:expect(until_hint(t, HINT_ATTACK_LRIG) and t:answer(c))
+  t:expect(until_hint(t, HINT_MAIN) or true)
+  t:expect(t:count(1, "life_cloth") == 4, "【ダブルクラッシュ】여도 1장 " .. t:count(1, "life_cloth"))
+end)
+
+case("アロス＆コードピルルク　ＫＥＹ: 엔나 존에 둔 시그니와 같은 이름의 시그니를 상대는 새로 낼 수 없다", "WXK10-019", function(t)
+  base(t)
+  local k = t:put(t:no("WXK10-019"), 0, "key")
+  t:put(WS, 0, "hand")  -- 첫 【起】(패 1장 버리기)도 쓸 수 있게
+  local x = t:put(OPP, 1, "signi_left")
+  local same = t:put(OPP, 1, "hand")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, k, 1)), "키를 루리그 트래시에")
+  t:expect(until_hint(t, HINT_TARGET) and t:answer(x))
+  t:expect(until_hint(t, HINT_MAIN) and t:is_in(x, 1, "ena"))
+  t:expect(t:answer(t:action(ACT_END)))
+  t:expect(until_hint(t, HINT_MAIN) and t:turn_player() == 1)
+  t:expect(t:action(ACT_PLAY, same, "signi_left") == nil, "다음 턴에 같은 이름은 못 낸다")
+end)

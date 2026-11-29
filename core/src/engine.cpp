@@ -289,7 +289,7 @@ Task<> Duel::up_phase() {
   for (ZoneId z : state.zones.in_group(turn_player, ZG_FIELD))
     if (CardIdx c = occupant(z); c != kNoCard) mine.push_back(c);
   for (CardIdx c : mine)
-    if (!(state.cards.get(c).flags & CF_FROZEN)) set_flags(c, state.cards.get(c).flags & ~CF_DOWN);
+    if (!(state.cards.get(c).flags & CF_FROZEN) && !has_keyword(c, EFFECT_NO_UP)) set_flags(c, state.cards.get(c).flags & ~CF_DOWN);
   for (CardIdx c : mine) set_flags(c, state.cards.get(c).flags & ~CF_FROZEN);
   co_await resolve();
 }
@@ -378,6 +378,9 @@ bool Duel::can_grow(ZoneId z, CardIdx next) {
     return false;
   }
   if (!grow_level_ok(p, base, next)) return false;
+  // 「このルリグは…にしかグロウできない」(WX17-002)
+  for (Effect* e : affecting(base, EFFECT_GROW_ONLY))
+    if (e->target_ref && !call_filter(e->target_ref, e->id, next)) return false;
   const auto base_types = lrig_types_of(base);
   const auto types = lrig_types_of(next);
   if (std::none_of(types.begin(), types.end(), [&](uint32_t x) {
@@ -420,6 +423,8 @@ bool Duel::grow_by_effect(PlayerId p, CardIdx next, bool strict) {
   if (base == kNoCard || !from_ok) return false;
   if (!(type_of(next) & TYPE_LRIG) || (type_of(next) & TYPE_ASSIST_LRIG)) return false;
   if (strict && (player_affected(p, EFFECT_CANNOT_GROW) || !grow_level_ok(p, base, next))) return false;
+  for (Effect* e : affecting(base, EFFECT_GROW_ONLY))
+    if (e->target_ref && !call_filter(e->target_ref, e->id, next)) return false;
   const auto base_types = lrig_types_of(base);
   const auto types = lrig_types_of(next);
   if (std::none_of(types.begin(), types.end(), [&](uint32_t x) {
@@ -1102,7 +1107,8 @@ bool Duel::can_use(const Action& a) {
 // ベット할 수 있는가: 아츠에 ベット가 있고 코스트 코인 + ベット 코인을 가졌다
 bool Duel::can_bet(const Action& a) {
   const Effect* e = effects.get(a.effect);
-  return a.kind == ActionKind::UseCard && e && e->bet && players[a.player].coins >= coin_cost(a) + e->bet;
+  return a.kind == ActionKind::UseCard && e && e->bet && players[a.player].coins >= coin_cost(a) + e->bet &&
+         !player_affected(a.player, EFFECT_NO_ENCORE_BET);
 }
 
 std::vector<uint8_t> Duel::ena_colors(PlayerId p) {
@@ -1464,7 +1470,7 @@ Task<bool> Duel::use(Action a) {
     if (ue.declare_ref) co_await run_lua(ue.declare_ref, t, false);
     if (chain.back().use_cost) cost = *chain.back().use_cost;
     // 에나로 내는 앙코르도 카드 코스트와 같이 낸다(WD14-010 FAQ 1)
-    if (is_card && !ue.encore_cost.empty() && ena_can_pay(parse_ena_cost(cost + ue.encore_cost), ena_colors(p))) {
+    if (is_card && !ue.encore_cost.empty() && !player_affected(p, EFFECT_NO_ENCORE_BET) && ena_can_pay(parse_ena_cost(cost + ue.encore_cost), ena_colors(p))) {
       Request r = yesno_req(p, HINT_ENCORE);
       r.cancelable = true;
       Response res = co_await ask(std::move(r));
@@ -1475,7 +1481,8 @@ Task<bool> Duel::use(Action a) {
     exceed = co_await pick_exceed(p, effects.get(eid)->exceed, !free_card, effects.get(eid)->check_ref);
     // 앙코르 코스트는 카드 코스트와 같이 낸다(WDK09-006 FAQ 2, 용어집: アンコール)
     const uint32_t bet = chain.back().bet ? effects.get(eid)->bet : 0;
-    if (!free_card && is_card && effects.get(eid)->encore && players[p].coins >= coins + bet + effects.get(eid)->encore) {
+    if (!free_card && is_card && effects.get(eid)->encore && !player_affected(p, EFFECT_NO_ENCORE_BET) &&
+        players[p].coins >= coins + bet + effects.get(eid)->encore) {
       Request r = yesno_req(p, HINT_ENCORE);
       r.cancelable = true;
       Response res = co_await ask(std::move(r));
@@ -1621,7 +1628,11 @@ void Duel::crush(PlayerId p, uint32_t n, PlayerId by, bool damage, CardIdx src) 
   if (cannot_crush(p, damage)) return;
   const ZoneId life = state.zones.find(p, ZoneKind::LifeCloth);
   const ZoneId check = state.zones.find(p, ZoneKind::Check);
+  // 「ライフクロスは１ターンに１枚までしかクラッシュされない」(WX20-032)
+  uint32_t limit = UINT32_MAX;
+  for (Effect* e : player_effects(p, EFFECT_CRUSH_LIMIT)) limit = std::min(limit, static_cast<uint32_t>(std::max(0, e->value)));
   for (uint32_t i = 0; i < n; ++i) {
+    if (players[p].crushed_this_turn >= limit) break;
     const CardIdx c = top_of(life);
     if (c == kNoCard) break;
     move_card(c, check, REASON_DAMAGE, by);

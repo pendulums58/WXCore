@@ -4,7 +4,10 @@
 -- 【起】《アタックフェイズアイコン》エクシード１：対戦相手のシグニ１体を対象とし、それをトラッシュに置く。この方法でトラッシュに置いたシグニのレベル１につきあなたのデッキの上からカードを１枚トラッシュに置く。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】 「場以外のあなたの領域にあるカードは、クラッシュ以外の対戦相手の効果によって他の領域に移動しない」는 아직
+  -- [の間] 【常】 장 밖의 내 카드는 크러시 말고 상대 효과로 다른 영역에 가지 않는다(크러시는 효과 이동이 아니다)
+  local e0=aux.NoMoveByOpp(c,aux.Ability(id,0),aux.LOCATION_NONFIELD,0)
+  e0:SetRange(LOCATION_LRIG)
+  c:RegisterEffect(e0)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e2:SetDescription(aux.Ability(id,1))

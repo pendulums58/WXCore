@@ -12,7 +12,13 @@ function s.initial_effect(c)
   e1:SetDeclare(function(e,tp) e:SetLabel(Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))) end)
   e1:SetOperation(function(e,tp,eg)
     if e:GetLabel()==0 then
-      -- 「このターン、対戦相手のセンタールリグとシグニはアップしない」(근사: 상대 턴의 업 페이즈가 아니라 이 턴 효과 업 금지는 아직)
+      -- [の間] 「このターン、対戦相手のセンタールリグとシグニはアップしない」
+      local e1=Effect.CreateEffect(e:GetHandler())
+      e1:SetType(EFFECT_TYPE_FIELD)
+      e1:SetCode(EFFECT_NO_UP)
+      e1:SetTargetRange(0,LOCATION_LRIG+LOCATION_SZONE)
+      e1:SetReset(RESET_PHASE+PHASE_END)
+      Duel.RegisterEffect(e1,tp)
     else
       if not (Duel.CanPayEna(tp,"{G}") and Duel.SelectYesNo(tp)) then return end
       Duel.SendToTrash(Duel.SelectEnaCost(tp,"{G}"),REASON_COST)

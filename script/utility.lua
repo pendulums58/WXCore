@@ -256,6 +256,25 @@ function aux.AddDecore(c, desc)
 end
 
 -- 「カード名に《X》を含む」(루리그). 코어는 카드 이름을 모르므로 공식 카드의 cid 목록으로 본다(tools/build_db.py 기준). 오리카 이름은 들어가지 않는다
+-- 「場以外のあなたの領域」: 메인 덱·라이프·루리그 덱·패·트래시·루리그 트래시·에나·체크·제외
+aux.LOCATION_NONFIELD = LOCATION_MDECK + LOCATION_LIFE + LOCATION_LDECK + LOCATION_HAND + LOCATION_TRASH + LOCATION_LTRASH +
+  LOCATION_ENA + LOCATION_CHECK + LOCATION_EXCLUDE
+
+-- 「対戦相手の効果によって…に移動しない」: EFFECT_NO_MOVE. to = 막을 목적지(LOCATION_*, 0이면 다른 영역 전부)
+function aux.NoMoveByOpp(c, desc, range, to, filter, cond, extra)
+  local e1 = Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD)
+  if desc then e1:SetDescription(desc) end
+  e1:SetCode(EFFECT_NO_MOVE)
+  e1:SetTargetRange(range, 0)
+  if filter then e1:SetTarget(function(e, x) return filter(x) end) end
+  if cond then e1:SetCondition(cond) end
+  e1:SetValue(function(e, x, to_loc, reason, rp)
+    return rp ~= e:GetHandlerPlayer() and (to == 0 or to_loc & to ~= 0) and (not extra or extra(e, x, to_loc, reason, rp))
+  end)
+  return e1
+end
+
 -- 《サーバント　ＺＥＲＯ》(레벨 1, ＜精元＞, 파워 1000, 무색, 능력 없음). 「…を《サーバント　ＺＥＲＯ》にする」는 이 카드가 된다(Duel.BecomeCopy·EFFECT_COPY)
 aux.SERVANT_ZERO = 5409
 
@@ -313,6 +332,7 @@ aux.NAMES = {
   ["タウィル"] = {100, 109, 113, 197, 263, 287, 301, 354, 383, 496, 497, 498, 499, 500, 501, 598, 599, 634, 721, 894, 964, 965, 966, 967, 1068, 1682, 1751, 1752, 1753, 1754, 2135, 2334, 2537, 3042, 3231, 3883, 4701, 4702, 4839, 4840, 4841, 4842, 4843, 4844, 5144, 5205, 5371, 5445, 5964, 6037, 6800, 6801, 6802, 6803},
   ["ユラギ"] = {2565, 3253, 3546, 5404, 6164, 6907, 6930, 7098},
   ["サユラギ"] = {2565, 3546, 5404, 7098},
+  ["アロス"] = {234, 828, 1423, 1424, 1425, 1426, 1506, 1585, 2909, 2910, 3312, 4397, 5558, 5577, 5667, 5787, 5792, 5793, 5926, 6125, 6196, 6206, 6387, 6559, 6993},
   ["槍"] = {9, 235, 520, 1235, 1236, 1511, 1514, 1515, 1567, 2091, 2110, 2143, 2346, 2790, 2850, 2871, 5184, 5281, 5771, 5933, 6087, 6141, 6910},
 }
 aux.LAYER_CIDS = {[543]=true,[1469]=true,[1470]=true,[1471]=true,[1474]=true,[1476]=true,[1479]=true,[1480]=true,[1481]=true,[1482]=true,[1483]=true,[2765]=true,[2867]=true,[2868]=true,[2922]=true,[2935]=true,[2936]=true,[6066]=true,[6146]=true,[6172]=true}

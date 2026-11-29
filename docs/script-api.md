@@ -144,6 +144,8 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `RESET_ATTACK` · `RESET_PHASE + PHASE_*` | 「そのアタックの間」(그 어택이 끝나면) · 그 페이즈가 끝나면(엔드 페이즈뿐 아니라 모든 페이즈). 「次のあなたのターン終了時まで」는 `RESET_PHASE+PHASE_END`에 횟수(내 턴이면 3, 상대 턴이면 2) |
 | `EFFECT_SKIP_MAIN` · `EFFECT_SKIP_ATTACK_PHASE` · `EFFECT_DRAW_LIMIT` · `EVENT_LRIG_ATTACK_STEP` | 메인 페이즈 스킵 · 어택 페이즈 스킵 · 「カードを合計Ｎ枚までしか引けない」(그 턴 합계) · 「ルリグアタックステップ開始時」 |
 | `Duel.AddAttackPhase()` · `Duel.IsExtraAttackPhase()` · `Duel.EndAttackPhase()` | 「追加のアタックフェイズを加える」(이 턴의 어택 페이즈 뒤에) · 지금 그 추가 어택 페이즈인가 · 「このアタックフェイズを終了する」 |
+| `EFFECT_NO_MOVE` · `aux.NoMoveByOpp(c, desc, range, to, filter, cond, extra)` | 「…によって…に移動しない」: 효과에 의한 이동만(크러시·룰·코스트는 아니다). value = (e, c, to_loc, reason, rp) → true면 막는다 · 「対戦相手の効果によって」 헬퍼(to = 막을 목적지, 0이면 전부). `aux.LOCATION_NONFIELD` = 「場以外の領域」 |
+| `EFFECT_NO_UP` · `EFFECT_NO_ENCORE_BET` · `EFFECT_NO_PUT_NONHAND` · `EFFECT_GROW_ONLY` · `EFFECT_CRUSH_LIMIT` | 「アップしない」 · 「アンコールとベットをできない」 · 「自身の効果によって手札以外からシグニを場に出せない」 · 「…にしかグロウできない」(target = 다음 루리그) · 「ライフクロスは１ターンにＮ枚までしかクラッシュされない」 |
 | `Duel.Flip(c, cid)` | 「このルリグを裏返す」: 양면 카드 c가 다른 면 cid가 된다(같은 핸들·자리·밑의 카드). 이 카드에 걸린 효과는 인쇄된 능력까지 모두 사라지고 그 면의 능력을 새로 얻는다(rule_240419). `EVENT_FLIPPED`(ev = 전의 cid). 됐으면 true |
 | `Duel.Cheer(c)` · `aux.AddCheer(c, desc, cost)` | 「このシグニをチアガールにする」: 시그니 존 → 빈 치어 존(같은 객체). 옮겼으면 true · 「【出】(cost)：このシグニをチアガールにする。」 |
 | `Duel.GetAttackZone()` | 지금 어택이 정면 대신 어택한 존(치어 존의 시그니, `EFFECT_ATTACK_ZONE`). 없으면 nil(「正面以外のシグニゾーンにアタックしたとき」) |

@@ -6,7 +6,14 @@
 -- 【起】ピーピング《コインアイコン》《コインアイコン》：対戦相手の手札を見る。その後、数字１つを宣言し、その数字と同じレベルの無色ではないシグニをすべて捨てさせる。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】 「《アロス》を含むルリグにしかグロウできない」는 아직(근사 없음)
+  -- [の間] 【常】
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_SINGLE)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_GROW_ONLY)
+  e0:SetRange(LOCATION_LRIG)
+  e0:SetTarget(function(e,x) return aux.NameHas(x,"アロス") end)
+  c:RegisterEffect(e0)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,1))

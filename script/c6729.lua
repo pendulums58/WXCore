@@ -4,7 +4,12 @@
 -- ライフバースト：あなたのトラッシュから＜宇宙＞のシグニ１枚を対象とし、それを手札に加えるか場に出す。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】「バニッシュ以外であなたの＜宇宙＞のシグニを場から移動させない」는 아직
+  -- [の間] 【常】 내 어택 페이즈 동안 상대 효과는 바니시 말고 내 ＜宇宙＞ 시그니를 장에서 옮기지 못한다
+  local e0=aux.NoMoveByOpp(c,aux.Ability(id,0),LOCATION_SZONE,0,aux.ClassFilter(0,RACE_UCHU),
+    function(e) return Duel.GetTurnPlayer()==e:GetHandlerPlayer() and Duel.GetPhase()==PHASE_ATTACK end,
+    function(e,x,to,reason) return reason&REASON_BANISH==0 end)
+  e0:SetRange(LOCATION_SZONE)
+  c:RegisterEffect(e0)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,1))

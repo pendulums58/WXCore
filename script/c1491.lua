@@ -5,7 +5,14 @@
 -- ライフバースト：対戦相手のシグニ１体を対象とし、それをバニッシュする。その後、あなたのトラッシュからそのシグニと同じレベルの＜遊具＞のシグニ１枚を対象とし、それを手札に加える。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- [の間] 【常】 「自身の効果によって手札以外からシグニを場に出せない」는 아직(근사 없음)
+  -- [の間] 【常】
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_FIELD)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_NO_PUT_NONHAND)
+  e0:SetRange(LOCATION_SZONE)
+  e0:SetTargetRange(0,1)
+  c:RegisterEffect(e0)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,1))

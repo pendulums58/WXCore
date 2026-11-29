@@ -3,5 +3,13 @@
 -- （複数枚のライフクロスがクラッシュされる場合は１枚だけクラッシュされる）
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】 「ライフクロスは１ターンに１枚までしかクラッシュされない」는 아직(근사 없음)
+  -- [の間] 【常】
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EFFECT_CRUSH_LIMIT)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetTargetRange(1,0)
+  e1:SetValue(1)
+  c:RegisterEffect(e1)
 end

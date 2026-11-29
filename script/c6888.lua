@@ -31,7 +31,6 @@ function s.initial_effect(c)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)
   e3:SetType(EFFECT_TYPE_IGNITION)
-  -- 「同じ名前のシグニを新たに場に出せない」는 아직
   e3:SetDescription(aux.Ability(id,2))
   e3:SetRange(LOCATION_LRIG)
   e3:SetCountLimit(1,true)
@@ -42,8 +41,16 @@ function s.initial_effect(c)
   end)
   e3:SetOperation(function(e,tp,eg)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then
-      Duel.Exclude(tc)
+    if tc and tc:IsRelateToEffect(e) and Duel.Exclude(tc)>0 then
+      -- [の間] 「次の対戦相手のターン終了時まで」 그 시그니와 같은 이름의 시그니를 새로 장에 낼 수 없다
+      local code=tc:GetOriginalCode()
+      local e1=Effect.CreateEffect(e:GetHandler())
+      e1:SetType(EFFECT_TYPE_FIELD)
+      e1:SetCode(EFFECT_CANNOT_PLAY)
+      e1:SetTargetRange(0,aux.LOCATION_NONFIELD)
+      e1:SetTarget(function(ef,x) return x:IsSigni() and x:IsCardName(code) end)
+      e1:SetReset(RESET_PHASE+PHASE_END,2)
+      Duel.RegisterEffect(e1,tp)
     end
   end)
   c:RegisterEffect(e3)

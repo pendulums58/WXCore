@@ -19,7 +19,19 @@ function s.initial_effect(c)
     if g:GetCount()>0 then Duel.SendToTrash(g,REASON_EFFECT) end
   end)
   c:RegisterEffect(e1)
-  -- 【常】 두 개(아츠·스펠 사용 금지, 에나에 놓일 때 트래시로)는 아직
+  -- [の間] 【常】 상대는 선언한 색을 갖지 않은 무색이 아닌 아츠·스펠을 쓸 수 없다
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_FIELD)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EFFECT_CANNOT_USE)
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetTargetRange(0,1)
+  e2:SetTarget(function(e,x)
+    local col=s0[e:GetHandler()]
+    return col~=nil and (x:IsType(TYPE_ARTS) or x:IsType(TYPE_SPELL)) and x:GetColor()~=0 and not x:IsColor(col)
+  end)
+  c:RegisterEffect(e2)
+  -- 【常】 「エナゾーンに…置かれる場合、代わりにトラッシュ」는 대체 효과(docs/approximations.md 대체 효과)
   local e4=Effect.CreateEffect(c)
   e4:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
   e4:SetDescription(aux.Ability(id,3))

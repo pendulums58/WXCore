@@ -5,7 +5,14 @@
 -- ライフバースト：カードを１枚引く。あなたのライフクロスが４枚以下の場合、追加で【エナチャージ１】をする。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】「対戦相手はアンコールとベットをできない」는 아직
+  -- [の間] 【常】
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_FIELD)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_NO_ENCORE_BET)
+  e0:SetRange(LOCATION_SZONE)
+  e0:SetTargetRange(0,1)
+  c:RegisterEffect(e0)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,1))
