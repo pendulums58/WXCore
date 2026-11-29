@@ -797,6 +797,11 @@ void App::draw_card_info() {
   game_.db().read(preview_cid_, d);
   ImGui::PushTextWrapPos(0.0f);
   ImGui::TextUnformatted(t.name.c_str());
+  // 양면 카드: 다른 면으로 바꿔 본다(뒷면은 덱 목록에 없으므로 여기서만 본다)
+  if (const wx::Cid back = game_.db().back_of(preview_cid_), front = game_.db().front_of(preview_cid_); back || front) {
+    ImGui::SameLine();
+    if (ImGui::SmallButton(back ? "뒷면 보기" : "앞면 보기")) preview_cid_ = back ? back : front;
+  }
   const ImU32 dim = ImGui::GetColorU32(ImGuiCol_TextDisabled);
   // 종류·색: 색은 아이콘 그림으로(무색은 《無》)
   {

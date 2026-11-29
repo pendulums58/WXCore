@@ -11,6 +11,7 @@ cards.json(공식 크롤링 결과) -> wixoss.db(SQLite) 변환
 - cards  : 룰상 카드 1종 = 스크립트 1개 (cid). 종류·사용 타이밍·포맷은 비트
 - prints : 카드(cid)별 판본 (재록·프로모·패러렐·다른 일러). 키 = (cid, idx). 이미지·플레이버
 - cards.alias : 이름이 같은 다른 카드(색·레벨이 달라 cid가 갈린 것)의 대표 cid
+- cards.back / cards.front : 양면 카드. 앞면의 back = 뒷면 cid, 뒷면의 front = 앞면 cid(DOUBLE_FACED). 덱에는 앞면만 넣는다
 - classes : 系統·種族·루리그 타입의 이름 ↔ ID. 공식 표는 tools/classes.json(표기 흔들림·데이터 오류 수정 포함)
 - card_meta : 오리카 제작 정보(공식 카드는 비어 있음)
 - texts  : 언어별 이름·읽기 (공식은 ja, 번역은 ko)
@@ -44,6 +45,15 @@ CID_MAP = TOOLS / "cid_map.json"
 EXTRA_STRINGS = TOOLS / "strings.json"
 CLASSES = TOOLS / "classes.json"
 CARD_NOS = TOOLS / "card_nos.json"
+# 양면 카드: (앞면 카드 번호, 뒷면 카드 번호). 다른 판본(…U·…P)은 같은 cid라 하나만 적는다
+DOUBLE_FACED = [
+    ("WX13-005A", "WX13-005B"), ("WX13-006A", "WX13-006B"), ("WX14-006A", "WX14-006B"),  # 양면 레조나(어느 면으로든 낸다)
+    ("PR-Di017A", "PR-Di017B"),          # 白熱する黒白 → REV:アンコーリング
+    ("WXDi-P11-010A", "WXDi-P11-010B"),  # 夢限 -Q- → -A-
+    ("WXDi-P13-003A", "WXDi-P13-003B"), ("WXDi-P13-004A", "WXDi-P13-004B"),
+    ("WXDi-P16-001A", "WXDi-P16-001B"),  # NEXT GATE → 扉の俯瞰者 ウトゥルス
+    ("WXK03-003A", "WXK03-003B"),        # 夢限 -P- → -E-
+]
 REPORT = TOOLS / "build_report.txt"
 
 OFFICIAL_CID_MAX = 999_999  # 오리카는 1,000,000부터
@@ -356,6 +366,12 @@ def main():
                 for key, cs in groups.items() for idx, p in enumerate(print_order(cs), 1)}
     CARD_NOS.write_text(json.dumps(card_nos, ensure_ascii=False, indent=0), encoding="utf-8")
 
+    # 양면 카드(앞면 카드 번호, 뒷면 카드 번호). 카드 번호 A/B만으로는 가릴 수 없다(같은 번호의 다른 카드·토큰 앞뒤가 많다).
+    # 근거: 각 카드 FAQ 「裏面」「両方の面」(WX13-005A 등), 텍스트 「裏返す」「裏向きにする」(PR-Di017A, WXDi-P11-010A)
+    double = [(card_nos[a][0], card_nos[b][0]) for a, b in DOUBLE_FACED if a in card_nos and b in card_nos]
+    back_of = dict(double)
+    front_of = {b: a for a, b in double}
+
     # --decks: 덱 파일에 든 cid의 카드만 남긴다 (cid는 위에서 전체 기준으로 정했다)
     if ONLY_DECKS:
         deck_cids = set()
@@ -365,6 +381,7 @@ def main():
                 deck_cids |= {e[0] for e in d.get(part, [])}
         # 스크립트가 있는 카드도 넣는다(부스터 카드를 덱 없이 케이스로 확인)
         deck_cids |= {int(f.stem[1:]) for f in (ROOT / "script").glob("c*.lua") if f.stem[1:].isdigit()}
+        deck_cids |= {back_of[c] for c in deck_cids if c in back_of}  # 앞면이 있으면 뒷면도
         groups = {k: cs for k, cs in groups.items() if cid_map[map_key(k)] in deck_cids}
         found = {cid_map[map_key(k)] for k in groups}
         for cid in sorted(deck_cids - found):
@@ -394,7 +411,9 @@ def main():
       timing INTEGER,     -- 사용 타이밍 비트: メインフェイズ1 アタックフェイズ2 スペルカットイン4
       formats INTEGER,    -- 포맷 비트: キー1 ディーヴァ2. 인쇄본 아이콘의 합
       source TEXT,        -- 'official' | 'orica'
-      alias INTEGER       -- 동명 취급: 이름이 같은 다른 카드의 대표 cid. 0 = 없음(자기가 대표)
+      alias INTEGER,      -- 동명 취급: 이름이 같은 다른 카드의 대표 cid. 0 = 없음(자기가 대표)
+      back INTEGER,       -- 양면 카드의 앞면: 뒷면 cid. 0 = 양면 아님
+      front INTEGER       -- 양면 카드의 뒷면: 앞면 cid. 0 = 뒷면 아님(덱·에디터 목록에 안 나온다)
     );
     CREATE TABLE prints(  -- 판본. 카드 하나에 여러 장. 카드 번호·레어도·일러스트레이터는 두지 않는다
       cid INTEGER, idx INTEGER,   -- idx: 1부터. 1 = 기본 일러스트
@@ -461,7 +480,7 @@ def main():
         for p in cs:
             fmt = p["data"].get("フォーマット", "")
             formats |= (FORMAT_KEY if "キー" in fmt else 0) | (FORMAT_DIVA if "ディーヴァ" in fmt else 0)
-        db.execute("INSERT INTO cards VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+        db.execute("INSERT INTO cards VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (
             cid,
             type_bits(kind, no),
             json.dumps(signi_cls),
@@ -485,6 +504,8 @@ def main():
             formats,
             "official",
             0,
+            back_of.get(cid, 0),
+            front_of.get(cid, 0),
         ))
         lb_text = "\n".join(s.split("：", 1)[-1] for s in lb_lines) or None
         db.execute("INSERT INTO texts VALUES(?,?,?,?)", (cid, "ja", name, c.get("reading")))

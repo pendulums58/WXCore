@@ -74,6 +74,9 @@ class CardDb {
   std::vector<wx::Cid> all_cids();  // DB에 있는 모든 카드
   // 판본(prints) 수. 없으면 0
   int print_count(wx::Cid cid);
+  // 양면 카드(cards.back·front. 열이 없는 예전 DB·오리카 DB는 양면 없음). 없으면 0
+  wx::Cid back_of(wx::Cid cid);   // 앞면 → 뒷면
+  wx::Cid front_of(wx::Cid cid);  // 뒷면 → 앞면(뒷면은 덱·에디터 목록에 넣지 않는다)
   // 같은 이름(name_key)의 카드 중 bits 포맷 아이콘이 붙은 인쇄본이 있는가(포맷 FAQ: 「同名のカードであれば、以前のカードも使用できます」)
   bool name_has_format(wx::Cid name_key, uint32_t bits);
 
@@ -111,6 +114,9 @@ class CardDb {
   std::vector<CardEntry> all_;
   std::map<wx::Cid, size_t> all_index_;
   std::map<wx::Cid, uint32_t> name_formats_;  // name_key → 같은 이름 카드들의 포맷 아이콘 합
+  void load_faces();
+  bool faces_loaded_ = false;
+  std::map<wx::Cid, wx::Cid> back_, front_;
 };
 
 struct DeckFile {

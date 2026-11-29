@@ -114,9 +114,9 @@ TEST_CASE("deck check: 피스는 레벨 0 루리그 3장 이상일 때만 2장�
   const wx::Cid piece = 4705;  // ハーモニー・コール(【チーム】). DB 사본에서 사본 피스를 만든다
   const std::string path = patched_db("wx_piece.db",
                                       "INSERT INTO cards SELECT cid+900000,type,class,lrig_type,color,level,lim,limit_cost,power,cost_ena,cost_other,"
-                                      "limit_cond,team,coin,guard,life_burst,timing,formats,source,alias FROM cards WHERE cid=4705;"
+                                      "limit_cond,team,coin,guard,life_burst,timing,formats,source,alias,back,front FROM cards WHERE cid=4705;"
                                       "INSERT INTO cards SELECT cid+910000,type,class,lrig_type,color,level,lim,limit_cost,power,cost_ena,cost_other,"
-                                      "limit_cond,team,coin,guard,life_burst,timing,formats,source,alias FROM cards WHERE cid=4705;"
+                                      "limit_cond,team,coin,guard,life_burst,timing,formats,source,alias,back,front FROM cards WHERE cid=4705;"
                                       "INSERT INTO texts VALUES(904705,'ja','P2',''),(914705,'ja','P3','');"
                                       "INSERT INTO strings VALUES(904705,'ja',0,0,'カードを１枚引く。'),(914705,'ja',0,0,'【使用条件】【ドリームチーム】全員');");
   {
@@ -209,4 +209,14 @@ TEST_CASE("deck check: 같은 이름은 alias(없으면 cid)로 판정, 일본�
   std::filesystem::remove(orica, ec);
   std::filesystem::remove(aliased, ec);
   std::filesystem::remove(plain, ec);
+}
+
+TEST_CASE("deck check: 양면 카드는 앞면으로만 넣고, 뒷면은 에디터 목록에 없다", "WXDi-P16-001A FAQ 2, WXK03-003A FAQ 8") {
+  const wx::Cid p = 6379, e = 6380;  // 夢限 -Ｐ- / -Ｅ-
+  CHECK(db().back_of(p) == e && db().front_of(e) == p && db().back_of(e) == 0);
+  CHECK(db().entry(p) != nullptr && db().entry(e) == nullptr);  // 뒷면은 덱에 넣는 카드 목록에 없다
+  auto d = load("WXK03_mugen");
+  CHECK(!has(wxtest::check_deck(db(), d), "뒷면"));
+  d.lrig.push_back(e);
+  CHECK(has(wxtest::check_deck(db(), d), "뒷면"));
 }

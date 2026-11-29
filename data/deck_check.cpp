@@ -192,6 +192,16 @@ DeckCheck check_deck(CardDb& db, const DeckFile& deck) {
   }
   lua_close(L);
   g_db = nullptr;
+  // 양면 카드는 앞면으로 넣는다. 뒷면은 덱 구축에서 보지 않는다(WXDi-P16-001A FAQ 2)
+  std::vector<wx::Cid> seen;
+  for (const auto* part : {&deck.main, &deck.lrig})
+    for (wx::Cid cid : *part)
+      if (wx::Cid f = db.front_of(cid); f && std::find(seen.begin(), seen.end(), cid) == seen.end()) {
+        seen.push_back(cid);
+        out.problems.push_back("「" + db.text_of(cid).name + "」는 양면 카드의 뒷면이라 덱에 넣을 수 없다(앞면 「" +
+                               db.text_of(f).name + "」로 넣는다)");
+        out.ok = false;
+      }
   return out;
 }
 

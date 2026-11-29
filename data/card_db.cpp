@@ -81,6 +81,9 @@ bool CardDb::open(const std::string& path) {
   all_.clear();
   all_index_.clear();
   name_formats_.clear();
+  faces_loaded_ = false;
+  back_.clear();
+  front_.clear();
   return true;
 }
 
@@ -95,6 +98,9 @@ void CardDb::close_all() {
   all_.clear();
   all_index_.clear();
   name_formats_.clear();
+  faces_loaded_ = false;
+  back_.clear();
+  front_.clear();
   class_names_.clear();
   class_ids_.clear();
   class_consts_.clear();
@@ -357,8 +363,37 @@ bool CardDb::fill(wx::Cid cid, wx_card_data* out) {
   return true;
 }
 
+void CardDb::load_faces() {
+  if (faces_loaded_) return;
+  faces_loaded_ = true;
+  for (sqlite3* db : dbs_) {  // 나중 DB가 같은 cid를 덮는다
+    sqlite3_stmt* st = nullptr;
+    // back·front 열이 없는 DB(예전 DB·오리카)는 준비가 실패한다: 양면 없음
+    if (sqlite3_prepare_v2(db, "SELECT cid, back, front FROM cards WHERE back>0 OR front>0", -1, &st, nullptr) != SQLITE_OK) continue;
+    while (sqlite3_step(st) == SQLITE_ROW) {
+      const auto cid = static_cast<wx::Cid>(sqlite3_column_int64(st, 0));
+      if (const auto b = static_cast<wx::Cid>(sqlite3_column_int64(st, 1))) back_[cid] = b;
+      if (const auto f = static_cast<wx::Cid>(sqlite3_column_int64(st, 2))) front_[cid] = f;
+    }
+    sqlite3_finalize(st);
+  }
+}
+
+wx::Cid CardDb::back_of(wx::Cid cid) {
+  load_faces();
+  auto it = back_.find(cid);
+  return it == back_.end() ? 0 : it->second;
+}
+
+wx::Cid CardDb::front_of(wx::Cid cid) {
+  load_faces();
+  auto it = front_.find(cid);
+  return it == front_.end() ? 0 : it->second;
+}
+
 const std::vector<CardEntry>& CardDb::all_cards() {
   if (!all_.empty() || dbs_.empty()) return all_;
+  load_faces();
   for (sqlite3* db : dbs_) {  // 나중 DB가 같은 cid를 덮는다
   sqlite3_stmt* st = nullptr;
   sqlite3_prepare_v2(
@@ -381,6 +416,7 @@ const std::vector<CardEntry>& CardDb::all_cards() {
     e.type = static_cast<uint32_t>(sqlite3_column_int64(st, 1));
     if (e.type & (wx::TYPE_TOKEN | wx::TYPE_COIN | wx::TYPE_CRAFT)) continue;  // 덱에 넣지 않는다
     e.cid = static_cast<wx::Cid>(sqlite3_column_int64(st, 0));
+    if (front_.count(e.cid)) continue;  // 양면 카드의 뒷면도 덱에 넣지 않는다(앞면 카드 정보에서 본다)
     // 표시·검색용 이름: 시그니 클래스, 루리그 타입
     for (uint32_t code : json_classes(text_col(st, 2))) e.classes.push_back(class_name(code));
     e.signi_classes = e.classes;
