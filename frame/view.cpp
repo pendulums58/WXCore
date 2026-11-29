@@ -167,9 +167,9 @@ void App::draw() {
     }
     return;
   }
-  // 게스트는 P2 자리에서 본다. 대전자는 시점을 바꾸지 않는다(상대 비공개 정보). 관전자는 공개 정보만 받으므로 바꿔도 된다
-  if (game_.remote() && game_.seat() == 1 && viewer_ != 1) {
-    viewer_ = 1;
+  // 원격 대전자는 자기 자리에서 본다. 대전자는 시점을 바꾸지 않는다(상대 비공개 정보). 관전자는 공개 정보만 받으므로 바꿔도 된다
+  if (game_.remote() && game_.seat() < 2 && viewer_ != game_.seat()) {
+    viewer_ = game_.seat();
     follow_ = false;
     pass_screen_ = false;
     pass_to_ = -1;
@@ -894,8 +894,7 @@ void App::draw_card_info() {
 
 void App::draw_settings() {
   ImGui::Text("시점: P%d", viewer_ + 1);
-  const bool spectator = game_.remote() && game_.seat() == 2;
-  if ((!online() || spectator) && ImGui::Button("시점 바꾸기")) {
+  if ((!online() || game_.watching()) && ImGui::Button("시점 바꾸기")) {
     viewer_ = 1 - viewer_;
     picks_.clear();
     open_zone_ = -1;

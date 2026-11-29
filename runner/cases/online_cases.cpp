@@ -60,11 +60,11 @@ TEST_CASE("online: 방장·게스트가 끝까지 두고, 중간에 들어온 �
       guest.poll();
       spec.poll();
     };
-    CHECK(pump_until(pump, [&] { return host.room().guest_deck_ok; }));
+    CHECK(pump_until(pump, [&] { return host.room().seat[1].deck_ok; }));
     CHECK(!host.can_start());  // 준비 전에는 시작할 수 없다
     guest.set_ready(true);
     CHECK(pump_until(pump, [&] { return host.can_start() && guest.ready(); }));
-    CHECK(host.room().guest_name == "게스트" && guest.room().host_name == "방장");
+    CHECK(host.room().seat[1].name == "게스트" && guest.room().seat[0].name == "방장" && guest.room().seat[0].host);
     CHECK(host.start(host_deck, seed, err));
 
     std::mt19937_64 rng(seed);
@@ -106,7 +106,7 @@ TEST_CASE("online: 방장·게스트가 끝까지 두고, 중간에 들어온 �
     // 방으로 돌아가면 준비가 풀린다
     host.back_to_room();
     CHECK(pump_until(pump, [&] { return !gg.running() && !sg.running(); }));
-    CHECK(!host.room().guest_ready && !host.can_start());
+    CHECK(!host.room().seat[1].ready && !host.can_start());
     host.close();
     guest.close();
     spec.close();
@@ -147,16 +147,81 @@ TEST_CASE("online: 비밀번호·채팅·강퇴·관전 전환", "CyanPro 방 �
   CHECK(host.chat_log().size() == 2);
   // 대전자가 관전으로 가면 자리가 비고, 관전자가 대전자로 들어간다
   a.to_spectator();
-  CHECK(pump_until(pump, [&] { return a.spectating() && host.room().guest_name.empty(); }));
+  CHECK(pump_until(pump, [&] { return a.spectating() && host.room().seat[1].name.empty(); }));
   b.to_duelist();
-  CHECK(pump_until(pump, [&] { return !b.spectating() && b.joined() && host.room().guest_name == "비"; }));
+  CHECK(pump_until(pump, [&] { return !b.spectating() && b.joined() && host.room().seat[1].name == "비"; }));
   // 강퇴
-  host.kick_guest();
+  host.kick_seat(1);
   CHECK(pump_until(pump, [&] { return !b.connected(); }));
   CHECK(b.status.find("내보냈다") != std::string::npos);
-  CHECK(host.room().guest_name.empty());
+  CHECK(host.room().seat[1].name.empty());
   host.kick_spectator(0);
   CHECK(pump_until(pump, [&] { return !a.connected(); }));
+  host.close();
+}
+
+TEST_CASE("online: 방장이 관전으로 빠지면 게스트 둘이 P1·P2로 끝까지 두고, 방장은 관전 뷰만 본다", "CyanPro 방 대기 화면(방장도 관전), 설계: 정보 공개") {
+  std::string err;
+  wxtest::DeckFile unused;
+  wxframe::Game hg(db()), g1(db()), g2(db());
+  wxframe::OnlineHost host(db(), hg);
+  wxframe::OnlineGuest a(db(), g1), b(db(), g2);
+  auto pump = [&] {
+    host.poll();
+    a.poll();
+    b.poll();
+  };
+  CHECK(host.open(27970, "방장", "방", "", err, true, 28970));
+  CHECK(a.connect("127.0.0.1", 27970, "에이", "", false, err));
+  a.send_deck(deck_text("WDK09_blue_umr"));
+  CHECK(pump_until(pump, [&] { return a.joined() && host.room().seat[1].name == "에이"; }));
+  // 방장이 빠지면 P1이 비고, 다음 사람이 P1에 앉는다
+  host.host_to_spectator();
+  CHECK(host.host_seat() == -1 && host.room().host_watching && host.room().seat[0].name.empty());
+  CHECK(b.connect("127.0.0.1", 27970, "비", "", false, err));
+  b.send_deck(deck_text("WXDi-D01_ancient_surprise"));
+  CHECK(pump_until(pump, [&] { return b.joined() && !b.spectating() && b.seat() == 0 && a.seat() == 1; }));
+  CHECK(pump_until(pump, [&] { return host.room().seat[0].deck_ok && host.room().seat[1].deck_ok; }));
+  CHECK(!host.can_start());
+  a.set_ready(true);
+  b.set_ready(true);
+  CHECK(pump_until(pump, [&] { return host.can_start() && a.room().host_watching; }));
+  CHECK(host.start(unused, 7, err));
+  CHECK(hg.watching() && !hg.request());
+
+  wxframe::Game* seat_game[2] = {&g2, &g1};  // 비가 P1, 에이가 P2
+  std::mt19937_64 rng(7);
+  bool same = true;
+  int turns[2] = {}, idle = 0;
+  for (int steps = 0; steps < 200000 && !hg.ended(); ++steps) {
+    pump();
+    bool acted = false;
+    for (int i = 0; i < 2 && !acted; ++i) {
+      wxframe::Game& g = *seat_game[i];
+      if (!g.request()) continue;
+      same &= g.model(i).make_update(hg.duel(), static_cast<uint8_t>(i)).empty();
+      ++turns[i];
+      g.respond(random_picks(*g.request(), rng));
+      acted = true;
+    }
+    CHECK(!hg.request());  // 방장 화면에는 요청이 안 보인다
+    idle = acted ? 0 : idle + 1;
+    if (idle > 5000) break;
+  }
+  pump_until(pump, [] { return false; }, 300);
+  CHECK(hg.ended() && g1.ended() && g2.ended() && g1.winner() == hg.winner() && g2.winner() == hg.winner());
+  CHECK(turns[0] > 3 && turns[1] > 3 && same);
+  // 방장 화면은 관전 뷰: 어느 뷰를 물어도 관전 뷰 장이고, 그 장은 코어의 관전 뷰와 같다
+  CHECK(&hg.model(0) == &hg.model(2) && hg.model(2).make_update(hg.duel(), 2).empty());
+  // 방으로 돌아가 방장이 빈 자리 없이 다시 앉으려 하면 안 된다(자리가 다 찼다)
+  host.back_to_room();
+  CHECK(pump_until(pump, [&] { return !g1.running() && !g2.running(); }));
+  host.host_to_duelist();
+  CHECK(host.host_seat() == -1);
+  a.to_spectator();
+  CHECK(pump_until(pump, [&] { return a.spectating() && host.room().seat[1].name.empty(); }));
+  host.host_to_duelist();
+  CHECK(host.host_seat() == 1 && !host.room().host_watching && host.room().seat[1].host);
   host.close();
 }
 

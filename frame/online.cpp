@@ -34,10 +34,11 @@ std::vector<std::string> split_lines(const std::string& s) {
 
 std::vector<uint8_t> encode_room(const RoomState& r) {
   PacketWriter w;
-  w.str(r.room_name).str(r.host_name).str(r.guest_name).u8(r.guest_ready).u8(r.guest_deck_ok).str(join_lines(r.guest_problems));
+  w.str(r.room_name).str(r.host_name);
+  for (const auto& s : r.seat) w.str(s.name).u8(s.host).u8(s.ready).u8(s.deck_ok).str(join_lines(s.problems));
   w.u16(static_cast<uint32_t>(r.spectators.size()));
   for (const auto& s : r.spectators) w.str(s);
-  w.u8(r.in_duel).u8(r.check_decks).u8(r.locked);
+  w.u8(r.host_watching).u8(r.in_duel).u8(r.check_decks).u8(r.locked);
   return w.b;
 }
 
@@ -45,12 +46,16 @@ RoomState decode_room(PacketReader& r) {
   RoomState s;
   s.room_name = r.str();
   s.host_name = r.str();
-  s.guest_name = r.str();
-  s.guest_ready = r.u8() != 0;
-  s.guest_deck_ok = r.u8() != 0;
-  s.guest_problems = split_lines(r.str());
+  for (auto& seat : s.seat) {
+    seat.name = r.str();
+    seat.host = r.u8() != 0;
+    seat.ready = r.u8() != 0;
+    seat.deck_ok = r.u8() != 0;
+    seat.problems = split_lines(r.str());
+  }
   const uint32_t n = r.u16();
   for (uint32_t i = 0; i < n && r.ok; ++i) s.spectators.push_back(r.str());
+  s.host_watching = r.u8() != 0;
   s.in_duel = r.u8() != 0;
   s.check_decks = r.u8() != 0;
   s.locked = r.u8() != 0;
@@ -75,6 +80,8 @@ bool OnlineHost::open(uint16_t port, const std::string& name, const std::string&
   room_.room_name = room_name.empty() ? room_.host_name + "의 방" : room_name;
   room_.locked = !password.empty();
   password_ = password;
+  seat_[0] = kHostPeer;
+  seat_[1] = 0;
   std::string lan_err;
   // 같은 PC에서 방을 두 개 열면 방 찾기 포트는 먼저 연 쪽만 쓴다(직접 IP 접속은 된다)
   lan_.open(lan_port, local_only, lan_err);
@@ -87,8 +94,9 @@ void OnlineHost::close() {
   lan_.close();
   members_.clear();
   spectators_.clear();
-  guest_ = 0;
-  deck_loaded_ = false;
+  seat_[0] = kHostPeer;
+  seat_[1] = 0;
+  deck_loaded_[0] = deck_loaded_[1] = false;
   game_.on_message = nullptr;
   if (game_.running()) game_.reset();
   room_ = RoomState{};
@@ -105,16 +113,35 @@ void OnlineHost::broadcast(uint8_t type, const std::vector<uint8_t>& body) {
     if (m.joined) net_.send(m.peer, type, body);
 }
 
+int OnlineHost::seat_of(int peer) const {
+  for (int i = 0; i < 2; ++i)
+    if (seat_[i] == peer) return i;
+  return -1;
+}
+
+int OnlineHost::host_seat() const { return seat_of(kHostPeer); }
+
+int OnlineHost::free_seat() const { return seat_of(0); }
+
+// 자리를 바꾸면 그 자리의 덱·준비는 처음부터
+void OnlineHost::take_seat(int seat, int peer) {
+  seat_[seat] = peer;
+  deck_loaded_[seat] = false;
+  room_.seat[seat] = SeatState{};
+}
+
 void OnlineHost::send_room() {
   room_.spectators.clear();
   for (int p : spectators_)
     if (const Member* m = member(p)) room_.spectators.push_back(m->name);
-  const Member* g = member(guest_);
-  room_.guest_name = g ? g->name : "";
-  if (!g) {
-    room_.guest_ready = room_.guest_deck_ok = false;
-    room_.guest_problems.clear();
+  for (int i = 0; i < 2; ++i) {
+    SeatState& s = room_.seat[i];
+    s.host = seat_[i] == kHostPeer;
+    const Member* m = member(seat_[i]);
+    s.name = s.host ? room_.host_name : m ? m->name : "";
+    if (s.name.empty()) s = SeatState{};
   }
+  room_.host_watching = host_seat() < 0;
   room_.in_duel = game_.running();
   broadcast(kRoom, encode_room(room_));
 }
@@ -139,9 +166,8 @@ void OnlineHost::drop(int peer, const std::string& why) {
   }
   std::erase_if(members_, [&](const Member& x) { return x.peer == peer; });
   std::erase(spectators_, peer);
-  if (peer == guest_) {
-    guest_ = 0;
-    deck_loaded_ = false;
+  if (const int seat = seat_of(peer); seat >= 0) {
+    take_seat(seat, 0);
     if (game_.running()) {  // 대전자가 나가면 대전은 끝
       back_to_room();
     }
@@ -150,8 +176,24 @@ void OnlineHost::drop(int peer, const std::string& why) {
   send_room();
 }
 
-void OnlineHost::kick_guest() {
-  if (guest_) drop(guest_, "방장이 내보냈다");
+void OnlineHost::kick_seat(int seat) {
+  if (seat >= 0 && seat < 2 && seat_[seat] > 0) drop(seat_[seat], "방장이 내보냈다");
+}
+
+void OnlineHost::host_to_spectator() {
+  const int seat = host_seat();
+  if (seat < 0 || game_.running()) return;
+  take_seat(seat, 0);
+  status = "관전으로 빠졌다";
+  send_room();
+}
+
+void OnlineHost::host_to_duelist() {
+  const int seat = free_seat();
+  if (host_seat() >= 0 || seat < 0 || game_.running()) return;
+  take_seat(seat, kHostPeer);
+  status = "P" + std::to_string(seat + 1) + " 자리에 앉았다";
+  send_room();
 }
 
 void OnlineHost::kick_spectator(size_t index) {
@@ -164,8 +206,13 @@ void OnlineHost::set_check_decks(bool on) {
 }
 
 bool OnlineHost::can_start() const {
-  return guest_ && deck_loaded_ && room_.guest_ready && (!room_.check_decks || room_.guest_problems.empty()) &&
-         !game_.running();
+  if (game_.running()) return false;
+  for (int i = 0; i < 2; ++i) {
+    if (seat_[i] == kHostPeer) continue;  // 방장 덱은 화면이 따로 검사한다
+    const SeatState& s = room_.seat[i];
+    if (seat_[i] == 0 || !deck_loaded_[i] || !s.ready || (room_.check_decks && !s.problems.empty())) return false;
+  }
+  return true;
 }
 
 void OnlineHost::poll() {
@@ -187,7 +234,7 @@ void OnlineHost::poll() {
     if (!starts_with(data, kLanAsk)) continue;
     PacketWriter w;
     w.b.assign(kLanAnswer, kLanAnswer + 6);
-    w.u32(kProtocol).u16(net_port_).str(room_.room_name).str(room_.host_name).u8(guest_ ? 2 : 1).u8(game_.running()).u8(room_.locked);
+    w.u32(kProtocol).u16(net_port_).str(room_.room_name).str(room_.host_name).u8(static_cast<uint8_t>((seat_[0] != 0) + (seat_[1] != 0))).u8(game_.running()).u8(room_.locked);
     lan_.send_to(ip, port, w.b);
   }
   flush();
@@ -223,17 +270,15 @@ void OnlineHost::on_packet(const Net::Event& e) {
     if (pass != password_) return drop(e.peer, "비밀번호가 다르다");
     m->name = name.empty() ? "게스트" : name;
     m->joined = true;
-    const bool seat = !spectate && !guest_ && !game_.running();
+    const int free = !spectate && !game_.running() ? free_seat() : -1;
+    const bool seat = free >= 0;
     if (seat) {
-      guest_ = e.peer;
-      deck_loaded_ = false;
-      room_.guest_ready = room_.guest_deck_ok = false;
-      room_.guest_problems.clear();
+      take_seat(free, e.peer);
     } else {
       flush();  // 아직 안 보낸 메시지는 지난 기록으로도 가므로 먼저 보낸다(두 번 받지 않게)
       spectators_.push_back(e.peer);
     }
-    net_.send(e.peer, kWelcome, PacketWriter().u8(seat ? 1 : 2).b);
+    net_.send(e.peer, kWelcome, PacketWriter().u8(seat ? 1 : 2).u8(static_cast<uint8_t>(seat ? free : 0)).b);
     status = m->name + " 님이 " + (seat ? "들어왔다" : "관전하러 왔다");
     send_room();
     for (const auto& c : chat_) net_.send(e.peer, kChatOut, PacketWriter().str(c.name).str(c.text).b);
@@ -241,36 +286,40 @@ void OnlineHost::on_packet(const Net::Event& e) {
     return;
   }
   if (!m->joined) return;
+  const int seat = seat_of(e.peer);
   switch (e.type) {
     case kDeck: {
-      if (e.peer != guest_ || game_.running()) return;
+      if (seat < 0 || game_.running()) return;
       const std::string text = r.str();
       if (!r.ok) return;
       std::string err;
       wxtest::DeckFile d;
-      room_.guest_problems.clear();
-      room_.guest_ready = false;  // 덱을 바꾸면 준비를 다시
-      deck_loaded_ = wxtest::load_deck_text(text, db_, d, err, "게스트 덱");
-      if (!deck_loaded_) {
-        room_.guest_problems.push_back(err);
+      SeatState& s = room_.seat[seat];
+      s.problems.clear();
+      s.ready = false;  // 덱을 바꾸면 준비를 다시
+      deck_loaded_[seat] = wxtest::load_deck_text(text, db_, d, err, "게스트 덱");
+      if (!deck_loaded_[seat]) {
+        s.problems.push_back(err);
       } else {
-        guest_deck_ = std::move(d);
-        const wxtest::DeckCheck c = wxtest::check_deck(db_, guest_deck_);
-        room_.guest_problems = c.problems;
-        if (!c.error.empty()) room_.guest_problems.push_back("검사 오류: " + c.error);
+        deck_[seat] = std::move(d);
+        const wxtest::DeckCheck c = wxtest::check_deck(db_, deck_[seat]);
+        s.problems = c.problems;
+        if (!c.error.empty()) s.problems.push_back("검사 오류: " + c.error);
       }
-      room_.guest_deck_ok = deck_loaded_ && room_.guest_problems.empty();
+      s.deck_ok = deck_loaded_[seat] && s.problems.empty();
       send_room();
       break;
     }
-    case kReady:
-      if (e.peer != guest_ || game_.running()) return;
-      room_.guest_ready = r.u8() != 0 && deck_loaded_ && (!room_.check_decks || room_.guest_problems.empty());
+    case kReady: {
+      if (seat < 0 || game_.running()) return;
+      SeatState& s = room_.seat[seat];
+      s.ready = r.u8() != 0 && deck_loaded_[seat] && (!room_.check_decks || s.problems.empty());
       send_room();
       break;
+    }
     case kResponse: {
-      const auto& req = game_.request();
-      if (e.peer != guest_ || !game_.running() || !req || req->player != 1) return;  // 게스트 차례가 아니면 무시
+      const auto& req = game_.core_request();
+      if (seat < 0 || !game_.running() || !req || req->player != seat) return;  // 그 대전자 차례가 아니면 무시
       const uint32_t n = r.u32();
       std::vector<uint32_t> picks;
       for (uint32_t i = 0; i < n && r.ok; ++i) picks.push_back(r.u32());
@@ -279,49 +328,52 @@ void OnlineHost::on_packet(const Net::Event& e) {
       break;
     }
     case kCancel: {
-      const auto& req = game_.request();
-      if (e.peer == guest_ && game_.running() && req && req->player == 1) game_.cancel();
+      const auto& req = game_.core_request();
+      if (seat >= 0 && game_.running() && req && req->player == seat) game_.cancel();
       break;
     }
     case kChat: add_chat(m->name, r.str()); break;
     case kToSpectator:
-      if (e.peer != guest_ || game_.running()) return;
-      guest_ = 0;
-      deck_loaded_ = false;
+      if (seat < 0 || game_.running()) return;
+      take_seat(seat, 0);
       spectators_.push_back(e.peer);
-      net_.send(e.peer, kWelcome, PacketWriter().u8(2).b);
+      net_.send(e.peer, kWelcome, PacketWriter().u8(2).u8(0).b);
       send_room();
       break;
-    case kToDuelist:
-      if (guest_ || game_.running() || std::find(spectators_.begin(), spectators_.end(), e.peer) == spectators_.end()) return;
+    case kToDuelist: {
+      const int free = free_seat();
+      if (free < 0 || game_.running() || std::find(spectators_.begin(), spectators_.end(), e.peer) == spectators_.end()) return;
       std::erase(spectators_, e.peer);
-      guest_ = e.peer;
-      deck_loaded_ = false;
-      room_.guest_ready = room_.guest_deck_ok = false;
-      room_.guest_problems.clear();
-      net_.send(e.peer, kWelcome, PacketWriter().u8(1).b);
+      take_seat(free, e.peer);
+      net_.send(e.peer, kWelcome, PacketWriter().u8(1).u8(static_cast<uint8_t>(free)).b);
       send_room();
       break;
+    }
     default: break;
   }
 }
 
 bool OnlineHost::start(const wxtest::DeckFile& mine, uint64_t seed, std::string& err) {
   if (!can_start()) {
-    err = "게스트가 준비되지 않았다";
+    err = "대전자가 준비되지 않았다";
     return false;
   }
   for (auto& p : pending_) p.clear();
   history_.clear();
   game_.on_message = [this](int view, const uint8_t* m, size_t len) {
-    if (view == 1 || view == 2) pending_[view].insert(pending_[view].end(), m, m + len);
+    if (view >= 0 && view < 3) pending_[view].insert(pending_[view].end(), m, m + len);
     if (view == 2) history_.insert(history_.end(), m, m + len);
   };
   // 대전 메시지보다 먼저 시작을 알린다
-  net_.send(guest_, kStart, PacketWriter().u8(1).b);
+  for (int i = 0; i < 2; ++i)
+    if (seat_[i] > 0) net_.send(seat_[i], kStart, PacketWriter().u8(static_cast<uint8_t>(i)).b);
   for (int s : spectators_) net_.send(s, kStart, PacketWriter().u8(2).b);
-  if (!game_.start(mine, guest_deck_, seed, false, err)) {
+  game_.set_watch(host_seat() < 0);  // 방장이 관전이면 화면은 관전 뷰만
+  const wxtest::DeckFile& p1 = seat_[0] == kHostPeer ? mine : deck_[0];
+  const wxtest::DeckFile& p2 = seat_[1] == kHostPeer ? mine : deck_[1];
+  if (!game_.start(p1, p2, seed, false, err)) {
     game_.on_message = nullptr;
+    game_.reset();
     broadcast(kBackToRoom, {});
     return false;
   }
@@ -335,17 +387,17 @@ void OnlineHost::back_to_room() {
   game_.reset();
   for (auto& p : pending_) p.clear();
   history_.clear();
-  room_.guest_ready = false;
+  for (auto& s : room_.seat) s.ready = false;
   broadcast(kBackToRoom, {});
   send_room();
 }
 
 void OnlineHost::flush() {
-  if (!pending_[1].empty() && guest_) net_.send(guest_, kMessages, pending_[1]);
+  for (int i = 0; i < 2; ++i)
+    if (!pending_[i].empty() && seat_[i] > 0) net_.send(seat_[i], kMessages, pending_[i]);
   if (!pending_[2].empty())
     for (int s : spectators_) net_.send(s, kMessages, pending_[2]);
-  pending_[1].clear();
-  pending_[2].clear();
+  for (auto& p : pending_) p.clear();
 }
 
 // ── 게스트·관전자 ──
@@ -420,17 +472,18 @@ void OnlineGuest::on_packet(const Net::Event& e) {
   switch (e.type) {
     case kWelcome:
       role_ = static_cast<int>(r.u8());
+      seat_ = static_cast<int>(r.u8());
       ready_ = false;
       if (role_ == 1 && !deck_json_.empty()) net_.send(peer_, kDeck, PacketWriter().str(deck_json_).b);
       status = role_ == 1 ? "대전자로 들어왔다" : "관전자로 들어왔다";
       break;
     case kRoom:
       room_ = decode_room(r);
-      ready_ = role_ == 1 && room_.guest_ready;
+      ready_ = role_ == 1 && seat_ >= 0 && seat_ < 2 && room_.seat[seat_].ready;
       break;
     case kStart: {
       const int view = static_cast<int>(r.u8());
-      if (view != role_ || (view != 1 && view != 2)) break;
+      if (view < 0 || view > 2 || view != (role_ == 1 ? seat_ : role_ == 2 ? 2 : -1)) break;
       game_.start_remote(view, [this](const std::vector<uint32_t>& picks, bool cancel) {
         if (cancel) {
           net_.send(peer_, kCancel, {});

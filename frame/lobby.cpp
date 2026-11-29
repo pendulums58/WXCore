@@ -270,7 +270,7 @@ void App::draw_join(ImVec2 size) {
 void App::draw_room(ImVec2 size) {
   const bool hosting = host_ && host_->is_open();
   const RoomState& room = hosting ? host_->room() : guest_->room();
-  const bool me_duelist = !hosting && !guest_->spectating();
+  const int my_seat = hosting ? host_->host_seat() : guest_->spectating() ? -1 : guest_->seat();
   ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
   ImGui::SetNextWindowSize(ImVec2(std::min(size.x - 40, 980.0f), std::min(size.y - 40, 640.0f)));
   const std::string title = (room.locked ? "[잠김] " : "") + room.room_name + "###room";
@@ -289,69 +289,82 @@ void App::draw_room(ImVec2 size) {
   }
 
   ImGui::BeginChild("left", ImVec2(ImGui::GetContentRegionAvail().x * 0.55f, -ImGui::GetFrameHeightWithSpacing() * 1.4f));
-  // P1: 방장
-  ImGui::SeparatorText("P1");
-  ImGui::Text("%s%s", room.host_name.c_str(), hosting ? " (나)" : "");
-  if (hosting) {
-    ImGui::SameLine();
-    deck_combo("##mydeck", online_deck_);
-    if (my_deck_cached_ != online_deck_) {
-      my_deck_cached_ = online_deck_;
-      my_deck_ = wxtest::DeckFile{};
-      my_deck_problems_.clear();
-      std::string err;
-      my_deck_loaded_ = online_deck_ < static_cast<int>(decks_.size()) &&
-                        wxtest::load_deck(wxtest::data_dir() + "/decks/" + decks_[online_deck_] + ".json", db_, my_deck_, err);
-      if (my_deck_loaded_) {
-        const wxtest::DeckCheck c = wxtest::check_deck(db_, my_deck_);
-        my_deck_problems_ = c.problems;
-        if (!c.error.empty()) my_deck_problems_.push_back("검사 오류: " + c.error);
-      } else {
-        my_deck_problems_.push_back(err);
-      }
+  // 방장 덱(앉아 있을 때만 쓴다)
+  if (hosting && my_seat >= 0 && my_deck_cached_ != online_deck_) {
+    my_deck_cached_ = online_deck_;
+    my_deck_ = wxtest::DeckFile{};
+    my_deck_problems_.clear();
+    std::string err;
+    my_deck_loaded_ = online_deck_ < static_cast<int>(decks_.size()) &&
+                      wxtest::load_deck(wxtest::data_dir() + "/decks/" + decks_[online_deck_] + ".json", db_, my_deck_, err);
+    if (my_deck_loaded_) {
+      const wxtest::DeckCheck c = wxtest::check_deck(db_, my_deck_);
+      my_deck_problems_ = c.problems;
+      if (!c.error.empty()) my_deck_problems_.push_back("검사 오류: " + c.error);
+    } else {
+      my_deck_problems_.push_back(err);
     }
-    problems_list(my_deck_problems_);
   }
-  // P2: 게스트
-  ImGui::SeparatorText("P2");
-  if (room.guest_name.empty()) {
-    ImGui::TextDisabled("(비어 있음)");
-    if (!hosting && guest_->spectating() && !room.in_duel && ImGui::Button("대전자로")) guest_->to_duelist();
-  } else {
-    ImGui::Text("%s%s", room.guest_name.c_str(), me_duelist ? " (나)" : "");
-    ImGui::SameLine();
-    if (room.guest_ready) ImGui::TextColored(kGood, "준비 완료");
-    else ImGui::TextColored(kWarn, "준비 안 됨");
-    if (hosting && !room.in_duel) {
+  const bool i_watch = hosting ? my_seat < 0 : guest_->spectating();
+  // P1·P2 자리
+  for (int i = 0; i < 2; ++i) {
+    ImGui::PushID(i);
+    ImGui::SeparatorText(i == 0 ? "P1" : "P2");
+    const SeatState& s = room.seat[i];
+    const bool mine = my_seat == i;
+    if (s.name.empty()) {
+      ImGui::TextDisabled("(비어 있음)");
+      if (i_watch && !room.in_duel && ImGui::Button("대전자로")) {
+        if (hosting) host_->host_to_duelist();
+        else guest_->to_duelist();
+      }
+    } else if (s.host) {
+      ImGui::Text("%s (방장)%s", s.name.c_str(), mine ? " (나)" : "");
+      if (mine) {
+        ImGui::SameLine();
+        deck_combo("##mydeck", online_deck_);
+        problems_list(my_deck_problems_);
+        if (!room.in_duel && ImGui::Button("관전으로", ImVec2(120, 0))) host_->host_to_spectator();
+      }
+    } else {
+      ImGui::Text("%s%s", s.name.c_str(), mine ? " (나)" : "");
       ImGui::SameLine();
-      if (ImGui::SmallButton("강퇴##guest")) host_->kick_guest();
-    }
-    if (me_duelist && !room.in_duel) {
-      ImGui::TextUnformatted("덱");
-      ImGui::SameLine();
-      if (deck_combo("##joindeck2", online_deck_)) {
-        std::string text;
-        if (wxtest::read_deck_text(wxtest::data_dir() + "/decks/" + decks_[online_deck_] + ".json", text)) guest_->send_deck(text);
+      if (s.ready) ImGui::TextColored(kGood, "준비 완료");
+      else ImGui::TextColored(kWarn, "준비 안 됨");
+      if (hosting && !room.in_duel) {
+        ImGui::SameLine();
+        if (ImGui::SmallButton("강퇴")) host_->kick_seat(i);
+      }
+      if (mine && !room.in_duel) {
+        ImGui::TextUnformatted("덱");
+        ImGui::SameLine();
+        if (deck_combo("##joindeck2", online_deck_)) {
+          std::string text;
+          if (wxtest::read_deck_text(wxtest::data_dir() + "/decks/" + decks_[online_deck_] + ".json", text)) guest_->send_deck(text);
+        }
+      }
+      if (s.deck_ok || !s.problems.empty()) problems_list(s.problems);
+      else ImGui::TextDisabled("덱을 기다리는 중");
+      if (mine && !room.in_duel) {
+        const bool can_ready = s.deck_ok || (!room.check_decks && !s.problems.empty());
+        ImGui::BeginDisabled(!can_ready && !guest_->ready());
+        if (ImGui::Button(guest_->ready() ? "준비 취소" : "준비", ImVec2(120, 0))) guest_->set_ready(!guest_->ready());
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        if (ImGui::Button("관전으로", ImVec2(120, 0))) guest_->to_spectator();
+        // 확인용(--join): 덱 검사가 끝나면 바로 준비
+        if (dev_auto_start_ && s.deck_ok && !guest_->ready()) {
+          guest_->set_ready(true);
+          dev_auto_start_ = false;
+        }
       }
     }
-    if (room.guest_deck_ok || !room.guest_problems.empty()) problems_list(room.guest_problems);
-    else ImGui::TextDisabled("덱을 기다리는 중");
-    if (me_duelist && !room.in_duel) {
-      const bool can_ready = room.guest_deck_ok || (!room.check_decks && !room.guest_problems.empty());
-      ImGui::BeginDisabled(!can_ready && !guest_->ready());
-      if (ImGui::Button(guest_->ready() ? "준비 취소" : "준비", ImVec2(120, 0))) guest_->set_ready(!guest_->ready());
-      ImGui::EndDisabled();
-      ImGui::SameLine();
-      if (ImGui::Button("관전으로", ImVec2(120, 0))) guest_->to_spectator();
-      // 확인용(--join): 덱 검사가 끝나면 바로 준비
-      if (dev_auto_start_ && room.guest_deck_ok && !guest_->ready()) {
-        guest_->set_ready(true);
-        dev_auto_start_ = false;
-      }
-    }
+    ImGui::PopID();
   }
   // 관전자
-  ImGui::SeparatorText(("관전 " + std::to_string(room.spectators.size()) + "명").c_str());
+  const size_t watchers = room.spectators.size() + (room.host_watching ? 1 : 0);
+  ImGui::SeparatorText(("관전 " + std::to_string(watchers) + "명").c_str());
+  if (room.host_watching) ImGui::BulletText("%s (방장)%s", room.host_name.c_str(), hosting ? " (나)" : "");
   for (size_t i = 0; i < room.spectators.size(); ++i) {
     ImGui::BulletText("%s", room.spectators[i].c_str());
     if (hosting) {
@@ -379,7 +392,7 @@ void App::draw_room(ImVec2 size) {
 
   // 아래 버튼
   if (hosting) {
-    const bool my_ok = my_deck_loaded_ && (!room.check_decks || my_deck_problems_.empty());
+    const bool my_ok = my_seat < 0 || (my_deck_loaded_ && (!room.check_decks || my_deck_problems_.empty()));
     const bool ready = host_->can_start() && my_ok;
     ImGui::BeginDisabled(!ready);
     if (ImGui::Button("대전 시작", ImVec2(160, 0)) || (dev_auto_start_ && ready)) {
@@ -388,7 +401,7 @@ void App::draw_room(ImVec2 size) {
       const uint64_t seed = (static_cast<uint64_t>(rd()) << 32) | rd();
       online_error_.clear();
       if (host_->start(my_deck_, seed, online_error_)) {
-        viewer_ = 0;  // 방장은 P1 자리
+        viewer_ = std::max(my_seat, 0);  // 방장 자리(관전이면 P1 쪽에서 본다)
         follow_ = false;
         pass_screen_ = false;
         pass_to_ = -1;
@@ -400,7 +413,7 @@ void App::draw_room(ImVec2 size) {
     ImGui::EndDisabled();
     if (!host_->can_start()) {
       ImGui::SameLine();
-      ImGui::TextDisabled(room.guest_name.empty() ? "P2를 기다리는 중" : "P2가 준비하면 시작할 수 있다");
+      ImGui::TextDisabled(room.seat[0].name.empty() || room.seat[1].name.empty() ? "대전자를 기다리는 중" : "대전자가 준비하면 시작할 수 있다");
     }
     ImGui::SameLine(ImGui::GetWindowWidth() - 170);
     if (ImGui::Button("방 닫기", ImVec2(160, 0))) {

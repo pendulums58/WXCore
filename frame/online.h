@@ -1,12 +1,13 @@
 #pragma once
-// 온라인 대전(직접 IP·LAN). 방장 PC가 코어를 돌리고, 게스트에게는 게스트 뷰, 관전자에게는 관전 뷰(공개 정보만)
+// 온라인 대전(직접 IP·LAN). 방장 PC가 코어를 돌리고, 대전자에게는 그 자리 뷰, 관전자에게는 관전 뷰(공개 정보만)
 // 메시지만 보낸다(설계: 실행 위치, 정보 공개). CyanPro(EDOPro)의 방 대기 화면을 따른다: 준비·강퇴·관전·채팅.
+// 자리는 P1·P2 두 개. 방장도 관전으로 빠질 수 있고, 그러면 게스트 둘이 두고 방장은 관전 뷰로 본다.
 // 화면이 없어도 돌아가므로 러너가 같은 프로세스 안에서 방장·게스트·관전자를 띄워 검사한다.
 //
 // 패킷(참가자 → 방장)                              패킷(방장 → 참가자)
-//   kJoin       u32 프로토콜, u32 스키마,              kWelcome    u8 역할(1 대전자, 2 관전)
+//   kJoin       u32 프로토콜, u32 스키마,              kWelcome    u8 역할(1 대전자, 2 관전), u8 자리(0 P1, 1 P2)
 //               str 이름, str 비밀번호, u8 관전 희망   kRoom       방 상태(RoomState 순서대로)
-//   kDeck       str 덱 파일 내용(JSON)                 kStart      u8 뷰(대전자 1, 관전 2)
+//   kDeck       str 덱 파일 내용(JSON)                 kStart      u8 뷰(대전자는 자리 0·1, 관전 2)
 //   kReady      u8 준비                                kMessages   메시지들(코어 메시지 + UPDATE)
 //   kResponse   u32 개수, u32 값...                    kError      str 이유(보낸 뒤 끊는다)
 //   kCancel                                            kBackToRoom 대전을 끝내고 방으로
@@ -22,7 +23,7 @@
 
 namespace wxframe {
 
-constexpr uint32_t kProtocol = 6;  // 6: UPDATE에 登録者数, 3: 덱 파일이 cid 형식, 4: 판본(UPDATE의 print), 5: UPDATE에 부여된 능력
+constexpr uint32_t kProtocol = 7;  // 7: 자리 두 개(방장 관전), 6: UPDATE에 登録者数, 3: 덱 파일이 cid 형식, 4: 판본(UPDATE의 print), 5: UPDATE에 부여된 능력
 constexpr uint16_t kDefaultPort = 7911;
 constexpr uint16_t kLanPort = 7910;  // 방 찾기(UDP)
 
@@ -44,12 +45,19 @@ enum Packet : uint8_t {
   kChatOut = 0x87,
 };
 
+// 자리 하나(P1·P2). name이 비면 빈 자리. 방장 자리는 덱을 방장 화면에서만 본다(ready·problems 없음)
+struct SeatState {
+  std::string name;
+  bool host = false, ready = false, deck_ok = false;
+  std::vector<std::string> problems;
+};
+
 // 모두에게 보이는 방 상태
 struct RoomState {
-  std::string room_name, host_name, guest_name;  // guest_name이 비면 P2 자리가 빔
-  bool guest_ready = false, guest_deck_ok = false;
-  std::vector<std::string> guest_problems;
-  std::vector<std::string> spectators;
+  std::string room_name, host_name;
+  SeatState seat[2];
+  std::vector<std::string> spectators;  // 방장은 빠진다(host_watching)
+  bool host_watching = false;
   bool in_duel = false, check_decks = true, locked = false;
 };
 
@@ -68,16 +76,18 @@ class OnlineHost {
   void poll();  // 프레임마다. 접속·패킷 처리, 대전 메시지 보내기
 
   const RoomState& room() const { return room_; }
-  bool has_guest() const { return guest_ != 0; }
+  int host_seat() const;  // 방장이 앉은 자리(0·1), 관전이면 -1
   bool can_start() const;
   void set_check_decks(bool on);
-  void kick_guest();
+  void host_to_spectator();  // 대전 밖에서만
+  void host_to_duelist();    // 빈 자리(앞쪽부터)에 앉는다
+  void kick_seat(int seat);
   void kick_spectator(size_t index);
   void chat(const std::string& text);
   const std::vector<ChatLine>& chat_log() const { return chat_; }
   uint64_t chat_count() const { return chat_count_; }  // 지금까지 받은 줄 수(기록은 200줄까지만 남는다)
 
-  // 방장 덱으로 대전을 시작한다. 방장이 P1 자리(0), 게스트가 P2 자리(1). 선공은 코어가 정한다
+  // 대전을 시작한다. 방장이 앉아 있으면 그 자리에 mine, 관전이면 mine은 안 쓴다. 선공은 코어가 정한다
   bool start(const wxtest::DeckFile& mine, uint64_t seed, std::string& err);
   void back_to_room();
   std::string status;  // 화면에 보일 마지막 일
@@ -96,6 +106,9 @@ class OnlineHost {
   void add_chat(const std::string& name, const std::string& text);
   Member* member(int peer);
   void start_spectator(int peer);
+  int seat_of(int peer) const;  // 없으면 -1
+  int free_seat() const;        // 없으면 -1
+  void take_seat(int seat, int peer);
 
   wxtest::CardDb& db_;
   Game& game_;
@@ -104,12 +117,13 @@ class OnlineHost {
   std::string password_;
   uint16_t net_port_ = 0;
   RoomState room_;
+  static constexpr int kHostPeer = -1;
   std::vector<Member> members_;  // 접속한 모든 사람(게스트·관전·아직 들어오는 중)
-  int guest_ = 0;                // P2 자리 peer
+  int seat_[2] = {kHostPeer, 0};  // 자리마다 peer(0 빈 자리, kHostPeer 방장)
   std::vector<int> spectators_;
-  bool deck_loaded_ = false;
-  wxtest::DeckFile guest_deck_;
-  std::vector<uint8_t> pending_[3];  // 뷰마다 아직 안 보낸 메시지(1 게스트, 2 관전)
+  bool deck_loaded_[2] = {};
+  wxtest::DeckFile deck_[2];         // 게스트가 보낸 덱
+  std::vector<uint8_t> pending_[3];  // 뷰마다 아직 안 보낸 메시지(0·1 대전자, 2 관전)
   std::vector<uint8_t> history_;     // 관전 뷰 전체(중간에 들어온 관전자에게)
   std::vector<ChatLine> chat_;
   uint64_t chat_count_ = 0;
@@ -132,6 +146,7 @@ class OnlineGuest {
   bool connecting() const { return peer_ != 0 && !connected_; }
   bool joined() const { return role_ != 0; }
   bool spectating() const { return role_ == 2; }
+  int seat() const { return seat_; }  // 대전자일 때 내 자리(0·1)
   bool ready() const { return ready_; }
   const RoomState& room() const { return room_; }
   const std::vector<ChatLine>& chat_log() const { return chat_; }
@@ -146,6 +161,7 @@ class OnlineGuest {
   Net net_;
   int peer_ = 0;
   int role_ = 0;  // 0 아직, 1 대전자, 2 관전
+  int seat_ = 1;
   bool connected_ = false, ready_ = false, spectate_ = false;
   std::string name_, password_, deck_json_;
   RoomState room_;

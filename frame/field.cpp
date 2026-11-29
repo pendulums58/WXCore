@@ -405,8 +405,8 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
 }
 
 std::string App::player_name(int p) const {
-  if (host_) return p == 0 ? host_->room().host_name : host_->room().guest_name;
-  if (guest_) return p == 0 ? guest_->room().host_name : guest_->room().guest_name;
+  if (host_) return host_->room().seat[p & 1].name;
+  if (guest_) return guest_->room().seat[p & 1].name;
   return "P" + std::to_string(p + 1);
 }
 

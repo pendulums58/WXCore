@@ -70,6 +70,9 @@ class Game {
   void start_remote(int seat, SendFn send);
   void feed(const uint8_t* data, size_t n);  // 메시지 여러 개(코어 메시지와 UPDATE)
   bool remote() const { return remote_; }
+  // 방장이 관전으로 빠졌을 때: 코어는 돌리지만 화면은 관전 뷰(2)만 보고 요청도 안 보인다(대전자가 원격으로 답한다)
+  void set_watch(bool on) { watch_ = on; }
+  bool watching() const { return remote_ ? seat_ == 2 : watch_; }
   // 방장: 뷰마다 나가는 메시지(코어 메시지와 UPDATE)를 받는다. 게스트에게 그대로 보낸다
   std::function<void(int view, const uint8_t* m, size_t len)> on_message;
 
@@ -81,12 +84,13 @@ class Game {
 
   wx_duel* duel() const { return duel_; }
   // 게스트가 응답을 보내고 방장의 답을 기다리는 동안은 요청이 없는 것으로 보인다
-  const std::optional<Request>& request() const { return awaiting_ ? no_request_ : req_; }
+  const std::optional<Request>& request() const { return awaiting_ || watch_ ? no_request_ : req_; }
+  const std::optional<Request>& core_request() const { return req_; }  // 방장: 원격 대전자의 응답을 검사할 때
   uint32_t request_serial() const { return req_serial_; }  // 새 요청마다 바뀐다
-  // 원격(게스트·관전)은 자기 뷰 하나만 있으므로 어느 뷰를 물어도 그 뷰로 답한다
-  const std::vector<LogLine>& log(int view) const { return log_[remote_ ? seat_ : view]; }
-  const std::string& retry(int view) const { return retry_[remote_ ? seat_ : view]; }
-  int seat() const { return seat_; }  // 원격일 때 내 뷰(1 게스트, 2 관전)
+  // 원격(게스트·관전)과 방장 관전은 자기 뷰 하나만 보므로 어느 뷰를 물어도 그 뷰로 답한다
+  const std::vector<LogLine>& log(int view) const { return log_[fixed(view)]; }
+  const std::string& retry(int view) const { return retry_[fixed(view)]; }
+  int seat() const { return seat_; }  // 원격일 때 내 뷰(0·1 대전자, 2 관전)
   bool ended() const { return ended_; }
   int winner() const { return winner_; }
   bool practice() const { return practice_; }
@@ -99,7 +103,7 @@ class Game {
   std::vector<uint32_t> zone_cards(int view, int zone);
   // 카드의 붙은 카드(attached) 또는 아래 카드(아래 → 위)
   std::vector<uint32_t> hosted(int view, uint32_t host, bool attached);
-  const FieldModel& model(int view) const { return model_[remote_ ? seat_ : (view < 3 ? view : 0)]; }
+  const FieldModel& model(int view) const { return model_[fixed(view) < 3 ? fixed(view) : 0]; }
   const std::vector<wx_granted_info>& granted(int view, uint32_t handle) const { return model(view).granted(handle); }
   // 쌓인 연출 사건을 꺼낸다. 되돌리기(MSG_RESET)로 다시 받은 메시지는 다음 응답 전까지 쌓지 않는다
   std::vector<FxEvent> take_fx(int view);
@@ -115,6 +119,7 @@ class Game {
   // 메시지 하나를 로그 줄로. 로그에 남기지 않는 메시지면 text가 빈 줄
   LogLine describe(int view, const uint8_t* m, size_t len);
   void add_log(int view, LogLine line);
+  int fixed(int view) const { return remote_ ? seat_ : watch_ ? 2 : view; }
 
   wxtest::CardDb& db_;
   wx_duel* duel_ = nullptr;
@@ -125,7 +130,7 @@ class Game {
   std::string retry_[4];
   std::vector<ZoneMeta> zones_;
   FieldModel model_[3];  // P1·P2·관전
-  bool remote_ = false, awaiting_ = false;
+  bool remote_ = false, awaiting_ = false, watch_ = false;
   int seat_ = 0;
   SendFn send_;
   uint32_t req_serial_ = 0;
