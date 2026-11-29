@@ -180,7 +180,16 @@ class Duel {
   bool can_play_signi(CardIdx c, ZoneId z);
   // 【ライズ】: c를 z의 시그니 위에 낼 수 있는가(ライズ条件). c에 라이즈가 있으면 그런 존에만 낸다
   bool has_rise(CardIdx c) { return effects.seen(EFFECT_RISE) && has_keyword(c, EFFECT_RISE); }
-  bool rise_ok(CardIdx c, ZoneId z, PlayerId p);
+  bool rise_ok(CardIdx c, ZoneId z, PlayerId p) { return rise_effect(c, z, p) != nullptr; }
+  Effect* rise_effect(CardIdx c, ZoneId z, PlayerId p);  // z에 낼 수 있게 하는 라이즈 효과(없으면 nullptr)
+  // 2체 이상 라이즈: z의 시그니 말고 밑에 깔 수 있는 자기 시그니, 그 조합이 조건에 맞는가
+  std::vector<CardIdx> rise_candidates(CardIdx c, ZoneId z, PlayerId p, const Effect& e);
+  bool rise_mats_ok(ZoneId z, const Effect& e, const std::vector<CardIdx>& extra);
+  // 낼 존을 정한 뒤 나머지 소재를 고른다(옮기기 전. 다음 move_card가 같이 밑에 깐다). 취소하면 거짓
+  Task<bool> pick_rise(CardIdx c, ZoneId z, PlayerId p, bool cancelable);
+  std::vector<CardIdx> rise_extra_;
+  // Duel.PutOnField: zones 중 하나를 고르고(2체 이상 라이즈면 소재도) 효과로 낸다
+  Task<bool> put_on_field(CardIdx c, PlayerId p, std::vector<ZoneId> zones, bool no_play, bool down, EffectId re);
   bool zone_ok(CardIdx c, ZoneId z, PlayerId p);  // 빈 존(라이즈면 조건에 맞는 시그니가 있는 존), 리미트, 정면 강제
   bool front_ok(PlayerId p, ZoneId z);  // EFFECT_MUST_FRONT
   // 그 존(센터·어시스트)의 루리그 위에 next로 그로우할 수 있는가. 그로우 코스트를 낼 수 있는지까지

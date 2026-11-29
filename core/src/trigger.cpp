@@ -151,15 +151,21 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   // 【ライズ】: 놓는 존에 시그니가 있으면 그 위에. 밑이 되는 시그니는 장을 떠난 것으로 트리거하지 않는다(용어집: ライズ)
   CardIdx base = kNoCard;
   std::vector<EffectId> base_before;
+  // 2체 이상 라이즈: pick_rise가 고른 나머지 소재도 같이 밑에(그 시그니들도 장을 떠난 것으로 트리거하지 않는다)
+  std::vector<std::pair<CardIdx, std::vector<EffectId>>> extra_bases;
   if (state.zones.get(to).kind == ZoneKind::Signi && occupant(to) != kNoCard && occupant(to) != c && has_rise(c)) {
     base = occupant(to);
     base_before = active_single_triggers(base);
+    for (CardIdx m : rise_extra_)
+      if (m != base && m != c && (location_of(m) & LOCATION_SIGNI)) extra_bases.push_back({m, active_single_triggers(m)});
   }
+  rise_extra_.clear();
   card.prev_zone = from;
   card.prev_loc = seed ? LOCATION_SEED : set ? LOCATION_TRAP : from != kNoZone && !leftover ? loc_bit(state.zones.get(from).kind) : 0;
 
   state.move(c, to, pos);
   if (base != kNoCard) state.stack_on(base, c);
+  for (const auto& [m, _] : extra_bases) state.stack_on(m, c);
   if (enter_down_ && state.zones.has_group(to, ZG_FIELD)) set_flags(c, state.cards.get(c).flags | CF_DOWN);
 
   // 효과로 메인 덱에 들어왔다(덱 → 덱 제외). 효과 처리가 끝날 때 한 번에 이벤트로 낸다
@@ -218,6 +224,10 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
     rise.reason_player = rp;
     rise.source = c;
     collect(rise, &base_before);
+    for (const auto& [m, before_m] : extra_bases) {
+      rise.cards = {m};
+      collect(rise, &before_m);
+    }
   }
   return true;
 }

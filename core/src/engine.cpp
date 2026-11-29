@@ -594,7 +594,7 @@ Task<> Duel::main_phase() {
     actions_.clear();
     if (a.kind == ActionKind::EndPhase) break;
     if (a.kind == ActionKind::PlaySigni) {
-      move_card(a.card, a.zone, REASON_RULE, turn_player);
+      if (co_await pick_rise(a.card, a.zone, turn_player, true)) move_card(a.card, a.zone, REASON_RULE, turn_player);
     } else if (a.kind == ActionKind::Remove) {
       Response pick = co_await ask(
           cards_req(turn_player, HINT_REMOVE, removable, 1, static_cast<uint32_t>(removable.size())));
@@ -1259,6 +1259,51 @@ bool Duel::resona_feasible(CardIdx c, Effect& e) {
     }
   }
   return false;
+}
+
+Task<bool> Duel::put_on_field(CardIdx c, PlayerId p, std::vector<ZoneId> zones, bool no_play, bool down, EffectId re) {
+  Request r;
+  r.type = ReqType::SelectOption;
+  r.player = p;
+  r.hint = HINT_ZONE;
+  r.options.assign(zones.begin(), zones.end());
+  Response res = co_await ask(std::move(r));
+  const ZoneId z = static_cast<ZoneId>(res.picks[0]);
+  co_await pick_rise(c, z, p, false);
+  no_play_trigger = no_play;
+  enter_down_ = down;
+  move_card(c, z, REASON_EFFECT, p, Pos::Top, re);
+  enter_down_ = false;
+  no_play_trigger = false;
+  co_return true;
+}
+
+// WX16-027 FAQ 1: 2체를 한 존에 겹치고 그 위에 낸다. 고르는 것은 출현 조건이라 코스트가 아니다(용어집: ライズ)
+Task<bool> Duel::pick_rise(CardIdx c, ZoneId z, PlayerId p, bool cancelable) {
+  rise_extra_.clear();
+  Effect* e = has_rise(c) ? rise_effect(c, z, p) : nullptr;
+  if (!e || e->value <= 1) co_return true;
+  const uint32_t need = static_cast<uint32_t>(e->value - 1);
+  const EffectId eid = e->id;
+  Request r = cards_req(p, HINT_SELECT, rise_candidates(c, z, p, *e), need, need);
+  r.source = c;
+  r.cancelable = cancelable;
+  r.check = [this, z, eid](const std::vector<uint32_t>& picks, std::string& why) {
+    if (rise_mats_ok(z, *effects.get(eid), std::vector<CardIdx>(picks.begin(), picks.end()))) return true;
+    why = "ライズ 조건에 맞지 않는 조합";
+    return false;
+  };
+  std::vector<CardIdx> picked;
+  bool canceled = false;
+  try {
+    Response res = co_await ask(std::move(r));
+    picked.assign(res.picks.begin(), res.picks.end());
+  } catch (const Canceled&) {
+    canceled = true;
+  }
+  if (canceled) co_return false;
+  rise_extra_ = std::move(picked);
+  co_return true;
 }
 
 // 조건만 채우고 내지 않을 수는 없다(WD09-007 FAQ 2). 출현 조건은 코스트·효과가 아니다(용어집: 出現条件)

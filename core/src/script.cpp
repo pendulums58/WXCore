@@ -960,21 +960,9 @@ int d_PutOnField(lua_State* L) {
     lua_pushboolean(L, false);
     return 1;
   }
-  Request r;
-  r.type = ReqType::SelectOption;
-  r.player = p;
-  r.hint = HINT_ZONE;
-  r.options.assign(zones.begin(), zones.end());
-  d.lua_request = std::move(r);
-  d.lua_reply = [&d, c, p, no_play, down](lua_State* T, const Response& res) {
-    d.no_play_trigger = no_play;
-    d.enter_down_ = down;
-    d.move_card(c, static_cast<ZoneId>(res.picks[0]), REASON_EFFECT, p, Pos::Top, reason_effect(d));
-    d.enter_down_ = false;
-    d.no_play_trigger = false;
-    lua_pushboolean(T, true);
-    return 1;
-  };
+  // 존을 고르고, 2체 이상 라이즈면 나머지 소재를 고른 뒤 옮긴다(효과로 낼 때도 라이즈 조건을 채운다. 용어집: ライズ)
+  const EffectId re = reason_effect(d);
+  d.lua_task = [&d, c, p, no_play, down, zones, re]() { return d.put_on_field(c, p, zones, no_play, down, re); };
   return lua_yield(L, 0);
 }
 

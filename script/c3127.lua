@@ -5,8 +5,7 @@
 -- ライフバースト：カードを１枚引く。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【ライズ】 「赤のシグニ２体の上」는 1체로 근사
-  aux.AddRise(c,function(x) return x:IsSigni() and x:IsColor(COLOR_RED) end)
+  aux.AddRise(c,function(x) return x:IsSigni() and x:IsColor(COLOR_RED) end,2)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,1))

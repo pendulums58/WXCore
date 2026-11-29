@@ -5,8 +5,7 @@
 -- ライフバースト：あなたのトラッシュから＜アーム＞のシグニ１枚を対象とし、それを手札に加えるか場に出す。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【ライズ】레벨이 다른 적색 시그니 2체 위(근사: 적색 시그니 1체 위)
-  aux.AddRise(c,function(x) return x:IsSigni() and x:IsColor(COLOR_RED) end)
+  aux.AddRise(c,function(x) return x:IsSigni() and x:IsColor(COLOR_RED) end,2,aux.DistinctLevels)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,1))

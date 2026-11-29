@@ -129,14 +129,46 @@ bool Duel::can_play_signi(CardIdx c, ZoneId z) {
   return zone_ok(c, z, card.controller) && limit_cond_ok(c, card.controller);
 }
 
-bool Duel::rise_ok(CardIdx c, ZoneId z, PlayerId p) {
+Effect* Duel::rise_effect(CardIdx c, ZoneId z, PlayerId p) {
   const Zone& zone = state.zones.get(z);
   const CardIdx o = occupant(z);
   if (zone.kind != ZoneKind::Signi || zone.absent || zone.owner != p || o == kNoCard || o == c || !state.cards.get(o).face_up)
-    return false;
-  for (Effect* e : affecting(c, EFFECT_RISE))
-    if (!e->target_ref || call_filter(e->target_ref, e->id, o)) return true;
-  return false;
+    return nullptr;
+  for (Effect* e : affecting(c, EFFECT_RISE)) {
+    if (e->target_ref && !call_filter(e->target_ref, e->id, o)) continue;
+    const size_t need = e->value > 1 ? static_cast<size_t>(e->value - 1) : 0;
+    if (need == 0 && !e->check_ref) return e;
+    // 조합을 다 본다(시그니 존은 3개)
+    const auto cand = rise_candidates(c, z, p, *e);
+    std::vector<CardIdx> pick;
+    std::function<bool(size_t)> go = [&](size_t i) -> bool {
+      if (pick.size() == need) return rise_mats_ok(z, *e, pick);
+      for (size_t j = i; j < cand.size(); ++j) {
+        pick.push_back(cand[j]);
+        if (go(j + 1)) return true;
+        pick.pop_back();
+      }
+      return false;
+    };
+    if (go(0)) return e;
+  }
+  return nullptr;
+}
+
+std::vector<CardIdx> Duel::rise_candidates(CardIdx c, ZoneId z, PlayerId p, const Effect& e) {
+  std::vector<CardIdx> out;
+  for (ZoneId s : state.zones.zones_of(p, ZoneKind::Signi)) {
+    const CardIdx o = occupant(s);
+    if (s == z || o == kNoCard || o == c || !state.cards.get(o).face_up) continue;
+    if (!e.target_ref || call_filter(e.target_ref, e.id, o)) out.push_back(o);
+  }
+  return out;
+}
+
+bool Duel::rise_mats_ok(ZoneId z, const Effect& e, const std::vector<CardIdx>& extra) {
+  std::vector<CardIdx> g{occupant(z)};
+  g.insert(g.end(), extra.begin(), extra.end());
+  return !e.check_ref || call_group_check(e.check_ref, g);
 }
 
 int32_t Duel::signi_limit(PlayerId p) {

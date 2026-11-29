@@ -5,8 +5,7 @@
 -- ライフバースト：あなたのトラッシュからシグニ１枚を対象とし、それを手札に加える。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【ライズ】「シグニ２体の上に置く」(근사: 시그니 1체 위)
-  aux.AddRise(c,Card.IsSigni)
+  aux.AddRise(c,Card.IsSigni,2)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_IGNITION)
   e1:SetDescription(aux.Ability(id,1))

@@ -5,8 +5,7 @@
 -- ライフバースト：対戦相手のパワー12000以下のシグニ１体を対象とし、それをバニッシュする。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【ライズ】 「＜武勇＞のシグニ２体の上」는 1체 위로 근사
-  aux.AddRise(c,function(x) return x:IsSigni() and (x:IsClass(0,RACE_BUYU)) end)
+  aux.AddRise(c,function(x) return x:IsSigni() and (x:IsClass(0,RACE_BUYU)) end,2)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,1))

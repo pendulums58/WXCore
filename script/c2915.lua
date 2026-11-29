@@ -6,8 +6,14 @@
 -- ライフバースト：あなたのトラッシュから＜武勇＞のシグニ１枚を対象とし、それを手札に加えるか場に出す。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【ライズ】 「《ライズアイコン》を持つシグニ１体と＜武勇＞のシグニ２体の上」는 《ライズアイコン》 시그니 1체 위로 근사
-  aux.AddRise(c,function(x) return x:IsSigni() and x:HasRiseIcon() end)
+  -- 3체 모두 한 존에 겹친다(FAQ 1). 《ライズアイコン》 1체를 뺀 나머지 2체가 ＜武勇＞이면 된다
+  local buyu=function(x) return x:IsSigni() and x:IsClass(0,RACE_BUYU) end
+  aux.AddRise(c,function(x) return x:IsSigni() and (x:HasRiseIcon() or buyu(x)) end,3,function(g)
+    for r in g:Iter() do
+      if r:HasRiseIcon() and g:Filter(function(y) return y~=r and buyu(y) end,nil):GetCount()==2 then return true end
+    end
+    return false
+  end)
   -- [の間] 【常】
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE)

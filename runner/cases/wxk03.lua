@@ -72,3 +72,20 @@ case("カーニバル　†ＭＡＩＳ†: 상대 에나의 【マルチエナ�
   local mine = t:put(t:no("WXK01-119"), 0, "ena")
   t:expect(t:keyword(mine, EFFECT_MULTI_ENA), "내 것은 그대로")
 end)
+
+case("極装　EXカリバン: 레벨이 다른 빨강 시그니 2체 위에만 낸다(같은 레벨 2체면 못 낸다)", "WXK03-021, 용어집: ライズ", function(t)
+  for _, differ in ipairs{false, true} do
+    base(t, {types = {"リル"}, color = COLOR_RED})
+    local ex = t:put(t:no("WXK03-021"), 0, "hand")
+    t:put(OPP, 0, "signi_left")
+    t:put(differ and MID or OPP, 0, "signi_center")
+    main(t)
+    local act = t:action(ACT_PLAY, ex, "signi_left")
+    t:expect((act ~= nil) == differ, differ and "1·3이면 낸다" or "1·1이면 못 낸다")
+    if differ then
+      t:expect(t:answer(act))
+      t:expect(t:wait(HINT_SELECT) and t:answer(t:request().options[1]))
+      t:expect(t:wait(HINT_MAIN) and #t:under(ex) == 2)
+    end
+  end
+end)
