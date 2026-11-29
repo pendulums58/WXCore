@@ -12,7 +12,7 @@ function s.initial_effect(c)
     local g=Duel.GetDecktopGroup(tp,5)
     if g:GetCount()==0 then return end
     Duel.RevealCards(g)
-    local h=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and (x:GetLevel()==lv or x:HasKeyword(EFFECT_ANY_LEVEL)) end,nil),0,2)
+    local h=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and x:CanBeLevel(lv) end,nil),0,2)
     if h:GetCount()>0 then Duel.SendToHand(h) end
     local rest=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then Duel.SendToDeckBottom(rest,true) end
@@ -25,7 +25,7 @@ function s.initial_effect(c)
     local g=Duel.GetDecktopGroup(tp,5)
     if g:GetCount()==0 then return end
     Duel.RevealCards(g)
-    local h=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and (x:GetLevel()==lv or x:HasKeyword(EFFECT_ANY_LEVEL)) end,nil),0,2)
+    local h=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and x:CanBeLevel(lv) end,nil),0,2)
     if h:GetCount()>0 then Duel.SendToHand(h) end
     local rest=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then Duel.SendToDeckBottom(rest,true) end

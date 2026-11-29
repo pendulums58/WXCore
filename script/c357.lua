@@ -13,13 +13,13 @@ function s.initial_effect(c)
     -- 버린 시그니의 레벨은 서로 다르다. 1~4로 칠 수 있는 카드는 남은 레벨에서 고른다(FAQ 4)
     local used,levels={},{}
     for x in g:Iter() do
-      if not x:HasKeyword(EFFECT_ANY_LEVEL) then
+      if #aux.AnyLevels(x)<=1 then
         used[x:GetLevel()]=true
         levels[#levels+1]=x:GetLevel()
       end
     end
     for x in g:Iter() do
-      if x:HasKeyword(EFFECT_ANY_LEVEL) then
+      if #aux.AnyLevels(x)>1 then
         local lv
         repeat lv=aux.RefLevel(tp,x) until not used[lv]
         used[lv]=true

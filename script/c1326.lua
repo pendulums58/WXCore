@@ -26,9 +26,9 @@ function s.op(e,tp)
   Duel.SendToTrash(g,REASON_EFFECT)
   local lo,hi=0,0  -- 1~4로 칠 수 있는 카드가 있으면 합계는 lo~hi 어느 것이든 된다(FAQ 2)
   for x in g:Filter(function(x) return x:IsLocation(LOCATION_TRASH) and x:IsSigni() end,nil):Iter() do
-    local any,lv=x:HasKeyword(EFFECT_ANY_LEVEL),x:GetLevel()
-    lo=lo+(any and math.min(1,lv) or lv)
-    hi=hi+(any and math.max(4,lv) or lv)
+    local lv=aux.AnyLevels(x)
+    lo=lo+lv[1]
+    hi=hi+lv[#lv]
   end
   local tc=Duel.GetFirstTarget()
   if lo<=10 and 10<=hi and tc and tc:IsRelateToEffect(e) then Duel.Banish(tc) end

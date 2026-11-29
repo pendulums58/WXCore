@@ -28,14 +28,19 @@ function s.initial_effect(c)
 end
 -- 레벨이 다른 4장을 고를 수 있는가
 function s.four(g)
-  local lv,n,any={},0,0
-  for x in g:Iter() do
-    if x:HasKeyword(EFFECT_ANY_LEVEL) then
-      any=any+1
-    elseif not lv[x:GetLevel()] then
-      lv[x:GetLevel()]=true
-      n=n+1
+  local cards,used={},{}
+  for x in g:Iter() do cards[#cards+1]=aux.AnyLevels(x) end
+  local function try(i,need)
+    if need==0 then return true end
+    if i>#cards then return false end
+    for _,v in ipairs(cards[i]) do
+      if not used[v] then
+        used[v]=true
+        if try(i+1,need-1) then return true end
+        used[v]=nil
+      end
     end
+    return try(i+1,need)
   end
-  return n+any>=4
+  return try(1,4)
 end

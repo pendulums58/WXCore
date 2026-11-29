@@ -400,6 +400,15 @@ int32_t Duel::power_raw(CardIdx c) {
 
 int32_t Duel::power_of(CardIdx c) { return std::max(0, power_raw(c)); }
 
+uint32_t Duel::any_levels(CardIdx c) {
+  const int32_t lv = level_of(c);
+  uint32_t mask = lv >= 0 && lv < 32 ? 1u << lv : 0;
+  const PlayerId owner = state.cards.get(c).owner;
+  if (!chain.empty() && chain.back().player != owner) return mask;
+  for (Effect* e : affecting(c, EFFECT_ANY_LEVEL)) mask |= e->value ? static_cast<uint32_t>(e->value) : 0b11110u;
+  return mask;
+}
+
 bool Duel::has_keyword(CardIdx c, uint32_t code) {
   auto list = affecting(c, code);
   if (list.empty()) return false;

@@ -5,11 +5,12 @@
 -- ライフバースト：対戦相手のシグニ１体を対象とし、それをバニッシュする。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- [の間] 【常】 「レベル４として」는 1~4 중 하나로 근사
+  -- [の間] 【常】 레벨 4로 다뤄도 된다(aux.RefLevel)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EFFECT_ANY_LEVEL)
+  e1:SetValue(1<<4)
   e1:SetRange(LOCATION_MDECK+LOCATION_HAND+LOCATION_TRASH)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

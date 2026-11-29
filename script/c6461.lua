@@ -41,7 +41,7 @@ function s.initial_effect(c)
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetOperation(function(e,tp,eg)
     -- 「レベル４として扱ってもよい」(EFFECT_ANY_LEVEL) 시그니도 찾을 수 있다
-    aux.SearchToHand(tp,function(x) return x:IsSigni() and (x:GetLevel()==4 or x:HasKeyword(EFFECT_ANY_LEVEL)) end,2)
+    aux.SearchToHand(tp,function(x) return x:IsSigni() and x:CanBeLevel(4) end,2)
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)

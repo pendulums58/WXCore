@@ -14,7 +14,7 @@ function s.initial_effect(c)
     local tc=g:GetFirst()
     if not tc then return end
     Duel.RevealCards(g)
-    if tc:IsSigni() and (tc:GetLevel()==lv or tc:HasKeyword(EFFECT_ANY_LEVEL)) then Duel.PutOnField(tc,tp) end
+    if tc:IsSigni() and tc:CanBeLevel(lv) then Duel.PutOnField(tc,tp) end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

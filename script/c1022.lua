@@ -30,6 +30,6 @@ function s.op(e,tp)
   until hit or g:GetCount()<n
   if g:GetCount()==0 then return end
   Duel.RevealCards(g)
-  if hit and (hit:HasKeyword(EFFECT_ANY_LEVEL) or (hit:GetLevel()%2==0)~=even) then Duel.NegateAttack() end
+  if hit and ((function() for _,v in ipairs(aux.AnyLevels(hit)) do if (v%2==0)~=even then return true end end return false end)()) then Duel.NegateAttack() end
   Duel.SendToDeckBottom(g,true)
 end

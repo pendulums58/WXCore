@@ -175,7 +175,9 @@ class Duel {
   std::vector<EffectId> abilities_of(CardIdx c);
   int32_t power_raw(CardIdx c);
   int32_t power_of(CardIdx c);
-  bool has_keyword(CardIdx c, uint32_t code);  // EFFECT_LANCER 등
+  bool has_keyword(CardIdx c, uint32_t code);
+  // 효과가 참조할 때 c를 다룰 수 있는 레벨 비트(실제 레벨 + EFFECT_ANY_LEVEL. 지금 처리하는 효과가 주인의 것일 때만, WD21-012)
+  uint32_t any_levels(CardIdx c);  // EFFECT_LANCER 등
 
   bool effect_live(const Effect& e) const;
   bool effect_suppressed(const Effect& e);

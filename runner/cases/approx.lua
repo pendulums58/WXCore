@@ -616,3 +616,53 @@ case("大罠　ドッキリ: 체크 존에 둔 카드의 《トラップアイ�
   count_hint(t, nil, HINT_ATTACK_LRIG)
   t:expect(t:is_in(x, 0, "trash") and t:count(0, "ena") == ena + 2, "트랩으로 2장 에나, 그 카드는 트래시 " .. t:count(0, "ena"))
 end)
+
+-- ── 레벨 참조 ──
+
+-- 【起】: 덱 맨 위가 레벨 N으로 다룰 수 있으면 패에
+local PROBE = 909600
+local function probe(t, n)
+  t:card{cid = PROBE, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(PROBE, string.format([[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp)
+    local x=Duel.GetDecktopGroup(tp,1):GetFirst()
+    if x and x:CanBeLevel(%d) then Duel.SendToHand(x) end
+  end)
+  c:RegisterEffect(e1)
+end]], n))
+end
+
+case("「レベル４として扱ってもよい」: 덱의 이 카드는 레벨 4로 다룰 수 있다(3은 안 된다)", "WX18-067", function(t)
+  base(t)
+  probe(t, 3)
+  local x = t:put(t:no("WX18-067"), 0, "main_deck")
+  local p = t:put(PROBE, 0, "signi_left")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN))
+  t:expect(t:is_in(x, 0, "main_deck"), "레벨 3으로는 다룰 수 없다")
+end)
+
+case("「１～３いずれかのレベル」: 1~3은 되고 4는 안 된다", "WX17-061", function(t)
+  base(t)
+  probe(t, 4)
+  local x = t:put(t:no("WX17-061"), 0, "main_deck")
+  local p = t:put(PROBE, 0, "signi_left")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN))
+  t:expect(t:is_in(x, 0, "main_deck"), "레벨 4로는 다룰 수 없다")
+end)
+
+case("「レベル４として扱ってもよい」: 레벨 4로 찾을 수 있다", "WX18-067", function(t)
+  base(t)
+  probe(t, 4)
+  local x = t:put(t:no("WX18-067"), 0, "main_deck")
+  local p = t:put(PROBE, 0, "signi_left")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN))
+  t:expect(t:is_in(x, 0, "hand"), "레벨 4로 다뤄 패에")
+end)

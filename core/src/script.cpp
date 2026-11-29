@@ -1199,16 +1199,24 @@ int d_GetCrushedCount(lua_State* L) {
   lua_pushinteger(L, D(L).players[check_player(L, 1)].crushed_this_turn);
   return 1;
 }
-// c:IsLevelBetween(lo, hi) — 레벨이 lo~hi인가(덱·패·트래시의 카드를 볼 때).
-// EFFECT_ANY_LEVEL이 걸렸고 지금 처리하는 효과가 그 카드 주인의 것이면 1~4 어느 것으로도 친다(WD21-012)
+// c:IsLevelBetween(lo, hi) — 레벨이 lo~hi인가(덱·패·트래시의 카드를 볼 때. EFFECT_ANY_LEVEL의 레벨도)
 int c_IsLevelBetween(lua_State* L) {
   Duel& d = D(L);
-  const CardIdx c = check_card(L, 1);
+  const uint32_t mask = d.any_levels(check_card(L, 1));
   const lua_Integer lo = luaL_checkinteger(L, 2), hi = luaL_checkinteger(L, 3);
-  const int32_t lv = d.level_of(c);
-  const PlayerId owner = d.state.cards.get(c).owner;
-  const bool any = (d.chain.empty() || d.chain.back().player == owner) && d.has_keyword(c, EFFECT_ANY_LEVEL);
-  lua_pushboolean(L, (lo <= lv && lv <= hi) || (any && lo <= 4 && hi >= 1));
+  bool ok = false;
+  for (lua_Integer v = std::max<lua_Integer>(lo, 0); v <= hi && v < 32; ++v) ok |= (mask >> v) & 1;
+  lua_pushboolean(L, ok);
+  return 1;
+}
+// c:CanBeLevel(lv) — 효과가 참조할 때 레벨 lv로 다룰 수 있는가 / c:GetAnyLevels() — 그 레벨 비트
+int c_CanBeLevel(lua_State* L) {
+  const lua_Integer lv = luaL_checkinteger(L, 2);
+  lua_pushboolean(L, lv >= 0 && lv < 32 && ((D(L).any_levels(check_card(L, 1)) >> lv) & 1));
+  return 1;
+}
+int c_GetAnyLevels(lua_State* L) {
+  lua_pushinteger(L, D(L).any_levels(check_card(L, 1)));
   return 1;
 }
 // Duel.Exclude(c 또는 g) — ゲームから除外する
@@ -2070,7 +2078,7 @@ void Duel::init_lua() {
       {"GetControler", c_GetControler}, {"GetOwner", c_GetOwner}, {"IsFaceup", c_IsFaceup},
       {"IsDown", c_IsDown}, {"IsUpByEffectThisTurn", c_IsUpByEffectThisTurn}, {"IsUp", c_IsUp}, {"IsFrozen", c_IsFrozen}, {"HasKeyword", c_HasKeyword},
       {"GetClasses", c_GetClasses}, {"GetLrigTypes", c_GetLrigTypes}, {"IsLrigType", c_IsLrigType},
-      {"GetZone", c_GetZone}, {"GetFrontCard", c_GetFrontCard}, {"IsDiscardedThisTurn", c_IsDiscardedThisTurn}, {"GetLimit", c_GetLimit}, {"GetCoinCost", c_GetCoinCost}, {"IsAdjacent", c_IsAdjacent}, {"IsEnteredThisTurn", c_IsEnteredThisTurn}, {"IsInZone", c_IsInZone}, {"GetPreviousZone", c_GetPreviousZone}, {"HasRiseIcon", c_HasRiseIcon}, {"IsDrive", c_IsDrive}, {"HasAbility", c_HasAbility}, {"GetCrossPartners", c_GetCrossPartners}, {"GetResonaMaterials", c_GetResonaMaterials}, {"HasTiming", c_HasTiming}, {"HasAttacked", c_HasAttacked}, {"HasTrapIcon", c_HasTrapIcon}, {"GetCostTotal", c_GetCostTotal}, {"GetEnaCost", c_GetEnaCost}, {"IsCardName", c_IsCardName}, {"GetCharm", c_GetCharm}, {"IsLevelBetween", c_IsLevelBetween}, {"GetUnderGroup", c_GetUnderGroup}, {"HasAcceIcon", c_HasAcceIcon}, {"IsAcce", c_IsAcce}, {"IsPreviousAcce", c_IsPreviousAcce}, {"IsPreviousCharm", c_IsPreviousCharm}, {"IsPreviousAcceCard", c_IsPreviousAcceCard}, {"IsPuppet", c_IsPuppet}, {"IsLimitCond", c_IsLimitCond}, {"GetTriggerDescs", c_GetTriggerDescs}, {"GetLayerIndices", c_GetLayerIndices}, {"IsPreviousInfected", c_IsPreviousInfected}, {"GetAcceHost", c_GetAcceHost}, {"GetHost", c_GetHost}, {"WasUnder", c_WasUnder}, {"IsLifeBurst", c_IsLifeBurst},
+      {"GetZone", c_GetZone}, {"GetFrontCard", c_GetFrontCard}, {"IsDiscardedThisTurn", c_IsDiscardedThisTurn}, {"GetLimit", c_GetLimit}, {"GetCoinCost", c_GetCoinCost}, {"IsAdjacent", c_IsAdjacent}, {"IsEnteredThisTurn", c_IsEnteredThisTurn}, {"IsInZone", c_IsInZone}, {"GetPreviousZone", c_GetPreviousZone}, {"HasRiseIcon", c_HasRiseIcon}, {"IsDrive", c_IsDrive}, {"HasAbility", c_HasAbility}, {"GetCrossPartners", c_GetCrossPartners}, {"GetResonaMaterials", c_GetResonaMaterials}, {"HasTiming", c_HasTiming}, {"HasAttacked", c_HasAttacked}, {"HasTrapIcon", c_HasTrapIcon}, {"GetCostTotal", c_GetCostTotal}, {"GetEnaCost", c_GetEnaCost}, {"IsCardName", c_IsCardName}, {"GetCharm", c_GetCharm}, {"IsLevelBetween", c_IsLevelBetween}, {"GetUnderGroup", c_GetUnderGroup}, {"HasAcceIcon", c_HasAcceIcon}, {"IsAcce", c_IsAcce}, {"IsPreviousAcce", c_IsPreviousAcce}, {"IsPreviousCharm", c_IsPreviousCharm}, {"IsPreviousAcceCard", c_IsPreviousAcceCard}, {"IsPuppet", c_IsPuppet}, {"IsLimitCond", c_IsLimitCond}, {"GetTriggerDescs", c_GetTriggerDescs}, {"GetLayerIndices", c_GetLayerIndices}, {"IsPreviousInfected", c_IsPreviousInfected}, {"GetAcceHost", c_GetAcceHost}, {"GetHost", c_GetHost}, {"CanBeLevel", c_CanBeLevel}, {"GetAnyLevels", c_GetAnyLevels}, {"WasUnder", c_WasUnder}, {"IsLifeBurst", c_IsLifeBurst},
       {"IsCanAttack", c_IsCanAttack}, {"IsRelateToEffect", c_IsRelateToEffect}, {"IsInfected", c_IsInfected},
       {"IsBloodArmed", c_IsBloodArmed}, {"IsSameName", c_IsSameName}, {"IsCross", c_IsCross}, {"HasCrossIcon", c_HasCrossIcon}, {"HasGuardIcon", c_HasGuardIcon},
       {nullptr, nullptr}};

@@ -144,6 +144,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `RESET_ATTACK` · `RESET_PHASE + PHASE_*` | 「そのアタックの間」(그 어택이 끝나면) · 그 페이즈가 끝나면(엔드 페이즈뿐 아니라 모든 페이즈). 「次のあなたのターン終了時まで」는 `RESET_PHASE+PHASE_END`에 횟수(내 턴이면 3, 상대 턴이면 2) |
 | `EFFECT_SKIP_MAIN` · `EFFECT_SKIP_ATTACK_PHASE` · `EFFECT_DRAW_LIMIT` · `EVENT_LRIG_ATTACK_STEP` | 메인 페이즈 스킵 · 어택 페이즈 스킵 · 「カードを合計Ｎ枚までしか引けない」(그 턴 합계) · 「ルリグアタックステップ開始時」 |
 | `Duel.AddAttackPhase()` · `Duel.IsExtraAttackPhase()` · `Duel.EndAttackPhase()` | 「追加のアタックフェイズを加える」(이 턴의 어택 페이즈 뒤에) · 지금 그 추가 어택 페이즈인가 · 「このアタックフェイズを終了する」 |
+| `EFFECT_ANY_LEVEL`의 value · `c:CanBeLevel(lv)` · `c:GetAnyLevels()` · `aux.AnyLevels(c)` | 다룰 수 있는 레벨 비트(1<<레벨, 0이면 1~4). 「レベル４として」 = `1<<4`, 「１～３」 = `0xE` · 레벨 lv로 다룰 수 있는가 · 비트(실제 레벨 포함) · 목록. 고를 때는 `aux.RefLevel` |
 | `Duel.FireTrapIcon(c)` | 체크 존의 카드도 된다(「チェックゾーンに置き…《トラップアイコン》を発動させる」). 끝난 뒤 체크 존에 남아 있으면 트래시로 |
 | `Duel.FireTrapOf(c, src)` · `c:HasTrapIcon(printed_only)` | 「それのトラップ能力を得て、その能力を発動する」: 바로 처리한다 · 얻은 《トラップアイコン》도 본다(printed_only면 인쇄된 것만) |
 | `Duel.PayEna(p, cost)` | 효과 처리 중에 에나 코스트를 낸다(「《無》を支払ってもよい。そうした場合」). 낼 수 없으면 false |

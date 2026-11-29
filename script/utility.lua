@@ -92,20 +92,34 @@ end
 
 -- ── 레벨 ──
 
--- 덱·패·트래시의 카드 c의 레벨을 효과가 참조할 때: 보통은 그 레벨, EFFECT_ANY_LEVEL이면 tp가 1~4 가운데 하나를 고른다(효과 하나에 하나)
+-- c를 다룰 수 있는 레벨 목록(실제 레벨 포함, 작은 순)
+function aux.AnyLevels(c)
+  local mask, out = c:GetAnyLevels(), {}
+  for lv = 0, 31 do if mask & (1 << lv) ~= 0 then out[#out + 1] = lv end end
+  return out
+end
+
+-- 덱·패·트래시의 카드 c의 레벨을 효과가 참조할 때: 보통은 그 레벨, EFFECT_ANY_LEVEL이면 tp가 고른다(효과 하나에 하나)
 function aux.RefLevel(tp, c)
-  if c:GetOwner() ~= tp or not c:HasKeyword(EFFECT_ANY_LEVEL) then return c:GetLevel() end
-  if c:GetCode() == 6096 then return Duel.SelectYesNo(tp) and 4 or c:GetLevel() end
-  if c:GetLevel() > 4 and not Duel.SelectYesNo(tp) then return c:GetLevel() end
-  return Duel.AnnounceNumber(tp, 1, 4)
+  local lv = c:GetLevel()
+  if c:GetOwner() ~= tp then return lv end
+  local alt = {}
+  for _, v in ipairs(aux.AnyLevels(c)) do if v ~= lv then alt[#alt + 1] = v end end
+  if #alt == 0 then return lv end
+  local all = aux.AnyLevels(c)
+  -- 이어진 범위면 그 안에서 고른다. 실제 레벨이 떨어져 있으면 먼저 바꿀지 묻는다
+  if all[#all] - all[1] + 1 == #all then return Duel.AnnounceNumber(tp, all[1], all[#all]) end
+  if not Duel.SelectYesNo(tp) then return lv end
+  if #alt == 1 then return alt[1] end
+  return Duel.AnnounceNumber(tp, alt[1], alt[#alt])
 end
 
 -- 「それぞれレベルの異なる」: 레벨이 모두 다른가. EFFECT_ANY_LEVEL이 걸린 카드는 1~4 가운데 남는 레벨로 칠 수 있다
 function aux.DistinctLevels(g)
   local used, free = {}, {}
   for x in g:Iter() do
-    if x:HasKeyword(EFFECT_ANY_LEVEL) then
-      free[#free + 1] = x:GetCode() == 6096 and {x:GetLevel(), 4} or {x:GetLevel(), 1, 2, 3, 4}
+    if #aux.AnyLevels(x) > 1 then
+      free[#free + 1] = aux.AnyLevels(x)
     elseif used[x:GetLevel()] then
       return false
     else
