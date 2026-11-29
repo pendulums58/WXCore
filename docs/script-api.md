@@ -136,7 +136,10 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.Crush(p, n, refill)` | 효과로 라이프 클로스 n장 크러시(버스트는 룰 처리에서). 크러시한 묶음. `refill`이면 그 카드가 에나로 갈 때 대신 트래시 + 덱 위 1장을 라이프에(WD06-009) |
 | `Duel.SendToDeckPosition(c, n)` | 덱 위에서 n번째(1 = 맨 위). 덱이 n-1장보다 적으면 맨 아래 |
 | `Duel.SendToDeckShuffle(g, p)` | 「デッキに加えてシャッフルする」. 옮긴 카드가 없어도 p의 덱을 섞는다 |
-| `Duel.MoveSigni(c, zone)` | 같은 주인의 빈 시그니 존으로(같은 객체) |
+| `Duel.MoveSigni(c, zone)` | 같은 주인의 빈 시그니 존으로(같은 객체). 치어 존의 시그니도 시그니 존으로 옮길 수 있다 |
+| `Duel.Cheer(c)` · `aux.AddCheer(c, desc, cost)` | 「このシグニをチアガールにする」: 시그니 존 → 빈 치어 존(같은 객체). 옮겼으면 true · 「【出】(cost)：このシグニをチアガールにする。」 |
+| `Duel.GetAttackZone()` | 지금 어택이 정면 대신 어택한 존(치어 존의 시그니, `EFFECT_ATTACK_ZONE`). 없으면 nil(「正面以外のシグニゾーンにアタックしたとき」) |
+| `Duel.FireTrapIcon(c)` | 장의 시그니의 《トラップアイコン》을 발동시킨다(장에 남는다). `EVENT_TRAP`도 난다 |
 | `Duel.PutOnField(c, p, no_play, down)` | `no_play`면 그 시그니의 【出】은 발동하지 않는다. `down`이면 다운 상태로 나온다(「ダウン状態で場に出す」). 시그니를 장에 낸다. 놓을 존은 p가 고른다. 레벨·리미트·한정 조건을 넘으면 못 낸다 |
 | `Duel.PutOnFieldAttacking(c, p)` | 「アタックしているシグニとしてダウン状態で場に出す」. 【出】을 처리한 뒤 정면과 배틀하거나 데미지, 「アタックしたとき」는 트리거하지 않는다(WDK-F03-15 FAQ 2) |
 | `Duel.SendToLrigTrash(c 또는 g, reason)` | 루리그 트래시로(키를 코스트로 놓기 등) |
@@ -214,7 +217,9 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.SwapSigni(a, b또는zone)` · `Duel.GetPaidEna()` · `Duel.IsPlayerAffected(p, code)` · `Duel.GetBattleOpponent()` · `c:HasTiming(t)` | 두 시그니 자리 바꾸기(같은 객체) · 사용 코스트로 낸 에나 · 플레이어에 걸린 효과 |
 | `EFFECT_SIGNI_LIMIT` `EFFECT_DRAW_PHASE_COUNT` `EFFECT_ZERO_TO_TRASH` `EFFECT_DOUBLE_MINUS` `EFFECT_NO_REMOVE` `EFFECT_NO_NEGATE` · `EVENT_BATTLE` | WX04 플레이어 효과(값은 effect.h). `EVENT_BATTLE`: 시그니끼리 배틀한 뒤(배틀로 떠났어도) |
 | `EFFECT_SIGNI_ATTACK_ONCE` `EFFECT_NO_BOUNCE` `EFFECT_NO_DOWN_BY_OPP` `EFFECT_NO_LRIG_DAMAGE` | 시그니 어택 스텝에 합계 1번 / 장에서 패로 돌아가지 않는다 / 상대 효과로 다운하지 않는다 / 상대 루리그가 대미지를 주지 않는다 |
-| `Duel.GetBanishedCount(p)` `Duel.FireLifeBurst(c)` `c:GetCrossPartners()` | 이 턴에 바니시된 p의 시그니 수 / 그 카드의 라이프 버스트를 발동 / 크로스 짝 cid 표 |
+| `Duel.GetBanishedCount(p)` `Duel.FireLifeBurst(c, p)` `c:GetCrossPartners()` | 이 턴에 바니시된 p의 시그니 수 / 그 카드의 라이프 버스트를 p가 발동(p 기본 = 주인. 「あなたは…発動させる」면 tp) / 크로스 짝 cid 표 |
+| `EFFECT_DRIVE_ATTACK` `EFFECT_IGNITION_COST_UP` 값 `EFFECT_LTRASH_IGNITION` + `SetTarget` `c:IsPreviousAcceCard()` | 드라이브 상태의 루리그도 어택한다 / 값(함수)이 있으면 그 횟수만큼 더한다 / 그 루리그의 【起】만 / 직전에 【アクセ】로 붙어 있었다 |
+| `aux.LEAVE_GUARD_OPS[cid]` `aux.BANISH_SUBST[cid]` | `EFFECT_LEAVE_GUARD`의 대체 행동이 파워 －가 아닐 때 `function(ge, c)` / 「このシグニがバニッシュされる場合、代わりに…」 `function(c, raw)` → 대신했으면 true(효과의 바니시만) |
 | `EVENT_TO_LTRASH`(엑시드 코스트면 r에 `REASON_EXCEED`) `EVENT_SIGNI_MOVED` | 루리그 트래시에 놓였다 / 장의 시그니가 효과로 다른 존으로(`Duel.SwapSigni`) |
 | `EFFECT_UNDER_IGNITION` `EFFECT_LOSE_GUARD` `EFFECT_NO_OPP_POWER_CARD` `EFFECT_CANNOT_LOSE` | 아래 루리그의 【起】를 가진다 / 【ガード】를 잃는다 / 그 카드에 상대가 주는 파워 증감 무시 / 이 턴 패배하지 않는다 |
 | `Duel.UseFree(c, p, pay)` | `pay`면 코스트를 내고 쓴다(타이밍은 무시) |

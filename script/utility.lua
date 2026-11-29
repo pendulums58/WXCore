@@ -210,6 +210,24 @@ function aux.AddAcce(c, desc, cost)
   return e2
 end
 
+-- ── 치어(용어집: チアゾーン) ──
+
+-- 「【出】(코스트)：このシグニをチアガールにする。」: desc = aux.Ability(id,n), cost = "{W}" 등.
+-- 시그니 존에서 빈 치어 존으로 옮긴다(장을 떠나지 않는다). 치어 존이 차 있으면 아무 일도 없다
+function aux.AddCheer(c, desc, cost)
+  local e1 = Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE + EFFECT_TYPE_TRIGGER_O)
+  e1:SetDescription(desc)
+  e1:SetCode(EVENT_ON_PLAY)
+  if cost then e1:SetEnaCost(cost) end
+  e1:SetOperation(function(e)
+    local h = e:GetHandler()
+    if h:IsLocation(LOCATION_SIGNI) then Duel.Cheer(h) end
+  end)
+  c:RegisterEffect(e1)
+  return e1
+end
+
 -- 【デコレ】: 《青×0》·턴 1회. 자기 ＜調理＞ 시그니 1체를 대상으로 하여 패의 ＜調理＞ 시그니 1장을 그 【アクセ】로(패는 비공개라 안 해도 된다)
 function aux.AddDecore(c, desc)
   local e1 = Effect.CreateEffect(c)
@@ -370,10 +388,14 @@ end
 -- 「バニッシュされる場合、代わりに…」(【チャーム】)를 먼저 다 묻고, 남은 것을 같이 바니시한다.
 -- 대체한 것도 센다: 「バニッシュする。そうした場合」는 바니시가 다른 행동으로 바뀌어도 뒷부분을 처리한다(WD22-020 FAQ, WD22-011 FAQ 2)
 local banish = Duel.Banish
+-- 「このシグニがバニッシュされる場合、代わりに…」(카드 자신의 대체): aux.BANISH_SUBST[cid] = function(c, raw) → 대신했으면 true.
+-- 효과의 바니시만(배틀·룰 처리의 바니시는 아직. WXEX2-60)
+aux.BANISH_SUBST = aux.BANISH_SUBST or {}
 function Duel.Banish(x)
   local g, n = Group.CreateGroup(), 0
   local function one(c)
-    if Duel.CharmGuard(c) or aux.LeaveGuard(c) then n = n + 1 else g:AddCard(c) end
+    local sub = aux.BANISH_SUBST[c:GetCode()]
+    if Duel.CharmGuard(c) or aux.LeaveGuard(c) or (sub and c:HasAbility() and sub(c, banish)) then n = n + 1 else g:AddCard(c) end
   end
   if type(x) == "table" then  -- Group
     for c in x:Iter() do one(c) end
@@ -384,12 +406,15 @@ function Duel.Banish(x)
 end
 
 -- 「対戦相手の効果によって場を離れる場合、代わりに…このシグニのパワーを－Nしてもよい」(EFFECT_LEAVE_GUARD, WD23-018).
--- 떠나기 전에 다 물으므로 지키는 시그니도 같이 떠날 수 있다(FAQ 5·7). 대신했으면 true
+-- 떠나기 전에 다 물으므로 지키는 시그니도 같이 떠날 수 있다(FAQ 5·7). 대신했으면 true.
+-- 대신하는 행동이 파워 －가 아닌 카드는 aux.LEAVE_GUARD_OPS[cid] = function(ge, c) … end (WXEX2-28 등)
+aux.LEAVE_GUARD_OPS = aux.LEAVE_GUARD_OPS or {}
 function aux.LeaveGuard(c)
   for _, ge in ipairs(Duel.GetLeaveGuards(c)) do
     local h = ge:GetHandler()
     if Duel.SelectYesNo(h:GetControler(), h, ge:GetDescription()) then
-      aux.AddPower(ge, h, ge:GetValue())  -- [まで] ターン終了時まで
+      local op = aux.LEAVE_GUARD_OPS[h:GetOriginalCode()]
+      if op then op(ge, c) else aux.AddPower(ge, h, ge:GetValue()) end  -- [まで] ターン終了時まで
       return true
     end
   end

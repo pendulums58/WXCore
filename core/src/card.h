@@ -37,6 +37,7 @@ struct Card {
   std::vector<uint32_t> chosen_lrig_types;  // 게임을 시작할 때 고른 루리그 타입(WD22-013). 비어 있으면 인쇄된 타입
   bool prev_acce = false;  // 장을 떠날 때 アクセされていた(「このシグニがアクセされていた場合」)
   bool prev_charm = false;     // 직전에 【チャーム】이었다(「【チャーム】が場からトラッシュに置かれたとき」)
+  bool prev_acce_card = false; // 직전에 【アクセ】로 붙어 있었다(「あなたの【アクセ】１枚がトラッシュに置かれたとき」, WXEX2-19)
   bool prev_infected = false;  // 장을 떠날 때 감염 상태였다(「感染状態のシグニをバニッシュしたとき」)
   uint32_t enter_turn = 0;     // 장에 나온 턴 + 1(「このターンに場に出た」)
   uint32_t discard_turn = 0;   // 패에서 버려진 턴 + 1(「このターンに手札から捨てた」). 다른 이동이면 0

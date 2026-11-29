@@ -432,11 +432,13 @@ void Duel::note_arts_hit(CardIdx c, EffectId re) {
   raise(ev);
 }
 
-void Duel::fire_lifeburst(CardIdx c) {
+void Duel::fire_lifeburst(CardIdx c, PlayerId p) {
   const Card& card = state.cards.get(c);
+  // 「あなたは…ライフバーストを…発動させてもよい」: 발동하는 플레이어가 처리한다(WXEX2-40 FAQ 2)
+  if (p > 1) p = card.owner;
   Pending t;
   t.handler = c;
-  t.player = card.owner;
+  t.player = p;
   t.burst_card = c;
   t.event.code = EVENT_CRUSHED;
   t.event.cards = {c};
@@ -445,7 +447,7 @@ void Duel::fire_lifeburst(CardIdx c) {
     if (e.handler == c && (e.type & EFFECT_TYPE_LIFEBURST) && t.effect == kNoEffect) t.effect = e.id;
   });
   if (t.effect == kNoEffect) return;
-  pending_[card.owner].push_back(t);
+  pending_[p].push_back(t);
   Event lb;
   lb.code = EVENT_LIFEBURST;
   lb.cards = {c};
@@ -634,6 +636,10 @@ Task<> Duel::attack_phase() {
     for (ZoneId z : state.zones.zones_of(tp, ZoneKind::Signi))
       if (CardIdx c = occupant(z); c != kNoCard && !(state.cards.get(c).flags & CF_DOWN) && can_attack(c))
         attackers.push_back(c);
+    // 치어 존의 시그니도 어택한다(용어집: チアゾーン 4)
+    if (CardIdx c = occupant(state.zones.find(tp, ZoneKind::Cheer));
+        c != kNoCard && !(state.cards.get(c).flags & CF_DOWN) && can_attack(c))
+      attackers.push_back(c);
     if (attackers.empty()) break;
     // 「可能ならばアタックしなければならない」 시그니가 어택할 수 있으면 스텝을 끝낼 수 없다(WD07-004 FAQ 1)
     const bool must = std::any_of(attackers.begin(), attackers.end(), [&](CardIdx c) { return has_keyword(c, EFFECT_MUST_ATTACK); });
@@ -644,6 +650,7 @@ Task<> Duel::attack_phase() {
     // 옆 존에도 어택할지는 어택할 때 정한다. 그 뒤 능력을 잃어도 그대로(WD20-009 FAQ 2, WX19-027 FAQ)
     const ZoneId neighbor = co_await attack_neighbor(a, tp);
     const ZoneId target = neighbor == kNoZone ? co_await attack_zone(a, tp) : kNoZone;
+    attack_target_ = target;
     set_flags(a, state.cards.get(a).flags | CF_DOWN);
     attacked_.insert(oid);
     ++attacks_this_turn_;
@@ -685,6 +692,7 @@ Task<> Duel::attack_phase() {
       co_await signi_battle(x, tp, x == a ? neighbor : kNoZone, x == a ? target : kNoZone);
       co_await resolve();
     }
+    attack_target_ = kNoZone;
   }
   co_await lrig_attack_step(tp, opp);
 }
@@ -726,6 +734,19 @@ Task<ZoneId> Duel::attack_neighbor(CardIdx a, PlayerId tp) {
 }
 
 Task<ZoneId> Duel::attack_zone(CardIdx a, PlayerId tp) {
+  // 치어 존의 시그니: 정면이 없어 상대 시그니 존 하나를 골라 어택한다. 비어 있으면 아무 일도 없다(용어집: チアゾーン 4)
+  if (state.zones.get(state.cards.get(a).zone).kind == ZoneKind::Cheer) {
+    Request z;
+    z.type = ReqType::SelectOption;
+    z.player = tp;
+    z.hint = HINT_ZONE;
+    for (ZoneId s : state.zones.zones_of(opponent(tp), ZoneKind::Signi))
+      if (!state.zones.get(s).absent) z.options.push_back(s);
+    if (z.options.empty()) co_return kNoZone;
+    z.source = a;
+    Response res = co_await ask(std::move(z));
+    co_return static_cast<ZoneId>(res.picks[0]);
+  }
   if (!effects.seen(EFFECT_ATTACK_ZONE) || !has_keyword(a, EFFECT_ATTACK_ZONE)) co_return kNoZone;
   const ZoneId front = state.zones.front(state.cards.get(a).zone);
   if (front == kNoZone) co_return kNoZone;
@@ -759,6 +780,8 @@ Task<ZoneId> Duel::attack_zone(CardIdx a, PlayerId tp) {
 
 Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target) {
   const PlayerId opp = opponent(tp);
+  // 치어 존에서는 상대에게 직접 어택하지 않는다(용어집: チアゾーン 4)
+  if (target == kNoZone && state.zones.get(state.cards.get(a).zone).kind == ZoneKind::Cheer) co_return;
   {
     // 【アサシン】: 정면에 시그니가 없는 것처럼(용어집: アサシン)
     // 정면 이외의 존에 어택했으면 그 존의 시그니와 배틀하고, 없으면 아무 일도 없다(WX15-037 FAQ 1)
@@ -1063,7 +1086,11 @@ std::vector<Effect*> Duel::cost_reducers(PlayerId p, CardIdx c) {
 std::string Duel::ability_cost(PlayerId p, const Effect& e) {
   std::string cost = e.ena_cost;
   if (e.handler != kNoCard && (location_of(e.handler) & (LOCATION_LRIG | LOCATION_ASSIST)))
-    for (Effect* up : player_effects(p, EFFECT_IGNITION_COST_UP)) cost += up->ena_cost;
+    for (Effect* up : player_effects(p, EFFECT_IGNITION_COST_UP)) {
+      // 값이 있으면 그 횟수만큼(「凍結状態のシグニ１体につき《無×1》」, WXEX2-02). 없으면 한 번
+      const int32_t n = up->value_ref || up->value ? eval_value(*up, e.handler) : 1;
+      for (int32_t i = 0; i < n; ++i) cost += up->ena_cost;
+    }
   return cost;
 }
 
@@ -1674,10 +1701,10 @@ Task<> Duel::resolve_trigger(Pending t) {
       use = r.picks[0] == 1;
     }
     if (use) {
-      if (t.trap_card != kNoCard) {
+      if (t.trap_card != kNoCard || t.trap_icon) {
         Event tr;
         tr.code = EVENT_TRAP;
-        tr.cards = {t.trap_card};
+        tr.cards = {t.trap_card != kNoCard ? t.trap_card : t.handler};
         tr.player = t.player;
         raise(tr);
       }

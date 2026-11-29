@@ -143,7 +143,7 @@ bool App::shown_on_field(uint32_t handle) {
   const wx_card_info c = game_.card(viewer_, handle);
   if (c.host || c.zone >= game_.zones().size()) return false;  // 아래 카드는 장에서 안 보인다
   const std::string& n = game_.zones()[c.zone].name;
-  return n == "hand" || n == "ena" || n == "life_cloth" || n == "check" || n == "key" || n.rfind("signi", 0) == 0 ||
+  return n == "hand" || n == "ena" || n == "life_cloth" || n == "check" || n == "key" || n.rfind("signi", 0) == 0 || n == "cheer" ||
          n == "lrig_center" || n.rfind("lrig_assist", 0) == 0;
 }
 
@@ -378,6 +378,16 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
   lo.rot = true;
   lo.dir = ImVec2(s, 0);
   card_row(life, at(0, y_life), 4.4f * cw, L * 0.92f, lo);
+  // 치어 존: 시그니가 있을 때만 라이프 줄 왼쪽에 작게(용어집: チアゾーン)
+  if (const auto cheer = cards_of("cheer"); !cheer.empty()) {
+    const ImVec2 cc = at(-2.85f, y_life);
+    const float cwh = L * 0.92f / kRatio;
+    slot_rect(dl, cc, ImVec2(L, L), kSlotFill);
+    CardOpt co;
+    co.stats = true;
+    card_widget(cheer.back(), cc, cwh, co);
+    text_center(dl, ImGui::GetFontSize() * 0.7f, ImVec2(cc.x, cc.y - s * L * 0.62f), kFaint, "치어");
+  }
   zone_button(p, "exclude", at(3.6f, y_life));
   // 【ビート】는 그 플레이어가 처음 쓴 뒤부터 보인다
   if (game_.model(viewer_).used(p, FieldModel::kUsedBeat)) zone_button(p, "beat", at(4.8f, y_life));

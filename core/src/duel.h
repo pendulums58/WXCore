@@ -225,6 +225,7 @@ class Duel {
   // 【チャーム】으로 붙인다. 「効果を受けない」 시그니에도 붙는다(용어집: チャーム)
   bool attach_charm(CardIdx c, CardIdx host);
   bool attack_negated = false;
+  ZoneId attack_target_ = kNoZone;  // 정면 대신 어택한 존(치어 존·EFFECT_ATTACK_ZONE). Duel.GetAttackZone
   std::vector<CardIdx> no_burst_;  // 「この効果でクラッシュされたカードのライフバーストは発動しない」  // 지금 어택이 무효가 됐다(「そのアタックを無効にする」)
   bool put_key(PlayerId p, CardIdx key, uint32_t reason, EffectId re);  // 키를 키 존에. 있던 키는 루리그 트래시로
   // ドライブ状態(용어집). 센터 루리그는 타고 있는 시그니가 있으면, 시그니는 루리그가 타고 있으면
@@ -246,6 +247,7 @@ class Duel {
   std::unordered_map<ObjId, bool> power_reached_;  // EFFECT_POWER_WATCH: 지난번에 값 이상이었나
   bool bloom(CardIdx c);  // 【シード】를 개화한다(용어집: 開花する). 같은 존에 시그니가 있으면 false
   void open_trap(CardIdx c);
+  bool fire_trap_icon(CardIdx c);  // 장의 시그니의 《トラップアイコン》을 발동시킨다
   EffectId trap_ability(CardIdx c);
   // 이 시그니들을 한꺼번에 낼 수 있는가(빈 존·레벨·리미트·한정 조건. 라이즈는 안 된다)
   bool can_put_all(const std::vector<CardIdx>& cards, PlayerId p);
@@ -291,7 +293,7 @@ class Duel {
   bool attacked_this_turn(CardIdx c) const { return attacked_.count(state.cards.get(c).oid) != 0; }
   bool can_attack(CardIdx c) {
     // ドライブ状態의 루리그는 어택할 수 없다. 시그니는 할 수 있다
-    if ((location_of(c) & LOCATION_LRIG) && is_drive(c)) return false;
+    if ((location_of(c) & LOCATION_LRIG) && is_drive(c) && !has_keyword(c, EFFECT_DRIVE_ATTACK)) return false;
     return !has_keyword(c, EFFECT_CANNOT_ATTACK) &&
            !(attacked_.count(state.cards.get(c).oid) && has_keyword(c, EFFECT_ATTACK_ONCE));
   }
@@ -328,7 +330,7 @@ class Duel {
   void request_end_turn() { end_turn_requested_ = true; }
   void request_end_main() { if (phase == PHASE_MAIN) end_main_requested_ = true; }
   bool enter_down_ = false;  // 「ダウン状態で場に出す」
-  void fire_lifeburst(CardIdx c);  // 「そのライフバーストを発動させる」(WX13-032)
+  void fire_lifeburst(CardIdx c, PlayerId p = kNoPlayer);  // 「そのライフバーストを発動させる」(WX13-032). p 기본 = 주인
   uint32_t bounced_this_turn_ = 0;  // 이 턴에 장에서 패로 돌아간 시그니 수(양쪽. WXK02-040)
   uint32_t attacks_this_turn_ = 0;  // 이 턴의 어택 횟수(시그니·루리그. 「このターン四度目」 WXK06-024)
   bool extra_turn_now_ = false;  // 지금 턴이 효과로 추가된 턴인가(WX10-026)

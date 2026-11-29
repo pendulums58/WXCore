@@ -113,6 +113,7 @@ struct Pending {
   PlayerId player = kNoPlayer;
   Event event;
   CardIdx trap_card = kNoCard;   // 《トラップアイコン》이면 그 카드(처리 뒤 트래시로)
+  bool trap_icon = false;        // 장의 시그니의 《トラップアイコン》을 발동(그 시그니는 장에 남는다. WXEX2-42)
   ObjId trap_oid = kNoObj;       // TrapOpen: 트리거했을 때의 객체
   CardIdx burst_card = kNoCard;  // 라이프 버스트면 그 카드(처리 뒤 에나로)
 };

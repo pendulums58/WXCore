@@ -1,0 +1,53 @@
+-- WXEX2-40 幻水姫　グピピ
+-- 【自】：あなたの＜水獣＞のシグニがバトルによって対戦相手のシグニ１体をバニッシュしたとき、あなたはバニッシュされたそのシグニのライフバーストをあなたのチェックゾーンにあるかのように発動させてもよい。
+-- 【出】《青》：このシグニをチアガールにする。
+-- 【起】《ターン１回》《青》：カードを３枚引く。このターン終了時、手札を２枚捨てる。
+-- ライフバースト：あなたのトラッシュから＜水獣＞のシグニ１枚を対象とし、それを手札に加えるか場に出す。
+local s,id=GetID()
+s.suiju=aux.ClassFilter(0,RACE_SUIJU)
+function s.initial_effect(c)
+  -- 발동하는 것은 나(FAQ 2). 그 시그니는 에나에 둔 채(FAQ 3)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_O)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_BANISHED)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetCondition(function(e,tp,eg,ep,ev,re,r)
+    local b=Duel.GetBanisher()
+    local x=eg:GetFirst()
+    return r&REASON_BATTLE~=0 and b and b:GetControler()==tp and s.suiju(b) and x and x:GetOwner()~=tp and x:IsLifeBurst()
+  end)
+  e1:SetOperation(function(e,tp,eg) Duel.FireLifeBurst(eg:GetFirst(),tp) end)
+  c:RegisterEffect(e1)
+  aux.AddCheer(c,aux.Ability(id,1),"{U}")
+  -- 장을 떠나도 턴 끝에 버린다(FAQ 5)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_IGNITION)
+  e3:SetDescription(aux.Ability(id,2))
+  e3:SetRange(LOCATION_SZONE)
+  e3:SetCountLimit(1)
+  e3:SetEnaCost("{U}")
+  e3:SetOperation(function(e,tp)
+    Duel.Draw(tp,3)
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+    e1:SetCode(EVENT_TURN_END)
+    e1:SetCountLimit(1)
+    e1:SetOperation(function() aux.Discard(tp,2) end)
+    e1:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(e1,tp)
+  end)
+  c:RegisterEffect(e3)
+  local e9=Effect.CreateEffect(c)
+  e9:SetType(EFFECT_TYPE_LIFEBURST)
+  e9:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,s.suiju,tp,LOCATION_TRASH,0,1,1,nil)
+  end)
+  e9:SetOperation(function(e,tp)
+    local tc=Duel.GetFirstTarget()
+    if not (tc and tc:IsRelateToEffect(e)) then return end
+    if Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.SendToHand(tc,REASON_EFFECT) else Duel.PutOnField(tc,tp) end
+  end)
+  c:RegisterEffect(e9)
+end

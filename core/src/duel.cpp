@@ -344,6 +344,19 @@ void Duel::open_trap(CardIdx c) {
   pending_[card.owner].push_back(std::move(t));
 }
 
+// 「それの《トラップアイコン》を発動させる。（そのシグニは場に留まる）」(WXEX2-42)
+bool Duel::fire_trap_icon(CardIdx c) {
+  const EffectId id = trap_ability(c);
+  if (id == kNoEffect || !(location_of(c) & LOCATION_SZONE)) return false;
+  Pending t;
+  t.effect = id;
+  t.handler = c;
+  t.player = state.cards.get(c).controller;
+  t.trap_icon = true;
+  pending_[t.player].push_back(std::move(t));
+  return true;
+}
+
 bool Duel::can_put_all(const std::vector<CardIdx>& cards, PlayerId p) {
   const CardIdx center = center_lrig(p);
   if (center == kNoCard) return cards.empty();
@@ -530,6 +543,8 @@ void Duel::sync_grants() {
       const bool under = effects.get(pid)->code == EFFECT_UNDER_IGNITION;
       for (CardIdx l : under ? state.cards.get(c).under : state.zones.get(state.zones.find(p, ZoneKind::LrigTrash)).cards) {
         if (!(type_of(l) & TYPE_LRIG)) continue;
+        // SetTarget이 있으면 그 루리그만(「カード名に《ピルルク》を含むルリグ」, WXEX2-12)
+        if (const Effect* pe = effects.get(pid); pe->target_ref && !call_filter(pe->target_ref, pe->id, l)) continue;
         effects.for_each([&](Effect& e) {
           if (e.handler == l && e.printed && (e.type & EFFECT_TYPE_IGNITION)) srcs.push_back(e.id);
         });

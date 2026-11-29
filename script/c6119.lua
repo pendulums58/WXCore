@@ -1,0 +1,61 @@
+-- WXEX2-06 ドーナ　ＦＯＵＲＴＨ＋＋＋
+-- 【自】：各アタックフェイズ開始時、シグニ１体を対象とし、ターン終了時まで、それはクラスを失い、＜怪異＞を得る。
+-- 【自】：＜怪異＞のシグニ１体がアタックしたとき、あなたのトラッシュからそのシグニと同じレベルの無色ではないシグニ１枚を対象とし、それを手札に加える。
+-- 【起】エスケープ《コインアイコン》：次の対戦相手のターン終了時まで、あなたは対戦相手のルリグによってダメージを受けず、あなたの手札とエナゾーンにあるカードは対戦相手の効果によってデッキとトラッシュに移動しない。
+local s,id=GetID()
+function s.initial_effect(c)
+  -- 【自】 어느 쪽 시그니든(FAQ 1). 「クラスを失い」는 ＜怪異＞를 더하는 것으로 근사(c3210과 같다)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
+  e1:SetRange(LOCATION_LRIG)
+  e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_SZONE,LOCATION_SZONE,1,1,nil)
+  end)
+  e1:SetOperation(function(e,tp)
+    local tc=Duel.GetFirstTarget()
+    if not (tc and tc:IsRelateToEffect(e)) then return end
+    -- [まで] ターン終了時まで
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_SINGLE)
+    e1:SetCode(EFFECT_ADD_CLASS)
+    e1:SetValue(aux.Class(SYS_SEISEI,RACE_KAII))
+    e1:SetReset(RESET_PHASE+PHASE_END)
+    tc:RegisterEffect(e1)
+  end)
+  c:RegisterEffect(e1)
+  -- 【自】 상대 ＜怪異＞의 어택이어도(FAQ 3)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EVENT_ATTACK)
+  e2:SetRange(LOCATION_LRIG)
+  e2:SetCondition(function(e,tp,eg) local x=eg:GetFirst() return x and x:IsSigni() and x:IsClass(0,RACE_KAII) end)
+  e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    local lv=eg:GetFirst():GetLevel()
+    Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetLevel()==lv and x:GetColor()~=0 end,tp,LOCATION_TRASH,0,1,1,nil)
+  end)
+  e2:SetOperation(function(e,tp)
+    local tc=Duel.GetFirstTarget()
+    if tc and tc:IsRelateToEffect(e) then Duel.SendToHand(tc,REASON_EFFECT) end
+  end)
+  c:RegisterEffect(e2)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_IGNITION)
+  e3:SetDescription(aux.Ability(id,2))
+  e3:SetRange(LOCATION_LRIG)
+  e3:SetCoinCost(1)
+  e3:SetOperation(function(e,tp)
+    -- [まで] 次の対戦相手のターン終了時まで. 「手札とエナゾーンのカードは…移動しない」는 아직
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetCode(EFFECT_NO_LRIG_DAMAGE)
+    e1:SetTargetRange(1,0)
+    e1:SetReset(RESET_PHASE+PHASE_END,Duel.GetTurnPlayer()==tp and 2 or 1)
+    Duel.RegisterEffect(e1,tp)
+  end)
+  c:RegisterEffect(e3)
+end
