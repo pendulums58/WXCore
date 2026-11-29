@@ -402,8 +402,6 @@ void App::draw_room(ImVec2 size) {
       online_error_.clear();
       if (host_->start(my_deck_, seed, online_error_)) {
         viewer_ = std::max(my_seat, 0);  // 방장 자리(관전이면 P1 쪽에서 본다)
-        follow_ = false;
-        pass_screen_ = false;
         pass_to_ = -1;
         picks_.clear();
         open_zone_ = -1;
