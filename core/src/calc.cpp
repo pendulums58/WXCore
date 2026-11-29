@@ -234,10 +234,19 @@ std::vector<uint32_t> Duel::lrig_types_of(CardIdx c) {
   return v;
 }
 
+// 기본 값을 바꾸는 효과(가장 나중 것). 없으면 printed
+int32_t Duel::base_value(CardIdx c, uint32_t code, int32_t printed) {
+  Effect* last = nullptr;
+  for (Effect* e : affecting(c, code))
+    if (!last || time_of(*e) >= time_of(*last)) last = e;
+  return last ? eval_value(*last, c) : printed;
+}
+
 int32_t Duel::level_of(CardIdx c) {
   int32_t v = data(text_of(c)).level;
   Guard g(*this, c, Calc::Level);
   if (!g.active) return v;
+  v = base_value(c, EFFECT_SET_BASE_LEVEL, v);
   std::vector<Effect*> list = affecting(c, EFFECT_CHANGE_LEVEL);
   auto upd = affecting(c, EFFECT_UPDATE_LEVEL);
   list.insert(list.end(), upd.begin(), upd.end());
@@ -254,6 +263,7 @@ int32_t Duel::limit_of(CardIdx c) {
   int32_t v = data(text_of(c)).limit;
   Guard g(*this, c, Calc::Limit);
   if (!g.active) return v;
+  v = base_value(c, EFFECT_SET_BASE_LIMIT, v);
   for (Effect* e : affecting(c, EFFECT_UPDATE_LIMIT)) v += eval_value(*e, c);
   return v;
 }

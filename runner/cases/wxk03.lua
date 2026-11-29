@@ -144,3 +144,16 @@ case("夢限　-Ｐ-: 능력을 잃으면 룰 처리로 키 1장만 남기고 �
   t:expect(t:wait(HINT_MAIN))
   t:expect(t:is_in(k1, 0, "lrig_trash") and t:is_in(k2, 0, "key"))
 end)
+
+case("夢限　-Ｐ-: 【起】는 상대 센터 루리그를 대상으로, 그 값을 「基本」 레벨로 한다(다른 수정은 그 위에)", "WXK03-003A 텍스트, FAQ 4", function(t)
+  local p = base(t, {center = 6379})
+  for _ = 1, 2 do t:put(WS, 0, "ena") end
+  t:single(p, EFFECT_UPDATE_LEVEL, 1, 0)  -- 레벨 +1이 먼저 걸려 있다
+  main(t)
+  t:expect(t:level(p) == 2, "1 + 1")
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)))
+  t:expect(until_hint(t, HINT_TARGET), "상대 센터 루리그를 대상으로")
+  t:expect(t:answer(t:center(1)))
+  t:expect(until_hint(t, HINT_MAIN))
+  t:expect(t:level(p) == 5, "기본 레벨이 상대 센터(4)가 되고 +1은 그대로 " .. t:level(p))
+end)

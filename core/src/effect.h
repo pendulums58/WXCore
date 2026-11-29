@@ -102,6 +102,9 @@ enum EffectCode : uint32_t {
   EFFECT_UNDER_ABILITY = 881,
   // 「あなたはキーを好きな枚数場に出すことができる」(FIELD를 플레이어에. WXK03-003A). 없어지면 룰 처리로 1장만 남긴다(FAQ 5)
   EFFECT_MULTI_KEY = 882,
+  // 「基本レベルと基本リミットは…になる」(WXK03-003A). 인쇄된 값 대신 이 값을 바탕으로 하고, 다른 수정은 그 위에. 여럿이면 나중 것
+  EFFECT_SET_BASE_LEVEL = 883,
+  EFFECT_SET_BASE_LIMIT = 884,
   EFFECT_DAMAGE_SUBSTITUTE = 875,  // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(플레이어에, handler = 그 카드)   // 루리그의 【起】 사용 코스트가 ena_cost만큼 늘어난다(플레이어에)
   EFFECT_GROW_LEVEL_FREE = 872,    // 레벨 N(value)의 루리그에서 이 루리그로 그로우할 수 있다(SINGLE은 그 루리그에, FIELD는 플레이어에 target = 그 루리그)
   EFFECT_USE_AS_LDECK = 871,       // 「このターン、それをあなたのルリグデッキにあるかのように使用してもよい」(아츠에. value = 쓸 수 있는 플레이어, 색은 무시)

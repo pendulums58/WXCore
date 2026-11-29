@@ -161,6 +161,7 @@ class Duel {
   std::vector<uint32_t> lrig_types_of(CardIdx c);
   int32_t level_of(CardIdx c);
   int32_t limit_of(CardIdx c);
+  int32_t base_value(CardIdx c, uint32_t code, int32_t printed);
   int32_t limit_cost_of(CardIdx c);  // 시그니가 리미트 합계에 더하는 값: 사용 리미트, 없으면 레벨
   uint32_t type_of(CardIdx c);
   std::vector<EffectId> abilities_of(CardIdx c);
