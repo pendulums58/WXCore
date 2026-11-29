@@ -382,6 +382,11 @@ def main():
         # 스크립트가 있는 카드도 넣는다(부스터 카드를 덱 없이 케이스로 확인)
         deck_cids |= {int(f.stem[1:]) for f in (ROOT / "script").glob("c*.lua") if f.stem[1:].isdigit()}
         deck_cids |= {back_of[c] for c in deck_cids if c in back_of}  # 앞면이 있으면 뒷면도
+        # 스크립트가 다른 카드가 되게 하는 cid(뒤집기·같은 카드가 된다·크래프트·サーバント ZERO)
+        for f in (ROOT / "script").glob("*.lua"):
+            t = f.read_text(encoding="utf-8")
+            for m in re.findall(r"(?:BecomeCopy|Flip)\([^,()]+,\s*(\d+)|AddCraft\((\d+)|SERVANT_ZERO\s*=\s*(\d+)", t):
+                deck_cids |= {int(n) for n in m if n}
         groups = {k: cs for k, cs in groups.items() if cid_map[map_key(k)] in deck_cids}
         found = {cid_map[map_key(k)] for k in groups}
         for cid in sorted(deck_cids - found):

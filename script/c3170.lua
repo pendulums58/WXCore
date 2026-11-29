@@ -37,8 +37,7 @@ function s.initial_effect(c)
   end)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then -- 「そのシグニゾーンに【トラップ】として設置」: 존은 고르는 것으로 근사
-        Duel.SetTrap(tc,1-tp) end
+    if tc and tc:IsRelateToEffect(e) then Duel.SetTrap(tc,1-tp,tc:GetZone()) end  -- 「そのシグニゾーンに【トラップ】として設置」
   end)
   c:RegisterEffect(e2)
 end

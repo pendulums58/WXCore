@@ -48,10 +48,15 @@ function s.initial_effect(c)
   e3:SetCountLimit(1,true)
   e3:SetCoinCost(2)
   e3:SetOperation(function(e,tp,eg)
-    -- 「キーを２枚まで」는 근사: 키 존이 비어 있을 때만 낸다(키 존은 하나)
+    -- [の間] 「このゲームの間」 키를 2장까지
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetCode(EFFECT_MULTI_KEY)
+    e1:SetTargetRange(1,0)
+    e1:SetValue(2)
+    Duel.RegisterEffect(e1,tp)
     local g=Duel.GetMatchingGroup(function(x) return x:IsType(TYPE_KEY) end,tp,LOCATION_LDECK,0,nil)
-    if g:GetCount()==0 or Duel.GetMatchingGroup(nil,tp,LOCATION_KEY,0,nil):GetCount()>0 then return end
-    Duel.PutKey(Duel.SelectCards(tp,g,1,1):GetFirst(),tp)
+    if g:GetCount()>0 then Duel.PutKey(Duel.SelectCards(tp,g,1,1):GetFirst(),tp) end
   end)
   c:RegisterEffect(e3)
 end

@@ -25,9 +25,11 @@ function s.initial_effect(c)
   end)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if not (tc and tc:IsRelateToEffect(e)) or Duel.SendToHand(tc)==0 then return end
+    if not (tc and tc:IsRelateToEffect(e)) then return end
+    local z=tc:GetZone()  -- 「それがあったシグニゾーン」
+    if Duel.SendToHand(tc)==0 then return end
     local h=Duel.GetMatchingGroup(nil,tp,LOCATION_HAND,0,nil)
-    if h:GetCount()>0 then Duel.SetTrap(Duel.SelectCards(tp,h,1,1):GetFirst(),tp) end  -- 「それがあったシグニゾーン」은 고르는 것으로 근사
+    if h:GetCount()>0 then Duel.SetTrap(Duel.SelectCards(tp,h,1,1):GetFirst(),tp,z) end
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)

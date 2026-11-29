@@ -181,8 +181,12 @@ class Duel {
   bool can_play_signi(CardIdx c, ZoneId z);
   // 【ライズ】: c를 z의 시그니 위에 낼 수 있는가(ライズ条件). c에 라이즈가 있으면 그런 존에만 낸다
   bool has_rise(CardIdx c) { return effects.seen(EFFECT_RISE) && has_keyword(c, EFFECT_RISE); }
+  size_t key_max(PlayerId p);  // 장에 둘 수 있는 키 장수(보통 1, EFFECT_MULTI_KEY)
   bool rise_ok(CardIdx c, ZoneId z, PlayerId p) { return rise_effect(c, z, p) != nullptr; }
-  Effect* rise_effect(CardIdx c, ZoneId z, PlayerId p);  // z에 낼 수 있게 하는 라이즈 효과(없으면 nullptr)
+  // z에 낼 수 있게 하는 라이즈 효과(없으면 nullptr). accept면 나머지 소재 조합도 그것을 채워야 한다(리미트)
+  Effect* rise_effect(CardIdx c, ZoneId z, PlayerId p, const std::function<bool(const std::vector<CardIdx>&)>* accept = nullptr);
+  // c를 z에 냈을 때 장의 레벨 합계가 리미트 이하인가. 밑에 놓이는 시그니(z의 것과 extra)는 세지 않는다(WX15-043 FAQ)
+  bool play_limit_ok(CardIdx c, ZoneId z, PlayerId p, const std::vector<CardIdx>& extra);
   // 2체 이상 라이즈: z의 시그니 말고 밑에 깔 수 있는 자기 시그니, 그 조합이 조건에 맞는가
   std::vector<CardIdx> rise_candidates(CardIdx c, ZoneId z, PlayerId p, const Effect& e);
   bool rise_mats_ok(ZoneId z, const Effect& e, const std::vector<CardIdx>& extra);

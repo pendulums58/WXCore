@@ -5,8 +5,14 @@
 -- ライフバースト：手札を２枚捨て、カードを３枚引く。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【ライズ】(근사: ＜アーム＞ 시그니 1체 위. 에나·트래시의 ＜アーム＞를 겹치는 것은 아직)
-  aux.AddRise(c,function(x) return x:IsSigni() and x:IsClass(0,RACE_ARM) end)
+  -- 【ライズ】 장의 ＜アーム＞ 1체 + 에나·트래시의 ＜アーム＞ 1장씩(FAQ 2)
+  aux.AddRise(c,function(x) return x:IsSigni() and x:IsClass(0,RACE_ARM) end,3,function(g)
+    local ena,trash=0,0
+    for x in g:Iter() do
+      if x:IsLocation(LOCATION_ENA) then ena=ena+1 elseif x:IsLocation(LOCATION_TRASH) then trash=trash+1 end
+    end
+    return ena==1 and trash==1
+  end,LOCATION_ENA+LOCATION_TRASH)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE)
   -- [の間] 【常】

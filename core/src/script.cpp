@@ -431,6 +431,15 @@ int d_Flip(lua_State* L) {
   return 1;
 }
 
+// Duel.BecomeCopy(c, cid, reset) — 「…と同じカードになる」: c가 cid의 카드가 된다(이름·색·레벨·파워·클래스·텍스트. 인쇄된 능력도).
+// 그 카드에 걸려 있던 수정·얻은 능력은 이어받지 않는다(WXK04-005 FAQ 7). reset 없으면 계속
+int d_BecomeCopy(lua_State* L) {
+  Duel& d = D(L);
+  d.become_copy(check_card(L, 1), static_cast<Cid>(luaL_checkinteger(L, 2)), reason_player(d),
+                static_cast<uint32_t>(luaL_optinteger(L, 3, 0)));
+  return 0;
+}
+
 // Duel.Cheer(c) — 「このシグニをチアガールにする」: 시그니 존의 시그니를 그 컨트롤러의 빈 치어 존으로(같은 객체.
 // 장을 떠나지도 새로 나오지도 않는다. 용어집: チアゾーン 2, FAQ). 옮겼으면 true
 int d_Cheer(lua_State* L) {
@@ -1162,10 +1171,19 @@ int c_GetUnderGroup(lua_State* L) {
   push_group(L, under);
   return 1;
 }
-// Duel.SetTrap(c, p) — c를 p의 시그니 존 하나에 【トラップ】으로 설치한다(존은 p가 고른다). 이미 있던 것은 트래시로
+// Duel.SetTrap(c, p, zone) — c를 p의 시그니 존 하나에 【トラップ】으로 설치한다(존은 p가 고른다. zone을 주면 그 존에:
+// 「それがあったシグニゾーンに」·「そのシグニゾーンに」). 이미 있던 것은 트래시로
 int d_SetTrap(lua_State* L) {
   Duel& d = D(L);
   const CardIdx c = check_card(L, 1);
+  if (!lua_isnoneornil(L, 3)) {
+    const ZoneId z = static_cast<ZoneId>(luaL_checkinteger(L, 3));
+    const bool ok = z < d.state.zones.size() && d.state.zones.get(z).kind == ZoneKind::Signi && !d.state.zones.get(z).absent &&
+                    d.state.cards.get(c).zone != kNoZone;
+    if (ok) d.set_trap(c, z);
+    lua_pushboolean(L, ok);
+    return 1;
+  }
   Request r;
   r.type = ReqType::SelectOption;
   r.player = lua_isnoneornil(L, 2) ? reason_player(d) : check_player(L, 2);
@@ -1973,7 +1991,7 @@ void Duel::init_lua() {
                                         {"GetCoin", d_GetCoin}, {"GetAttackCount", d_GetAttackCount}, {"EndMainPhase", d_EndMainPhase}, {"SendToCheck", d_SendToCheck}, {"RaiseEvent", d_RaiseEvent}, {"Unride", d_Unride}, {"Grow", d_Grow}, {"SuppressOpponent", d_SuppressOpponent}, {"GetDrawCount", d_GetDrawCount}, {"GetBouncedCount", d_GetBouncedCount}, {"AddCraft", d_AddCraft}, {"LoseGranted", d_LoseGranted}, {"AddCoin", d_AddCoin}, {"GetSubscribers", d_GetSubscribers}, {"Lose", d_Lose}, {"GainAbilities", d_GainAbilities}, {"RemoveZone", d_RemoveZone}, {"RestoreZone", d_RestoreZone}, {"FireTrigger", d_FireTrigger}, {"GetMovedByOpp", d_GetMovedByOpp}, {"AddSubscribers", d_AddSubscribers},
                                         {"SendToDeckPosition", d_SendToDeckPosition},
                                         {"SendToDeckShuffle", d_SendToDeckShuffle}, {"RevealCards", d_RevealCards},
-                                        {"MoveSigni", d_MoveSigni}, {"Cheer", d_Cheer}, {"Flip", d_Flip}, {"GetAttackZone", d_GetAttackZone}, {"AnnounceNumber", d_AnnounceNumber},
+                                        {"MoveSigni", d_MoveSigni}, {"Cheer", d_Cheer}, {"BecomeCopy", d_BecomeCopy}, {"Flip", d_Flip}, {"GetAttackZone", d_GetAttackZone}, {"AnnounceNumber", d_AnnounceNumber},
                                         {"SelectOrder", d_SelectOrder}, {"GetDeckMovedCount", d_GetDeckMovedCount},
                                         {"HasGate", d_HasGate}, {"PlaceGate", d_PlaceGate},
                                         {"BloodArm", d_BloodArm}, {"GetSpellsUsedCount", d_GetSpellsUsedCount}, {"GetRefreshCount", d_GetRefreshCount}, {"Damage", d_Damage}, {"GetBanishedCount", d_GetBanishedCount}, {"FireLifeBurst", d_FireLifeBurst}, {"IsExtraTurn", d_IsExtraTurn}, {"GetDownLog", d_GetDownLog}, {"ExtraTurn", d_ExtraTurn}, {"EndTurn", d_EndTurn}, {"UseFree", d_UseFree}, {"SwapSigni", d_SwapSigni}, {"IsPlayerAffected", d_IsPlayerAffected}, {"GetPaidEna", d_GetPaidEna}, {"GrowByEffect", d_GrowByEffect}, {"CenterGrewThisTurn", d_CenterGrewThisTurn}, {"SetSeed", d_SetSeed}, {"Bloom", d_Bloom}, {"GetDeckbottomGroup", d_GetDeckbottomGroup}, {"NegateAttack", d_NegateAttack}, {"PutKey", d_PutKey}, {"Ride", d_Ride}, {"SetTrap", d_SetTrap}, {"OpenTrap", d_OpenTrap}, {"FireTrapIcon", d_FireTrapIcon}, {"GetTrap", d_GetTrap}, {"CanPutAll", d_CanPutAll},

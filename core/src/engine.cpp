@@ -1196,12 +1196,24 @@ Task<bool> Duel::play_key(PlayerId p, CardIdx key) {
   co_return true;
 }
 
+size_t Duel::key_max(PlayerId p) {
+  size_t n = 1;
+  bool any = false;
+  for (Effect* e : player_effects(p, EFFECT_MULTI_KEY)) {
+    const size_t v = e->value > 0 ? static_cast<size_t>(e->value) : SIZE_MAX;
+    n = any ? std::max(n, v) : v;
+    any = true;
+  }
+  return n;
+}
+
 bool Duel::put_key(PlayerId p, CardIdx key, uint32_t reason, EffectId re) {
   // 「このキーは…の場合にしか新たに場に出すことができない」(EFFECT_CANNOT_PLAY)는 효과로 낼 때도(WDK16-05H)
   if (!(type_of(key) & TYPE_KEY) || !limit_cond_ok(key, p) || has_keyword(key, EFFECT_CANNOT_PLAY)) return false;
   const ZoneId kz = state.zones.find(p, ZoneKind::Key);
   // 키는 1장까지. 2장째를 내면 먼저 것을 루리그 트래시에(용어집: キー). 「キーを好きな枚数」면 그대로 둔다(WXK03-003A)
-  if (!player_affected(p, EFFECT_MULTI_KEY))
+  // 「２枚まで」처럼 넘으면 룰 처리가 남길 것을 고르게 한다
+  if (key_max(p) <= 1)
     for (CardIdx old : std::vector<CardIdx>(state.zones.get(kz).cards))
       move_card(old, state.zones.find(state.cards.get(old).owner, ZoneKind::LrigTrash), REASON_RULE, p);
   return move_card(key, kz, reason, p, Pos::Top, re);
@@ -1305,10 +1317,17 @@ Task<bool> Duel::pick_rise(CardIdx c, ZoneId z, PlayerId p, bool cancelable) {
   Request r = cards_req(p, HINT_SELECT, rise_candidates(c, z, p, *e), need, need);
   r.source = c;
   r.cancelable = cancelable;
-  r.check = [this, z, eid](const std::vector<uint32_t>& picks, std::string& why) {
-    if (rise_mats_ok(z, *effects.get(eid), std::vector<CardIdx>(picks.begin(), picks.end()))) return true;
-    why = "ライズ 조건에 맞지 않는 조합";
-    return false;
+  r.check = [this, c, z, p, eid](const std::vector<uint32_t>& picks, std::string& why) {
+    const std::vector<CardIdx> extra(picks.begin(), picks.end());
+    if (!rise_mats_ok(z, *effects.get(eid), extra)) {
+      why = "ライズ 조건에 맞지 않는 조합";
+      return false;
+    }
+    if (!play_limit_ok(c, z, p, extra)) {
+      why = "리미트를 넘는다";
+      return false;
+    }
+    return true;
   };
   std::vector<CardIdx> picked;
   bool canceled = false;

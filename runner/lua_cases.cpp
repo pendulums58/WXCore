@@ -463,6 +463,7 @@ int t_keyword(lua_State* L) { lua_pushboolean(L, D(L).has_keyword(card_arg(L, 2)
 int t_power(lua_State* L) { lua_pushinteger(L, D(L).power_of(card_arg(L, 2))); return 1; }
 int t_power_raw(lua_State* L) { lua_pushinteger(L, D(L).power_raw(card_arg(L, 2))); return 1; }
 int t_level(lua_State* L) { lua_pushinteger(L, D(L).level_of(card_arg(L, 2))); return 1; }
+int t_limit(lua_State* L) { lua_pushinteger(L, D(L).limit_of(card_arg(L, 2))); return 1; }
 int t_color(lua_State* L) { lua_pushinteger(L, D(L).color_of(card_arg(L, 2))); return 1; }
 int t_text(lua_State* L) { lua_pushinteger(L, D(L).text_of(card_arg(L, 2))); return 1; }
 int t_cid(lua_State* L) { lua_pushinteger(L, D(L).state.cards.get(card_arg(L, 2)).cid); return 1; }
@@ -743,7 +744,7 @@ const luaL_Reg kMethods[] = {
     {"put", t_put}, {"fill", t_fill}, {"deck", t_deck}, {"begin", t_begin}, {"start_game", t_start_game},
     {"wait", t_wait}, {"answer", t_answer}, {"cancel", t_cancel}, {"request", t_request}, {"action", t_action},
     {"saw", t_saw}, {"count", t_count}, {"at", t_at}, {"is_in", t_is_in}, {"power", t_power},
-    {"power_raw", t_power_raw}, {"level", t_level}, {"color", t_color}, {"text", t_text}, {"cid", t_cid},
+    {"power_raw", t_power_raw}, {"level", t_level}, {"limit", t_limit}, {"color", t_color}, {"text", t_text}, {"cid", t_cid},
     {"oid", t_oid}, {"flags", t_flags}, {"face_up", t_face_up}, {"turn_player", t_turn_player},
     {"ended", t_ended}, {"winner", t_winner}, {"refreshes", t_refreshes}, {"center", t_center}, {"cards", t_cards},
     {"under", t_under}, {"can_see", t_can_see}, {"global", t_global}, {"logs", t_logs}, {"move", t_move},

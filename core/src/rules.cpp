@@ -260,7 +260,7 @@ Task<bool> Duel::rule_processing() {
   // 키가 여러 장인데 「キーを好きな枚数」가 없어졌으면 1장만 남기고 루리그 트래시에(WXK03-003A FAQ 5·6, WXK03-003B FAQ 3)
   for (PlayerId p : order) {
     const ZoneId kz = state.zones.find(p, ZoneKind::Key);
-    while (state.zones.get(kz).cards.size() > 1 && !player_affected(p, EFFECT_MULTI_KEY)) {
+    while (state.zones.get(kz).cards.size() > key_max(p)) {
       Response r = co_await ask(pick_one(p, HINT_RULE_TRASH, state.zones.get(kz).cards));
       const CardIdx out = static_cast<CardIdx>(r.picks[0]);
       move_card(out, zone_of(out, ZoneKind::LrigTrash), REASON_RULE, kNoPlayer);

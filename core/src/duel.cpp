@@ -129,7 +129,7 @@ bool Duel::can_play_signi(CardIdx c, ZoneId z) {
   return zone_ok(c, z, card.controller) && limit_cond_ok(c, card.controller);
 }
 
-Effect* Duel::rise_effect(CardIdx c, ZoneId z, PlayerId p) {
+Effect* Duel::rise_effect(CardIdx c, ZoneId z, PlayerId p, const std::function<bool(const std::vector<CardIdx>&)>* accept) {
   const Zone& zone = state.zones.get(z);
   const CardIdx o = occupant(z);
   if (zone.kind != ZoneKind::Signi || zone.absent || zone.owner != p || o == kNoCard || o == c || !state.cards.get(o).face_up)
@@ -137,12 +137,12 @@ Effect* Duel::rise_effect(CardIdx c, ZoneId z, PlayerId p) {
   for (Effect* e : affecting(c, EFFECT_RISE)) {
     if (e->target_ref && !call_filter(e->target_ref, e->id, o)) continue;
     const size_t need = e->value > 1 ? static_cast<size_t>(e->value - 1) : 0;
-    if (need == 0 && !e->check_ref) return e;
+    if (need == 0 && !e->check_ref && (!accept || (*accept)({}))) return e;
     // 조합을 다 본다(시그니 존은 3개)
     const auto cand = rise_candidates(c, z, p, *e);
     std::vector<CardIdx> pick;
     std::function<bool(size_t)> go = [&](size_t i) -> bool {
-      if (pick.size() == need) return rise_mats_ok(z, *e, pick);
+      if (pick.size() == need) return rise_mats_ok(z, *e, pick) && (!accept || (*accept)(pick));
       for (size_t j = i; j < cand.size(); ++j) {
         pick.push_back(cand[j]);
         if (go(j + 1)) return true;
@@ -182,9 +182,21 @@ int32_t Duel::signi_limit(PlayerId p) {
   return n;
 }
 
+bool Duel::play_limit_ok(CardIdx c, ZoneId z, PlayerId p, const std::vector<CardIdx>& extra) {
+  int32_t sum = limit_cost_of(c);
+  for (ZoneId s : state.zones.zones_of(p, ZoneKind::Signi))
+    if (CardIdx o = occupant(s); o != kNoCard && o != c && s != z && std::find(extra.begin(), extra.end(), o) == extra.end())
+      sum += limit_cost_of(o);
+  return sum <= total_limit(p);
+}
+
 bool Duel::zone_ok(CardIdx c, ZoneId z, PlayerId p) {
   const bool rise = has_rise(c);
-  if (rise ? !rise_ok(c, z, p) : !state.zones.get(z).cards.empty()) return false;
+  // 2체 이상 라이즈는 리미트 안에 드는 소재 조합이 있어야 한다(그 소재들은 밑에 놓여 세지 않는다)
+  const std::function<bool(const std::vector<CardIdx>&)> limit_ok = [&](const std::vector<CardIdx>& extra) {
+    return play_limit_ok(c, z, p, extra);
+  };
+  if (rise ? !rise_effect(c, z, p, &limit_ok) : !state.zones.get(z).cards.empty()) return false;
   // 「シグニを１体しか場に出すことができない」(WX04-005)
   if (!rise && effects.seen(EFFECT_SIGNI_LIMIT)) {
     int32_t n = 0;
@@ -196,11 +208,7 @@ bool Duel::zone_ok(CardIdx c, ZoneId z, PlayerId p) {
   if (effects.seen(EFFECT_ZONE_LOCK))
     for (Effect* e : player_effects(p, EFFECT_ZONE_LOCK))
       if (e->value == static_cast<int64_t>(z)) return false;
-  // 밑에 놓이는 시그니는 레벨·리미트에 들지 않는다(WX15-043 FAQ)
-  int32_t sum = limit_cost_of(c);
-  for (ZoneId s : state.zones.zones_of(p, ZoneKind::Signi))
-    if (CardIdx o = occupant(s); o != kNoCard && o != c && s != z) sum += limit_cost_of(o);
-  if (sum > total_limit(p)) return false;
+  if (!rise && !play_limit_ok(c, z, p, {})) return false;
   if (!rise) return front_ok(p, z);
   // 정면 강제(EFFECT_MUST_FRONT): 라이즈할 수 있는 정면 존이 있으면 그중 하나에
   bool forced = false;

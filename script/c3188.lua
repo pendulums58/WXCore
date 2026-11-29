@@ -29,8 +29,7 @@ function s.initial_effect(c)
   end)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then -- 「そのシグニゾーンに【トラップ】として」: 상대 시그니를 상대 존의 【トラップ】으로 둔다(존은 고르는 것으로 근사)
-        Duel.SetTrap(tc,1-tp) end
+    if tc and tc:IsRelateToEffect(e) then Duel.SetTrap(tc,1-tp,tc:GetZone()) end  -- 「そのシグニゾーンに【トラップ】として」
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)
@@ -49,8 +48,7 @@ function s.initial_effect(c)
     if g:GetCount()>=2 and Duel.SelectYesNo(tp) then Duel.SendToTrash(Duel.SelectCards(tp,g,2,2),REASON_EFFECT+REASON_DISCARD) ok=true
     elseif Duel.CanPayEna(tp,"{U}{U}") and Duel.SelectYesNo(tp) then Duel.SendToTrash(Duel.SelectEnaCost(tp,"{U}{U}"),REASON_COST) ok=true end
     if ok then
-    -- 「そのシグニゾーンに【トラップ】として」: 상대 시그니를 상대 존의 【トラップ】으로 둔다(존은 고르는 것으로 근사)
-    Duel.SetTrap(tc,1-tp)
+    Duel.SetTrap(tc,1-tp,tc:GetZone())  -- 「そのシグニゾーンに【トラップ】として」
     end
   end)
   c:RegisterEffect(e3)
@@ -62,8 +60,7 @@ function s.initial_effect(c)
   end)
   e4:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then -- 「そのシグニゾーンに【トラップ】として」: 상대 시그니를 상대 존의 【トラップ】으로 둔다(존은 고르는 것으로 근사)
-        Duel.SetTrap(tc,1-tp) end
+    if tc and tc:IsRelateToEffect(e) then Duel.SetTrap(tc,1-tp,tc:GetZone()) end  -- 「そのシグニゾーンに【トラップ】として」
   end)
   c:RegisterEffect(e4)
 end

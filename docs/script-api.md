@@ -139,6 +139,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.MoveSigni(c, zone)` | 같은 주인의 빈 시그니 존으로(같은 객체). 치어 존의 시그니도 시그니 존으로 옮길 수 있다 |
 | `e:SetFlipTo(cid)` | 레조나 출현 조건(`EFFECT_RESONA`): 이 조건으로 내면 다른 면 cid로 장에 나온다(양면 레조나의 B면 조건을 A면에) |
 | `Duel.CenterGrewThisTurn(p)` | 이 턴에 p의 센터 루리그가 그로우했는가(그로우 페이즈·효과 모두. 「このターンにセンタールリグをグロウしていない場合」) |
+| `Duel.BecomeCopy(c, cid, reset)` | 「…と同じカードになる」·「《サーバント　ＺＥＲＯ》にする」: c가 cid의 카드가 된다(이름·색·레벨·파워·클래스·인쇄된 능력). 걸려 있던 수정·얻은 능력은 이어받지 않는다. 원래 정보는 `c:GetOriginalCode()`. `aux.SERVANT_ZERO` = 5409 |
 | `Duel.Flip(c, cid)` | 「このルリグを裏返す」: 양면 카드 c가 다른 면 cid가 된다(같은 핸들·자리·밑의 카드). 이 카드에 걸린 효과는 인쇄된 능력까지 모두 사라지고 그 면의 능력을 새로 얻는다(rule_240419). `EVENT_FLIPPED`(ev = 전의 cid). 됐으면 true |
 | `Duel.Cheer(c)` · `aux.AddCheer(c, desc, cost)` | 「このシグニをチアガールにする」: 시그니 존 → 빈 치어 존(같은 객체). 옮겼으면 true · 「【出】(cost)：このシグニをチアガールにする。」 |
 | `Duel.GetAttackZone()` | 지금 어택이 정면 대신 어택한 존(치어 존의 시그니, `EFFECT_ATTACK_ZONE`). 없으면 nil(「正面以外のシグニゾーンにアタックしたとき」) |
@@ -215,7 +216,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.SelectModes(p, min, max, desc, …)` | 모드 여러 개. 고른 번호의 표(작은 번호부터) |
 | `Duel.GetPhase()` `Duel.SetLrigType(c, LRIG_X)` | 지금 페이즈 / 게임을 시작할 때 고른 루리그 타입(`EVENT_OPEN`의 처리) |
 | `aux.DistinctLevels(g)` | 「それぞれレベルの異なる」 |
-| `Duel.SetTrap(c, p)` `Duel.OpenTrap(c)` `Duel.GetTrap(zone)` `c:HasTrapIcon()` | 【トラップ】 설치(존은 p가 고른다) / 표면으로 하고 발동 / 그 존의 것 / 《トラップアイコン》를 가졌다. 능력은 `SetType(EFFECT_TYPE_TRAP)`, 위치는 `LOCATION_TRAP`, 발동하면 `EVENT_TRAP` |
+| `Duel.SetTrap(c, p, zone)` `Duel.OpenTrap(c)` `Duel.GetTrap(zone)` `c:HasTrapIcon()` | 【トラップ】 설치(존은 p가 고른다. zone을 주면 그 존에: 「それがあったシグニゾーンに」) / 표면으로 하고 발동 / 그 존의 것 / 《トラップアイコン》를 가졌다. 능력은 `SetType(EFFECT_TYPE_TRAP)`, 위치는 `LOCATION_TRAP`, 발동하면 `EVENT_TRAP` |
 | `Duel.UseFree(c, p)` | 「コストを支払わずに(…手札にあるかのように)使用する」: 상대 패·덱의 스펠, 루리그 덱의 아츠도. 왼쪽 위 코스트·베트·앙코르 없음, 한정 조건은 보지 않는다. 사용하면 true |
 | `Duel.SwapSigni(a, b또는zone)` · `Duel.GetPaidEna()` · `Duel.IsPlayerAffected(p, code)` · `Duel.GetBattleOpponent()` · `c:HasTiming(t)` | 두 시그니 자리 바꾸기(같은 객체) · 사용 코스트로 낸 에나 · 플레이어에 걸린 효과 |
 | `EFFECT_SIGNI_LIMIT` `EFFECT_DRAW_PHASE_COUNT` `EFFECT_ZERO_TO_TRASH` `EFFECT_DOUBLE_MINUS` `EFFECT_NO_REMOVE` `EFFECT_NO_NEGATE` · `EVENT_BATTLE` | WX04 플레이어 효과(값은 effect.h). `EVENT_BATTLE`: 시그니끼리 배틀한 뒤(배틀로 떠났어도) |
@@ -226,7 +227,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EVENT_TO_LTRASH`(엑시드 코스트면 r에 `REASON_EXCEED`) `EVENT_SIGNI_MOVED` | 루리그 트래시에 놓였다 / 장의 시그니가 효과로 다른 존으로(`Duel.SwapSigni`) |
 | `EFFECT_UNDER_IGNITION` `EFFECT_LOSE_GUARD` `EFFECT_NO_OPP_POWER_CARD` `EFFECT_CANNOT_LOSE` | 아래 루리그의 【起】를 가진다 / 【ガード】를 잃는다 / 그 카드에 상대가 주는 파워 증감 무시 / 이 턴 패배하지 않는다 |
 | `EFFECT_SET_BASE_LEVEL` · `EFFECT_SET_BASE_LIMIT` | 「基本レベル・基本リミットは…になる」: 인쇄된 값 대신 value를 바탕으로 하고 다른 수정은 그 위에(여럿이면 나중 것). WXK03-003A |
-| `EFFECT_MULTI_KEY` | 「あなたはキーを好きな枚数場に出すことができる」(FIELD를 플레이어에, `SetTargetRange(1,0)`). 없으면 새 키를 낼 때 먼저 것을 치우고, 효과가 사라져 키가 여러 장이면 룰 처리로 1장만 남긴다 |
+| `EFFECT_MULTI_KEY` | 「あなたはキーを好きな枚数場に出すことができる」(FIELD를 플레이어에, `SetTargetRange(1,0)`). value = 최대 장수(0 = 몇 장이든, 「２枚まで」면 2). 없으면 새 키를 낼 때 먼저 것을 치우고, 효과가 사라져 키가 여러 장이면 룰 처리로 1장만 남긴다 |
 | `EFFECT_UNDER_ABILITY` | 「このカードの下にある…の【常】と【自】と【起】の能力と、限定条件を得る」(SINGLE). 값 = 얻는 `ABILITY_*`, `SetLabel(1)`이면 한정 조건도(각각 맞아야 한다), `SetTarget` (e,c) = 아래 카드 필터. 【出】은 얻지 않는다 |
 | `Duel.UseFree(c, p, pay)` | `pay`면 코스트를 내고 쓴다(타이밍은 무시) |
 | `EFFECT_CANNOT_GROW` | 「グロウできない」(플레이어에, 효과로 그로우하는 것도) |

@@ -64,4 +64,5 @@ case("鎧終一触: 대상 시그니를 《サーバント　ＺＥＲＯ》로(
     t:step()
   end
   t:expect(t:power(x) == 1000 and t:level(x) == 1, "파워 " .. t:power(x) .. " 레벨 " .. t:level(x))
+  t:expect(t:text(x) == 5409 and t:color(x) == 0, "그 카드가 《サーバント　ＺＥＲＯ》(무색)")
 end)

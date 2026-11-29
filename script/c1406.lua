@@ -6,8 +6,18 @@
 -- ライフバースト：対戦相手のシグニ１体を対象とし、それをバニッシュする。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【ライズ】 「ドーラ·グスタフト·ドスラフの上」는 ＜ウェポン＞ 1체 위로 근사
-  aux.AddRise(c,function(x) return x:IsSigni() and (x:IsClass(0,RACE_WEAPON)) end)
+  -- 【ライズ】 《轟左砲　ドーラ》·《弩中砲　グスタフト》·《轟右砲　ドスラフ》 1체씩, 3체 위
+  local names={1412,572,1413}
+  local function named(x) for _,n in ipairs(names) do if x:IsCardName(n) then return n end end end
+  aux.AddRise(c,function(x) return x:IsSigni() and named(x)~=nil end,3,function(g)
+    local seen={}
+    for x in g:Iter() do
+      local n=named(x)
+      if not n or seen[n] then return false end
+      seen[n]=true
+    end
+    return true
+  end)
   -- [の間] 【常】
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE)

@@ -31,5 +31,23 @@ function s.initial_effect(c)
     end
   end)
   c:RegisterEffect(e2)
-  -- 【起】 ジョーカー(「同じカードになる」)는 아직(근사 없음)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_IGNITION)
+  e3:SetDescription(aux.Ability(id,2))
+  e3:SetRange(LOCATION_LRIG)
+  e3:SetTiming(TIMING_ATTACK)
+  e3:SetCoinCost(1)
+  e3:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_SZONE,0,1,1,nil)
+    Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_TRASH,0,1,1,nil)
+  end)
+  e3:SetOperation(function(e,tp)
+    local mine,src=nil,nil
+    for x in Duel.GetTargets():Iter() do if x:IsLocation(LOCATION_SZONE) then mine=x else src=x end end
+    if not (mine and src and mine:IsRelateToEffect(e) and src:IsRelateToEffect(e)) then return end
+    -- [まで] ターン終了時まで 「同じカードになる」
+    Duel.BecomeCopy(mine,src:GetOriginalCode(),RESET_PHASE+PHASE_END)
+  end)
+  c:RegisterEffect(e3)
 end
