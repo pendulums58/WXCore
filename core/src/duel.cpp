@@ -903,6 +903,12 @@ EffectId Duel::suppress_opponent_effects(PlayerId by, uint32_t reset) {
   return id;
 }
 
+void Duel::reset_attack() {
+  effects.for_each([&](Effect& e) {
+    if (effect_live(e) && (e.reset & RESET_ATTACK)) delete_effect(e.id);
+  });
+}
+
 void Duel::reset_phase(uint32_t phase_bit) {
   if (phase_bit == PHASE_END) players[0].rides.clear(), players[1].rides.clear();  // 「ターン終了時まで…乗る」
   effects.for_each([&](Effect& e) {

@@ -35,7 +35,7 @@ function s.initial_effect(c)
   e3:SetCondition(function(e,tp,eg) local x=eg:GetFirst() return x:GetControler()==tp and x:IsType(TYPE_LRIG) end)
   e3:SetOperation(function(e,tp,eg)
     local x=eg:GetFirst()
-    if x:IsLocation(LOCATION_LRIG) then aux.GrantKeyword(e,x,EFFECT_DOUBLE_CRUSH) end  -- 「そのアタックの間」은 턴 종료 시까지로 근사
+    if x:IsLocation(LOCATION_LRIG) then aux.GrantKeyword(e,x,EFFECT_DOUBLE_CRUSH,RESET_ATTACK) end  -- [まで] 「そのアタックの間」
   end)
   c:RegisterEffect(e3)
   local e4=Effect.CreateEffect(c)

@@ -236,6 +236,8 @@ Task<> Duel::turn(uint32_t from) {
   players[0].discarded_this_turn = players[1].discarded_this_turn = 0;
   players[0].drawn_attack_this_turn = players[1].drawn_attack_this_turn = 0;
   players[0].drawn_nonphase_this_turn = players[1].drawn_nonphase_this_turn = 0;
+  players[0].drawn_this_turn = players[1].drawn_this_turn = 0;
+  extra_attack_phases_ = 0;
   bounced_this_turn_ = 0;
   players[0].crushed_this_turn = players[1].crushed_this_turn = 0;
   players[0].arts_used_this_turn = players[1].arts_used_this_turn = 0;
@@ -255,7 +257,16 @@ Task<> Duel::turn(uint32_t from) {
     if (from <= PHASE_ENA) co_await ena_phase();
     if (from <= PHASE_GROW) co_await grow_phase();
     if (from <= PHASE_MAIN) co_await main_phase();
-    if (from <= PHASE_ATTACK) co_await attack_phase();
+    if (from <= PHASE_ATTACK) {
+      co_await attack_phase();
+      // 「追加のアタックフェイズを加える」: 어택 페이즈 바로 뒤에
+      while (extra_attack_phases_) {
+        --extra_attack_phases_;
+        extra_attack_now_ = true;
+        co_await attack_phase();
+        extra_attack_now_ = false;
+      }
+    }
     co_await end_phase();
   } catch (const TurnEnd&) {
     forced = true;
@@ -565,6 +576,7 @@ Task<std::vector<CardIdx>> Duel::pay_ena(PlayerId p, const std::string& cost, bo
 
 // 용어집: メインフェイズ, リムーブする
 Task<> Duel::main_phase() {
+  if (player_affected(turn_player, EFFECT_SKIP_MAIN)) co_return;
   enter_phase(PHASE_MAIN);
   // 「メインフェイズ開始時」
   Event start;
@@ -629,6 +641,8 @@ Task<> Duel::main_phase() {
 // 용어집: アタックフェイズ, シグニアタックステップ, バトル, ルリグアタックステップ, ガード
 Task<> Duel::attack_phase() {
   if (turn_player == first_player && turn_count == 1) co_return;  // 선공 1턴째는 건너뛴다
+  if (player_affected(turn_player, EFFECT_SKIP_ATTACK_PHASE)) co_return;
+  end_attack_requested_ = false;
   enter_phase(PHASE_ATTACK);
   const PlayerId tp = turn_player, opp = opponent(tp);
 
@@ -645,7 +659,7 @@ Task<> Duel::attack_phase() {
   // 시그니 어택 스텝(「シグニアタックステップをスキップする」면 없다)
   uint32_t signi_attacks = 0;
   for (;;) {
-    if (player_affected(tp, EFFECT_SKIP_SIGNI_ATTACK)) break;
+    if (end_attack_requested_ || player_affected(tp, EFFECT_SKIP_SIGNI_ATTACK)) break;
     // 「各シグニアタックステップにシグニで合計一度しかアタックできない」(WX13-005A)
     if (signi_attacks >= 1 && player_affected(tp, EFFECT_SIGNI_ATTACK_ONCE)) break;
     std::vector<CardIdx> attackers;
@@ -709,6 +723,16 @@ Task<> Duel::attack_phase() {
       co_await resolve();
     }
     attack_target_ = kNoZone;
+    reset_attack();  // 「そのアタックの間」
+  }
+  if (end_attack_requested_) co_return;
+  // 「ルリグアタックステップ開始時」(WXK01-038)
+  if (!player_affected(tp, EFFECT_SKIP_LRIG_ATTACK)) {
+    Event step;
+    step.code = EVENT_LRIG_ATTACK_STEP;
+    step.player = tp;
+    raise(step);
+    co_await resolve();
   }
   co_await lrig_attack_step(tp, opp);
 }
@@ -898,7 +922,7 @@ bool Duel::cannot_guard(PlayerId p, CardIdx c) {
 Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
   // 루리그 어택 스텝 → 가드 스텝. 어택한 뒤 업하면 다시 어택할 수 있다(WD13-024 FAQ 3)
   for (;;) {
-    if (player_affected(tp, EFFECT_SKIP_LRIG_ATTACK)) co_return;
+    if (end_attack_requested_ || player_affected(tp, EFFECT_SKIP_LRIG_ATTACK)) co_return;
     const CardIdx center = center_lrig(tp);
     if (center == kNoCard || (state.cards.get(center).flags & CF_DOWN) || !can_attack(center)) co_return;
     Response r = co_await ask(cards_req(tp, HINT_ATTACK_LRIG, {center}, 0, 1));
@@ -961,6 +985,7 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
         if (!guarded && !player_affected(opp, EFFECT_NO_LRIG_DAMAGE)) co_await damage(opp, crush_count(center), tp, center);
         co_await resolve();
       }
+      reset_attack();  // 「そのアタックの間」
     }
   }
 }

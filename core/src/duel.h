@@ -42,6 +42,7 @@ struct PlayerState {
   uint32_t discarded_this_turn = 0;    // 이 턴에 버린 패(룰·코스트·출현 조건 포함. WD16-014 FAQ 1)
   uint32_t drawn_attack_this_turn = 0;  // 이 턴의 어택 페이즈에 뽑은 장수
   uint32_t drawn_nonphase_this_turn = 0;  // 이 턴에 드로 페이즈 이외에 뽑은 장수(WXK02-036)
+  uint32_t drawn_this_turn = 0;           // 이 턴에 뽑은 장수(EFFECT_DRAW_LIMIT)
   uint32_t crushed_this_turn = 0;      // 이 턴에 크러시된 자기 라이프 클로스 수
   uint32_t extra_turns = 0;            // 「このターンの次に、追加の１ターンを得る」
   uint32_t skip_turns = 0;             // 건너뛸 다음 턴 수(「次のあなたのターンをスキップする」)
@@ -131,6 +132,7 @@ class Duel {
   EffectId become_copy(CardIdx c, Cid cid, PlayerId by, uint32_t reset);
   EffectId suppress_opponent_effects(PlayerId by, uint32_t reset);
   void reset_phase(uint32_t phase_bit);
+  void reset_attack();  // RESET_ATTACK: 어택 하나가 끝났다
 
   // ── 카드 이동(이벤트를 일으킨다, trigger.cpp) ──
   // 옮겼으면 true. 「効果を受けない」 시그니는 효과로 시그니 존을 떠나지 않는다(false)
@@ -356,6 +358,9 @@ class Duel {
   uint32_t bounced_this_turn_ = 0;  // 이 턴에 장에서 패로 돌아간 시그니 수(양쪽. WXK02-040)
   uint32_t attacks_this_turn_ = 0;  // 이 턴의 어택 횟수(시그니·루리그. 「このターン四度目」 WXK06-024)
   bool extra_turn_now_ = false;  // 지금 턴이 효과로 추가된 턴인가(WX10-026)
+  uint32_t extra_attack_phases_ = 0;  // 「追加のアタックフェイズを加える」(이 턴. WX22-010)
+  bool extra_attack_now_ = false;     // 지금 어택 페이즈가 효과로 추가된 것인가
+  bool end_attack_requested_ = false;  // 「このアタックフェイズを終了する」(WX10-026)
   Task<bool> grow_paying(PlayerId p, CardIdx next) { return grow(p, state.zones.find(p, ZoneKind::LrigCenter), next, false); }
   Task<bool> damage_by_effect(PlayerId p, PlayerId by) {
     co_await damage(p, 1, by, kNoCard);

@@ -22,7 +22,6 @@ function s.initial_effect(c)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
-  -- 「次のあなたのターンのターン終了時まで」(근사: 다음 내 턴 개시까지)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EVENT_BANISHED)
   e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
@@ -33,12 +32,13 @@ function s.initial_effect(c)
     local tc=Duel.GetFirstTarget()
     if tc and tc:IsRelateToEffect(e) then
       if Duel.SelectYesNo(tp) then
+        -- [まで] 「次のあなたのターンのターン終了時まで」 기본 레벨 1
         local e1=Effect.CreateEffect(e:GetHandler())
         e1:SetType(EFFECT_TYPE_SINGLE)
-        e1:SetCode(EFFECT_CHANGE_LEVEL)
+        e1:SetCode(EFFECT_SET_BASE_LEVEL)
         e1:SetValue(1)
-        e1:SetReset(RESET_MY_TURN)
-        tc:GrantEffect(e1)
+        e1:SetReset(RESET_PHASE+PHASE_END,Duel.GetTurnPlayer()==tp and 3 or 2)
+        tc:RegisterEffect(e1)
       end
     end
   end)

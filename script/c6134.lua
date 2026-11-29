@@ -13,12 +13,12 @@ function s.initial_effect(c)
     local n=Duel.GetMatchingGroup(aux.ClassFilter(0,RACE_AKUMA),tp,LOCATION_TRASH,0,nil):GetCount()
     if n>0 then Duel.SendToTrash(Duel.GetDecktopGroup(1-tp,n),REASON_EFFECT) end
     if Duel.GetMatchingGroup(nil,tp,0,LOCATION_MDECK,nil):GetCount()>0 then return end
-    -- [まで] 「そのアタックの間」: 이 턴 끝까지로 근사
+    -- [まで] 「そのアタックの間」
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_FIELD)
     e1:SetCode(EFFECT_NO_GUARD)
     e1:SetTargetRange(0,1)
-    e1:SetReset(RESET_PHASE+PHASE_END)
+    e1:SetReset(RESET_ATTACK)
     Duel.RegisterEffect(e1,tp)
   end)
   c:RegisterEffect(e1)

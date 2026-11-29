@@ -30,5 +30,31 @@ function s.initial_effect(c)
     if g:GetCount()>0 then Duel.SendToHand(g) end
   end)
   c:RegisterEffect(e2)
-  -- 【起】 엑시드 2 「追加のアタックフェイズ」는 아직(근사 없음)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_IGNITION)
+  e3:SetDescription(aux.Ability(id,2))
+  e3:SetRange(LOCATION_LRIG)
+  e3:SetCountLimit(1)
+  e3:SetExceedCost(2)
+  e3:SetOperation(function(e,tp)
+    Duel.AddAttackPhase()
+    -- 이 방법으로 더한 어택 페이즈 개시 시: 내 ＜遊具＞ 시그니를 모두 체크 존에 두고, 다시 장에 내고, 이 루리그를 업
+    local h=e:GetHandler()
+    local e1=Effect.CreateEffect(h)
+    e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+    e1:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
+    e1:SetCountLimit(1)
+    e1:SetCondition(function() return Duel.GetTurnPlayer()==tp and Duel.IsExtraAttackPhase() end)
+    e1:SetOperation(function()
+      local g=Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsClass(0,RACE_YUGU) end,tp,LOCATION_SZONE,0,nil)
+      if g:GetCount()>0 then Duel.SendToCheck(g) end
+      for x in g:Iter() do
+        if x:IsLocation(LOCATION_CHECK) then Duel.PutOnField(x,tp) end
+      end
+      if h:IsLocation(LOCATION_LRIG) then Duel.Up(h) end
+    end)
+    e1:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(e1,tp)
+  end)
+  c:RegisterEffect(e3)
 end

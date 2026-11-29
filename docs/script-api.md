@@ -141,6 +141,9 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.CenterGrewThisTurn(p)` | 이 턴에 p의 센터 루리그가 그로우했는가(그로우 페이즈·효과 모두. 「このターンにセンタールリグをグロウしていない場合」) |
 | `Duel.BecomeCopy(c, cid, reset)` | 「…と同じカードになる」·「《サーバント　ＺＥＲＯ》にする」: c가 cid의 카드가 된다(이름·색·레벨·파워·클래스·인쇄된 능력). 걸려 있던 수정·얻은 능력은 이어받지 않는다. 원래 정보는 `c:GetOriginalCode()`. `aux.SERVANT_ZERO` = 5409 |
 | `EVENT_UP` · `EVENT_POWER_DOWN` · `EVENT_POWER_ZERO` · `EVENT_TRAP_SET` · `EVENT_ON_PLAY_FIRED` · `EVENT_LIFE_LEFT` | 업 상태가 됐다(업 페이즈·효과) · 효과로 파워가 줄었다(ev = 줄어든 값, rp = 효과의 플레이어) · 파워가 0 이하가 됐다(룰 바니시 전) · 【トラップ】 설치 · 【出】 능력 발동 · 라이프 클로스가 다른 영역으로. ep = 그 카드의 컨트롤러(주인). `c:IsUpByEffectThisTurn()` |
+| `RESET_ATTACK` · `RESET_PHASE + PHASE_*` | 「そのアタックの間」(그 어택이 끝나면) · 그 페이즈가 끝나면(엔드 페이즈뿐 아니라 모든 페이즈). 「次のあなたのターン終了時まで」는 `RESET_PHASE+PHASE_END`에 횟수(내 턴이면 3, 상대 턴이면 2) |
+| `EFFECT_SKIP_MAIN` · `EFFECT_SKIP_ATTACK_PHASE` · `EFFECT_DRAW_LIMIT` · `EVENT_LRIG_ATTACK_STEP` | 메인 페이즈 스킵 · 어택 페이즈 스킵 · 「カードを合計Ｎ枚までしか引けない」(그 턴 합계) · 「ルリグアタックステップ開始時」 |
+| `Duel.AddAttackPhase()` · `Duel.IsExtraAttackPhase()` · `Duel.EndAttackPhase()` | 「追加のアタックフェイズを加える」(이 턴의 어택 페이즈 뒤에) · 지금 그 추가 어택 페이즈인가 · 「このアタックフェイズを終了する」 |
 | `Duel.Flip(c, cid)` | 「このルリグを裏返す」: 양면 카드 c가 다른 면 cid가 된다(같은 핸들·자리·밑의 카드). 이 카드에 걸린 효과는 인쇄된 능력까지 모두 사라지고 그 면의 능력을 새로 얻는다(rule_240419). `EVENT_FLIPPED`(ev = 전의 cid). 됐으면 true |
 | `Duel.Cheer(c)` · `aux.AddCheer(c, desc, cost)` | 「このシグニをチアガールにする」: 시그니 존 → 빈 치어 존(같은 객체). 옮겼으면 true · 「【出】(cost)：このシグニをチアガールにする。」 |
 | `Duel.GetAttackZone()` | 지금 어택이 정면 대신 어택한 존(치어 존의 시그니, `EFFECT_ATTACK_ZONE`). 없으면 nil(「正面以外のシグニゾーンにアタックしたとき」) |

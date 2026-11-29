@@ -40,6 +40,8 @@ PlayerId player_arg(lua_State* L, int i) { return static_cast<PlayerId>(luaL_che
 uint32_t u32_arg(lua_State* L, int i, uint32_t def = 0) {
   return static_cast<uint32_t>(luaL_optinteger(L, i, static_cast<lua_Integer>(def)));
 }
+// 효과 코드 같은 필수 값: nil이면 오류(상수 이름을 틀리거나 목록에 없을 때 조용히 0이 되지 않게)
+uint32_t code_arg(lua_State* L, int i) { return static_cast<uint32_t>(luaL_checkinteger(L, i)); }
 
 std::vector<std::string> string_list(lua_State* L, int idx, const char* field) {
   std::vector<std::string> out;
@@ -459,7 +461,7 @@ int t_remove_virus(lua_State* L) {
 int t_infected(lua_State* L) { lua_pushboolean(L, D(L).infected(card_arg(L, 2))); return 1; }
 int t_drive(lua_State* L) { lua_pushboolean(L, D(L).is_drive(card_arg(L, 2))); return 1; }
 int t_hand_limit(lua_State* L) { lua_pushinteger(L, D(L).hand_limit(player_arg(L, 2))); return 1; }
-int t_keyword(lua_State* L) { lua_pushboolean(L, D(L).has_keyword(card_arg(L, 2), u32_arg(L, 3))); return 1; }
+int t_keyword(lua_State* L) { lua_pushboolean(L, D(L).has_keyword(card_arg(L, 2), code_arg(L, 3))); return 1; }
 int t_power(lua_State* L) { lua_pushinteger(L, D(L).power_of(card_arg(L, 2))); return 1; }
 int t_power_raw(lua_State* L) { lua_pushinteger(L, D(L).power_raw(card_arg(L, 2))); return 1; }
 int t_level(lua_State* L) { lua_pushinteger(L, D(L).level_of(card_arg(L, 2))); return 1; }
@@ -678,21 +680,21 @@ int t_reset_phase(lua_State* L) {
 // t:single(target, code, value, by, reset)  — 「～まで」 고정 대상
 int t_single(lua_State* L) {
   D(L);
-  lua_pushinteger(L, T(L).f.single(card_arg(L, 2), u32_arg(L, 3), static_cast<int32_t>(luaL_checkinteger(L, 4)),
+  lua_pushinteger(L, T(L).f.single(card_arg(L, 2), code_arg(L, 3), static_cast<int32_t>(luaL_checkinteger(L, 4)),
                                    player_arg(L, 5), u32_arg(L, 6)));
   return 1;
 }
 // t:grant(target, code, value, by)  — 능력 부여
 int t_grant(lua_State* L) {
   D(L);
-  lua_pushinteger(L, T(L).f.grant(card_arg(L, 2), u32_arg(L, 3), static_cast<int32_t>(luaL_checkinteger(L, 4)),
+  lua_pushinteger(L, T(L).f.grant(card_arg(L, 2), code_arg(L, 3), static_cast<int32_t>(luaL_checkinteger(L, 4)),
                                   player_arg(L, 5)));
   return 1;
 }
 // t:field(code, value, by, self_loc, opp_loc, reset)  — 「～の間」「このターン」 동적
 int t_field(lua_State* L) {
   D(L);
-  lua_pushinteger(L, T(L).f.field(u32_arg(L, 2), static_cast<int32_t>(luaL_checkinteger(L, 3)), player_arg(L, 4),
+  lua_pushinteger(L, T(L).f.field(code_arg(L, 2), static_cast<int32_t>(luaL_checkinteger(L, 3)), player_arg(L, 4),
                                   u32_arg(L, 5), u32_arg(L, 6), u32_arg(L, 7)));
   return 1;
 }
@@ -762,7 +764,9 @@ struct Const {
 #define WX_C(x) {#x, static_cast<lua_Integer>(x)}
 const Const kConstants[] = {
     WX_C(PHASE_UP), WX_C(PHASE_DRAW), WX_C(PHASE_ENA), WX_C(PHASE_GROW), WX_C(PHASE_MAIN), WX_C(PHASE_ATTACK),
-    WX_C(PHASE_END), WX_C(RESET_PHASE),
+    WX_C(PHASE_END), WX_C(RESET_PHASE), WX_C(RESET_ATTACK),
+    WX_C(EFFECT_NO_GAIN_ABILITY), WX_C(EFFECT_NO_LOSE_ABILITY), WX_C(EFFECT_SET_BASE_LEVEL), WX_C(EFFECT_SET_BASE_LIMIT),
+    WX_C(EFFECT_MULTI_KEY), WX_C(EFFECT_SKIP_MAIN), WX_C(EFFECT_SKIP_ATTACK_PHASE), WX_C(EFFECT_DRAW_LIMIT),
     WX_C(EFFECT_COPY), WX_C(EFFECT_CHANGE_COLOR), WX_C(EFFECT_ADD_COLOR), WX_C(EFFECT_ADD_CLASS),
     WX_C(EFFECT_CHANGE_LEVEL), WX_C(EFFECT_UPDATE_LEVEL), WX_C(EFFECT_UPDATE_LIMIT), WX_C(EFFECT_LOSE_ABILITY),
     WX_C(EFFECT_SET_POWER), WX_C(EFFECT_UPDATE_POWER), WX_C(EFFECT_MULTI_ENA), WX_C(EFFECT_LANCER), WX_C(EFFECT_S_LANCER), WX_C(EFFECT_CANNOT_BANISH),

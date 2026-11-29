@@ -354,6 +354,12 @@ uint32_t Duel::draw(PlayerId p, uint32_t n, uint32_t reason) {
   const ZoneId deck = state.zones.find(p, ZoneKind::MainDeck);
   const ZoneId hand = state.zones.find(p, ZoneKind::Hand);
   uint32_t drawn = 0;
+  // 「カードを合計Ｎ枚までしか引けない」(WXEX1-10)
+  if (effects.seen(EFFECT_DRAW_LIMIT))
+    for (Effect* e : player_effects(p, EFFECT_DRAW_LIMIT)) {
+      const uint32_t cap = static_cast<uint32_t>(std::max(0, e->value));
+      n = std::min(n, cap > players[p].drawn_this_turn ? cap - players[p].drawn_this_turn : 0u);
+    }
   Event ev;
   ev.code = EVENT_DRAW;
   ev.player = p;
@@ -364,6 +370,7 @@ uint32_t Duel::draw(PlayerId p, uint32_t n, uint32_t reason) {
     if (!move_card(c, hand, reason, p)) break;  // 패에 넣을 수 없다(WX05-022)
     ev.cards.push_back(c);
   }
+  players[p].drawn_this_turn += drawn;
   if (drawn) {
     if (phase == PHASE_ATTACK) players[p].drawn_attack_this_turn += drawn;
     if (phase != PHASE_DRAW) players[p].drawn_nonphase_this_turn += drawn;

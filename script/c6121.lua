@@ -15,12 +15,12 @@ function s.initial_effect(c)
       Duel.SendToTrash(Duel.SelectEnaCost(p,"{C}{C}"),REASON_COST)
       return
     end
-    -- [まで] 「そのアタックの間」: 이 턴 끝까지로 근사(루리그 어택은 보통 한 번)
+    -- [まで] 「そのアタックの間」
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_FIELD)
     e1:SetCode(EFFECT_NO_GUARD)
     e1:SetTargetRange(0,1)
-    e1:SetReset(RESET_PHASE+PHASE_END)
+    e1:SetReset(RESET_ATTACK)
     Duel.RegisterEffect(e1,tp)
   end)
   c:RegisterEffect(e1)

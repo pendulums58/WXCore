@@ -112,6 +112,10 @@ enum EffectCode : uint32_t {
   EFFECT_NO_GAIN_ABILITY = 885,
   // 「対戦相手の効果によって能力を失わない」(value 1 = 상대 효과로만. 0 = 어느 효과로도)
   EFFECT_NO_LOSE_ABILITY = 886,
+  EFFECT_SKIP_MAIN = 887,          // 「メインフェイズをスキップする」(FIELD를 플레이어에)
+  EFFECT_SKIP_ATTACK_PHASE = 888,  // 「アタックフェイズをスキップする」(FIELD를 플레이어에. 개시 시 트리거·아츠 창도 없다)
+  // 「カードを合計Ｎ枚までしか引けない」(FIELD를 플레이어에, value = 이 턴에 뽑을 수 있는 장수. 드로 페이즈·효과 모두)
+  EFFECT_DRAW_LIMIT = 889,
   EFFECT_DAMAGE_SUBSTITUTE = 875,  // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(플레이어에, handler = 그 카드)   // 루리그의 【起】 사용 코스트가 ena_cost만큼 늘어난다(플레이어에)
   EFFECT_GROW_LEVEL_FREE = 872,    // 레벨 N(value)의 루리그에서 이 루리그로 그로우할 수 있다(SINGLE은 그 루리그에, FIELD는 플레이어에 target = 그 루리그)
   EFFECT_USE_AS_LDECK = 871,       // 「このターン、それをあなたのルリグデッキにあるかのように使用してもよい」(아츠에. value = 쓸 수 있는 플레이어, 색은 무시)
@@ -201,6 +205,8 @@ constexpr uint32_t RESET_PHASE = 0x40000000;
 // 「次のあなたのターンまで」: 만든 플레이어의 다음 턴이 시작하기 직전에 사라진다(WDK10-009 FAQ)
 constexpr uint32_t RESET_MY_TURN = 0x20000000;
 constexpr uint32_t RESET_EVENT = 0x00001000;
+// 「そのアタックの間」: 그 어택(배틀·대미지까지)이 끝나면 사라진다
+constexpr uint32_t RESET_ATTACK = 0x10000000;
 constexpr uint32_t RESETS_STANDARD = 0x01fe0000;
 
 constexpr uint32_t PHASE_UP = 0x01;

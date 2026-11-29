@@ -51,7 +51,6 @@ function s.initial_effect(c)
   c:RegisterEffect(e3)
   local e9=Effect.CreateEffect(c)
   e9:SetType(EFFECT_TYPE_LIFEBURST)
-  -- 「次のあなたのターン終了時まで」(근사: 다음 내 턴 개시까지)
   e9:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end
     Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil)
@@ -62,8 +61,8 @@ function s.initial_effect(c)
       local e1=Effect.CreateEffect(e:GetHandler())
       e1:SetType(EFFECT_TYPE_SINGLE)
       e1:SetCode(EFFECT_LOSE_ABILITY)
-      e1:SetReset(RESET_MY_TURN)
-      tc:GrantEffect(e1)
+      e1:SetReset(RESET_PHASE+PHASE_END,Duel.GetTurnPlayer()==tp and 3 or 2)  -- [まで] 「次のあなたのターン終了時まで」
+      tc:RegisterEffect(e1)
     end
   end)
   c:RegisterEffect(e9)

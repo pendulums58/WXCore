@@ -23,15 +23,7 @@ function s.initial_effect(c)
       local tc=Duel.GetFirstTarget()
       if tc and tc:IsRelateToEffect(e) and Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SZONE,0,nil):GetCount()==0 then Duel.Down(tc) end
     elseif Duel.IsExtraTurn() and Duel.GetPhase()==PHASE_ATTACK then
-      -- 「このアタックフェイズを終了する」: 남은 어택 스텝을 건너뛴다(근사)
-      for _,code in ipairs({EFFECT_SKIP_SIGNI_ATTACK,EFFECT_SKIP_LRIG_ATTACK}) do
-        local e1=Effect.CreateEffect(e:GetHandler())
-        e1:SetType(EFFECT_TYPE_FIELD)
-        e1:SetCode(code)
-        e1:SetTargetRange(1,1)
-        e1:SetReset(RESET_PHASE+PHASE_END)
-        Duel.RegisterEffect(e1,tp)
-      end
+      Duel.EndAttackPhase()  -- 「このアタックフェイズを終了する」
     end
   end)
   c:RegisterEffect(e1)
