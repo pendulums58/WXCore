@@ -15,8 +15,8 @@ function s.initial_effect(c)
     local x=Duel.SelectCards(tp,g:Filter(Card.HasTrapIcon,nil),0,1):GetFirst()
     local rest=g:Filter(function(c) return c~=x end,nil)
     if rest:GetCount()>0 then Duel.SendToDeckBottom(Duel.SelectOrder(tp,rest),false) end
-    -- 「チェックゾーンに置き《トラップアイコン》を発動」: 【トラップ】으로 설치해 바로 발동하는 것으로 근사
-    if x and Duel.SetTrap(x,tp) then Duel.OpenTrap(x) end
+    -- 체크 존에 두고 《トラップアイコン》을 발동한다(그 뒤 트래시로)
+    if x and Duel.SendToCheck(x)>0 then Duel.FireTrapIcon(x) end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

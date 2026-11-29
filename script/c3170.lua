@@ -4,7 +4,15 @@
 -- 【起】《アタックフェイズアイコン》《コインアイコン》《コインアイコン》：対戦相手のシグニ１体を対象とし、それを【トラップ】としてそのシグニゾーンに設置する。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- [の間] 【常】 「下にあるルリグの【自】能力を持つ」는 아직(근사 없음)
+  -- [の間] 【常】 아래에 있는 루리그의 【自】 능력을 가진다
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_SINGLE)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_UNDER_ABILITY)
+  e0:SetRange(LOCATION_LRIG)
+  e0:SetValue(ABILITY_AUTO)
+  e0:SetTarget(function(e,x) return x:IsType(TYPE_LRIG) end)
+  c:RegisterEffect(e0)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_IGNITION)
   e1:SetDescription(aux.Ability(id,1))

@@ -21,6 +21,7 @@ Card* CardTable::by_oid(ObjId oid) {
 void CardTable::renew(CardIdx i) {
   Card& c = cards_[i];
   if (c.oid != kNoObj) by_oid_.erase(c.oid);
+  c.prev_oid = c.oid;
   c.oid = next_oid_++;
   c.obj_time = tick();
   by_oid_[c.oid] = i;

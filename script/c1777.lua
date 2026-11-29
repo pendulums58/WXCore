@@ -17,11 +17,13 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetEnaCost("{B}")
-  -- 아래에 있는 카드를 대상으로 하는 것은 고르는 것으로 근사
+  e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTargetGroup(tp,s.under(tp,s.weapon),1,1)
+  end)
   e1:SetOperation(function(e,tp)
-    local g=s.under(tp,s.weapon)
-    local tc=g:GetCount()>0 and Duel.SelectCards(tp,g,1,1):GetFirst()
-    if tc then Duel.SendToHand(tc) end
+    local tc=Duel.GetFirstTarget()
+    if tc and tc:IsRelateToEffect(e) then Duel.SendToHand(tc) end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

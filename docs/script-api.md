@@ -144,6 +144,13 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `RESET_ATTACK` · `RESET_PHASE + PHASE_*` | 「そのアタックの間」(그 어택이 끝나면) · 그 페이즈가 끝나면(엔드 페이즈뿐 아니라 모든 페이즈). 「次のあなたのターン終了時まで」는 `RESET_PHASE+PHASE_END`에 횟수(내 턴이면 3, 상대 턴이면 2) |
 | `EFFECT_SKIP_MAIN` · `EFFECT_SKIP_ATTACK_PHASE` · `EFFECT_DRAW_LIMIT` · `EVENT_LRIG_ATTACK_STEP` | 메인 페이즈 스킵 · 어택 페이즈 스킵 · 「カードを合計Ｎ枚までしか引けない」(그 턴 합계) · 「ルリグアタックステップ開始時」 |
 | `Duel.AddAttackPhase()` · `Duel.IsExtraAttackPhase()` · `Duel.EndAttackPhase()` | 「追加のアタックフェイズを加える」(이 턴의 어택 페이즈 뒤에) · 지금 그 추가 어택 페이즈인가 · 「このアタックフェイズを終了する」 |
+| `Duel.FireTrapIcon(c)` | 체크 존의 카드도 된다(「チェックゾーンに置き…《トラップアイコン》を発動させる」). 끝난 뒤 체크 존에 남아 있으면 트래시로 |
+| `Duel.FireTrapOf(c, src)` · `c:HasTrapIcon(printed_only)` | 「それのトラップ能力を得て、その能力を発動する」: 바로 처리한다 · 얻은 《トラップアイコン》도 본다(printed_only면 인쇄된 것만) |
+| `Duel.PayEna(p, cost)` | 효과 처리 중에 에나 코스트를 낸다(「《無》を支払ってもよい。そうした場合」). 낼 수 없으면 false |
+| `EFFECT_CHECK_TO_TRASH` · `EFFECT_NEXT_CRUSH_NO_BURST` | 「チェックゾーンを離れる場合、代わりにトラッシュ」(카드에) · 「次にクラッシュされる…一番上のカードのライフバーストは発動しない」(플레이어에, 한 번) |
+| `LOCATION_UNDER` · `c:GetHost()` | 다른 카드의 아래에 있다. 「このカードの上にある…」는 SetRange(LOCATION_UNDER)로 걸고 target에서 `x==e:GetHandler():GetHost()` |
+| `Duel.SelectTargetGroup(p, g, min, max)` | 그룹에서 대상을 고른다(아래 카드처럼 위치로 모을 수 없는 카드). 그 밖은 SelectTarget과 같다 |
+| `c:WasUnder(h)` | h가 마지막으로 장을 떠날 때 c가 그 아래에 있었다(「このシグニの下にあった」) |
 | `EFFECT_PAY_MULTI` | 한 장으로 여러 기호를 낸다. value = 색 \| 최소<<8 \| 최대<<12 \| 《無》 가능<<16. 에나 존 카드에 FIELD로(「《緑》《緑》を支払う際、代わりに…」), 에나 존 밖의 카드에 SINGLE로 걸면 그 카드가 지불 수단(키는 루리그 트래시로) |
 | `EFFECT_PAY_SUBSTITUTE` | 「《赤》か《青》を支払う際、代わりに《白》」: 플레이어에. value = 그 색 \| 더 낼 수 있는 색<<8 |
 | `e:SetPayLimit(f)` · `EFFECT_FLAG_PAY_COLORED` · `EFFECT_PAY_COLORED_ONLY` | 「《無》コストは…でしか支払えない」(f(e, c) → 색 비트) · 「この能力の使用コストは無色ではないカードでしか」(효과 속성) · 「無色のカードでエナコストを支払えず」(플레이어에) |

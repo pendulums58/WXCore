@@ -1177,6 +1177,11 @@ std::vector<PaySource> Duel::pay_sources(PlayerId p, EffectId for_effect) {
   return out;
 }
 
+Task<bool> Duel::pay_by_effect(PlayerId p, std::string cost) {
+  for (CardIdx c : co_await pay_ena(p, cost)) move_card(c, paid_to(c), REASON_COST, p);
+  co_return true;
+}
+
 bool Duel::can_pay(PlayerId p, const std::string& cost, EffectId for_effect) {
   return pay_possible(parse_ena_cost(cost), pay_sources(p, for_effect));
 }
@@ -1705,6 +1710,13 @@ void Duel::crush(PlayerId p, uint32_t n, PlayerId by, bool damage, CardIdx src) 
     move_card(c, check, REASON_DAMAGE, by);
     crushed_.push_back(c);
     if (src != kNoCard && has_keyword(src, EFFECT_NO_BURST_CRUSH)) no_burst_.push_back(c);
+    // 「このターン、次にクラッシュされる…一番上のカードのライフバーストは発動しない」(WXEX1-72)
+    if (effects.seen(EFFECT_NEXT_CRUSH_NO_BURST))
+      for (Effect* e : player_effects(p, EFFECT_NEXT_CRUSH_NO_BURST)) {
+        no_burst_.push_back(c);
+        delete_effect(e->id);
+        break;
+      }
     ++players[p].crushed_this_turn;
     Event ev;
     ev.code = EVENT_CRUSHED;
@@ -1931,6 +1943,10 @@ Task<> Duel::resolve_trigger(Pending t) {
   }
   if (t.trap_card != kNoCard && state.is_set(t.trap_card) && state.cards.get(t.trap_card).face_up)
     move_card(t.trap_card, state.zones.find(state.cards.get(t.trap_card).owner, ZoneKind::Trash), REASON_RULE, kNoPlayer);
+  // 체크 존에서 발동한 《トラップアイコン》: 그 뒤 트래시로(WX19-025)
+  if (t.trap_icon && t.handler != kNoCard && state.cards.get(t.handler).zone != kNoZone &&
+      state.zones.get(state.cards.get(t.handler).zone).kind == ZoneKind::Check)
+    move_card(t.handler, state.zones.find(state.cards.get(t.handler).owner, ZoneKind::Trash), REASON_RULE, kNoPlayer);
   // 라이프 버스트가 끝난 카드는 에나 존으로(용어집: ライフバースト). 두 번 발동하면 다 끝난 뒤에
   const bool more = std::any_of(pending_[t.player].begin(), pending_[t.player].end(),
                                 [&](const Pending& q) { return q.burst_card != kNoCard && q.burst_card == t.burst_card; });

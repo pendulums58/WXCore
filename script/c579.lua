@@ -28,8 +28,8 @@ function s.initial_effect(c)
     if not x then return end
     Duel.RevealCards(x)
     if not x:IsLifeBurst() then return end
-    -- 체크 존 대신 에나 존에 두고 발동시킨다(결과적으로 에나 존. 근사)
-    if Duel.SendToEna(x)>0 then Duel.FireLifeBurst(x) end
+    -- 체크 존에 두고 발동(끝나면 룰로 에나 존에)
+    if Duel.SendToCheck(x)>0 then Duel.FireLifeBurst(x) end
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)

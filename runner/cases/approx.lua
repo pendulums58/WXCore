@@ -502,3 +502,117 @@ case("サポーター　鈴原るる: 《赤》·《青》를 낼 때 《白》�
   t:expect(t:answer(t:action(ACT_ABILITY, x, 0)))
   t:expect(t:wait(HINT_PAY_ENA) and t:answer(a, b), "백 2장으로 적·청")
 end)
+
+-- ── 아래 카드 ──
+
+local WPN = 909400  -- ＜ウェポン＞ 레벨 1
+local function weapon(t)
+  t:card{cid = WPN, power = 1000, level = 1, classes = {"精武：ウェポン"}, color = COLOR_BLACK}
+end
+
+case("小書　アルベル: 이 카드 위의 ＜ウェポン＞는 파워 ＋2000", "WXK08-086", function(t)
+  base(t)
+  weapon(t)
+  local w = t:put(WPN, 0, "signi_left")
+  t:put_under(t:put(t:no("WXK08-086"), 0, "trash"), w)
+  t:expect(t:power(w) == 3000, "1000 + 2000 " .. t:power(w))
+end)
+
+case("爆書　カゲシ: 내 시그니 아래의 ＜ウェポン＞를 대상으로 하여 패에", "WDK15-015", function(t)
+  base(t, {"ナナシ"})
+  weapon(t)
+  local w = t:put(WPN, 0, "signi_left")
+  local u = t:put(WPN, 0, "trash")
+  t:put_under(u, w)
+  local k = t:put(t:no("WDK15-015"), 0, "hand")
+  t:put(WPN, 0, "ena")
+  main(t)
+  t:expect(t:answer(t:action(ACT_PLAY, k, "signi_center")))
+  t:expect(until_hint(t, HINT_USE_TRIGGER) and t:answer(1), "【出】《黒》를 쓴다")
+  t:expect(until_hint(t, HINT_TARGET) and t:answer(u), "아래 카드를 대상으로")
+  t:expect(until_hint(t, HINT_MAIN) and t:is_in(u, 0, "hand"))
+end)
+
+case("弩書　ピカトリクス: 이 시그니 아래에 있던 ＜ウェポン＞만 대상으로 할 수 있다", "WXK10-054", function(t)
+  base(t)
+  weapon(t)
+  t:card{cid = 909401, power = 1000, level = 1, color = COLOR_BLACK}
+  t:script(909401, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,function(x) return x:GetCode()~=id end,tp,LOCATION_SZONE,0,1,1,nil)
+  end)
+  e1:SetOperation(function(e,tp) local tc=Duel.GetFirstTarget() if tc then Duel.Banish(tc) end end)
+  c:RegisterEffect(e1)
+end]])
+  local p = t:put(t:no("WXK10-054"), 0, "signi_left")
+  local u = t:put(WPN, 0, "trash")
+  t:put_under(u, p)
+  local other = t:put(WPN, 0, "trash")
+  local b = t:put(909401, 0, "signi_right")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, b, 0)))
+  t:expect(until_hint(t, HINT_TARGET) and t:answer(p))
+  t:expect(until_hint(t, HINT_TARGET), "【自】 대상")
+  local opts = t:request().options
+  t:expect(#opts == 1 and opts[1] == u, "아래에 있던 것만 " .. #opts)
+  t:expect(t:answer(u) and until_hint(t, HINT_MAIN) and t:is_in(u, 0, "hand") and t:is_in(other, 0, "trash"))
+end)
+
+-- ── 【トラップ】·라이프 버스트 ──
+
+-- want 힌트가 몇 번 오는지 센다(그 밖의 요청은 첫 선택지, 예/아니오는 예). stop 힌트에서 멈춘다
+local function count_hint(t, want, stop)
+  local n = 0
+  for _ = 1, 60 do
+    t:step()
+    local r = t:request()
+    if not r or r.hint == stop then break end
+    if r.hint == want then n = n + 1 end
+    if r.hint == HINT_LIFEBURST or r.hint == HINT_USE_TRIGGER then t:answer(1)
+    elseif r.hint == HINT_MAIN or r.hint == HINT_PRE_ATTACK or r.hint == HINT_DEFENSE then t:answer(t:action(ACT_END))
+    elseif r.hint == HINT_ORDER then t:answer(table.unpack(r.options))
+    else t:answer(r.options[1]) end
+  end
+  return n
+end
+
+case("EFFECT_NEXT_CRUSH_NO_BURST: 다음에 크러시되는 맨 위 1장만 버스트가 발동하지 않는다", "WXEX1-72", function(t)
+  local c = base(t)
+  t:put(t:no("WX19-025"), 1, "life_cloth")
+  t:put(t:no("WX19-025"), 1, "life_cloth")
+  t:grant(c, EFFECT_DOUBLE_CRUSH, 0, 0)
+  t:field(EFFECT_NEXT_CRUSH_NO_BURST, 0, 0, 0, 1)
+  t:begin(0, PHASE_ATTACK)
+  t:expect(until_hint(t, HINT_ATTACK_LRIG) and t:answer(c))
+  t:expect(count_hint(t, HINT_LIFEBURST, HINT_ATTACK_LRIG) == 1, "2장 중 1장만 묻는다")
+end)
+
+case("ＤＹＮＡＭＩＴＥ: 체크 존의 카드의 라이프 버스트를 발동하고, 그 카드는 대신 트래시로", "WX21-Re20", function(t)
+  base(t, {"エルドラ"}, COLOR_BLUE)
+  local x = t:put(t:no("WX19-025"), 0, "main_deck")
+  local a = t:put(t:no("WX21-Re20"), 0, "hand")
+  t:card{cid = 909501, power = 1000, level = 1, color = COLOR_BLUE}
+  t:put(909501, 0, "ena")
+  main(t)
+  t:expect(t:answer(t:action(ACT_USE, a)))
+  t:expect(t:wait(HINT_PAY_ENA) and t:answer(t:cards(0, "ena")[1]))
+  count_hint(t, nil, HINT_MAIN)
+  t:expect(t:is_in(x, 0, "trash"), "에나가 아니라 트래시")
+end)
+
+case("大罠　ドッキリ: 체크 존에 둔 카드의 《トラップアイコン》을 발동하고 트래시로", "WX19-025", function(t)
+  base(t, {"あや"})
+  local d = t:put(t:no("WX19-025"), 0, "signi_left")
+  local x = t:put(t:no("WX19-025"), 0, "main_deck")
+  local ena = t:count(0, "ena")
+  t:begin(0, PHASE_ATTACK)
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI) and t:answer(d))
+  count_hint(t, nil, HINT_ATTACK_LRIG)
+  t:expect(t:is_in(x, 0, "trash") and t:count(0, "ena") == ena + 2, "트랩으로 2장 에나, 그 카드는 트래시 " .. t:count(0, "ena"))
+end)

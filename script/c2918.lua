@@ -22,12 +22,18 @@ function s.initial_effect(c)
     if rest:GetCount()>0 then Duel.SendToDeckBottom(Duel.SelectOrder(tp,rest),false) end
   end)
   c:RegisterEffect(e1)
-  -- 【トラップアイコン】 「トラッシュのカードのトラップ能力を得て発動」은 아직(근사 없음)
+  -- 【トラップアイコン】 트래시의 카드 1장을 대상으로, 《無》를 내면 그 트랩 능력을 얻어 발동한다
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_TRAP)
   e2:SetDescription(aux.Ability(id,1))
+  e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,function(x) return x:HasTrapIcon(true) end,tp,LOCATION_TRASH,0,1,1,nil)
+  end)
   e2:SetOperation(function(e,tp)
-    
+    local tc=Duel.GetFirstTarget()
+    if not (tc and tc:IsRelateToEffect(e)) then return end
+    if Duel.CanPayEna(tp,"{C}") and Duel.SelectYesNo(tp) and Duel.PayEna(tp,"{C}") then Duel.FireTrapOf(e:GetHandler(),tc) end
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)

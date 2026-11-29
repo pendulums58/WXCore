@@ -103,21 +103,26 @@ void State::move(CardIdx c, ZoneId to, Pos pos) {
   detach_from_source(c);
   card.acce = card.charm = false;
 
-  auto carry = [&](std::vector<CardIdx>& list) {
+  auto carry = [&](std::vector<CardIdx>& list, bool under) {
     if (same_object) {
       for (CardIdx u : list) cards.get(u).zone = to;
     } else if (from_field && !was_hosted) {
       // 장을 떠남: 아래/붙은 카드는 남는다(용어집: ルール処理 3)
       auto& left = zones.get(from).leftovers;
       for (CardIdx u : list) {
-        cards.get(u).host = kNoCard;
+        Card& uc = cards.get(u);
+        uc.host = kNoCard;
+        if (under) {
+          uc.was_under = c;
+          uc.was_under_oid = card.oid;
+        }
         left.push_back(u);
       }
       list.clear();
     }
   };
-  carry(card.under);
-  carry(card.attached);
+  carry(card.under, true);
+  carry(card.attached, false);
 
   Zone& z = zones.get(to);
   if (z.ordered && pos == Pos::Bottom)

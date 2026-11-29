@@ -382,13 +382,58 @@ void Duel::set_trap(CardIdx c, ZoneId z) {
   raise(ev);
 }
 
-EffectId Duel::trap_ability(CardIdx c) {
+EffectId Duel::trap_ability(CardIdx c, bool printed_only) {
   EffectId id = kNoEffect;
   const Cid text = text_of(c);
+  // 인쇄된 것이 먼저. 얻은 것(「《トラップアイコン》「…」を得る」 WXEX2-66)은 인쇄된 것이 없을 때
   effects.for_each([&](Effect& e) {
     if (e.handler == c && e.printed && (e.type & EFFECT_TYPE_TRAP) && e.text_cid == text) id = e.id;
   });
+  if (id == kNoEffect && !printed_only)
+    effects.for_each([&](Effect& e) {
+      if (id == kNoEffect && e.handler == c && e.granted && (e.type & EFFECT_TYPE_TRAP) && effect_live(e)) id = e.id;
+    });
   return id;
+}
+
+EffectId Duel::gain_trap(CardIdx c, CardIdx src) {
+  const EffectId want = trap_ability(src, true);
+  if (want == kNoEffect) return kNoEffect;
+  EffectId mark = effects.create();
+  Effect& m = *effects.get(mark);
+  m.type = EFFECT_TYPE_SINGLE;
+  m.code = EFFECT_SUPPRESS + 1;  // 표식(어떤 효과도 아니다)
+  run_initial_effect(c, text_of(src), mark);
+  const ObjId oid = state.cards.get(c).oid;
+  EffectId got = kNoEffect;
+  effects.for_each([&](Effect& x) {
+    if (x.copy_of != mark || x.handler != c) return;
+    if (!(x.type & EFFECT_TYPE_TRAP) || got != kNoEffect) {
+      delete_effect(x.id);
+      return;
+    }
+    got = x.id;
+    x.printed = false;
+    x.granted = true;
+    x.copy_of = kNoEffect;
+    x.text_cid = 0;
+    x.bind_oid = oid;
+    x.timestamp = state.cards.tick();
+  });
+  return got;
+}
+
+Task<bool> Duel::fire_trap_of(CardIdx c, CardIdx src) {
+  const EffectId id = gain_trap(c, src);
+  if (id == kNoEffect) co_return false;
+  Pending t;
+  t.effect = id;
+  t.handler = c;
+  t.player = state.cards.get(c).controller;
+  chain.push_back(ActCtx{t.effect, t.player, t.handler, {}, false});
+  co_await run_lua(0, t, false);
+  chain.pop_back();
+  co_return true;
 }
 
 void Duel::open_trap(CardIdx c) {
@@ -413,7 +458,7 @@ void Duel::open_trap(CardIdx c) {
 // 「それの《トラップアイコン》を発動させる。（そのシグニは場に留まる）」(WXEX2-42)
 bool Duel::fire_trap_icon(CardIdx c) {
   const EffectId id = trap_ability(c);
-  if (id == kNoEffect || !(location_of(c) & LOCATION_SZONE)) return false;
+  if (id == kNoEffect || !(location_of(c) & (LOCATION_SZONE | LOCATION_CHECK))) return false;
   Pending t;
   t.effect = id;
   t.handler = c;
@@ -593,7 +638,8 @@ void Duel::sync_grants() {
     effects.for_each([&](Effect& e) {
       if ((e.code == EFFECT_LTRASH_IGNITION || e.code == EFFECT_UNDER_IGNITION || e.code == EFFECT_UNDER_ABILITY) &&
           e.handler != kNoCard && effect_live(e) &&
-          (location_of(e.handler) & (e.code == EFFECT_UNDER_ABILITY && e.range ? e.range : LOCATION_LRIG)))
+          (location_of(e.handler) & (e.code == EFFECT_UNDER_ABILITY && e.range ? e.range : LOCATION_LRIG)) &&
+          (!e.condition_ref || call_condition(e.condition_ref, e.id)))
         holders.emplace_back(e.id, e.handler);
     });
     // 원래 루리그가 루리그 트래시를 떠났거나 가진 쪽이 바뀌었으면 복제를 지운다
@@ -704,7 +750,11 @@ void Duel::count_use(Effect& e) {
 
 uint32_t Duel::location_of(CardIdx c) const {
   const Card& card = state.cards.get(c);
-  if (card.host != kNoCard) return card.acce ? static_cast<uint32_t>(LOCATION_ACCE) : 0;
+  if (card.host != kNoCard) {
+    if (card.acce) return LOCATION_ACCE;
+    const auto& u = state.cards.get(card.host).under;
+    return std::find(u.begin(), u.end(), c) != u.end() ? static_cast<uint32_t>(LOCATION_UNDER) : 0;
+  }
   if (card.zone == kNoZone || state.is_leftover(c)) return 0;
   if (state.is_set(c)) return static_cast<uint32_t>(state.is_seed(c) ? LOCATION_SEED : LOCATION_TRAP);
   return loc_bit(state.zones.get(card.zone).kind);

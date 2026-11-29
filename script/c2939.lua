@@ -9,10 +9,14 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,1))
   e1:SetCode(EVENT_LEAVE_FIELD)
   e1:SetCondition(function(e,tp) return Duel.GetTurnPlayer()~=tp end)
-  -- 「このシグニの下にあった」는 트래시의 《ライズアイコン》 없는 시그니로 근사
+  e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    local h=e:GetHandler()
+    Duel.SelectTarget(tp,function(x) return x:IsSigni() and not x:HasRiseIcon() and x:WasUnder(h) end,tp,LOCATION_TRASH,0,0,1,nil)
+  end)
   e1:SetOperation(function(e,tp)
-    local x=Duel.SelectTarget(tp,function(c) return c:IsSigni() and not c:HasRiseIcon() end,tp,LOCATION_TRASH,0,0,1,nil):GetFirst()
-    if x then Duel.PutOnField(x,tp,true) end
+    local x=Duel.GetFirstTarget()
+    if x and x:IsRelateToEffect(e) then Duel.PutOnField(x,tp,true) end
   end)
   c:RegisterEffect(e1)
 end

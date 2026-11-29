@@ -12,8 +12,13 @@ function s.initial_effect(c)
     local x=Duel.SelectCards(tp,g,1,1):GetFirst()
     local rest=g:Filter(function(c) return c~=x end,nil)
     if rest:GetCount()>0 then Duel.SendToHand(rest) end
-    -- 「チェックゾーンでライフバーストを発動」: 트래시에 두고 라이프 버스트를 발동시키는 것으로 근사
-    if x then Duel.SendToTrash(x,REASON_EFFECT) if x:IsLifeBurst() then Duel.FireLifeBurst(x) end end
+    if not (x and Duel.SendToCheck(x)>0) then return end
+    -- 체크 존을 떠날 때는 대신 트래시로
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_SINGLE)
+    e1:SetCode(EFFECT_CHECK_TO_TRASH)
+    x:RegisterEffect(e1)
+    if x:IsLifeBurst() then Duel.FireLifeBurst(x) else Duel.SendToTrash(x,REASON_RULE) end
   end)
   c:RegisterEffect(e1)
 end

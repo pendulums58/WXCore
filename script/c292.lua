@@ -7,12 +7,15 @@ function s.initial_effect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ATTACK)
-  -- 아래 카드를 대상으로 하는 것은 고르는 것으로 근사
-  e1:SetOperation(function(e,tp)
+  e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
     local oc=Duel.GetMatchingGroup(nil,tp,0,LOCATION_LRIG,nil):GetFirst()
+    if oc then Duel.SelectTargetGroup(tp,oc:GetUnderGroup(),0,2) end
+  end)
+  e1:SetOperation(function(e,tp)
     local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
-    if not (oc and lc) then return end
-    local u=Duel.SelectCards(tp,oc:GetUnderGroup(),0,2)
+    if not lc then return end
+    local u=Duel.GetTargets():Filter(function(x) return x:IsRelateToEffect(e) end,nil)
     if u:GetCount()==0 then return end
     local types=lc:GetLrigTypes()
     local g=Duel.GetMatchingGroup(function(x)

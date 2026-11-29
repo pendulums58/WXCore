@@ -16,11 +16,8 @@ function s.initial_effect(c)
     local x=aux.Search(tp,function(y) return y:IsLifeBurst() end,1):GetFirst()
     if x then Duel.SendToCheck(x,tp) end
     aux.ShuffleDeck(tp)
-    -- 발동한 뒤 에나로: 라이프 버스트를 대기시키고 바로 에나에 둔다(근사)
-    if x and x:IsLocation(LOCATION_CHECK) then
-      Duel.FireLifeBurst(x,tp)
-      Duel.SendToEna(x)
-    end
+    -- 끝나면 룰로 에나 존에
+    if x and x:IsLocation(LOCATION_CHECK) then Duel.FireLifeBurst(x,tp) end
   end)
   c:RegisterEffect(e1)
   -- 크러시한 카드의 라이프 버스트도 발동한다(FAQ 2)

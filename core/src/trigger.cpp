@@ -88,6 +88,10 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
       phase != PHASE_GROW && from != kNoZone && state.zones.get(from).kind != ZoneKind::Hand &&
       player_affected(turn_player, EFFECT_NO_HAND_ADD))
     return false;
+  // 「チェックゾーンを離れる場合、代わりにトラッシュに置く」(WX21-Re20)
+  if (from != kNoZone && state.zones.get(from).kind == ZoneKind::Check && state.zones.get(to).kind != ZoneKind::Trash &&
+      effects.seen(EFFECT_CHECK_TO_TRASH) && has_keyword(c, EFFECT_CHECK_TO_TRASH))
+    to = state.zones.find(state.cards.get(c).owner, ZoneKind::Trash);
   // 「…によって…に移動しない」(EFFECT_NO_MOVE): 효과에 의한 이동만
   if ((reason & REASON_EFFECT) && effects.seen(EFFECT_NO_MOVE) && from != kNoZone) {
     const uint32_t to_loc = loc_bit(state.zones.get(to).kind);

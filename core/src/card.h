@@ -51,6 +51,10 @@ struct Card {
   std::vector<CardIdx> under;     // 아래 카드(순서 있음, back()이 맨 위 바로 아래)
   std::vector<CardIdx> attached;  // 붙은 카드(악세·참·소울)
   CardIdx host = kNoCard;         // 이 카드가 아래/붙은 카드일 때 주인 카드
+  ObjId prev_oid = kNoObj;        // 직전 객체 번호(새 객체가 되기 전)
+  // 「このシグニの下にあった」: 주인이 장을 떠날 때 그 아래에 있었다(주인 카드와 그때의 객체 번호)
+  CardIdx was_under = kNoCard;
+  ObjId was_under_oid = kNoObj;
 };
 
 class CardTable {

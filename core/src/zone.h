@@ -63,6 +63,8 @@ enum Location : uint32_t {
   // 존의 세트 층(【トラップ】). 시그니 존에 있지만 시그니가 아니다
   LOCATION_TRAP = 1u << 29,
   LOCATION_SEED = 1u << 28,  // 존의 세트 층(【シード】)
+  // 다른 카드의 아래에 있다(「このカードの上にある…」의 SetRange)
+  LOCATION_UNDER = 1u << 27,
   // 장의 시그니(시그니 존 + 치어 존). 용어집: チアゾーン 1
   LOCATION_SZONE = LOCATION_SIGNI | LOCATION_CHEER,
   // 장 전체. 용어집: 場

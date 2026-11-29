@@ -29,7 +29,13 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetOperation(function(e,tp)
-    -- 次にクラッシュされるライフクロスのLB不発はまだ
+    -- [まで] 이 턴, 다음에 크러시되는 상대 라이프 클로스 맨 위 카드
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetCode(EFFECT_NEXT_CRUSH_NO_BURST)
+    e1:SetTargetRange(0,1)
+    e1:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(e1,tp)
   end)
   c:RegisterEffect(e2)
 end

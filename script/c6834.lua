@@ -3,7 +3,16 @@
 -- 【起】《ターン１回》《黒》：対象のあなたのトラッシュからシグニ１枚を対象のあなたの＜ウェポン＞のシグニ１体の下に置く。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】「下にあるレベル３以下の黒の＜ウェポン＞のシグニの【自】能力を得る」는 아직
+  -- [の間] 【常】 내 어택 페이즈 동안 아래의 레벨 3 이하 흑 ＜ウェポン＞ 시그니의 【自】 능력을 얻는다
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_SINGLE)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_UNDER_ABILITY)
+  e0:SetRange(LOCATION_SZONE)
+  e0:SetValue(ABILITY_AUTO)
+  e0:SetTarget(function(e,x) return x:IsSigni() and x:IsClass(0,RACE_WEAPON) and x:IsColor(COLOR_BLACK) and x:GetLevel()<=3 end)
+  e0:SetCondition(function(e) return Duel.GetTurnPlayer()==e:GetHandlerPlayer() and Duel.GetPhase()==PHASE_ATTACK end)
+  c:RegisterEffect(e0)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_IGNITION)
   e1:SetDescription(aux.Ability(id,1))
