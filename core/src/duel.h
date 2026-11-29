@@ -284,7 +284,9 @@ class Duel {
   bool fire_trap_icon(CardIdx c);  // 체크 존의 카드도(WX19-025). 그 뒤 체크 존에 남아 있으면 트래시로
   EffectId gain_trap(CardIdx c, CardIdx src);  // src의 인쇄된 트랩 능력을 c가 얻는다
   Task<bool> fire_trap_of(CardIdx c, CardIdx src);
-  Task<bool> pay_by_effect(PlayerId p, std::string cost);  // 효과 처리 중에 에나 코스트를 낸다(Duel.PayEna)  // 「それのトラップ能力を得て、その能力を発動する」(WX17-029): 바로 처리  // 장의 시그니의 《トラップアイコン》을 발동시킨다
+  Task<bool> pay_by_effect(PlayerId p, std::string cost);
+  // 「すべてのシグニ / 【トラップ】を好きなように配置し直す」: chooser가 카드 하나와 옮길 존을 고르기를 그만둘 때까지 되풀이한다(같은 객체)
+  Task<bool> rearrange(PlayerId chooser, PlayerId p, bool trap);  // 효과 처리 중에 에나 코스트를 낸다(Duel.PayEna)  // 「それのトラップ能力を得て、その能力を発動する」(WX17-029): 바로 처리  // 장의 시그니의 《トラップアイコン》을 발동시킨다
   EffectId trap_ability(CardIdx c, bool printed_only = false);
   // 이 시그니들을 한꺼번에 낼 수 있는가(빈 존·레벨·리미트·한정 조건. 라이즈는 안 된다)
   bool can_put_all(const std::vector<CardIdx>& cards, PlayerId p);

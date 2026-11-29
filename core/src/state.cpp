@@ -222,6 +222,24 @@ bool State::is_seed(CardIdx c) const {
   return card.zone != kNoZone && card.host == kNoCard && zones.get(card.zone).seed_card == c;
 }
 
+void State::swap_set(CardIdx a, ZoneId zb) {
+  Card& ca = cards.get(a);
+  const ZoneId za = ca.zone;
+  const CardIdx b = zones.get(zb).set_card;
+  MoveRecord ra = begin_record(a, MoveKind::Set);
+  zones.get(za).set_card = b;
+  zones.get(zb).set_card = a;
+  ca.zone = zb;
+  ra.to = zb;
+  finish_record(ra);
+  if (b != kNoCard) {
+    MoveRecord rb = begin_record(b, MoveKind::Set);
+    cards.get(b).zone = za;
+    rb.to = za;
+    finish_record(rb);
+  }
+}
+
 void State::swap_field(CardIdx a, CardIdx b) {
   Card& ca = cards.get(a);
   Card& cb = cards.get(b);

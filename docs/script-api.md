@@ -144,6 +144,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `RESET_ATTACK` · `RESET_PHASE + PHASE_*` | 「そのアタックの間」(그 어택이 끝나면) · 그 페이즈가 끝나면(엔드 페이즈뿐 아니라 모든 페이즈). 「次のあなたのターン終了時まで」는 `RESET_PHASE+PHASE_END`에 횟수(내 턴이면 3, 상대 턴이면 2) |
 | `EFFECT_SKIP_MAIN` · `EFFECT_SKIP_ATTACK_PHASE` · `EFFECT_DRAW_LIMIT` · `EVENT_LRIG_ATTACK_STEP` | 메인 페이즈 스킵 · 어택 페이즈 스킵 · 「カードを合計Ｎ枚までしか引けない」(그 턴 합계) · 「ルリグアタックステップ開始時」 |
 | `Duel.AddAttackPhase()` · `Duel.IsExtraAttackPhase()` · `Duel.EndAttackPhase()` | 「追加のアタックフェイズを加える」(이 턴의 어택 페이즈 뒤에) · 지금 그 추가 어택 페이즈인가 · 「このアタックフェイズを終了する」 |
+| `Duel.Rearrange(chooser, p, trap)` | 「すべてのシグニ / 【トラップ】を好きなように配置し直す」: chooser가 「카드 하나 → 옮길 존」을 그만둘 때까지 고른다(같은 객체, 시그니는 EVENT_SIGNI_MOVED) |
 | `EFFECT_SET_CLASS` · `EFFECT_ALL_CLASS` | 「クラスを失い、＜…＞を得る」(value = 클래스 하나. ADD_CLASS와 타임스탬프 순) · 「すべてのクラスを持つ」(IsClass가 늘 참) |
 | `EFFECT_ATTACK_COST` | 「…を支払わないかぎりアタックできない」·「手札をＮ枚捨てないかぎり」: 시그니에(SetEnaCost = 에나, value = 버릴 장수). 낼 수 없으면 어택 후보가 아니고, 어택하면 선언할 때 낸다 |
 | `EFFECT_NO_ATTACK_DAMAGE` · `Duel.GetAttacker()` | 「それはこのアタックでダメージを与えない」(어택하는 카드에 SINGLE, RESET_ATTACK. 【ランサー】 크러시는 대미지가 아니라 그대로) · 지금 어택하고 있는 카드 |

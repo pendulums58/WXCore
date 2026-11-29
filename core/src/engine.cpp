@@ -1189,6 +1189,52 @@ std::vector<PaySource> Duel::pay_sources(PlayerId p, EffectId for_effect) {
   return out;
 }
 
+Task<bool> Duel::rearrange(PlayerId chooser, PlayerId p, bool trap) {
+  for (int round = 0; round < 8; ++round) {
+    std::vector<CardIdx> cards;
+    std::vector<ZoneId> zones;
+    for (ZoneId z : state.zones.zones_of(p, ZoneKind::Signi)) {
+      if (state.zones.get(z).absent) continue;
+      zones.push_back(z);
+      const CardIdx c = trap ? state.zones.get(z).set_card : occupant(z);
+      if (c != kNoCard) cards.push_back(c);
+    }
+    if (cards.empty()) break;
+    Response pick = co_await ask(cards_req(chooser, HINT_SELECT, cards, 0, 1));
+    if (pick.picks.empty()) break;
+    const CardIdx x = pick.picks[0];
+    Request r;
+    r.type = ReqType::SelectOption;
+    r.player = chooser;
+    r.hint = HINT_ZONE;
+    for (ZoneId z : zones)
+      if (z != state.cards.get(x).zone) r.options.push_back(z);
+    if (r.options.empty()) break;
+    const ZoneId to = static_cast<ZoneId>((co_await ask(std::move(r))).picks[0]);
+    if (trap) {
+      state.swap_set(x, to);
+      continue;
+    }
+    std::vector<CardIdx> moved = {x};
+    if (const CardIdx y = occupant(to); y != kNoCard) {
+      state.swap_field(x, y);
+      moved.push_back(y);
+    } else {
+      move_card(x, to, REASON_EFFECT, chooser);
+    }
+    for (CardIdx m : moved) {
+      Event ev;
+      ev.code = EVENT_SIGNI_MOVED;
+      ev.cards = {m};
+      ev.player = state.cards.get(m).controller;
+      ev.reason = REASON_EFFECT;
+      ev.reason_player = chooser;
+      raise(ev);
+    }
+  }
+  co_return true;
+}
+
 Task<bool> Duel::pay_by_effect(PlayerId p, std::string cost) {
   for (CardIdx c : co_await pay_ena(p, cost)) move_card(c, paid_to(c), REASON_COST, p);
   co_return true;

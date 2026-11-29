@@ -787,3 +787,19 @@ case("羅星姫　リゲルル: 모든 클래스를 가진다", "WX21-021", func
   t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN))
   t:expect(t:global("CLS") == "KAU ", "＜怪異＞·＜アーム＞·＜宇宙＞ 모두 " .. tostring(t:global("CLS")))
 end)
+
+-- ── 배치 바꾸기 ──
+
+case("Duel.Rearrange: 상대 어택 페이즈 시작에 내 시그니를 마음대로 다시 배치한다", "WXK06-043", function(t)
+  base(t, {"ウムル"})
+  local a = t:put(t:no("WXK06-043"), 0, "signi_left")
+  local b = t:put(WS, 0, "signi_center")
+  t:begin(1, PHASE_ATTACK)
+  t:expect(until_hint(t, HINT_SELECT) and t:answer(a), "옮길 카드")
+  t:expect(t:wait(HINT_ZONE) and #t:request().options == 2 and t:answer(t:request().options[2]), "오른쪽 빈 존으로")
+  t:expect(t:wait(HINT_SELECT) and t:answer(b), "한 번 더")
+  t:expect(t:wait(HINT_ZONE) and t:answer(t:request().options[1]), "왼쪽으로")
+  t:expect(t:wait(HINT_SELECT) and t:answer(), "그만")
+  t:step()
+  t:expect(t:is_in(a, 0, "signi_right") and t:is_in(b, 0, "signi_left"), "a 오른쪽, b 왼쪽")
+end)
