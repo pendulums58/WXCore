@@ -11,9 +11,8 @@ function s.initial_effect(c)
   e1:SetRange(LOCATION_SZONE)
   e1:SetCondition(function(e,tp,eg,ep) return ep~=tp and Duel.GetCrusher()==e:GetHandler() end)
   e1:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,3)
+    local g=aux.RevealTop(tp,3)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local h=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and x:GetLevel()<=2 end,nil),1,1)
     if h:GetCount()>0 then Duel.SendToHand(h) end
     local r=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)

@@ -569,9 +569,10 @@ end
 -- 「デッキの上からカードをN枚公開し(見て)、その中から…をmin~max枚手札に加え」. hidden이면 자기만 본다(filter가 있으면 고른 카드는 공개).
 -- 나머지는 부른 쪽이 옮긴다: local picked,rest=aux.ExcavateToHand(tp,5,filter,0,1)  Duel.SendToTrash(rest,REASON_EFFECT)
 function aux.ExcavateToHand(tp, n, filter, min, max, hidden)
-  local g = Duel.GetDecktopGroup(tp, n)
+  -- 공개면 aux.RevealTop(《グリッド》 +1), 보기(hidden)면 n장 그대로
+  local g = hidden and Duel.GetDecktopGroup(tp, n) or aux.RevealTop(tp, n)
   if g:GetCount() == 0 then return g, Group.CreateGroup() end
-  if hidden then Duel.ConfirmCards(tp, g) else Duel.RevealCards(g) end
+  if hidden then Duel.ConfirmCards(tp, g) end
   local sg = Duel.SelectCards(tp, filter and g:Filter(filter, nil) or g, min, max)
   local rest = g:Filter(function(x) return not sg:IsContains(x) end, nil)
   if sg:GetCount() > 0 then

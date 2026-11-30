@@ -22,9 +22,8 @@ function s.initial_effect(c)
   e2:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
   e2:SetOperation(function(e,tp)
     if not Duel.SelectYesNo(tp) then return end
-    local g=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,3))
+    local g=aux.RevealTop(tp,3)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local x=Duel.SelectCards(tp,g:Filter(Card.HasAcceIcon,nil),1,1)
     if x:GetCount()>0 then Duel.SendToEna(x) end
     local rest=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil)

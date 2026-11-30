@@ -8,9 +8,8 @@ function s.initial_effect(c)
   e1:SetRange(LOCATION_SZONE)
   e1:SetCost(aux.SelfDownCost)
   e1:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,3))
+    local g=aux.RevealTop(tp,3)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local x=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and (x:IsClass(0,RACE_DOKUGA)) end,nil),0,1):GetFirst()
     if x then Duel.PutOnField(x,tp) end
     local rest=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil)

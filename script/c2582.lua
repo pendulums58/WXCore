@@ -10,10 +10,9 @@ function s.initial_effect(c)
   e1:SetRange(LOCATION_SZONE)
   e1:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
   e1:SetOperation(function(e,tp)
-    local x=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,1)):GetFirst()
-    if not x then return end
-    Duel.RevealCards(x)
-    if not x:IsSigni() then return end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    if g:Filter(function(x) return not x:IsSigni() end,nil):GetCount()>0 then return end
     local h,lv=e:GetHandler(),x:GetLevel()
     if lv==1 and h:IsLocation(LOCATION_SZONE) then aux.AddPower(e,h,5000)
     elseif lv==2 then Duel.EnaCharge(tp,1)

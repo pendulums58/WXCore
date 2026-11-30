@@ -41,9 +41,8 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp)
     local op=1-tp
     Duel.SendToTrash(Duel.GetMatchingGroup(Card.IsSigni,tp,0,LOCATION_SZONE,nil),REASON_EFFECT)
-    local g=Duel.GetDecktopGroup(op,2)
+    local g=aux.RevealTop(tp,2,op)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     for tc in Duel.SelectCards(op,g:Filter(Card.IsSigni,nil),0,2):Iter() do Duel.PutOnField(tc,op) end
     Duel.SendToTrash(g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil),REASON_EFFECT)
   end)

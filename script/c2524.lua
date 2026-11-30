@@ -9,10 +9,9 @@ function s.initial_effect(c)
   e1:SetCost(aux.SelfDownCost)
   e1:SetOperation(function(e,tp)
     local col=({COLOR_WHITE,COLOR_RED,COLOR_BLUE,COLOR_BLACK})[Duel.SelectModes(tp,1,1,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2),aux.Stringid(id,3))[1]+1]
-    local x=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,1)):GetFirst()
-    if not x then return end
-    Duel.RevealCards(x)
-    if x:IsSigni() and x:IsColor(col) then Duel.SendToHand(x) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for x in g:Iter() do if x:IsSigni() and x:IsColor(col) then Duel.SendToHand(x) end end
   end)
   c:RegisterEffect(e1)
 end

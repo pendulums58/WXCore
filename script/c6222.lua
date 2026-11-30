@@ -19,9 +19,8 @@ function s.initial_effect(c)
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetCost(aux.DiscardCost(2))
   e2:SetOperation(function(e,tp,eg)
-    local g=Duel.GetDecktopGroup(tp,5)
+    local g=aux.RevealTop(tp,5)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     for x in Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and x:IsClass(0,RACE_AKUMA) end,nil),0,2):Iter() do Duel.PutOnField(x,tp) end
     local rest=g:Filter(function(y) return y:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then Duel.SendToTrash(rest,REASON_EFFECT) end

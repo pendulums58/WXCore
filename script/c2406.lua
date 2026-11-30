@@ -48,9 +48,8 @@ function s.initial_effect(c)
   local e3=Effect.CreateEffect(c)
   e3:SetType(EFFECT_TYPE_LIFEBURST)
   e3:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,5))
+    local g=aux.RevealTop(tp,5)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local sp=g:Filter(function(x) return x:IsType(TYPE_SPELL) end,nil)
     if sp:GetCount()>0 then Duel.SendToHand(sp) end
     local rest=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)

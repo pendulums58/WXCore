@@ -23,9 +23,8 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,4)
+    local g=aux.RevealTop(tp,4)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local sum=0
     for x in g:Iter() do if x:IsSigni() then sum=sum+x:GetLevel() end end
     local tc=Duel.SelectTarget(tp,function(c) return c:IsSigni() and c:GetPower()<=sum*1000 end,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()

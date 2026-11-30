@@ -9,9 +9,8 @@ function s.initial_effect(c)
   -- 4장 이하면 전부(FAQ 2)
   e1:SetOperation(function(e,tp)
     local lv=Duel.AnnounceNumber(tp,0,5)
-    local g=Duel.GetDecktopGroup(tp,5)
+    local g=aux.RevealTop(tp,5)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local h=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and x:CanBeLevel(lv) end,nil),0,2)
     if h:GetCount()>0 then Duel.SendToHand(h) end
     local rest=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)
@@ -22,9 +21,8 @@ function s.initial_effect(c)
   e2:SetType(EFFECT_TYPE_LIFEBURST)
   e2:SetOperation(function(e,tp)
     local lv=Duel.AnnounceNumber(tp,0,5)
-    local g=Duel.GetDecktopGroup(tp,5)
+    local g=aux.RevealTop(tp,5)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local h=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and x:CanBeLevel(lv) end,nil),0,2)
     if h:GetCount()>0 then Duel.SendToHand(h) end
     local rest=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)

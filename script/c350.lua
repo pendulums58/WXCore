@@ -12,9 +12,8 @@ function s.initial_effect(c)
   g:SetExceedCost(2)
   g:SetOperation(function(e,tp)
     local lv=Duel.AnnounceNumber(tp,0,5)
-    local d=Duel.GetDecktopGroup(tp,3)
+    local d=aux.RevealTop(tp,3)
     if d:GetCount()==0 then return end
-    Duel.RevealCards(d)
     if d:Filter(function(x) return x:IsSigni() and x:GetLevel()==lv end,nil):GetCount()>0 then
       local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
       if tc then Duel.SendToHand(tc) end

@@ -30,9 +30,8 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp,eg)
     if not (Duel.CanPayEna(tp,"{R}{R}{R}") and Duel.SelectYesNo(tp)) then return end
     Duel.SendToTrash(Duel.SelectEnaCost(tp,"{R}{R}{R}"),REASON_COST)
-    local g=Duel.GetDecktopGroup(tp,3)
+    local g=aux.RevealTop(tp,3)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local x=Duel.SelectCards(tp,g:Filter(function(y) return y:IsSigni() and y:IsColor(COLOR_RED) end,nil),0,1):GetFirst()
     if x then Duel.PutOnField(x,tp) end
     local rest=g:Filter(function(y) return y:IsLocation(LOCATION_MDECK) end,nil)

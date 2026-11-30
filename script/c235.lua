@@ -26,9 +26,8 @@ function s.initial_effect(c)
   e2:SetCode(EVENT_ON_PLAY)
   -- 3장 이하면 전부(FAQ 3)
   e2:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,4)
+    local g=aux.RevealTop(tp,4)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local h=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and x:IsSetCard(SET_YARI) end,nil),1,1)
     if h:GetCount()>0 then Duel.SendToHand(h) end
     local rest=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)

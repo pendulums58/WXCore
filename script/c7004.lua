@@ -10,9 +10,8 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetEnaCost("{B}")
   e1:SetOperation(function(e,tp,eg)
-    local g=Duel.GetDecktopGroup(tp,4)
+    local g=aux.RevealTop(tp,4)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local n=0
     for x in g:Iter() do if x:IsSigni() then n=n+x:GetLevel() end end
     local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()

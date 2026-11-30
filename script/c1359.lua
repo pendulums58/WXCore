@@ -26,9 +26,8 @@ function s.initial_effect(c)
       Duel.SendToDeckShuffle(back,tp)
       return
     end
-    local g=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,5))
+    local g=aux.RevealTop(tp,5)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local tc=Duel.SelectCards(tp,g:Filter(s.yugu,nil),1,1):GetFirst()
     if tc then
       if Duel.SelectOption(tp,tc,aux.Stringid(id,2),aux.Stringid(id,3))==0 then Duel.SendToHand(tc) else Duel.PutOnField(tc,tp) end

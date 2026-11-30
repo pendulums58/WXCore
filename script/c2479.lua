@@ -35,10 +35,9 @@ function s.initial_effect(c)
   e3:SetDescription(aux.Ability(id,2))
   e3:SetCode(EVENT_ON_PLAY)
   e3:SetOperation(function(e,tp)
-    local x=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,1)):GetFirst()
-    if not x then return end
-    Duel.RevealCards(x)
-    if (function(x) return x:IsSigni() and (x:IsClass(0,RACE_KOUSEKI) or x:IsClass(0,RACE_HOUSEKI)) end)(x) then Duel.SendToHand(x) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for x in g:Iter() do if (function(x) return x:IsSigni() and (x:IsClass(0,RACE_KOUSEKI) or x:IsClass(0,RACE_HOUSEKI)) end)(x) then Duel.SendToHand(x) end end
   end)
   c:RegisterEffect(e3)
   local e4=Effect.CreateEffect(c)

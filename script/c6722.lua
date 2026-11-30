@@ -8,9 +8,8 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp,eg)
-    local g=Duel.GetDecktopGroup(tp,4)
+    local g=aux.RevealTop(tp,4)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     for x in Duel.SelectCards(tp,g:Filter(function(y) return y:IsColor(COLOR_BLACK) end,nil),0,3):Iter() do
       if Duel.SelectOption(tp,x,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.SendToHand(x) else Duel.SendToEna(x) end
     end

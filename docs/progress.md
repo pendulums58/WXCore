@@ -254,6 +254,7 @@ Copilot 점검 보고서를 검증해 맞는 것만 고쳤다. 틀려서 안 한
 | 남은 근사 정리 | WX03 「基本コストは…になる」 뒤에 다른 감소·増える(`aux.SetBaseCostBy`), サーバント Ｘ 이름 판정, 「２倍－」를 코어가 등록 때(카드에 걸린 WX22-023·WXK08-049도 이제 동작), オリハルティア를 직접 대상을 고르는 3장에도(`aux.BanishPowerLimit`), カーニバル MAIS(WX19)의 「新たに得られない」(`EFFECT_FLAG_NO_NEW`·`EFFECT_FLAG_HAS`). 헬퍼 `aux.OtherColorCount`. 남은 것: グリッド(141개), 「カード名に《X》を含む」 SetCard | 완료 |
 | SetCard | 「カード名に《X》を含む」를 유프로 SetCard로: 카드군 57개(`tools/setcodes.json`: 16진수 코드·상수·소속 cid, 손으로 고른 기존 `aux.NAMES` 표를 옮김)를 `build_db.py`가 `classes` 표(kind 3)·`cards.setcode`에 넣고, `wx_card_data.setcodes`(코어 API 3.0)로 넘긴다. 상수 `SET_SERVANT=0x24` 등은 classes.lua에, 스크립트는 `c:IsSetCard(SET_X)`(76개 파일). `aux.NAMES`·`aux.NameHas` 삭제. 《トレット》(WXK11-040)이 표에 없어 늘 거짓이던 것을 고침. 오리카는 에디터에서 setcode를 적는다(에디터는 아직) | 완료 |
 | 덱 위 공개를 그룹으로 | 「デッキの一番上を公開する」 스크립트 138개를 `aux.RevealTop(tp, n, p)`(덱 위 n장을 공개한 그룹, 자기 덱이면 《グリッド》 +1)로. 「それを…」는 공개한 카드마다, 그 카드와 상관없는 처리는 하나라도 맞으면 한 번, 레벨을 쓰는 것은 합계·레벨 집합(WX06-033 FAQ 4). 102개는 기계 변환, 36개는 손으로. 라이프 클로스 공개(WD06-006·008)와 ホログラフ는 대상이 아니다. 앞으로 「덱 위 n장을 공개하고 …한다」는 이 헬퍼로 그룹을 받아 처리한다. 케이스 1개 | 완료 |
+| 덱 위 공개 정리 2 | 「上からＮ枚公開」도 모두 `aux.RevealTop`으로: `aux.RevealCount`를 직접 쓰던 62개(그중 1장 공개 14개는 2장째를 버리던 것을 그룹 처리로), `RevealCount`를 안 써서 《グリッド》가 빠져 있던 31개, `aux.ExcavateToHand`(공개일 때). 스크립트에 `aux.RevealCount` 직접 사용은 없다 | 완료 |
 
 엑스트라 팩(WXEX1~, 2026-11-29~):
 

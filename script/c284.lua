@@ -10,9 +10,8 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetCost(aux.DiscardCost(1,nil))
   e1:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,2)
+    local g=aux.RevealTop(tp,2)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
     local col=lc and lc:GetColor() or 0
     local en=g:Filter(function(x) return x:GetColor()&col~=0 end,nil)

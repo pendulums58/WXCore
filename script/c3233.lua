@@ -9,9 +9,8 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,4))
+    local g=aux.RevealTop(tp,4)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     Duel.SetSelectCheck(function(sg) local seen={} for x in sg:Iter() do if seen[x:GetCode()] then return false end seen[x:GetCode()]=true end return true end)
     local x=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and (x:IsClass(0,RACE_GENSHI)) end,nil),0,4)
     if x:GetCount()>0 then Duel.SendToHand(x) end

@@ -8,9 +8,8 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ATTACK)
   e1:SetOperation(function(e,tp)
     local cid=Duel.AnnounceCard(tp)
-    local g=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,4))
+    local g=aux.RevealTop(tp,4)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local f=g:Filter(function(c) return c:IsCardName(cid) end,nil)
     if f:GetCount()>0 then Duel.SendToEna(f) end
     local rest=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil)

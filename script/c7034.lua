@@ -17,9 +17,8 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetOperation(function(e,tp,eg)
-    local g=Duel.GetDecktopGroup(tp,3)
+    local g=aux.RevealTop(tp,3)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local seen,n={},0
     for x in g:Iter() do if x:IsSigni() and x:IsClass(0,RACE_SHOKUBUTSU) and not seen[x:GetCode()] then seen[x:GetCode()]=true n=n+1 end end
     if n>=3 then Duel.SendToEna(Duel.SelectCards(tp,g,1,1)) end

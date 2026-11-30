@@ -10,9 +10,8 @@ function s.initial_effect(c)
     local cols={COLOR_WHITE,COLOR_RED,COLOR_BLUE,COLOR_BLACK}
     local pick={}
     for _,i in ipairs(Duel.SelectModes(tp,2,2,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2),aux.Stringid(id,3))) do pick[#pick+1]=cols[i+1] end
-    local g=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,2))
+    local g=aux.RevealTop(tp,2)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     for _,col in ipairs(pick) do
       local x=Duel.SelectCards(tp,g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) and c:IsSigni() and c:IsColor(col) end,nil),0,1):GetFirst()
       -- 예 = 패, 아니오 = 에나

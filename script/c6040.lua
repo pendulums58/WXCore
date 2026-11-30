@@ -19,10 +19,8 @@ function s.initial_effect(c)
   e2:SetCountLimit(1)
   e2:SetCoinCost(2)
   e2:SetOperation(function(e,tp)
-    local n=aux.RevealCount(tp,5)
-    local g=Duel.GetDecktopGroup(tp,n)
+    local g=aux.RevealTop(tp,5)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local fcnt=g:Filter(function(x) return x:IsSetCard(SET_FUREISURO) end,nil):GetCount()
     local pick=Duel.SelectCards(tp,g:Filter(Card.IsSigni,nil),1,1)
     if pick:GetCount()>0 then Duel.SendToHand(pick) end

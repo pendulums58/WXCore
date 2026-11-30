@@ -8,9 +8,8 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ATTACK)
   e1:SetCountLimit(1)
   e1:SetOperation(function(e,tp,eg)
-    local g=Duel.GetDecktopGroup(tp,3)
+    local g=aux.RevealTop(tp,3)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local ok=g:GetCount()==3
     local s={}
     for x in g:Iter() do if not ((function(x) return x:IsSigni() and x:IsClass(0,RACE_SHOKUBUTSU) end)(x)) or s[x:GetCode()] then ok=false else s[x:GetCode()]=true end end

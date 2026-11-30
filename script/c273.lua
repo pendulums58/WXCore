@@ -19,9 +19,8 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp)
     local m=Duel.SelectOption(tp,aux.Stringid(id,2),aux.Stringid(id,3),aux.Stringid(id,4),aux.Stringid(id,5),aux.Stringid(id,6))
     local sys={SYS_SEIZOU,SYS_SEIBU,SYS_SEIRA,SYS_SEIKAI,SYS_SEISEI}
-    local g=Duel.GetDecktopGroup(tp,4)
+    local g=aux.RevealTop(tp,4)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local c=g:Filter(function(x) return x:IsSigni() and x:IsClass(sys[m+1],0) end,nil)
     if c:GetCount()>0 then Duel.SendToHand(Duel.SelectCards(tp,c,1,1)) end
     local rest=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)

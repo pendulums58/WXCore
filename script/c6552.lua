@@ -14,9 +14,8 @@ function s.initial_effect(c)
     Duel.SendToDeckShuffle(Duel.GetMatchingGroup(nil,tp,LOCATION_TRASH,0,nil),tp)
     Duel.Draw(tp,3)
     Duel.EnaCharge(tp,4)
-    local g=Duel.GetDecktopGroup(tp,5)
+    local g=aux.RevealTop(tp,5)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     for x in Duel.SelectCards(tp,g:Filter(function(y) return y:IsSigni() and y:IsColor(COLOR_GREEN) end,nil),0,3):Iter() do Duel.PutOnField(x,tp,true) end
     local rest=g:Filter(function(y) return y:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then Duel.SendToTrash(rest,REASON_EFFECT) end

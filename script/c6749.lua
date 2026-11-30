@@ -9,9 +9,8 @@ function s.initial_effect(c)
   g:SetCode(EVENT_ATTACK)
   g:SetOperation(function(e,tp)
     local tc=e:GetHandler():GetFrontCard()
-    local g=Duel.GetDecktopGroup(tp,3)
+    local g=aux.RevealTop(tp,3)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local n=0
     for y in g:Iter() do if y:IsSigni() then n=n+y:GetLevel() end end
     if tc and tc:IsLocation(LOCATION_SZONE) and n>0 then aux.AddPower(e,tc,-1000*n) end

@@ -13,9 +13,8 @@ function s.initial_effect(c)
   end)
   e1:SetOperation(function(e,tp)
     local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
-    local g=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,lc and lc:GetLevel() or 0))
+    local g=aux.RevealTop(tp,lc and lc:GetLevel() or 0)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local x=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and (x:IsClass(0,RACE_HOUSEKI)) end,nil),1,1)
     if x:GetCount()>0 then Duel.SendToHand(x) end
     local rest=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil)

@@ -34,9 +34,8 @@ function s.initial_effect(c)
   end)
   e2:SetOperation(function(e,tp,eg)
     local d0=s.dc
-    local g=Duel.GetDecktopGroup(tp,3)
+    local g=aux.RevealTop(tp,3)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local s=g:Filter(function(x) return x:IsSigni() and (function(a,b) local g=Group.CreateGroup() g:AddCard(a) g:AddCard(b) return aux.ShareClass(g) end)(x,d0) end,nil)
     if s:GetCount()>0 then Duel.SendToHand(Duel.SelectCards(tp,s,0,2)) end
     local rest=g:Filter(function(y) return y:IsLocation(LOCATION_MDECK) end,nil)

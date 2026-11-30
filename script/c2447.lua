@@ -6,9 +6,8 @@ function s.initial_effect(c)
   e1:SetType(EFFECT_TYPE_ACTIVATE)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,5))
+    local g=aux.RevealTop(tp,5)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local pick=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and x:IsColor(COLOR_GREEN) end,nil),0,2)
     if pick:GetCount()>0 then Duel.SendToHand(pick) end
     local rest=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)

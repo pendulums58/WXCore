@@ -11,9 +11,8 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ATTACK)
   -- 4장 이하면 전부(FAQ 1)
   e1:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,5)
+    local g=aux.RevealTop(tp,5)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local n=g:Filter(function(x) return x:IsSigni() and x:GetLevel()%2==1 end,nil):GetCount()
     local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
     if tc and n>0 then aux.AddPower(e,tc,-2000*n) end  -- [まで] ターン終了時まで

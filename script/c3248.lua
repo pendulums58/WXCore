@@ -8,9 +8,8 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,2))
+    local g=aux.RevealTop(tp,2)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local a=Duel.SelectCards(tp,g:Filter(function(c) return (function(x) return x:IsSigni() and (x:IsClass(0,RACE_BIKOU)) end)(c) and c:IsColor(COLOR_WHITE) end,nil),0,1)
     a:Merge(Duel.SelectCards(tp,g:Filter(function(c) return (function(x) return x:IsSigni() and (x:IsClass(0,RACE_BIKOU)) end)(c) and c:IsColor(COLOR_GREEN) and not a:IsContains(c) end,nil),0,1))
     if a:GetCount()>0 then Duel.SendToHand(a) end

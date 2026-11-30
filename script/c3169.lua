@@ -31,9 +31,8 @@ function s.initial_effect(c)
   e3:SetCountLimit(1)
   e3:SetEnaCost("{R}{G}")
   e3:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,5))
+    local g=aux.RevealTop(tp,5)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local x=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and (x:IsClass(0,RACE_RYUJU)) end,nil),0,2)
     if x:GetCount()>0 then Duel.SendToHand(x) end
     local rest=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil)

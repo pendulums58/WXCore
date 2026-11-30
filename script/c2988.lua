@@ -19,9 +19,8 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,3))
+    local g=aux.RevealTop(tp,3)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local a=g:Filter(function(x) return x:IsSigni() and x:HasAcceIcon() end,nil)
     if a:GetCount()>0 then Duel.SendToEna(a) end
     local rest=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil)

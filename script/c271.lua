@@ -25,9 +25,8 @@ function s.initial_effect(c)
     local m=e:GetLabel()
     -- 순서는 ①②③(FAQ 1)
     if m&1~=0 then
-      local g=Duel.GetDecktopGroup(tp,3)
+      local g=aux.RevealTop(tp,3)
       if g:GetCount()>0 then
-        Duel.RevealCards(g)
         -- 동시에 장에 낸다: 함께 낼 수 있는 조합만(FAQ 3)
         local cand=g:Filter(function(x) return x:IsSigni() and x:GetColor()~=0 end,nil)
         Duel.SetSelectCheck(function(sg) return sg:GetCount()==0 or Duel.CanPutAll(sg,tp) end)

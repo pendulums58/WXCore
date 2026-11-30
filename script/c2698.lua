@@ -21,9 +21,8 @@ function s.initial_effect(c)
       if s.b and s.b:IsRelateToEffect(e) then Duel.Banish(s.b) end
       return
     end
-    local g=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,3))
+    local g=aux.RevealTop(tp,3)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local x=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and x:IsSetCard(SET_FUREISURO) end,nil),0,1)
     if x:GetCount()>0 then Duel.SendToHand(x) end
     local rest=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil)

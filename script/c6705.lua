@@ -19,9 +19,8 @@ function s.initial_effect(c)
         local tc=Duel.SelectTarget(tp,function(x) return x:IsSigni() and (x:HasKeyword(EFFECT_ASSASSIN) or x:HasKeyword(EFFECT_DOUBLE_CRUSH)) end,tp,LOCATION_SZONE,LOCATION_SZONE,1,1,nil):GetFirst()
         if tc then Duel.Banish(tc) end
       elseif m==2 then
-        local g=Duel.GetDecktopGroup(tp,3)
+        local g=aux.RevealTop(tp,3)
         if g:GetCount()>0 then
-          Duel.RevealCards(g)
           local gr=g:Filter(function(x) return x:IsColor(COLOR_GREEN) end,nil)
           if gr:GetCount()>0 then Duel.SendToHand(gr) end
           local rest=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)

@@ -10,9 +10,8 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_BANISHED)
   e1:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,3)
+    local g=aux.RevealTop(tp,3)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local cand=g:Filter(function(x) return x:IsSigni() and x:IsClass(0,RACE_ARM) end,nil)
     if cand:GetCount()>0 then Duel.PutOnField(Duel.SelectCards(tp,cand,1,1):GetFirst(),tp) end
     local rest=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)
@@ -24,9 +23,8 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,3)
+    local g=aux.RevealTop(tp,3)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local cand=g:Filter(function(x) return x:IsSigni() and x:IsClass(0,RACE_WEAPON) end,nil)
     if cand:GetCount()>0 then Duel.PutOnField(Duel.SelectCards(tp,cand,1,1):GetFirst(),tp) end
     local rest=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)

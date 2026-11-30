@@ -29,9 +29,8 @@ function s.initial_effect(c)
   end)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    local g=Duel.GetDecktopGroup(tp,4)
+    local g=aux.RevealTop(tp,4)
     if g:GetCount()==0 then return end
-    Duel.RevealCards(g)
     local seen,n={},0
     for x in g:Iter() do
       if x:IsSigni() and x:IsClass(0,RACE_GENSHI) and not seen[x:GetCode()] then
