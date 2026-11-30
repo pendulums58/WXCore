@@ -132,6 +132,7 @@ class Duel {
   // ── 효과 조작 ──
   EffectId become_copy(CardIdx c, Cid cid, PlayerId by, uint32_t reset);
   EffectId suppress_opponent_effects(PlayerId by, uint32_t reset);
+  EffectId suppress_effect(EffectId target, PlayerId by, uint32_t reset);  // 「（ターン終了時まで、）この能力を失う」
   void reset_phase(uint32_t phase_bit);
   void reset_attack();  // RESET_ATTACK: 어택 하나가 끝났다
 
@@ -299,6 +300,10 @@ class Duel {
   bool can_charm_guard(CardIdx c, uint32_t reason, EffectId re);
   Request charm_request(CardIdx c);
   void charm_trash(CardIdx c);
+  // 「バニッシュされる場合、代わりに…」(【チャーム】·EFFECT_BANISH_REPLACE): 컨트롤러가 하나를 고르고 대신했으면 true
+  Task<bool> replace_banish(CardIdx c, uint32_t reason, EffectId re = kNoEffect);
+  // 지금 대신하는 중인 대체 효과. 하나의 바니시를 같은 능력으로 두 번 대신하지 않는다(WX12-024 FAQ 6)
+  std::vector<EffectId> replacing_;
   // 코인(용어집: コイン). 상한 5장
   void gain_coin(PlayerId p, int32_t n);
   void gain_subscribers(PlayerId p, uint32_t n);
@@ -443,7 +448,6 @@ class Duel {
   Task<> signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor = kNoZone, ZoneId target = kNoZone);
   // 어택 데미지로 크러시하는 장수. 【ダブルクラッシュ】·【トリプルクラッシュ】는 겹치지 않고 큰 쪽
   uint32_t crush_count(CardIdx a) { return has_keyword(a, EFFECT_TRIPLE_CRUSH) ? 3 : has_keyword(a, EFFECT_DOUBLE_CRUSH) ? 2 : 1; }
-  Task<bool> charm_guard(CardIdx c, uint32_t reason);  // 물어보고 대체하면 true
   Task<ZoneId> attack_neighbor(CardIdx a, PlayerId tp);
   Task<ZoneId> attack_zone(CardIdx a, PlayerId tp);  // EFFECT_ATTACK_ZONE: 정면 대신 어택할 존
   Task<> lrig_attack_step(PlayerId tp, PlayerId opp);
@@ -530,6 +534,8 @@ class Duel {
   int32_t call_value(int ref, EffectId e, CardIdx c);
   bool call_immune(int ref, EffectId e, CardIdx src, PlayerId p, bool burst = false);
   bool call_no_move(int ref, EffectId e, CardIdx c, uint32_t to_loc, uint32_t reason, PlayerId rp);
+  // EFFECT_MOVE_REDIRECT의 value: 새 영역(0 = 그대로)과 덱 맨 아래인가
+  std::pair<uint32_t, bool> call_redirect(int ref, EffectId e, CardIdx c, uint32_t from_loc, uint32_t to_loc, uint32_t reason, PlayerId rp);
   bool call_group_check(int ref, const std::vector<CardIdx>& g);
   std::string call_cost(int ref, EffectId e, PlayerId p, const std::string& base);
   // Lua 함수를 코루틴으로 돌린다. fn_ref == 0이면 __wx_resolve(대상 → 처리)

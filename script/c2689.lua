@@ -4,7 +4,16 @@
 -- ライフバースト：カードを１枚引く。その後、あなたのライフクロス１枚をクラッシュしてもよい。そうした場合、追加でカードを１枚引く。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】 「代わりにライフクロス１枚をクラッシュしてもよい」는 아직(근사 없음)
+  -- [の間] 【常】 対戦相手のターンの間、バニッシュされる場合、代わりにライフクロス１枚をクラッシュしてもよい
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_SINGLE)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_BANISH_REPLACE)
+  e0:SetRange(LOCATION_SZONE)
+  e0:SetCondition(function(e) return Duel.GetTurnPlayer()~=e:GetHandlerPlayer() end)
+  e0:SetValue(function(e,x) return Duel.GetMatchingGroup(nil,x:GetControler(),LOCATION_LIFE,0,nil):GetCount()>0 end)  -- 0장이면 못 한다(FAQ 1)
+  e0:SetOperation(function(e,tp) Duel.Crush(tp,1) end)
+  c:RegisterEffect(e0)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,1))

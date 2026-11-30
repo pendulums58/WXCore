@@ -5,14 +5,16 @@
 -- ライフバースト：あなたのトラッシュから白のシグニ１枚と青のシグニ１枚を対象とし、それらを手札に加える。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- [の間] 【常】 凍結状態のシグニが場を離れる場合、代わりにトラッシュ(바니시 대체로 근사)
+  -- [の間] 【常】 対戦相手の凍結状態のシグニが場を離れる場合、代わりにトラッシュに置かれる
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD)
   e1:SetDescription(aux.Ability(id,0))
-  e1:SetCode(EFFECT_BANISH_TO_TRASH)
+  e1:SetCode(EFFECT_MOVE_REDIRECT)
   e1:SetRange(LOCATION_SZONE)
-  e1:SetTargetRange(0,LOCATION_SZONE)
-  e1:SetTarget(function(e,x) return x:IsSigni() and x:IsFrozen() end)
+  e1:SetTargetRange(0,1)
+  e1:SetValue(function(e,x,from,to)
+    if from&LOCATION_SZONE~=0 and to&LOCATION_SZONE==0 and x:IsSigni() and x:IsFrozen() then return LOCATION_TRASH end
+  end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)

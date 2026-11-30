@@ -32,7 +32,15 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp)
     local x=Duel.GetFirstTarget()
     if not (x and x:IsRelateToEffect(e)) then return end
-    -- 《青×1》《黒×1》 줄여서 코스트를 내고 쓴다. 「代わりにゲームから除外」는 아직(트래시로 간다. 근사)
+    -- [の間] 「このターン」
+    local ex=Effect.CreateEffect(e:GetHandler())
+    ex:SetType(EFFECT_TYPE_FIELD)
+    ex:SetCode(EFFECT_MOVE_REDIRECT)
+    ex:SetTargetRange(1,1)
+    ex:SetValue(function(e2,y,from) if y==x and from==LOCATION_CHECK then return LOCATION_EXCLUDE end end)
+    ex:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(ex,tp)
+    -- 《青×1》《黒×1》 줄여서 코스트를 내고 쓴다
     for _,col in ipairs({"{U}","{B}"}) do
       local e1=Effect.CreateEffect(e:GetHandler())
       e1:SetType(EFFECT_TYPE_FIELD)

@@ -489,17 +489,13 @@ end
 
 -- ── 바니시 ──
 
--- 「バニッシュされる場合、代わりに…」(【チャーム】)를 먼저 다 묻고, 남은 것을 같이 바니시한다.
--- 대체한 것도 센다: 「バニッシュする。そうした場合」는 바니시가 다른 행동으로 바뀌어도 뒷부분을 처리한다(WD22-020 FAQ, WD22-011 FAQ 2)
+-- 「バニッシュされる場合、代わりに…」(【チャーム】·EFFECT_BANISH_REPLACE)를 먼저 다 묻고, 남은 것을 같이 바니시한다.
+-- 대체한 것도 센다: 「バニッシュする。そうした場合」는 바니시가 다른 행동으로 바뀌어도 뒷부분을 처리한다(WD22-020 FAQ, WD22-011 FAQ 2, WX12-024 FAQ 1)
 local banish = Duel.Banish
--- 「このシグニがバニッシュされる場合、代わりに…」(카드 자신의 대체): aux.BANISH_SUBST[cid] = function(c, raw) → 대신했으면 true.
--- 효과의 바니시만(배틀·룰 처리의 바니시는 아직. WXEX2-60)
-aux.BANISH_SUBST = aux.BANISH_SUBST or {}
 function Duel.Banish(x)
   local g, n = Group.CreateGroup(), 0
   local function one(c)
-    local sub = aux.BANISH_SUBST[c:GetCode()]
-    if Duel.CharmGuard(c) or aux.LeaveGuard(c) or (sub and c:HasAbility() and sub(c, banish)) then n = n + 1 else g:AddCard(c) end
+    if c:IsLocation(LOCATION_SZONE) and (Duel.ReplaceBanish(c) or aux.LeaveGuard(c)) then n = n + 1 else g:AddCard(c) end
   end
   if type(x) == "table" then  -- Group
     for c in x:Iter() do one(c) end

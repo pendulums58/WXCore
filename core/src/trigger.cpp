@@ -1,6 +1,7 @@
 // 카드 이동과 이벤트, 트리거 수집.
 // 트리거는 사건이 일어난 순간에 모아 두고, 룰 처리 뒤에 순서대로 발동한다(용어집: トリガー能力 2·3).
 #include <algorithm>
+#include <bit>
 
 #include "duel.h"
 
@@ -92,6 +93,18 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   if (from != kNoZone && state.zones.get(from).kind == ZoneKind::Check && state.zones.get(to).kind != ZoneKind::Trash &&
       effects.seen(EFFECT_CHECK_TO_TRASH) && has_keyword(c, EFFECT_CHECK_TO_TRASH))
     to = state.zones.find(state.cards.get(c).owner, ZoneKind::Trash);
+  // 「…に置かれる場合、代わりに…に置かれる」(EFFECT_MOVE_REDIRECT): 처음 맞는 하나만
+  if (from != kNoZone && effects.seen(EFFECT_MOVE_REDIRECT)) {
+    const uint32_t from_loc = location_of(c), to_loc = loc_bit(state.zones.get(to).kind);
+    for (Effect* e : player_effects(card.controller, EFFECT_MOVE_REDIRECT)) {
+      if (!e->value_ref) continue;
+      const auto [loc, bottom] = call_redirect(e->value_ref, e->id, c, from_loc, to_loc, reason, rp);
+      if (!loc || loc == to_loc || std::popcount(loc) != 1) continue;
+      to = state.zones.find(card.owner, static_cast<ZoneKind>(std::countr_zero(loc)));
+      if (bottom) pos = Pos::Bottom;
+      break;
+    }
+  }
   // 「…によって…に移動しない」(EFFECT_NO_MOVE): 효과에 의한 이동만
   if ((reason & REASON_EFFECT) && effects.seen(EFFECT_NO_MOVE) && from != kNoZone) {
     const uint32_t to_loc = loc_bit(state.zones.get(to).kind);

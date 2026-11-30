@@ -760,11 +760,69 @@ Task<> Duel::attack_phase() {
   co_await lrig_attack_step(tp, opp);
 }
 
-Task<bool> Duel::charm_guard(CardIdx c, uint32_t reason) {
-  if (!can_charm_guard(c, reason, kNoEffect)) co_return false;
-  Response res = co_await ask(charm_request(c));
-  if (!res.picks[0]) co_return false;
-  charm_trash(c);
+// 대신하면 바니시가 아니다: 【ランサー】도 트리거하지 않는다(용어집: ランサー 例１). 여러 개면 컨트롤러가 하나를 고른다
+Task<bool> Duel::replace_banish(CardIdx c, uint32_t reason, EffectId re) {
+  if (!(location_of(c) & LOCATION_SZONE) || has_keyword(c, EFFECT_CANNOT_BANISH)) co_return false;
+  if (const Effect* src = effects.get(re); src && (reason & REASON_EFFECT) && (immune(c, *src) || banish_immune(c, *src)))
+    co_return false;
+  std::vector<EffectId> opts;  // kNoEffect = 【チャーム】
+  std::vector<uint32_t> descs;
+  bool forced = false;
+  if (can_charm_guard(c, reason, re)) {
+    opts.push_back(kNoEffect);
+    descs.push_back(desc_of(affecting(c, EFFECT_CHARM_GUARD).front()->id));
+  }
+  if (effects.seen(EFFECT_BANISH_REPLACE))
+    for (Effect* e : affecting(c, EFFECT_BANISH_REPLACE)) {
+      if (std::find(replacing_.begin(), replacing_.end(), e->id) != replacing_.end()) continue;
+      if (e->value_ref && !call_filter(e->value_ref, e->id, c)) continue;
+      opts.push_back(e->id);
+      descs.push_back(desc_of(e->id));
+      forced |= (e->property & EFFECT_FLAG_REPLACE_FORCED) != 0;
+    }
+  if (opts.empty()) co_return false;
+  const PlayerId p = state.cards.get(c).controller;
+  if (!forced) {
+    Request r;
+    r.type = ReqType::YesNo;
+    r.player = p;
+    r.hint = HINT_SCRIPT;
+    r.options = {0, 1};
+    r.source = c;
+    r.source_desc = descs.size() == 1 ? descs[0] : 0;
+    if (!(co_await ask(std::move(r))).picks[0]) co_return false;
+  }
+  size_t pick = 0;
+  if (opts.size() > 1) {
+    Request r;
+    r.type = ReqType::SelectOption;
+    r.player = p;
+    r.hint = HINT_SCRIPT;
+    r.source = c;
+    for (size_t i = 0; i < opts.size(); ++i) r.options.push_back(static_cast<uint32_t>(i));
+    r.option_descs = descs;
+    pick = (co_await ask(std::move(r))).picks[0];
+  }
+  if (opts[pick] == kNoEffect) {
+    charm_trash(c);
+    co_return true;
+  }
+  const Effect& e = *effects.get(opts[pick]);
+  Pending t;
+  t.effect = e.id;
+  t.handler = e.handler;
+  t.player = e.handler != kNoCard ? state.cards.get(e.handler).controller : e.owner_player;
+  t.event.cards = {c};
+  t.event.player = p;
+  t.event.reason = reason;
+  if (e.operation_ref) {
+    // 대신하는 행동의 바니시도 다른 대체 효과로 대신할 수 있다(WX12-024 FAQ 5)
+    replacing_.push_back(t.effect);
+    chain.push_back(ActCtx{t.effect, t.player, t.handler, {}, false});
+    co_await run_lua(e.operation_ref, t, false);
+    chain.pop_back();
+    replacing_.pop_back();
+  }
   co_return true;
 }
 
@@ -867,7 +925,7 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
       msg_battle(a, d, ap, dp);
       // 「バニッシュされない」도 배틀 때 정한다(한쪽이 떠나 조건이 풀려도 동시라 그대로)
       if (ap < dp || has_keyword(d, EFFECT_CANNOT_BANISH)) continue;
-      if (!co_await charm_guard(d, REASON_BATTLE)) lost.push_back(d);  // 대체하면 바니시가 아니라 【ランサー】도 없다
+      if (!co_await replace_banish(d, REASON_BATTLE)) lost.push_back(d);  // 대체하면 바니시가 아니라 【ランサー】도 없다
     }
     for (CardIdx d : lost) {
       // 【ランサー】는 트리거 능력. 여러 개여도 1장(용어집: ランサー). 「バニッシュされない」로 바니시되지 않으면 트리거하지 않는다(룰 해설 171222)

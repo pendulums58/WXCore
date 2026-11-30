@@ -980,6 +980,21 @@ void Duel::gain_layer(CardIdx c, CardIdx src, uint32_t index, uint32_t reset) {
   });
 }
 
+EffectId Duel::suppress_effect(EffectId target, PlayerId by, uint32_t reset) {
+  const Effect* t = effects.get(target);
+  if (!t) return kNoEffect;
+  const ObjId oid = t->handler != kNoCard ? state.cards.get(t->handler).oid : kNoObj;
+  EffectId id = effects.create();
+  Effect& s = *effects.get(id);
+  s.type = EFFECT_TYPE_FIELD;
+  s.code = EFFECT_SUPPRESS;
+  s.owner_player = by;
+  s.reset = reset;
+  s.snapshot.push_back({target, oid});
+  register_player_effect(id, by);
+  return id;
+}
+
 EffectId Duel::suppress_opponent_effects(PlayerId by, uint32_t reset) {
   const PlayerId opp = opponent(by);
   EffectId id = effects.create();

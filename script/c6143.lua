@@ -6,7 +6,19 @@
 local s,id=GetID()
 s.meikyu=aux.ClassFilter(0,RACE_MEIKYU)
 function s.initial_effect(c)
-  -- 【常】 「アタックフェイズの間、能力を持たない対戦相手のシグニが場を離れる場合、代わりにデッキの一番下に置かれる」는 아직
+  -- [の間] 【常】 アタックフェイズの間、能力を持たない対戦相手のシグニが場を離れる場合、代わりにデッキの一番下に置かれる
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_FIELD)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_MOVE_REDIRECT)
+  e0:SetRange(LOCATION_SZONE)
+  e0:SetTargetRange(0,1)
+  e0:SetValue(function(e,x,from,to)
+    if Duel.GetPhase()==PHASE_ATTACK and from&LOCATION_SZONE~=0 and to&LOCATION_SZONE==0 and x:IsSigni() and not x:HasAbility() then
+      return LOCATION_MDECK,true
+    end
+  end)
+  c:RegisterEffect(e0)
   aux.AddCheer(c,aux.Ability(id,1),"{W}")
   -- 상대 시그니가 없어도 쓸 수 있다(FAQ 3)
   local e3=Effect.CreateEffect(c)

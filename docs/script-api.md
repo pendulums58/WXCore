@@ -145,6 +145,9 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EFFECT_SKIP_MAIN` · `EFFECT_SKIP_ATTACK_PHASE` · `EFFECT_DRAW_LIMIT` · `EVENT_LRIG_ATTACK_STEP` | 메인 페이즈 스킵 · 어택 페이즈 스킵 · 「カードを合計Ｎ枚までしか引けない」(그 턴 합계) · 「ルリグアタックステップ開始時」 |
 | `Duel.AddAttackPhase()` · `Duel.IsExtraAttackPhase()` · `Duel.EndAttackPhase()` | 「追加のアタックフェイズを加える」(이 턴의 어택 페이즈 뒤에) · 지금 그 추가 어택 페이즈인가 · 「このアタックフェイズを終了する」 |
 | `Duel.Rearrange(chooser, p, trap)` | 「すべてのシグニ / 【トラップ】を好きなように配置し直す」: chooser가 「카드 하나 → 옮길 존」을 그만둘 때까지 고른다(같은 객체, 시그니는 EVENT_SIGNI_MOVED) |
+| `EFFECT_BANISH_REPLACE` · `Duel.ReplaceBanish(c)` | 「（この）シグニがバニッシュされる場合、代わりに…」: 바니시될 카드에(SINGLE 또는 FIELD+대상). SetValue(e, c) = 대신할 수 있는가, SetOperation(e, tp, eg) = 대신하는 행동(eg = 그 카드). 「～てもよい」면 컨트롤러에게 묻고 `EFFECT_FLAG_REPLACE_FORCED`면 반드시. 【チャーム】과 함께 하나를 고른다. 효과·배틀·룰 처리의 바니시 모두(대신하면 【ランサー】 없음). 같은 능력으로 한 바니시를 두 번 대신하지 않는다(WX12-024 FAQ 6). `Duel.Banish`가 부른다 |
+| `EFFECT_MOVE_REDIRECT` | 「…に置かれる / 場を離れる場合、代わりに…に置かれる」: 옮겨질 카드의 컨트롤러에 거는 FIELD(SetTargetRange(자신, 상대)). SetValue(e, c, from_loc, to_loc, reason, rp) → 새 LOCATION_*(그대로면 nil), 둘째 값 true면 덱 맨 아래. 처음 맞는 하나만 |
+| `Duel.LoseAbility(e, reset)` | 「（ターン終了時まで、）この能力を失う」: 능력 e를 reset(기본 턴 종료 시)까지 잃는다 |
 | `EFFECT_SET_CLASS` · `EFFECT_ALL_CLASS` | 「クラスを失い、＜…＞を得る」(value = 클래스 하나. ADD_CLASS와 타임스탬프 순) · 「すべてのクラスを持つ」(IsClass가 늘 참) |
 | `EFFECT_ATTACK_COST` | 「…を支払わないかぎりアタックできない」·「手札をＮ枚捨てないかぎり」: 시그니에(SetEnaCost = 에나, value = 버릴 장수). 낼 수 없으면 어택 후보가 아니고, 어택하면 선언할 때 낸다 |
 | `EFFECT_NO_ATTACK_DAMAGE` · `Duel.GetAttacker()` | 「それはこのアタックでダメージを与えない」(어택하는 카드에 SINGLE, RESET_ATTACK. 【ランサー】 크러시는 대미지가 아니라 그대로) · 지금 어택하고 있는 카드 |
@@ -253,7 +256,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EFFECT_SIGNI_ATTACK_ONCE` `EFFECT_NO_BOUNCE` `EFFECT_NO_DOWN_BY_OPP` `EFFECT_NO_LRIG_DAMAGE` | 시그니 어택 스텝에 합계 1번 / 장에서 패로 돌아가지 않는다 / 상대 효과로 다운하지 않는다 / 상대 루리그가 대미지를 주지 않는다 |
 | `Duel.GetBanishedCount(p)` `Duel.FireLifeBurst(c, p)` `c:GetCrossPartners()` | 이 턴에 바니시된 p의 시그니 수 / 그 카드의 라이프 버스트를 p가 발동(p 기본 = 주인. 「あなたは…発動させる」면 tp) / 크로스 짝 cid 표 |
 | `EFFECT_DRIVE_ATTACK` `EFFECT_IGNITION_COST_UP` 값 `EFFECT_LTRASH_IGNITION` + `SetTarget` `c:IsPreviousAcceCard()` | 드라이브 상태의 루리그도 어택한다 / 값(함수)이 있으면 그 횟수만큼 더한다 / 그 루리그의 【起】만 / 직전에 【アクセ】로 붙어 있었다 |
-| `aux.LEAVE_GUARD_OPS[cid]` `aux.BANISH_SUBST[cid]` | `EFFECT_LEAVE_GUARD`의 대체 행동이 파워 －가 아닐 때 `function(ge, c)` / 「このシグニがバニッシュされる場合、代わりに…」 `function(c, raw)` → 대신했으면 true(효과의 바니시만) |
+| `aux.LEAVE_GUARD_OPS[cid]` | `EFFECT_LEAVE_GUARD`의 대체 행동이 파워 －가 아닐 때 `function(ge, c)` |
 | `EVENT_TO_LTRASH`(엑시드 코스트면 r에 `REASON_EXCEED`) `EVENT_SIGNI_MOVED` | 루리그 트래시에 놓였다 / 장의 시그니가 효과로 다른 존으로(`Duel.SwapSigni`) |
 | `EFFECT_UNDER_IGNITION` `EFFECT_LOSE_GUARD` `EFFECT_NO_OPP_POWER_CARD` `EFFECT_CANNOT_LOSE` | 아래 루리그의 【起】를 가진다 / 【ガード】를 잃는다 / 그 카드에 상대가 주는 파워 증감 무시 / 이 턴 패배하지 않는다 |
 | `EFFECT_SET_BASE_LEVEL` · `EFFECT_SET_BASE_LIMIT` | 「基本レベル・基本リミットは…になる」: 인쇄된 값 대신 value를 바탕으로 하고 다른 수정은 그 위에(여럿이면 나중 것). WXK03-003A |
