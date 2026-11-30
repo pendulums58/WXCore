@@ -9,10 +9,9 @@ function s.initial_effect(c)
   g:SetCode(EVENT_ATTACK)
   g:SetOperation(function(e,tp)
     local cid=Duel.AnnounceCard(tp)
-    local tc=Duel.GetDecktopGroup(1-tp,1):GetFirst()
-    if not tc then return end
-    Duel.RevealCards(tc)
-    if tc:IsCardName(cid) then Duel.Draw(tp,2) end
+    local g=aux.RevealTop(tp,1,1-tp)
+    if g:GetCount()==0 then return end
+    if g:Filter(function(tc) return tc:IsCardName(cid) end,nil):GetCount()>0 then Duel.Draw(tp,2) end
   end)
   -- [の間] 【常】 센터 루리그가 파랑이고 가운데 존에 있는 동안
   local e1=Effect.CreateEffect(c)

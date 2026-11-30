@@ -22,10 +22,9 @@ function s.initial_effect(c)
   local e3=Effect.CreateEffect(c)
   e3:SetType(EFFECT_TYPE_LIFEBURST)
   e3:SetOperation(function(e,tp)
-    local x=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not x then return end
-    Duel.RevealCards(Group.CreateGroup(x))
-    Duel.Draw(tp,(function(x) return x:IsSigni() and (x:IsClass(0,RACE_EICHI)) end)(x) and 2 or 1)
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    Duel.Draw(tp,g:Filter(function(x) return x:IsSigni() and x:IsClass(0,RACE_EICHI) end,nil):GetCount()>0 and 2 or 1)
   end)
   c:RegisterEffect(e3)
 end

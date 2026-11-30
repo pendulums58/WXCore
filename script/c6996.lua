@@ -42,11 +42,9 @@ function s.initial_effect(c)
   e3:SetDescription(aux.Ability(id,2))
   e3:SetCode(EVENT_ON_PLAY)
   e3:SetOperation(function(e,tp,eg)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local x=g:GetFirst()
-    if not x then return end
-    Duel.RevealCards(g)
-    if x:IsSigni() and x:GetColor()~=0 then Duel.SendToEna(x) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for x in g:Iter() do if x:IsSigni() and x:GetColor()~=0 then Duel.SendToEna(x) end end
   end)
   c:RegisterEffect(e3)
   local e9=Effect.CreateEffect(c)

@@ -53,11 +53,9 @@ function s.initial_effect(c)
   local e4=Effect.CreateEffect(c)
   e4:SetType(EFFECT_TYPE_LIFEBURST)
   e4:SetOperation(function(e,tp)
-    local tg=Duel.GetDecktopGroup(tp,1)
-    local tc=tg:GetFirst()
-    if not tc then return end
-    Duel.RevealCards(tg)
-    Duel.Draw(tp,tc:IsSigni() and tc:IsClass(0,RACE_RYUJU) and 2 or 1)
+    local tg=aux.RevealTop(tp,1)
+    if tg:GetCount()==0 then return end
+    Duel.Draw(tp,tg:Filter(function(tc) return tc:IsSigni() and tc:IsClass(0,RACE_RYUJU) end,nil):GetCount()>0 and 2 or 1)
   end)
   c:RegisterEffect(e4)
 end

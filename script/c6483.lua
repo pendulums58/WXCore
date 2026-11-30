@@ -11,11 +11,9 @@ function s.initial_effect(c)
   e1:SetOperation(function(e,tp,eg)
     local m=Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2),aux.Stringid(id,3),aux.Stringid(id,4))
     local col=({COLOR_WHITE,COLOR_RED,COLOR_BLUE,COLOR_GREEN,COLOR_BLACK})[m+1]
-    local g=Duel.GetDecktopGroup(tp,1)
-    local x=g:GetFirst()
-    if not x then return end
-    Duel.RevealCards(g)
-    if x:IsColor(col) then Duel.SendToEna(x) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for x in g:Iter() do if x:IsColor(col) then Duel.SendToEna(x) end end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

@@ -10,12 +10,9 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ON_PLAY)
   -- 내지 않으면 덱 위에 그대로
   e1:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local tc=g:GetFirst()
-    if not tc then return end
-    Duel.RevealCards(g)
-    if not tc:IsSigni() then return end
-    if ((s.denki(tc) and tc:GetLevel()<=2) or Duel.GetSubscribers(tp)>=100) and Duel.SelectYesNo(tp) then Duel.PutOnField(tc,tp) end
+    for tc in aux.RevealTop(tp,1):Iter() do
+      if tc:IsSigni() and ((s.denki(tc) and tc:GetLevel()<=2) or Duel.GetSubscribers(tp)>=100) and Duel.SelectYesNo(tp) then Duel.PutOnField(tc,tp) end
+    end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

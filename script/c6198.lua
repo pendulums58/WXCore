@@ -10,11 +10,9 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp,eg)
     -- 공개한 카드도 뽑는 2장에 든다(FAQ 2)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local x=g:GetFirst()
-    if not x then return end
-    Duel.RevealCards(g)
-    if x:IsSigni() and x:GetLevel()%2==1 then Duel.Draw(tp,2) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    if g:Filter(function(x) return x:IsSigni() and x:GetLevel()%2==1 end,nil):GetCount()>0 then Duel.Draw(tp,2) end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

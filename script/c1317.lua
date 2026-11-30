@@ -17,11 +17,9 @@ function s.initial_effect(c)
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetCoinCost(2)
   e2:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local tc=g:GetFirst()
-    if not tc then return end
-    Duel.RevealCards(g)
-    if tc:IsSigni() then Duel.Draw(tp,aux.RefLevel(tp,tc)) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for tc in g:Iter() do if tc:IsSigni() then Duel.Draw(tp,aux.RefLevel(tp,tc)) end end
   end)
   c:RegisterEffect(e2)
 end
@@ -29,12 +27,13 @@ s.grants={EFFECT_DOUBLE_CRUSH,EFFECT_ASSASSIN,EFFECT_LANCER,EFFECT_CANNOT_BANISH
 -- 대상은 공개한 카드를 보고 고른다(FAQ 1). 시그니가 없어도 공개한다(FAQ 4)
 function s.op(e,tp)
   aux.ShuffleDeck(tp)
-  local g=Duel.GetDecktopGroup(tp,1)
-  local top=g:GetFirst()
-  if not top then return end
-  Duel.RevealCards(g)
+  local g=aux.RevealTop(tp,1)
+  if g:GetCount()==0 then return end
   local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_SZONE,0,1,1,nil):GetFirst()
-  if not (tc and top:IsSigni()) then return end
-  local code=s.grants[aux.RefLevel(tp,top)]
-  if code then aux.GrantKeyword(e,tc,code) end  -- [まで] ターン終了時まで
+  if not tc then return end
+  -- 공개한 시그니마다 그 레벨의 능력(《グリッド》로 2장, WX06-033 FAQ 4)
+  for top in g:Iter() do
+    local code=top:IsSigni() and s.grants[aux.RefLevel(tp,top)]
+    if code then aux.GrantKeyword(e,tc,code) end  -- [まで] ターン終了時まで
+  end
 end

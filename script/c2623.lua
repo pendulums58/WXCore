@@ -9,12 +9,10 @@ function s.initial_effect(c)
   e1:SetRange(LOCATION_SZONE)
   e1:SetCondition(function(e,tp,eg) return eg:GetFirst():GetOwner()~=tp and Duel.GetBanisher()==e:GetHandler() end)
   e1:SetOperation(function(e,tp)
-    local x=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not x then return end
-    Duel.RevealCards(x)
     local h=e:GetHandler()
-    if not ((function(x) return x:IsSigni() and (x:IsClass(0,RACE_YUGU)) end)(x) and h:IsLocation(LOCATION_SZONE) and Duel.SelectYesNo(tp)) or Duel.Banish(h)==0 then return end
-    Duel.PutOnField(x,tp,false,true)
+    local g=aux.RevealTop(tp,1):Filter(function(x) return x:IsSigni() and x:IsClass(0,RACE_YUGU) end,nil)
+    if g:GetCount()==0 or not (h:IsLocation(LOCATION_SZONE) and Duel.SelectYesNo(tp)) or Duel.Banish(h)==0 then return end
+    for x in g:Iter() do Duel.PutOnField(x,tp,false,true) end
   end)
   c:RegisterEffect(e1)
 end

@@ -10,11 +10,11 @@ function s.initial_effect(c)
   e1:SetCost(aux.DiscardCost(1,function(x) return x:IsSigni() and (x:IsClass(0,RACE_SUIJU)) end))
   e1:SetOperation(function(e,tp)
     local cid=Duel.AnnounceCard(tp)
-    local x=Duel.GetDecktopGroup(1-tp,1):GetFirst()
-    if not x then return end
-    Duel.RevealCards(x)
-    if x:IsCardName(cid) then
-      Duel.SendToTrash(x,REASON_EFFECT)
+    local g=aux.RevealTop(tp,1,1-tp)
+    if g:GetCount()==0 then return end
+    local hit=g:Filter(function(x) return x:IsCardName(cid) end,nil)
+    if hit:GetCount()>0 then
+      Duel.SendToTrash(hit,REASON_EFFECT)
       Duel.Draw(tp,2)
     else
       Duel.Draw(tp,1)

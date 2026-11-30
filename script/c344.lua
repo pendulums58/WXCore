@@ -11,13 +11,9 @@ function s.initial_effect(c)
   e1:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
   -- 강제. 아니면 덱 위에 그대로(FAQ 3·5). 무색은 공통된 색이 없다(FAQ 6)
   e1:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local tc=g:GetFirst()
-    if not tc then return end
-    Duel.RevealCards(g)
     local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
     local col=lc and lc:GetColor() or 0
-    if tc:IsSigni() and tc:GetColor()&col~=0 then Duel.SendToHand(tc) end
+    for tc in aux.RevealTop(tp,1):Iter() do if tc:IsSigni() and tc:GetColor()&col~=0 then Duel.SendToHand(tc) end end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

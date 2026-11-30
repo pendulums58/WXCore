@@ -20,11 +20,11 @@ function s.initial_effect(c)
   e2:SetCountLimit(1)
   e2:SetEnaCost("{B}")
   e2:SetOperation(function(e,tp,eg)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local x=g:GetFirst()
-    if not x then return end
-    Duel.RevealCards(g)
-    local n=x:IsSigni() and x:GetLevel() or 0
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    -- 공개한 시그니의 레벨 합계(《グリッド》로 2장, WX06-033 FAQ 4)
+    local n=0
+    for x in g:Iter() do if x:IsSigni() then n=n+x:GetLevel() end end
     local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
     if tc and n>0 then
       local e1=Effect.CreateEffect(e:GetHandler())

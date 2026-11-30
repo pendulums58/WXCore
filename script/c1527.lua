@@ -8,11 +8,11 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ON_PLAY)
   -- 무엇이 나와도 아래에 놓을 수 있고, 위에 두어도 《黒》을 낼 수 있다(FAQ 1·2)
   e1:SetOperation(function(e,tp)
-    local h,top=e:GetHandler(),Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not top then return end
-    Duel.RevealCards(top)
-    if Duel.SelectYesNo(tp) then Duel.SendToDeckBottom(top,false) end
-    if not top:IsSigni() or aux.RefLevel(tp,top)%2==0 then return end
+    local h=e:GetHandler()
+    local g=aux.RevealTop(tp,1)
+    for top in g:Iter() do if Duel.SelectYesNo(tp) then Duel.SendToDeckBottom(top,false) end end
+    -- 공개한 카드 중 하나라도 레벨이 홀수인 시그니면(WX06-033 FAQ 4)
+    if g:Filter(function(top) return top:IsSigni() and aux.RefLevel(tp,top)%2==1 end,nil):GetCount()==0 then return end
     if not (Duel.CanPayEna(tp,"{B}") and Duel.SelectYesNo(tp)) then return end
     Duel.SendToTrash(Duel.SelectEnaCost(tp,"{B}"),REASON_COST)
     if not h:IsLocation(LOCATION_SZONE) then return end

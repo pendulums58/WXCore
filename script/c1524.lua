@@ -8,10 +8,9 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ON_PLAY)
   -- 짝수 시그니가 아니면 뒷면으로 덱 위에(FAQ 1)
   e1:SetOperation(function(e,tp)
-    local top=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not top then return end
-    Duel.RevealCards(top)
-    if top:IsSigni() and aux.RefLevel(tp,top)%2==0 then Duel.SendToEna(top) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for top in g:Iter() do if top:IsSigni() and aux.RefLevel(tp,top)%2==0 then Duel.SendToEna(top) end end
   end)
   c:RegisterEffect(e1)
 end

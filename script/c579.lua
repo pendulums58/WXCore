@@ -24,21 +24,16 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EVENT_ATTACK)
   e2:SetOperation(function(e,tp)
-    local x=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not x then return end
-    Duel.RevealCards(x)
-    if not x:IsLifeBurst() then return end
-    -- 체크 존에 두고 발동(끝나면 룰로 에나 존에)
-    if Duel.SendToCheck(x)>0 then Duel.FireLifeBurst(x) end
+    -- 체크 존에 두고 발동(끝나면 룰로 에나 존에). 공개한 카드마다
+    for x in aux.RevealTop(tp,1):Iter() do
+      if x:IsLifeBurst() and Duel.SendToCheck(x)>0 then Duel.FireLifeBurst(x) end
+    end
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)
   e3:SetType(EFFECT_TYPE_LIFEBURST)
   e3:SetOperation(function(e,tp)
-    local x=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not x then return end
-    Duel.RevealCards(x)
-    if x:IsLifeBurst() then Duel.SendToLife(x) end
+    for x in aux.RevealTop(tp,1):Iter() do if x:IsLifeBurst() then Duel.SendToLife(x) end end
   end)
   c:RegisterEffect(e3)
 end

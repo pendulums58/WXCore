@@ -9,11 +9,9 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ATTACK)
   e1:SetOperation(function(e,tp)
     local cid=Duel.AnnounceCard(tp)
-    local x=Duel.GetDecktopGroup(1-tp,1):GetFirst()
-    if not x then return end
-    Duel.RevealCards(Group.CreateGroup(x))
-    if x:IsCardName(cid) then
-      Duel.SendToTrash(x,REASON_EFFECT)
+    local hit=aux.RevealTop(tp,1,1-tp):Filter(function(x) return x:IsCardName(cid) end,nil)
+    if hit:GetCount()>0 then
+      Duel.SendToTrash(hit,REASON_EFFECT)
       if Duel.SelectYesNo(tp) then Duel.EnaCharge(tp,1) else Duel.Draw(tp,1) end
     end
   end)

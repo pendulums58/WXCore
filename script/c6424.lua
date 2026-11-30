@@ -9,12 +9,11 @@ function s.initial_effect(c)
   e1:SetEnaCost("{W}")
   e1:SetOperation(function(e,tp,eg)
     if Duel.GetTurnPlayer()~=tp then return end
-    local g=Duel.GetDecktopGroup(tp,1)
-    local x=g:GetFirst()
-    if not x then return end
-    Duel.RevealCards(g)
-    if x:IsSigni() and x:IsClass(0,RACE_YUGU) and x:GetLevel()<=2 and Duel.PutOnField(x,tp) then return end
-    if x:IsLocation(LOCATION_MDECK) and Duel.SelectYesNo(tp) then Duel.SendToDeckBottom(x,false) end
+    for x in aux.RevealTop(tp,1):Iter() do
+      if not (x:IsSigni() and x:IsClass(0,RACE_YUGU) and x:GetLevel()<=2 and Duel.PutOnField(x,tp)) and x:IsLocation(LOCATION_MDECK) and Duel.SelectYesNo(tp) then
+        Duel.SendToDeckBottom(x,false)
+      end
+    end
   end)
   c:RegisterEffect(e1)
 end

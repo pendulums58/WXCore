@@ -42,11 +42,8 @@ function s.initial_effect(c)
   local e9=Effect.CreateEffect(c)
   e9:SetType(EFFECT_TYPE_LIFEBURST)
   e9:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local x=g:GetFirst()
-    if not x then return end
-    Duel.RevealCards(g)
-    if x:IsSigni() and x:IsLevelBetween(4,4) then
+    local g=aux.RevealTop(tp,1)
+    if g:Filter(function(x) return x:IsSigni() and x:IsLevelBetween(4,4) end,nil):GetCount()>0 then
       local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
       if tc then Duel.Banish(tc) end
     end

@@ -10,10 +10,9 @@ function s.initial_effect(c)
   e1:SetCost(aux.SelfDownCost)
   -- 맞지 않으면 덱 위에 그대로(FAQ 1)
   e1:SetOperation(function(e,tp)
-    local top=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not top then return end
-    Duel.RevealCards(top)
-    if (function(x) return x:IsSigni() and (x:IsClass(0,RACE_KUJU) or x:IsClass(0,RACE_CHIJU)) end)(top) then Duel.SendToHand(top) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for top in g:Iter() do if (function(x) return x:IsSigni() and (x:IsClass(0,RACE_KUJU) or x:IsClass(0,RACE_CHIJU)) end)(top) then Duel.SendToHand(top) end end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

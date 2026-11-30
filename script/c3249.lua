@@ -26,11 +26,10 @@ function s.initial_effect(c)
     Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetPower()<=12000 end,tp,0,LOCATION_SZONE,1,1,nil)
   end)
   e2:SetOperation(function(e,tp)
-    local x=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not x then return end
-    Duel.RevealCards(Group.CreateGroup(x))
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) and x:IsSigni() and x:HasRiseIcon() then Duel.Banish(tc) end
+    if tc and tc:IsRelateToEffect(e) and g:Filter(function(x) return x:IsSigni() and x:HasRiseIcon() end,nil):GetCount()>0 then Duel.Banish(tc) end
   end)
   c:RegisterEffect(e2)
 end

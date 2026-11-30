@@ -10,11 +10,10 @@ function s.initial_effect(c)
     if g:GetCount()==0 then return end
     Duel.ConfirmCards(tp,g)
     aux.ToDeckTopInOrder(tp,g)
-    local x=Duel.GetDecktopGroup(tp,1):GetFirst()
-    Duel.RevealCards(Group.CreateGroup(x))
-    if not x:IsSigni() then return end
-    local lv=x:GetLevel()
-    local tc=Duel.SelectTarget(tp,function(c) return c:IsSigni() and c:GetLevel()==lv end,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
+    local lv={}
+    for x in aux.RevealTop(tp,1):Iter() do if x:IsSigni() then lv[x:GetLevel()]=true end end
+    if not next(lv) then return end
+    local tc=Duel.SelectTarget(tp,function(c) return c:IsSigni() and lv[c:GetLevel()] end,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
     if tc then Duel.Banish(tc) end
   end)
   c:RegisterEffect(e1)

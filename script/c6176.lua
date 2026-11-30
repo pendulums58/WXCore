@@ -23,10 +23,9 @@ function s.initial_effect(c)
   e3:SetDescription(aux.Ability(id,2))
   e3:SetCode(EVENT_ON_PLAY)
   e3:SetOperation(function(e,tp)
-    local x=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not x then return end
-    Duel.RevealCards(x)
-    if aux.ClassFilter(0,RACE_JOUKI)(x) then Duel.SendToHand(x,REASON_EFFECT) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for x in g:Iter() do if aux.ClassFilter(0,RACE_JOUKI)(x) then Duel.SendToHand(x,REASON_EFFECT) end end
   end)
   c:RegisterEffect(e3)
 end

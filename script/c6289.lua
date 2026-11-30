@@ -21,13 +21,10 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp,eg)
     if not (Duel.CanPayEna(tp,"{W}") and Duel.SelectYesNo(tp)) then return end
     Duel.SendToTrash(Duel.SelectEnaCost(tp,"{W}"),REASON_COST)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local x=g:GetFirst()
-    if not x then return end
-    Duel.RevealCards(g)
-    if not x:IsSigni() then return end
-    -- 낼 수 없으면 패에(FAQ 2·3)
-    if not (Duel.SelectOption(tp,x,aux.Stringid(id,0),aux.Stringid(id,1))==1 and Duel.PutOnField(x,tp)) then Duel.SendToHand(x) end
+    -- 낼 수 없으면 패에(FAQ 2·3). 공개한 시그니마다
+    for x in aux.RevealTop(tp,1):Iter() do
+      if x:IsSigni() and not (Duel.SelectOption(tp,x,aux.Stringid(id,0),aux.Stringid(id,1))==1 and Duel.PutOnField(x,tp)) then Duel.SendToHand(x) end
+    end
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)

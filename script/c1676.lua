@@ -45,10 +45,8 @@ function s.gated(c)
 end
 -- 공개한 카드는 확인 뒤 덱 맨 위에 뒷면으로 남는다(FAQ 2)
 function s.revop(e,tp)
-  local top=Duel.GetDecktopGroup(1-tp,1):GetFirst()
-  if not top then return end
-  Duel.RevealCards(top)
-  if top:IsLifeBurst() then return end
+  local g=aux.RevealTop(tp,1,1-tp)
+  if g:Filter(function(top) return not top:IsLifeBurst() end,nil):GetCount()==0 then return end
   -- [の間] 「このターン」: 존에 거는 효과라 나중에 그 존에 나온 시그니도 어택할 수 없다(FAQ 4)
   local e1=Effect.CreateEffect(e:GetHandler())
   e1:SetType(EFFECT_TYPE_FIELD)

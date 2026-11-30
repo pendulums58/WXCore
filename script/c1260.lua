@@ -9,11 +9,9 @@ function s.initial_effect(c)
   e1:SetRange(LOCATION_SZONE)
   e1:SetCost(aux.SelfDownCost)
   e1:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local tc=g:GetFirst()
-    if not tc then return end
-    Duel.RevealCards(g)
-    if tc:IsSigni() and tc:IsClass(0,RACE_AKUMA) then Duel.SendToHand(tc) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for tc in g:Iter() do if tc:IsSigni() and tc:IsClass(0,RACE_AKUMA) then Duel.SendToHand(tc) end end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

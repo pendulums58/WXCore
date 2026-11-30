@@ -347,6 +347,15 @@ function aux.SelectLayer(tp, src)
   return list[Duel.SelectOption(tp, src, table.unpack(descs)) + 1]
 end
 -- 덱 위에서 정해진 장수를 공개할 때의 장수. 「代わりに１枚多く公開してもよい」(WX06-033)가 걸려 있으면 물어본다
+-- 「(p의)デッキの上からカードをＮ枚公開する」·「デッキの一番上を公開する」: 덱 위 n장을 그룹으로 공개해 돌려준다.
+-- 자기 덱(p == tp)이면 《反復する独自性　グリッド》(WX06-033)의 +1이 붙는다. 공개한 카드는 그룹으로 처리한다(「それ」가 둘이면 각각, FAQ 4)
+function aux.RevealTop(tp, n, p)
+  p = p or tp
+  local g = Duel.GetDecktopGroup(p, p == tp and aux.RevealCount(tp, n) or n)
+  if g:GetCount() > 0 then Duel.RevealCards(g) end
+  return g
+end
+
 function aux.RevealCount(tp, n)
   if Duel.IsPlayerAffected(tp, EFFECT_REVEAL_PLUS) and Duel.SelectYesNo(tp) then return n + 1 end
   return n

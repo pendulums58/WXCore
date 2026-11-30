@@ -11,10 +11,9 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp)
-    local x=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not x then return end
-    Duel.RevealCards(x)
-    if aux.ClassFilter(0,RACE_UCHU)(x) and x:GetLevel()>=2 then Duel.SendToHand(x,REASON_EFFECT) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for x in g:Iter() do if aux.ClassFilter(0,RACE_UCHU)(x) and x:GetLevel()>=2 then Duel.SendToHand(x,REASON_EFFECT) end end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

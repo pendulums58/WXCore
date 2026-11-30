@@ -11,13 +11,10 @@ function s.initial_effect(c)
   e1:SetOperation(function(e,tp,eg)
     if not (Duel.CanPayEna(tp,"{W}") and Duel.SelectYesNo(tp)) then return end
     Duel.SendToTrash(Duel.SelectEnaCost(tp,"{W}"),REASON_COST)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local x=g:GetFirst()
-    if not x then return end
-    Duel.RevealCards(g)
-    if not x:IsSigni() then return end
-    local lv=x:GetLevel()
-    local tc=Duel.SelectTarget(tp,function(y) return y:IsSigni() and y:GetLevel()==lv end,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
+    local lv={}
+    for x in aux.RevealTop(tp,1):Iter() do if x:IsSigni() then lv[x:GetLevel()]=true end end
+    if not next(lv) then return end
+    local tc=Duel.SelectTarget(tp,function(y) return y:IsSigni() and lv[y:GetLevel()] end,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
     if tc then Duel.SendToHand(tc) end
   end)
   c:RegisterEffect(e1)

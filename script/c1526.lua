@@ -10,11 +10,12 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ATTACK)
   -- 무엇이 나와도 아래에 놓을 수 있다(FAQ 1)
   e1:SetOperation(function(e,tp)
-    local h,top=e:GetHandler(),Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not top or not h:IsInZone("signi_center") then return end
-    Duel.RevealCards(top)
-    if Duel.SelectYesNo(tp) then Duel.SendToDeckBottom(top,false) end
-    if not top:IsSigni() or aux.RefLevel(tp,top)%2==0 then return end
+    local h=e:GetHandler()
+    if not h:IsInZone("signi_center") then return end
+    local g=aux.RevealTop(tp,1)
+    for top in g:Iter() do if Duel.SelectYesNo(tp) then Duel.SendToDeckBottom(top,false) end end
+    -- 공개한 카드 중 하나라도 레벨이 홀수인 시그니면(WX06-033 FAQ 4)
+    if g:Filter(function(top) return top:IsSigni() and aux.RefLevel(tp,top)%2==1 end,nil):GetCount()==0 then return end
     -- [まで] ターン終了時まで
     aux.AddPower(e,h,5000)
     aux.GrantKeyword(e,h,EFFECT_LANCER)

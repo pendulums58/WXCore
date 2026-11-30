@@ -10,11 +10,9 @@ function s.initial_effect(c)
   -- 실제 레벨로 낸다(FAQ 1). 맞지 않으면 덱 위에 그대로(FAQ 2)
   e1:SetOperation(function(e,tp)
     local lv=Duel.AnnounceNumber(tp,0,5)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local tc=g:GetFirst()
-    if not tc then return end
-    Duel.RevealCards(g)
-    if tc:IsSigni() and tc:CanBeLevel(lv) then Duel.PutOnField(tc,tp) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for tc in g:Iter() do if tc:IsSigni() and tc:CanBeLevel(lv) then Duel.PutOnField(tc,tp) end end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

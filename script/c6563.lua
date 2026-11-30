@@ -47,11 +47,9 @@ function s.initial_effect(c)
   e9:SetType(EFFECT_TYPE_LIFEBURST)
   e9:SetOperation(function(e,tp,eg)
     Duel.Draw(tp,1)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local x=g:GetFirst()
-    if not x then return end
-    Duel.RevealCards(g)
-    if (function(x) return x:IsSigni() and x:IsClass(0,RACE_SHOKUBUTSU) end)(x) then Duel.SendToEna(x) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for x in g:Iter() do if (function(x) return x:IsSigni() and x:IsClass(0,RACE_SHOKUBUTSU) end)(x) then Duel.SendToEna(x) end end
   end)
   c:RegisterEffect(e9)
 end

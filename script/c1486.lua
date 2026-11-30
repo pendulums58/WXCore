@@ -12,10 +12,9 @@ function s.initial_effect(c)
   e1:SetCountLimit(1)
   e1:SetCondition(function(e,tp,eg) local x=eg:GetFirst() return Duel.GetTurnPlayer()~=tp and Duel.GetPhase()==PHASE_ATTACK and x:GetOwner()==tp and (function(x) return x:IsSigni() and (x:IsClass(0,RACE_YUGU)) end)(x) end)
   e1:SetOperation(function(e,tp)
-    local x=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not x then return end
-    Duel.RevealCards(Group.CreateGroup(x))
-    if (function(x) return x:IsSigni() and (x:IsClass(0,RACE_YUGU)) end)(x) and Duel.SelectYesNo(tp) then Duel.PutOnField(x,tp) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for x in g:Iter() do if (function(x) return x:IsSigni() and (x:IsClass(0,RACE_YUGU)) end)(x) and Duel.SelectYesNo(tp) then Duel.PutOnField(x,tp) end end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

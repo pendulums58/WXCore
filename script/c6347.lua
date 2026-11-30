@@ -9,11 +9,9 @@ function s.initial_effect(c)
   e1:SetOperation(function(e,tp,eg)
     local h=e:GetHandler()
     if not (h:IsLocation(LOCATION_SZONE) and Duel.SelectYesNo(tp)) or Duel.SendToHand(h)==0 then return end
-    local g=Duel.GetDecktopGroup(tp,1)
-    local x=g:GetFirst()
-    if not x then return end
-    Duel.RevealCards(g)
-    if x:IsSigni() then Duel.PutOnFieldAttacking(x,tp) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for x in g:Iter() do if x:IsSigni() then Duel.PutOnFieldAttacking(x,tp) end end
   end)
   c:RegisterEffect(e1)
 end

@@ -12,9 +12,7 @@ end
 -- 시그니 레벨은 0~5. 맞지 않으면 다시 뒷면으로 덱 위에 둔다(FAQ 1)
 function s.op(e,tp)
   local n=Duel.AnnounceNumber(tp,0,5)
-  local g=Duel.GetDecktopGroup(tp,1)
-  local tc=g:GetFirst()
-  if not tc then return end
-  Duel.RevealCards(g)
-  if tc:IsSigni() and tc:IsLevelBetween(n,n) then Duel.SendToHand(tc) end
+  local g=aux.RevealTop(tp,1)
+  if g:GetCount()==0 then return end
+  for tc in g:Iter() do if tc:IsSigni() and tc:IsLevelBetween(n,n) then Duel.SendToHand(tc) end end
 end

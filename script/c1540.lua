@@ -17,8 +17,7 @@ function s.op(e,tp)
   if not (c:IsLocation(LOCATION_SZONE) and Duel.SelectYesNo(tp)) then return end
   Duel.SendToHand(c)
   if not c:IsLocation(LOCATION_HAND) then return end
-  local top=Duel.GetDecktopGroup(tp,1):GetFirst()
-  if not top then return end
-  Duel.RevealCards(top)
-  if top:IsSigni() then Duel.PutOnFieldAttacking(top,tp) end
+  local g=aux.RevealTop(tp,1)
+  if g:GetCount()==0 then return end
+  for top in g:Iter() do if top:IsSigni() then Duel.PutOnFieldAttacking(top,tp) end end
 end

@@ -8,11 +8,9 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ATTACK)
   e1:SetOperation(function(e,tp,eg)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local x=g:GetFirst()
-    if not x then return end
-    Duel.RevealCards(g)
-    if x:IsSigni() and x:IsClass(0,RACE_JOUKI) then Duel.SendToEna(x) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for x in g:Iter() do if x:IsSigni() and x:IsClass(0,RACE_JOUKI) then Duel.SendToEna(x) end end
   end)
   c:RegisterEffect(e1)
   local e9=Effect.CreateEffect(c)

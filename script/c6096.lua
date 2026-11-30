@@ -18,11 +18,9 @@ function s.initial_effect(c)
   e2:SetTarget(aux.BanishPowerTarget(1000))
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    local g=Duel.GetDecktopGroup(tp,1)
-    local x=g:GetFirst()
-    if not x then return end
-    Duel.RevealCards(g)
-    if x:IsSigni() and aux.RefLevel(tp,x)==4 and tc and tc:IsRelateToEffect(e) then Duel.Banish(tc) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    if g:Filter(function(x) return x:IsSigni() and aux.RefLevel(tp,x)==4 and tc and tc:IsRelateToEffect(e) end,nil):GetCount()>0 then Duel.Banish(tc) end
   end)
   c:RegisterEffect(e2)
 end

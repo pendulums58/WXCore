@@ -9,11 +9,9 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local tc=g:GetFirst()
-    if not tc then return end
-    Duel.RevealCards(g)
-    if s.denki(tc) and tc:GetLevel()==1 then Duel.PutOnField(tc,tp) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for tc in g:Iter() do if s.denki(tc) and tc:GetLevel()==1 then Duel.PutOnField(tc,tp) end end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

@@ -9,12 +9,8 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local x=g:GetFirst()
-    if not x then return end
-    Duel.RevealCards(g)
-    if x:IsSigni() and x:IsClass(0,RACE_TENSHI) and (x:IsColor(COLOR_WHITE) or x:IsColor(COLOR_BLACK)) then
-      Duel.SendToHand(x)
+    for x in aux.RevealTop(tp,1):Iter() do
+      if x:IsSigni() and x:IsClass(0,RACE_TENSHI) and (x:IsColor(COLOR_WHITE) or x:IsColor(COLOR_BLACK)) then Duel.SendToHand(x) end
     end
   end)
   c:RegisterEffect(e1)

@@ -15,10 +15,9 @@ function s.initial_effect(c)
     local g=Duel.SelectDiscard(tp,0,1,s.shoku)
     if g:GetCount()==0 or Duel.SendToTrash(g,REASON_EFFECT+REASON_DISCARD)==0 then return end
     -- ＜植物＞가 아니면 뒷면으로 덱 위에(FAQ 2)
-    local top=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not top then return end
-    Duel.RevealCards(top)
-    if s.shoku(top) then Duel.PutOnField(top,tp) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for top in g:Iter() do if s.shoku(top) then Duel.PutOnField(top,tp) end end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

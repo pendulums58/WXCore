@@ -15,11 +15,11 @@ function s.initial_effect(c)
     Duel.Exclude(e:GetHandler())
   end)
   e1:SetOperation(function(e,tp)
-    local x=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not x then return end
-    Duel.RevealCards(Group.CreateGroup(x))
-    local hit=(function(x) return x:IsSigni() and aux.RefLevel(tp,x)==4 end)(x)
-    if hit then Duel.PutOnField(x,tp) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    local hits=g:Filter(function(x) return x:IsSigni() and aux.RefLevel(tp,x)==4 end,nil)
+    local hit=hits:GetCount()>0
+    for x in hits:Iter() do Duel.PutOnField(x,tp) end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

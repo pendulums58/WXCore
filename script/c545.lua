@@ -10,13 +10,13 @@ function s.initial_effect(c)
   -- 레벨·리미트를 넘어 내지 못해도 ＜宇宙＞면 돌아간다(FAQ 1·2)
   e1:SetOperation(function(e,tp)
     aux.ShuffleDeck(tp)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local x=g:GetFirst()
-    if not x then return end
-    Duel.RevealCards(g)
-    if not x:IsSigni() then return end
-    local uchu=x:IsClass(0,RACE_UCHU)
-    Duel.PutOnField(x,tp)
+    local uchu=false
+    for x in aux.RevealTop(tp,1):Iter() do
+      if x:IsSigni() then
+        uchu=uchu or x:IsClass(0,RACE_UCHU)
+        Duel.PutOnField(x,tp)
+      end
+    end
     local me=e:GetHandler()
     if uchu and me:IsLocation(LOCATION_CHECK) then Duel.SendToLrigDeck(me) end
   end)

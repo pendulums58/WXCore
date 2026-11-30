@@ -8,10 +8,8 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp)
-    local h,top=e:GetHandler(),Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not top then return end
-    Duel.RevealCards(top)
-    if s.chouri(top) then Duel.Acce(top,h) end
+    local h=e:GetHandler()
+    for top in aux.RevealTop(tp,1):Iter() do if s.chouri(top) then Duel.Acce(top,h) end end
   end)
   c:RegisterEffect(e1)
 end

@@ -307,6 +307,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EFFECT_NO_DAMAGE` `EFFECT_ZONE_LOCK` `EFFECT_ADD_PAY_COLOR` | 「このターン、ダメージを受けない」(플레이어에) / 그 시그니 존에 새로 배치 금지(플레이어에, 값 = 존 번호) / 에나에서 그 색으로도 낼 수 있다(SINGLE, 값 = 색) |
 | `EFFECT_NO_SELF_TRASH` | 「自分でこのシグニを場からトラッシュに置くことができない」(SINGLE): 리무브·자기 코스트·효과·출현 조건을 막는다. 룰 처리(레벨·리밋·체수 제한)는 된다 |
 | `c:GetResonaMaterials()` · `REASON_LANCER` | 레조나가 출현 조건으로 트래시에 둔 카드의 cid 표 · 【ランサー】 크러시의 `EVENT_CRUSHED` r |
+| `aux.RevealTop(tp, n, p)` | 「(p의)デッキの上からカードをＮ枚公開する」·「デッキの一番上を公開する」: 덱 위 n장을 공개한 그룹(p 기본 = tp). 자기 덱이면 《グリッド》 +1. 「それ」는 그룹의 카드마다 처리한다 |
 | `aux.RevealCount(tp, n)` · `EFFECT_REVEAL_PLUS` | 덱 위 n장 공개 장수(「１枚多く公開してもよい」면 묻는다). 덱 위 1장 공개 스크립트는 아직 안 쓴다 |
 | `Duel.Damage(p)` `Duel.GetDownLog(p)` · `EVENT_ARTS_HIT` | 효과로 대미지 / 이 턴 메인 페이즈에 다운된 카드 표 · 장의 시그니가 상대 아츠의 효과를 받았다 |
 | `Duel.ExtraTurn(p)` `Duel.EndTurn()` `c:HasAbility()` `Duel.Crush(p, n, refill, no_burst)` `Duel.Down(c, reason)` | 추가 턴 / 턴 종료 / 능력을 가졌나 / 버스트 없는 크러시 / 다운(`EVENT_DOWN`. 코스트면 r에 `REASON_COST`) |

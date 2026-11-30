@@ -19,10 +19,10 @@ function s.initial_effect(c)
     Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetPower()<=8000 end,tp,0,LOCATION_SZONE,1,1,nil)
   end)
   e2:SetOperation(function(e,tp)
-    local x=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not x then return end
-    Duel.RevealCards(Group.CreateGroup(x))
-    local hit=(function(x) return x:IsSigni() and aux.RefLevel(tp,x)==4 end)(x)
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    local hits=g:Filter(function(x) return x:IsSigni() and aux.RefLevel(tp,x)==4 end,nil)
+    local hit=hits:GetCount()>0
     local tc=Duel.GetFirstTarget()
     if hit and tc and tc:IsRelateToEffect(e) then Duel.Banish(tc) end
   end)

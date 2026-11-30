@@ -32,10 +32,9 @@ function s.initial_effect(c)
   e3:SetType(EFFECT_TYPE_LIFEBURST)
   e3:SetOperation(function(e,tp)
     Duel.Draw(tp,1)
-    local top=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not top then return end
-    Duel.RevealCards(top)
-    if s.chouri(top) then Duel.SendToHand(top) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for top in g:Iter() do if s.chouri(top) then Duel.SendToHand(top) end end
   end)
   c:RegisterEffect(e3)
 end

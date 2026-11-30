@@ -8,11 +8,9 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetEnaCost("{G}")
   e1:SetOperation(function(e,tp,eg)
-    local g=Duel.GetDecktopGroup(tp,1)
-    local x=g:GetFirst()
-    if not x then return end
-    Duel.RevealCards(g)
-    if (function(x) return x:IsSigni() and x:IsClass(0,RACE_BIKIN) end)(x) then Duel.SendToHand(x) end
+    local g=aux.RevealTop(tp,1)
+    if g:GetCount()==0 then return end
+    for x in g:Iter() do if (function(x) return x:IsSigni() and x:IsClass(0,RACE_BIKIN) end)(x) then Duel.SendToHand(x) end end
   end)
   c:RegisterEffect(e1)
 end
