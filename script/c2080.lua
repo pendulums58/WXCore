@@ -5,14 +5,14 @@
 -- 【起】エクシード２：対戦相手のトラッシュからスペル１枚を対象とし、それをあなたの手札にあるかのようにコストを支払わずに限定条件を無視して使用してもよい。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【グロウ】 센터 루리그 이름에 《ミルルン》(aux.NameHas)
+  -- 【グロウ】 센터 루리그 이름에 《ミルルン》(SetCard)
   local e0=Effect.CreateEffect(c)
   e0:SetType(EFFECT_TYPE_SINGLE)
   e0:SetCode(EFFECT_GROW_PROC)
   e0:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then
       local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
-      return lc and aux.NameHas(lc,"ミルルン")
+      return lc and lc:IsSetCard(SET_MIRURUN)
     end
   end)
   c:RegisterEffect(e0)

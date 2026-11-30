@@ -9,7 +9,7 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ATTACK)
   e1:SetOperation(function(e,tp)
-    local g=Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"サーバント") end,tp,0,LOCATION_SZONE+LOCATION_ENA,nil)
+    local g=Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_SERVANT) end,tp,0,LOCATION_SZONE+LOCATION_ENA,nil)
     if g:GetCount()>0 then Duel.SendToTrash(g,REASON_EFFECT) end
   end)
   c:RegisterEffect(e1)

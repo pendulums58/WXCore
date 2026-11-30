@@ -81,7 +81,7 @@ class CardDb {
   bool name_has_format(wx::Cid name_key, uint32_t bits);
 
   // ── 클래스·루리그 타입(classes 표: 연 DB들을 순서대로 합친다) ──
-  enum ClassKind { kClassSys = 0, kClassRace = 1, kClassLrig = 2 };
+  enum ClassKind { kClassSys = 0, kClassRace = 1, kClassLrig = 2, kClassSet = 3 };
   uint32_t class_id(int kind, const std::string& ja) const;  // 없으면 0
   // 「精像：悪魔」·「精元」 → 코드(wx::class_code). 모르는 이름이면 false
   bool parse_class(const std::string& name, uint32_t& code) const;
@@ -103,7 +103,7 @@ class CardDb {
   std::map<std::pair<int, std::string>, uint32_t> class_ids_;  // (kind, ja) → id
   std::map<std::pair<int, std::string>, uint32_t> class_consts_;  // (kind, const) → id
   std::vector<std::string> warnings_;
-  std::vector<uint32_t> fill_ids_[3];
+  std::vector<uint32_t> fill_ids_[4];
   std::vector<sqlite3*> dbs_;  // 우선순위 낮은 것부터
   std::vector<std::string> paths_;
   std::string error_;

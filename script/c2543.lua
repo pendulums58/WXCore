@@ -17,7 +17,7 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,1))
   e1:SetCode(EVENT_LEAVE_FIELD)
   e1:SetOperation(function(e,tp)
-    local x=aux.Search(tp,function(c) return c:IsSigni() and aux.NameHas(c,"幻竜姫") end,1):GetFirst()
+    local x=aux.Search(tp,function(c) return c:IsSigni() and c:IsSetCard(SET_GENRYUKI) end,1):GetFirst()
     if x then Duel.PutOnField(x,tp) end
     aux.ShuffleDeck(tp)
   end)

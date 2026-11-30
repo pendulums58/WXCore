@@ -5,14 +5,14 @@
 -- 【起】エクシード３：あなたの手札を公開する。この方法で＜美巧＞のシグニが８種類以上公開された場合、対戦相手のすべてのシグニを手札に戻す。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【グロウ】 센터 루리그 이름에 《アン》(aux.NameHas)
+  -- 【グロウ】 센터 루리그 이름에 《アン》(SetCard)
   local e0=Effect.CreateEffect(c)
   e0:SetType(EFFECT_TYPE_SINGLE)
   e0:SetCode(EFFECT_GROW_PROC)
   e0:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then
       local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
-      return lc and aux.NameHas(lc,"アン")
+      return lc and lc:IsSetCard(SET_AN)
     end
   end)
   c:RegisterEffect(e0)

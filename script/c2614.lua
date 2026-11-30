@@ -8,7 +8,7 @@ function s.initial_effect(c)
   e1:SetRange(LOCATION_SZONE)
   e1:SetCost(aux.SelfDownCost)
   e1:SetOperation(function(e,tp)
-    aux.SearchToHand(tp,function(x) return (function(x) return x:IsSigni() and aux.NameHas(x,"弓") end)(x) and not x:IsCardName(id) end,1)
+    aux.SearchToHand(tp,function(x) return (function(x) return x:IsSigni() and x:IsSetCard(SET_YUMI) end)(x) and not x:IsCardName(id) end,1)
   end)
   c:RegisterEffect(e1)
 end

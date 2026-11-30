@@ -12,7 +12,7 @@ function s.initial_effect(c)
       Duel.SendToTrash(Duel.SelectEnaCost(tp,"{B}"),REASON_COST)
       local h=e:GetHandler()
       if Duel.SendToTrash(h,REASON_EFFECT)==0 then return end
-      local x=aux.Search(tp,function(x) return x:IsSigni() and aux.NameHas(x,"ニホニンギョ") end,1):GetFirst()
+      local x=aux.Search(tp,function(x) return x:IsSigni() and x:IsSetCard(SET_NIHONINGYO) end,1):GetFirst()
       if x then Duel.PutOnField(x,tp) end
       aux.ShuffleDeck(tp)
     end
@@ -28,7 +28,7 @@ function s.initial_effect(c)
   end)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) and Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"ニホニンギョ") end,tp,LOCATION_TRASH,0,nil):GetCount()>0 then
+    if tc and tc:IsRelateToEffect(e) and Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_NIHONINGYO) end,tp,LOCATION_TRASH,0,nil):GetCount()>0 then
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_SINGLE)
     e1:SetCode(EFFECT_SET_BASE_POWER)

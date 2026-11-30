@@ -10,7 +10,7 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp)
-    local k=(Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"インフル") end,tp,LOCATION_TRASH,0,nil):GetCount()>0) and 2 or 1
+    local k=(Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_INFLU) end,tp,LOCATION_TRASH,0,nil):GetCount()>0) and 2 or 1
     local m=0
     for _,i in ipairs(Duel.SelectModes(tp,1,k,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2))) do m=m|(1<<i) end
     if m&1~=0 then

@@ -4,14 +4,14 @@
 -- 【起】《ターン１回》エクシード１：対戦相手のシグニ１体を対象とし、あなたのトラッシュから《古代兵器》のシグニ５枚を好きな順番でデッキの一番下に置く。そうした場合、それをバニッシュする。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【グロウ】 센터 루리그 이름에 《ウムル》(aux.NameHas)
+  -- 【グロウ】 센터 루리그 이름에 《ウムル》(SetCard)
   local e0=Effect.CreateEffect(c)
   e0:SetType(EFFECT_TYPE_SINGLE)
   e0:SetCode(EFFECT_GROW_PROC)
   e0:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then
       local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
-      return lc and aux.NameHas(lc,"ウムル")
+      return lc and lc:IsSetCard(SET_UMR)
     end
   end)
   c:RegisterEffect(e0)

@@ -14,7 +14,7 @@ function s.initial_effect(c)
   end)
   e1:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if not (tc and tc:IsRelateToEffect(e)) or not (Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"サユラギ") end,tp,LOCATION_TRASH,0,nil):GetCount()>0) then return end
+    if not (tc and tc:IsRelateToEffect(e)) or not (Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_SAYURAGI) end,tp,LOCATION_TRASH,0,nil):GetCount()>0) then return end
     local n=Duel.GetMatchingGroup(nil,tp,LOCATION_TRASH,LOCATION_TRASH,nil):GetCount()
     aux.AddPower(e,tc,-1000*math.floor(n/4))  -- [まで]
   end)

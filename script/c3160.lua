@@ -32,7 +32,7 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
     if not (tc and tc:IsRelateToEffect(e)) then return end
-    if not (Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"ルシファル") end,tp,LOCATION_SZONE,0,nil):GetCount()>0 or Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"ルシファル") end,tp,LOCATION_TRASH,0,nil):GetCount()>0) then return end
+    if not (Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_LUCIFAL) end,tp,LOCATION_SZONE,0,nil):GetCount()>0 or Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_LUCIFAL) end,tp,LOCATION_TRASH,0,nil):GetCount()>0) then return end
     aux.AddPower(e,tc,-7000)  -- [まで]
     if tc:GetPower()<=0 then Duel.EnaCharge(tp,1) end
   end)

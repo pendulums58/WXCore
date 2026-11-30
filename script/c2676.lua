@@ -7,7 +7,7 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetOperation(function(e,tp)
     if Duel.GetMatchingGroup(nil,tp,LOCATION_HAND,0,nil):GetCount()<2 or aux.Discard(tp,2)<2 then return end
-    local g=aux.Search(tp,function(x) return x:IsSigni() and aux.NameHas(x,"フレイスロ") end,2)
+    local g=aux.Search(tp,function(x) return x:IsSigni() and x:IsSetCard(SET_FUREISURO) end,2)
     for x in g:Iter() do Duel.PutOnField(x,tp) end
     aux.ShuffleDeck(tp)
   end)

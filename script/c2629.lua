@@ -23,7 +23,7 @@ function s.initial_effect(c)
   e1:SetCode(EFFECT_GRANT)
   e1:SetRange(LOCATION_SZONE)
   e1:SetTargetRange(LOCATION_SIGNI,0)
-  e1:SetTarget(function(e,x) return x==e:GetHandler() and Duel.GetMatchingGroup(function(a) return aux.NameHas(a,"ダイオ姫") end,e:GetHandlerPlayer(),LOCATION_SZONE,0,nil):GetCount()>0 end)
+  e1:SetTarget(function(e,x) return x==e:GetHandler() and Duel.GetMatchingGroup(function(a) return a:IsSetCard(SET_DAIOHIME) end,e:GetHandlerPlayer(),LOCATION_SZONE,0,nil):GetCount()>0 end)
   e1:SetLabelObject(g)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)
@@ -37,7 +37,7 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp)
     local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
     local v=-1000*(lc and lc:GetLevel() or 0)
-    if Duel.GetMatchingGroup(function(a) return aux.NameHas(a,"ダイオ姫") end,tp,LOCATION_TRASH,0,nil):GetCount()>0 then
+    if Duel.GetMatchingGroup(function(a) return a:IsSetCard(SET_DAIOHIME) end,tp,LOCATION_TRASH,0,nil):GetCount()>0 then
       for tc in Duel.GetMatchingGroup(Card.IsSigni,tp,0,LOCATION_SZONE,nil):Iter() do aux.AddPower(e,tc,v) end
     else
       local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()

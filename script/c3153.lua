@@ -29,7 +29,7 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetOperation(function(e,tp)
-    if not (Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"コンテンポラ") end,tp,LOCATION_TRASH,0,nil):GetCount()>0) then return end
+    if not (Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_CONTEMPORA) end,tp,LOCATION_TRASH,0,nil):GetCount()>0) then return end
     local g=aux.Search(tp,function(x) return x:IsSigni() and (x:IsClass(0,RACE_BIKOU)) end,1)
     if g:GetCount()>0 then Duel.SendToEna(g) end
     aux.ShuffleDeck(tp)

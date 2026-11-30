@@ -34,7 +34,7 @@ function s.initial_effect(c)
   e3:SetTiming(TIMING_MAIN+TIMING_ATTACK)
   e3:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end
-    Duel.SelectTarget(tp,function(x) return x:IsSigni() and aux.NameHas(x,"サーバント") end,tp,0,LOCATION_SZONE,1,1,nil)
+    Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:IsSetCard(SET_SERVANT) end,tp,0,LOCATION_SZONE,1,1,nil)
   end)
   e3:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()

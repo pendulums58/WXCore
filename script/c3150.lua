@@ -33,7 +33,7 @@ function s.initial_effect(c)
   e3:SetRange(LOCATION_SZONE)
   e3:SetTiming(TIMING_ATTACK)
   e3:SetOperation(function(e,tp)
-    local g=Duel.GetMatchingGroup(function(x) return x:IsSigni() and aux.NameHas(x,"Ｎｅ") end,tp,LOCATION_SZONE,0,nil)
+    local g=Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsSetCard(SET_NE) end,tp,LOCATION_SZONE,0,nil)
     if g:GetCount()==0 then return end
     local a=Duel.SelectCards(tp,g,1,1)
     a:AddCard(e:GetHandler())

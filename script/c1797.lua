@@ -9,7 +9,7 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp)
     local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
-    local named=lc and aux.NameHas(lc,"凛")
+    local named=lc and lc:IsSetCard(SET_RIN)
     if not named then return end
     local h=Duel.GetMatchingGroup(nil,tp,0,LOCATION_HAND,nil)
     if Duel.GetSubscribers(tp)>=100 then

@@ -4,7 +4,7 @@
 -- 【出】：各プレイヤーは自分のデッキの上からカードを３枚トラッシュに置く。その後、あなたのトラッシュからパワー12000以下の黒のシグニ１枚を対象とし、それを場に出す。
 -- ライフバースト：あなたのトラッシュから黒のシグニ１枚を対象とし、それを手札に加えるか場に出す。
 local s,id=GetID()
-s.yuragi=function(x) return x:IsSigni() and aux.NameHas(x,"ユラギ") end
+s.yuragi=function(x) return x:IsSigni() and x:IsSetCard(SET_YURAGI) end
 function s.initial_effect(c)
   -- 같이 떠나면 각각(FAQ 1)
   local e1=Effect.CreateEffect(c)

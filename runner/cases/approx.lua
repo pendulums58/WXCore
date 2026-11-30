@@ -1507,3 +1507,28 @@ case("救念の記憶 リル: 앞 턴의 カンニング를 무효로 하면 붙
   t:step()
   t:expect(t:is_in(host, 0, "ena") and t:is_in(x, 0, "trash"), "바니시: 붙은 카드는 패로 돌아오지 않는다")
 end)
+
+case("SetCard: 「カード名に《X》を含む」는 카드 데이터의 카드군 코드(c:IsSetCard)", "tools/setcodes.json, 유프로 SetCard", function(t)
+  base(t)
+  t:card{cid = 909900, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(909900, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp)
+    local r={}
+    for x in Duel.GetMatchingGroup(nil,tp,LOCATION_HAND,0,nil):Iter() do r[#r+1]=x:IsSetCard(SET_SERVANT) and "Y" or "N" end
+    RES=table.concat(r)..(SET_SERVANT==0x24 and "" or "?"..tostring(SET_SERVANT))
+  end)
+  c:RegisterEffect(e1)
+end]])
+  local p = t:put(909900, 0, "signi_left")
+  t:put(t:no("WD01-017"), 0, "hand")  -- サーバント Ｏ
+  t:put(WS, 0, "hand")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN))
+  local r = t:global("RES")
+  t:expect(r == "YN" or r == "NY", "サーバント만 참: " .. tostring(r))
+end)

@@ -3,5 +3,5 @@
 local s,id=GetID()
 function s.initial_effect(c)
   -- [の間] 【常】
-  aux.BasePower(c,10000,function(e) return Duel.GetMatchingGroup(function(x) return x:IsSigni() and aux.NameHas(x,"フレイスロ") and x:GetLevel()>=3 end,e:GetHandlerPlayer(),LOCATION_SZONE,0,nil):GetCount()>0 end)
+  aux.BasePower(c,10000,function(e) return Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsSetCard(SET_FUREISURO) and x:GetLevel()>=3 end,e:GetHandlerPlayer(),LOCATION_SZONE,0,nil):GetCount()>0 end)
 end

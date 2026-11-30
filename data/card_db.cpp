@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 
@@ -110,7 +111,7 @@ void CardDb::close_all() {
 void CardDb::load_classes(sqlite3* db, const std::string& path) {
   sqlite3_stmt* st = nullptr;
   if (sqlite3_prepare_v2(db, "SELECT kind, id, const, ja, ko FROM classes", -1, &st, nullptr) != SQLITE_OK) return;
-  static const char* kPrefix[] = {"SYS_", "RACE_", "LRIG_"};
+  static const char* kPrefix[] = {"SYS_", "RACE_", "LRIG_", "SET_"};
   while (sqlite3_step(st) == SQLITE_ROW) {
     const int kind = sqlite3_column_int(st, 0);
     const auto id = static_cast<uint32_t>(sqlite3_column_int64(st, 1));
@@ -118,7 +119,7 @@ void CardDb::load_classes(sqlite3* db, const std::string& path) {
     if (auto* t = text_col(st, 2)) n.konst = t;
     if (auto* t = text_col(st, 3)) n.ja = t;
     if (auto* t = text_col(st, 4)) n.ko = t;
-    if (kind < 0 || kind > 2 || !id || id > 32767 || n.konst.empty() || n.ja.empty()) continue;
+    if (kind < 0 || kind > 3 || !id || id > (kind == 3 ? 0xFFFFu : 32767u) || n.konst.empty() || n.ja.empty()) continue;
     const std::string label = path + ": " + kPrefix[kind] + n.konst + "(" + std::to_string(id) + ")";
     if (auto it = class_names_.find({kind, id}); it != class_names_.end()) {
       if (it->second.ja != n.ja || it->second.konst != n.konst)
@@ -169,10 +170,15 @@ std::string CardDb::lrig_type_name(uint32_t id) const {
 }
 
 std::string CardDb::classes_lua() const {
-  static const char* kPrefix[] = {"SYS_", "RACE_", "LRIG_"};
+  static const char* kPrefix[] = {"SYS_", "RACE_", "LRIG_", "SET_"};
   std::string s = "-- 카드 DB의 classes 표로 만든 상수(CardDb::classes_lua)\n";
-  for (const auto& [key, n] : class_names_)
-    s += std::string(kPrefix[key.first]) + n.konst + "=" + std::to_string(key.second) + "  -- " + n.ja + "\n";
+  for (const auto& [key, n] : class_names_) {
+    char hex[16];
+    std::snprintf(hex, sizeof hex, "0x%x", key.second);
+    // 카드군(SET_)은 유프로처럼 16진수
+    s += std::string(kPrefix[key.first]) + n.konst + "=" + (key.first == kClassSet ? std::string(hex) : std::to_string(key.second)) +
+         "  -- " + n.ja + "\n";
+  }
   return s;
 }
 
@@ -237,6 +243,13 @@ bool CardDb::read(wx::Cid cid, wx::CardData& out) {
       if (parse_json(other, j))
         if (const Json* c = j.get("coin"); c && c->num()) d.cost_coin = static_cast<uint32_t>(*c->num());
     }
+    // 카드군: 예전 DB에는 setcode 칸이 없다
+    sqlite3_stmt* sc = nullptr;
+    if (sqlite3_prepare_v2(*db, "SELECT setcode FROM cards WHERE cid=?", -1, &sc, nullptr) == SQLITE_OK) {
+      sqlite3_bind_int64(sc, 1, cid);
+      if (sqlite3_step(sc) == SQLITE_ROW) d.setcodes = json_ids(text_col(sc, 0));
+    }
+    sqlite3_finalize(sc);
     cache_[cid] = d;
     out = d;
   }
@@ -336,6 +349,7 @@ bool CardDb::fill(wx::Cid cid, wx_card_data* out) {
   fill_ids_[0] = d.classes;
   fill_ids_[1] = d.lrig_types;
   fill_ids_[2] = d.limit_cond;
+  fill_ids_[3] = d.setcodes;
   fill_buf_[2] = join(d.teams);
   static thread_local std::string cost;
   cost = d.cost_ena;
@@ -353,6 +367,8 @@ bool CardDb::fill(wx::Cid cid, wx_card_data* out) {
   out->n_lrig_types = fill_ids_[1].size();
   out->limit_cond = fill_ids_[2].data();
   out->n_limit_cond = fill_ids_[2].size();
+  out->setcodes = fill_ids_[3].data();
+  out->n_setcodes = fill_ids_[3].size();
   out->teams = fill_buf_[2].c_str();
   out->cost_ena = cost.c_str();
   out->guard = d.guard;

@@ -31,7 +31,7 @@ function s.initial_effect(c)
   end)
   e3:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then if Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"ガーネットスター") end,tp,LOCATION_TRASH,0,nil):GetCount()>0 then Duel.Banish(tc) end end
+    if tc and tc:IsRelateToEffect(e) then if Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_GARNETSTAR) end,tp,LOCATION_TRASH,0,nil):GetCount()>0 then Duel.Banish(tc) end end
   end)
   c:RegisterEffect(e3)
 end

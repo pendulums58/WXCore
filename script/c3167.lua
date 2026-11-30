@@ -23,7 +23,7 @@ function s.initial_effect(c)
   end)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then if Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"アラクネ・パイダ") end,tp,LOCATION_SZONE,0,nil):GetCount()>0 then aux.AddPower(e,tc,-7000) end end
+    if tc and tc:IsRelateToEffect(e) then if Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_ARACHNEPAIDA) end,tp,LOCATION_SZONE,0,nil):GetCount()>0 then aux.AddPower(e,tc,-7000) end end
   end)
   c:RegisterEffect(e2)
 end

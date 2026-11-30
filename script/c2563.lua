@@ -23,7 +23,7 @@ function s.initial_effect(c)
         local g=Duel.GetDecktopGroup(p,5)
         if g:GetCount()>0 then
           Duel.SendToTrash(g,REASON_EFFECT)
-          if g:Filter(function(x) return aux.NameHas(x,"メツム") end,nil):GetCount()>0 then hit=true end
+          if g:Filter(function(x) return x:IsSetCard(SET_METSUMU) end,nil):GetCount()>0 then hit=true end
         end
       end
       if not (hit and Duel.SelectYesNo(tp)) then break end

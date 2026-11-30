@@ -12,7 +12,7 @@ function s.initial_effect(c)
   end)
   e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end
-    s.a=Duel.SelectTarget(tp,function(x) return x:IsSigni() and aux.NameHas(x,"フレイスロ") end,tp,LOCATION_SZONE,0,1,1,nil):GetFirst()
+    s.a=Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:IsSetCard(SET_FUREISURO) end,tp,LOCATION_SZONE,0,1,1,nil):GetFirst()
     s.b=e:GetLabel()==0 and Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetPower()<=7000 end,tp,0,LOCATION_SZONE,1,1,nil):GetFirst() or nil
   end)
   e1:SetOperation(function(e,tp)
@@ -24,7 +24,7 @@ function s.initial_effect(c)
     local g=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,3))
     if g:GetCount()==0 then return end
     Duel.RevealCards(g)
-    local x=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and aux.NameHas(x,"フレイスロ") end,nil),0,1)
+    local x=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and x:IsSetCard(SET_FUREISURO) end,nil),0,1)
     if x:GetCount()>0 then Duel.SendToHand(x) end
     local rest=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then Duel.SendToDeckBottom(Duel.SelectOrder(tp,rest),false) end

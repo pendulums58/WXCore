@@ -12,7 +12,7 @@ function s.initial_effect(c)
   e1:SetRange(LOCATION_SZONE)
   e1:SetCondition(function(e)
     local t,n={},0
-    for x in Duel.GetMatchingGroup(function(y) return y:IsSigni() and aux.NameHas(y,"サーバント") end,e:GetHandlerPlayer(),LOCATION_TRASH,0,nil):Iter() do
+    for x in Duel.GetMatchingGroup(function(y) return y:IsSigni() and y:IsSetCard(SET_SERVANT) end,e:GetHandlerPlayer(),LOCATION_TRASH,0,nil):Iter() do
       if not t[x:GetCode()] then t[x:GetCode()]=true n=n+1 end
     end
     return n>=10

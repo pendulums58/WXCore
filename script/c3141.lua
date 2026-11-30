@@ -21,7 +21,7 @@ function s.initial_effect(c)
     Duel.Exclude(e:GetHandler())
   end)
   e1:SetOperation(function(e,tp)
-    local f=function(x) return x:IsSigni() and aux.NameHas(x,"クイン") end
+    local f=function(x) return x:IsSigni() and x:IsSetCard(SET_QUIN) end
     local g=Duel.GetMatchingGroup(f,tp,LOCATION_HAND+LOCATION_MDECK,0,nil)
     local x=Duel.SelectCards(tp,g,0,1):GetFirst()
     local fromdeck=x and x:IsLocation(LOCATION_MDECK)

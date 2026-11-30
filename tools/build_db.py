@@ -45,6 +45,7 @@ CID_MAP = TOOLS / "cid_map.json"
 EXTRA_STRINGS = TOOLS / "strings.json"
 CLASSES = TOOLS / "classes.json"
 CARD_NOS = TOOLS / "card_nos.json"
+SETCODES = TOOLS / "setcodes.json"
 # 양면 카드: (앞면 카드 번호, 뒷면 카드 번호). 다른 판본(…U·…P)은 같은 cid라 하나만 적는다
 DOUBLE_FACED = [
     ("WX13-005A", "WX13-005B"), ("WX13-006A", "WX13-006B"), ("WX14-006A", "WX14-006B"),  # 양면 레조나(어느 면으로든 낸다)
@@ -423,7 +424,8 @@ def main():
       source TEXT,        -- 'official' | 'orica'
       alias INTEGER,      -- 동명 취급: 이름이 같은 다른 카드의 대표 cid. 0 = 없음(자기가 대표)
       back INTEGER,       -- 양면 카드의 앞면: 뒷면 cid. 0 = 양면 아님
-      front INTEGER       -- 양면 카드의 뒷면: 앞면 cid. 0 = 뒷면 아님(덱·에디터 목록에 안 나온다)
+      front INTEGER,      -- 양면 카드의 뒷면: 앞면 cid. 0 = 뒷면 아님(덱·에디터 목록에 안 나온다)
+      setcode TEXT        -- JSON [코드, ...]: 「カード名に《X》を含む」 카드군(유프로의 SetCard, tools/setcodes.json). 없으면 NULL
     );
     CREATE TABLE prints(  -- 판본. 카드 하나에 여러 장. 카드 번호·레어도·일러스트레이터는 두지 않는다
       cid INTEGER, idx INTEGER,   -- idx: 1부터. 1 = 기본 일러스트
@@ -442,7 +444,7 @@ def main():
       cid INTEGER, lang TEXT, kind INTEGER, idx INTEGER, text TEXT,
       PRIMARY KEY(cid, lang, kind, idx)
     );
-    CREATE TABLE classes(  -- 이름 <-> ID. kind 0 系統(콜론 없는 클래스 포함), 1 種族, 2 루리그 타입. 공식 1~999, 오리카 1000~
+    CREATE TABLE classes(  -- 이름 <-> ID. kind 0 系統(콜론 없는 클래스 포함), 1 種族, 2 루리그 타입, 3 카드군(SET_, 코드는 setcodes.json). 공식 1~999, 오리카 1000~
       kind INTEGER, id INTEGER, const TEXT, ja TEXT, ko TEXT,
       PRIMARY KEY(kind, id)
     );
@@ -450,6 +452,13 @@ def main():
 
     classes = ClassTable(CLASSES)
     db.executemany("INSERT INTO classes VALUES(?,?,?,?,NULL)", classes.rows)
+    # 카드군(「カード名に《X》を含む」): cid → 코드 목록
+    sets = json.loads(SETCODES.read_text(encoding="utf-8"))["sets"]
+    db.executemany("INSERT INTO classes VALUES(3,?,?,?,NULL)", [(int(s["code"], 16), s["const"], s["ja"]) for s in sets])
+    setcode_of = defaultdict(list)
+    for s in sets:
+        for c in s["cids"]:
+            setcode_of[c].append(int(s["code"], 16))
     same_name = defaultdict(list)
     extra_strings = json.loads(EXTRA_STRINGS.read_text(encoding="utf-8")) if EXTRA_STRINGS.exists() else {}
     for key, cs in groups.items():
@@ -490,7 +499,7 @@ def main():
         for p in cs:
             fmt = p["data"].get("フォーマット", "")
             formats |= (FORMAT_KEY if "キー" in fmt else 0) | (FORMAT_DIVA if "ディーヴァ" in fmt else 0)
-        db.execute("INSERT INTO cards VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+        db.execute("INSERT INTO cards VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (
             cid,
             type_bits(kind, no),
             json.dumps(signi_cls),
@@ -516,6 +525,7 @@ def main():
             0,
             back_of.get(cid, 0),
             front_of.get(cid, 0),
+            json.dumps(setcode_of[cid]) if setcode_of.get(cid) else None,
         ))
         lb_text = "\n".join(s.split("：", 1)[-1] for s in lb_lines) or None
         db.execute("INSERT INTO texts VALUES(?,?,?,?)", (cid, "ja", name, c.get("reading")))

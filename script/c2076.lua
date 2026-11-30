@@ -5,14 +5,14 @@
 -- 【起】エクシード５：各プレイヤーは自分のエナゾーンからすべての、白、赤、青、緑、黒のカードをトラッシュに置く。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【グロウ】 센터 루리그 이름에 《緑姫》(aux.NameHas)
+  -- 【グロウ】 센터 루리그 이름에 《緑姫》(SetCard)
   local e0=Effect.CreateEffect(c)
   e0:SetType(EFFECT_TYPE_SINGLE)
   e0:SetCode(EFFECT_GROW_PROC)
   e0:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then
       local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
-      return lc and aux.NameHas(lc,"緑姫")
+      return lc and lc:IsSetCard(SET_MIDORIHIME)
     end
   end)
   c:RegisterEffect(e0)

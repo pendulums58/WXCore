@@ -19,7 +19,7 @@ function s.initial_effect(c)
   e2:SetCode(EVENT_RISEN)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetRiser()
-    if not (tc and tc:IsLocation(LOCATION_SZONE) and aux.NameHas(tc,"オダノブ")) then return end
+    if not (tc and tc:IsLocation(LOCATION_SZONE) and tc:IsSetCard(SET_ODANOBU)) then return end
     -- [まで] 「対戦相手の効果によって、手札に戻らずダウンせず新たに能力を得られない」
     for _,code in ipairs({EFFECT_NO_BOUNCE,EFFECT_NO_DOWN_BY_OPP,EFFECT_NO_GAIN_ABILITY}) do
       local e1=Effect.CreateEffect(e:GetHandler())
@@ -37,7 +37,7 @@ function s.initial_effect(c)
   e3:SetCode(EVENT_ON_PLAY)
   e3:SetEnaCost("{R}")
   e3:SetOperation(function(e,tp)
-    aux.SearchToHand(tp,function(x) return x:IsSigni() and aux.NameHas(x,"オダノブ") end,1)
+    aux.SearchToHand(tp,function(x) return x:IsSigni() and x:IsSetCard(SET_ODANOBU) end,1)
   end)
   c:RegisterEffect(e3)
 end

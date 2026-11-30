@@ -26,7 +26,7 @@ function s.initial_effect(c)
     Duel.SelectTarget(tp,nil,tp,0,LOCATION_ENA,0,2,nil)
   end)
   e2:SetOperation(function(e,tp)
-    if not (Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"ムシュフシュ") end,tp,LOCATION_TRASH,0,nil):GetCount()>0) then return end
+    if not (Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_MUSHUFUSHU) end,tp,LOCATION_TRASH,0,nil):GetCount()>0) then return end
     local g=Duel.GetTargets():Filter(function(x) return x:IsRelateToEffect(e) end,nil)
     local n=g:GetCount()>0 and Duel.SendToTrash(g,REASON_EFFECT) or 0
     if n>0 then Duel.EnaCharge(1-tp,n) end

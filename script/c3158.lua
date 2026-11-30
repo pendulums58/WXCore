@@ -12,7 +12,7 @@ function s.initial_effect(c)
     local g=Duel.GetDecktopGroup(tp,5)
     if g:GetCount()==0 then return end
     Duel.ConfirmCards(tp,g)
-    local x=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and aux.NameHas(x,"ウェディング") end,nil),0,1):GetFirst()
+    local x=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and x:IsSetCard(SET_WEDDING) end,nil),0,1):GetFirst()
     if x then
       Duel.RevealCards(Group.CreateGroup(x))
       if Duel.SelectYesNo(tp) then Duel.SendToHand(x) else Duel.SendToEna(x) end

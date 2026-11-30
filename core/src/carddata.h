@@ -51,6 +51,7 @@ struct CardData {
   std::vector<uint32_t> classes;     // 시그니 클래스 코드(class_code). 콜론 없는 클래스(精元 등)는 種族 0
   std::vector<uint32_t> lrig_types;  // 루리그 타입 ID
   std::vector<uint32_t> limit_cond;  // 한정 조건(루리그 타입 ID)
+  std::vector<uint32_t> setcodes;    // 「カード名に《X》を含む」 카드군 코드(유프로의 SetCard)
   std::vector<std::string> teams;       // チーム(용어집: チーム)
   int32_t coin = 0;        // 코인 아이콘: 센터 루리그로 오픈하거나 장에 나오면 그만큼 얻는다(PR-322 FAQ)
   uint32_t cost_coin = 0;  // 코인 코스트(키 등)

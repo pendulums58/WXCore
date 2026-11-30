@@ -10,7 +10,7 @@ function s.initial_effect(c)
   e1:SetTarget(aux.BanishPowerTarget(3000))
   e1:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then if Duel.GetMatchingGroup(function(x) return x:IsSigni() and aux.NameHas(x,"フレイスロ") end,tp,LOCATION_TRASH,0,nil):GetCount()>=5 then Duel.Banish(tc) end end
+    if tc and tc:IsRelateToEffect(e) then if Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsSetCard(SET_FUREISURO) end,tp,LOCATION_TRASH,0,nil):GetCount()>=5 then Duel.Banish(tc) end end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

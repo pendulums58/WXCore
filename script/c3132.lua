@@ -11,7 +11,7 @@ function s.initial_effect(c)
   e0:SetRange(LOCATION_SZONE)
   e0:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
   e0:SetOperation(function(e,tp)
-    if Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"デメニギス") end,tp,LOCATION_TRASH,0,nil):GetCount()==0 then return end
+    if Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_DEMENIGISU) end,tp,LOCATION_TRASH,0,nil):GetCount()==0 then return end
     if Duel.GetMatchingGroup(nil,tp,LOCATION_LIFE,0,nil):GetCount()>0 and Duel.SelectYesNo(tp) then Duel.Crush(tp,1,true) end
   end)
   c:RegisterEffect(e0)
@@ -26,7 +26,7 @@ function s.initial_effect(c)
   end)
   e1:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then if Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"デメニギス") end,tp,LOCATION_SZONE,0,nil):GetCount()>0 then Duel.SendToDeckPosition(tc,1) end end
+    if tc and tc:IsRelateToEffect(e) then if Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_DEMENIGISU) end,tp,LOCATION_SZONE,0,nil):GetCount()>0 then Duel.SendToDeckPosition(tc,1) end end
   end)
   c:RegisterEffect(e1)
 end

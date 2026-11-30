@@ -12,7 +12,7 @@ function s.initial_effect(c)
   end)
   e1:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then if Duel.GetMatchingGroup(function(x) return x:IsSigni() and aux.NameHas(x,"弓") end,tp,LOCATION_SZONE,0,nil):GetCount()>=3 then Duel.SendToHand(tc) end end
+    if tc and tc:IsRelateToEffect(e) then if Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsSetCard(SET_YUMI) end,tp,LOCATION_SZONE,0,nil):GetCount()>=3 then Duel.SendToHand(tc) end end
   end)
   c:RegisterEffect(e1)
 end

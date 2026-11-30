@@ -8,7 +8,7 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ATTACK)
   e1:SetOperation(function(e,tp)
-    local g=Duel.GetMatchingGroup(function(x) return x:IsSigni() and aux.NameHas(x,"ニャローブ") end,tp,LOCATION_SZONE,0,nil)
+    local g=Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsSetCard(SET_NYAROBE) end,tp,LOCATION_SZONE,0,nil)
     if g:GetCount()==0 or not Duel.SelectYesNo(tp) or Duel.Banish(Duel.SelectCards(tp,g,1,1))==0 then return end
     local h=e:GetHandler()
     if h:IsLocation(LOCATION_SZONE) then Duel.Up(h) end
@@ -20,7 +20,7 @@ function s.initial_effect(c)
   e2:SetCode(EVENT_LEAVE_FIELD)
   e2:SetCondition(function(e,tp) return Duel.GetTurnPlayer()~=tp end)
   e2:SetOperation(function(e,tp)
-    local x=aux.Search(tp,function(x) return x:IsSigni() and aux.NameHas(x,"ニャローブ") end,1):GetFirst()
+    local x=aux.Search(tp,function(x) return x:IsSigni() and x:IsSetCard(SET_NYAROBE) end,1):GetFirst()
     if x then
       Duel.RevealCards(Group.CreateGroup(x))
       if Duel.SelectYesNo(tp) then Duel.PutOnField(x,tp) else Duel.SendToHand(x) end

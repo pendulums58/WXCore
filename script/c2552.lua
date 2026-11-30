@@ -26,14 +26,14 @@ function s.initial_effect(c)
   end)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then if Duel.GetMatchingGroup(function(x) return x:IsSigni() and aux.NameHas(x,"ローメイル") end,tp,LOCATION_SZONE,0,nil):GetCount()>0 then Duel.SendToHand(tc) end end
+    if tc and tc:IsRelateToEffect(e) then if Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsSetCard(SET_ROMEIRU) end,tp,LOCATION_SZONE,0,nil):GetCount()>0 then Duel.SendToHand(tc) end end
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)
   e3:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e3:SetDescription(aux.Ability(id,2))
   e3:SetCode(EVENT_ON_PLAY)
-  e3:SetCost(aux.DiscardCost(1,function(x) return x:IsSigni() and aux.NameHas(x,"ローメイル") end))
+  e3:SetCost(aux.DiscardCost(1,function(x) return x:IsSigni() and x:IsSetCard(SET_ROMEIRU) end))
   e3:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end
     Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil)

@@ -22,7 +22,7 @@ function s.initial_effect(c)
   e1:SetTarget(function(e,x)
     if x~=e:GetHandler() then return false end
     local lc=Duel.GetMatchingGroup(nil,e:GetHandlerPlayer(),LOCATION_LRIG,0,nil):GetFirst()
-    return lc~=nil and aux.NameHas(lc,"美兎")
+    return lc~=nil and lc:IsSetCard(SET_MITO)
   end)
   e1:SetLabelObject(g)
   c:RegisterEffect(e1)

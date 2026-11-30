@@ -9,7 +9,7 @@ function s.initial_effect(c)
   e0:SetType(EFFECT_TYPE_SINGLE)
   e0:SetCode(EFFECT_GROW_PROC)
   e0:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
-    local g=Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"タウィル") or aux.NameHas(x,"ウムル") end,tp,LOCATION_KEY,0,nil)
+    local g=Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_TAWIL) or x:IsSetCard(SET_UMR) end,tp,LOCATION_KEY,0,nil)
     if chk==0 then return g:GetCount()>0 end
     Duel.PutUnder(Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst(),Duel.SelectCards(tp,g,1,1))
   end)

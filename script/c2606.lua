@@ -4,7 +4,7 @@
 -- 【出】《無》：あなたのトラッシュからカード名に《サーバント》を含むシグニ１枚を対象とし、それを手札に加える。
 local s,id=GetID()
 function s.initial_effect(c)
-  aux.AddResonaProc(c,2,function(x) return x:IsSigni() and aux.NameHas(x,"サーバント") end,LOCATION_ENA,TIMING_ATTACK)
+  aux.AddResonaProc(c,2,function(x) return x:IsSigni() and x:IsSetCard(SET_SERVANT) end,LOCATION_ENA,TIMING_ATTACK)
   -- [の間] 【常】
   local e9=Effect.CreateEffect(c)
   e9:SetType(EFFECT_TYPE_SINGLE)
@@ -19,7 +19,7 @@ function s.initial_effect(c)
   e1:SetEnaCost("{C}")
   e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end
-    Duel.SelectTarget(tp,function(x) return x:IsSigni() and aux.NameHas(x,"サーバント") end,tp,LOCATION_TRASH,0,1,1,nil)
+    Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:IsSetCard(SET_SERVANT) end,tp,LOCATION_TRASH,0,1,1,nil)
   end)
   e1:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()

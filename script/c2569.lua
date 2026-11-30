@@ -23,7 +23,7 @@ function s.initial_effect(c)
     if e:GetLabel()==0 then Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetPower()<=5000 end,tp,0,LOCATION_SZONE,1,1,nil) end
   end)
   e2:SetOperation(function(e,tp)
-    if e:GetLabel()==1 then aux.SearchToHand(tp,function(x) return x:IsSigni() and aux.NameHas(x,"フレイスロ") end,1) return end
+    if e:GetLabel()==1 then aux.SearchToHand(tp,function(x) return x:IsSigni() and x:IsSetCard(SET_FUREISURO) end,1) return end
     local tc=Duel.GetFirstTarget()
     if tc and tc:IsRelateToEffect(e) then Duel.Banish(tc) end
   end)

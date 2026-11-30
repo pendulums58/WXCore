@@ -4,14 +4,14 @@
 -- 【起】エクシード２：あなたのライフクロス１枚をクラッシュする。そうした場合、手札を１枚ライフクロスに加える。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【グロウ】 센터 루리그 이름에 《エルドラ》(aux.NameHas)
+  -- 【グロウ】 센터 루리그 이름에 《エルドラ》(SetCard)
   local e0=Effect.CreateEffect(c)
   e0:SetType(EFFECT_TYPE_SINGLE)
   e0:SetCode(EFFECT_GROW_PROC)
   e0:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then
       local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
-      return lc and aux.NameHas(lc,"エルドラ")
+      return lc and lc:IsSetCard(SET_ELDORA)
     end
   end)
   c:RegisterEffect(e0)

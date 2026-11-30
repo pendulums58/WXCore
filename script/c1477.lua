@@ -31,7 +31,7 @@ function s.initial_effect(c)
   end)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then if Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"スノークイーン") end,tp,LOCATION_TRASH,0,nil):GetCount()>0 then Duel.SendToHand(tc) end end
+    if tc and tc:IsRelateToEffect(e) then if Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_SNOWQUEEN) end,tp,LOCATION_TRASH,0,nil):GetCount()>0 then Duel.SendToHand(tc) end end
   end)
   c:RegisterEffect(e2)
 end

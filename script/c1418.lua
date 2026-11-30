@@ -11,7 +11,7 @@ function s.initial_effect(c)
     local g=Duel.GetDecktopGroup(tp,aux.RevealCount(tp,2))
     if g:GetCount()==0 then return end
     Duel.RevealCards(g)
-    local x=Duel.SelectCards(tp,g:Filter(function(c) return c:IsSigni() and aux.NameHas(c,"盾") end,nil),0,1)
+    local x=Duel.SelectCards(tp,g:Filter(function(c) return c:IsSigni() and c:IsSetCard(SET_TATE) end,nil),0,1)
     if x:GetCount()>0 then Duel.SendToHand(x) end
     local rest=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then aux.ToDeckTopInOrder(tp,rest) end

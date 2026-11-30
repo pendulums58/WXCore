@@ -10,7 +10,7 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ATTACK)
   e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end
-    local n=Duel.GetMatchingGroup(function(x) return x:IsSigni() and aux.NameHas(x,"トレット") end,tp,LOCATION_ENA,0,nil):GetCount()
+    local n=Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsSetCard(SET_TORETTO) end,tp,LOCATION_ENA,0,nil):GetCount()
     Duel.SetSelectCheck(function(g) local sum=0 for x in g:Iter() do sum=sum+x:GetLevel() end return sum<=n end)
     Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetLevel()<=n end,tp,0,LOCATION_SZONE,0,3,nil)
   end)

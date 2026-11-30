@@ -14,7 +14,7 @@ function s.initial_effect(c)
   end)
   e1:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    local yari=function(x) return x:IsSigni() and aux.NameHas(x,"槍") end
+    local yari=function(x) return x:IsSigni() and x:IsSetCard(SET_YARI) end
     if not (tc and tc:IsRelateToEffect(e)) or Duel.GetMatchingGroup(yari,tp,LOCATION_HAND,0,nil):GetCount()==0 or not Duel.SelectYesNo(tp) then return end
     Duel.SendToTrash(Duel.SelectDiscard(tp,1,1,yari),REASON_EFFECT+REASON_DISCARD)
     Duel.SendToTrash(tc,REASON_EFFECT)
@@ -29,7 +29,7 @@ function s.initial_effect(c)
     local g=Duel.GetDecktopGroup(tp,4)
     if g:GetCount()==0 then return end
     Duel.RevealCards(g)
-    local h=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and aux.NameHas(x,"槍") end,nil),1,1)
+    local h=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and x:IsSetCard(SET_YARI) end,nil),1,1)
     if h:GetCount()>0 then Duel.SendToHand(h) end
     local rest=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then Duel.SendToDeckBottom(rest,true) end

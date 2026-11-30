@@ -8,12 +8,12 @@ function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_ACTIVATE)
   e1:SetDescription(aux.Ability(id,0))
-  aux.SetCostBy(e1,function(e,tp,base) return Duel.ReduceCost(base,"{C}",2*Duel.GetMatchingGroup(function(x) return x:IsSigni() and aux.NameHas(x,"サーバント") end,tp,LOCATION_SZONE,0,nil):GetCount()) end)
+  aux.SetCostBy(e1,function(e,tp,base) return Duel.ReduceCost(base,"{C}",2*Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsSetCard(SET_SERVANT) end,tp,LOCATION_SZONE,0,nil):GetCount()) end)
   e1:SetDeclare(function(e,tp)
     e:SetLabel(Duel.SelectModes(tp,1,1,aux.Stringid(id,0),aux.Stringid(id,1))[1])
   end)
   e1:SetOperation(function(e,tp)
-    local sv=function(x) return x:IsSigni() and aux.NameHas(x,"サーバント") end
+    local sv=function(x) return x:IsSigni() and x:IsSetCard(SET_SERVANT) end
     if e:GetLabel()==0 then
       local g=Duel.SelectTarget(tp,sv,tp,LOCATION_TRASH,0,0,2,nil)
       if g:GetCount()>0 then Duel.SendToHand(g) end

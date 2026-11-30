@@ -5,14 +5,14 @@
 -- 【起】エクシード２：あなたの手札から赤のスペル１枚をコストを支払わずに使用する。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【グロウ】 센터 루리그 이름에 《遊月》(aux.NameHas)
+  -- 【グロウ】 센터 루리그 이름에 《遊月》(SetCard)
   local e0=Effect.CreateEffect(c)
   e0:SetType(EFFECT_TYPE_SINGLE)
   e0:SetCode(EFFECT_GROW_PROC)
   e0:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then
       local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
-      return lc and aux.NameHas(lc,"遊月")
+      return lc and lc:IsSetCard(SET_YUZUKI)
     end
   end)
   c:RegisterEffect(e0)

@@ -8,7 +8,7 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_BANISHED)
   e1:SetOperation(function(e,tp)
-    local n=(Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"アークゲイン") end,tp,LOCATION_SZONE,0,nil):GetCount()>0) and 2 or 1
+    local n=(Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_ARKGAIN) end,tp,LOCATION_SZONE,0,nil):GetCount()>0) and 2 or 1
     local g=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,n==2 and 0 or 1,n,nil)
     for tc in g:Iter() do aux.AddPower(e,tc,-7000) end  -- [まで]
   end)

@@ -101,6 +101,7 @@ int wx_create_duel(const wx_duel_options* opt, wx_duel** out) try {
       d.classes = ids(c.classes, c.n_classes);
       d.lrig_types = ids(c.lrig_types, c.n_lrig_types);
       d.limit_cond = ids(c.limit_cond, c.n_limit_cond);
+      d.setcodes = ids(c.setcodes, c.n_setcodes);
       d.teams = split_lines(c.teams);
       d.coin = c.coin;
       d.cost_coin = c.cost_coin;

@@ -5,14 +5,14 @@
 -- 【起】《ターン１回》エクシード２：対戦相手の凍結状態のシグニ１体につきカードを１枚引く。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【グロウ】 센터 루리그 이름에 《リメンバ》(aux.NameHas)
+  -- 【グロウ】 센터 루리그 이름에 《リメンバ》(SetCard)
   local e0=Effect.CreateEffect(c)
   e0:SetType(EFFECT_TYPE_SINGLE)
   e0:SetCode(EFFECT_GROW_PROC)
   e0:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then
       local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
-      return lc and aux.NameHas(lc,"リメンバ")
+      return lc and lc:IsSetCard(SET_REMEMBER)
     end
   end)
   c:RegisterEffect(e0)

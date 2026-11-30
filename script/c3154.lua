@@ -24,7 +24,7 @@ function s.initial_effect(c)
   e2:SetCountLimit(1)
   e2:SetCondition(aux.EichiCon(11))
   e2:SetOperation(function(e,tp)
-    for x in Duel.GetMatchingGroup(function(x) return x:IsSigni() and aux.NameHas(x,"シュレデ") end,tp,LOCATION_SZONE,0,nil):Iter() do Duel.Up(x) end
+    for x in Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsSetCard(SET_SHUREDE) end,tp,LOCATION_SZONE,0,nil):Iter() do Duel.Up(x) end
   end)
   c:RegisterEffect(e2)
 end

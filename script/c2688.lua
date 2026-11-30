@@ -21,7 +21,7 @@ function s.initial_effect(c)
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetEnaCost("{R}{R}{R}")
   e2:SetOperation(function(e,tp)
-    if Duel.GetMatchingGroup(function(x) return x:IsSigni() and aux.NameHas(x,"フレイスロ") end,tp,LOCATION_SZONE,0,nil):GetCount()>=3 then local g=Duel.GetMatchingGroup(Card.IsSigni,tp,0,LOCATION_SZONE,nil) if g:GetCount()>0 then Duel.Banish(g) end end
+    if Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsSetCard(SET_FUREISURO) end,tp,LOCATION_SZONE,0,nil):GetCount()>=3 then local g=Duel.GetMatchingGroup(Card.IsSigni,tp,0,LOCATION_SZONE,nil) if g:GetCount()>0 then Duel.Banish(g) end end
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)
@@ -33,7 +33,7 @@ function s.initial_effect(c)
   e3:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
     if tc and tc:IsRelateToEffect(e) then Duel.Banish(tc) end
-    if Duel.GetMatchingGroup(function(x) return x:IsSigni() and aux.NameHas(x,"フレイスロ") end,tp,LOCATION_TRASH,0,nil):GetCount()>=10 then Duel.Crush(1-tp,1) end
+    if Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsSetCard(SET_FUREISURO) end,tp,LOCATION_TRASH,0,nil):GetCount()>=10 then Duel.Crush(1-tp,1) end
   end)
   c:RegisterEffect(e3)
 end

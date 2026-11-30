@@ -5,14 +5,14 @@
 -- 【起】エクシード２（白と赤のカード）：あなたのデッキから＜アーム＞と＜ウェポン＞のシグニを１枚ずつ探して場に出し、デッキをシャッフルする。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【グロウ】 센터 루리그 이름에 《タマ》(aux.NameHas)
+  -- 【グロウ】 센터 루리그 이름에 《タマ》(SetCard)
   local e0=Effect.CreateEffect(c)
   e0:SetType(EFFECT_TYPE_SINGLE)
   e0:SetCode(EFFECT_GROW_PROC)
   e0:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then
       local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
-      return lc and aux.NameHas(lc,"タマ")
+      return lc and lc:IsSetCard(SET_TAMA)
     end
   end)
   c:RegisterEffect(e0)

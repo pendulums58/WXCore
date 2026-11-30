@@ -219,6 +219,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `c:HasGuardIcon()` | 인쇄된 《ガードアイコン》を持つ |
 | `c:HasCrossIcon()` | 《クロスアイコン》を持つ(어느 위치든) |
 | `c:IsSameName(c2)` | 같은 이름(동명 취급 alias 포함) |
+| `c:IsSetCard(SET_X)` | 「カード名に《X》を含む」: 카드군(유프로 SetCard). 상수 `SET_*`는 카드 DB의 classes 표(kind 3, 정의는 `tools/setcodes.json`)에서 classes.lua로 |
 | `Duel.RegisterEffect(e, p)` | 플레이어에 등록(「このターン、あなたの…」 같은 동적 효과) |
 
 **사용 순서**: 선언(ベット·`SetDeclare` 모드) → 에나 코스트 → 확정(코스트를 실제로 냄) → `SetCost` → `SetTarget` → 처리. 코스트로 트래시에 간 카드도 대상이 될 수 있고, 에나를 떠난 카드는 에나 대상이 아니다(WD05-008 FAQ 2, WD04-007 FAQ 1).

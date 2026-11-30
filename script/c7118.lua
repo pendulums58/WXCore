@@ -3,7 +3,7 @@
 -- 【出】：あなたのデッキからカード名に《サーバント》を含むシグニ１枚を探してエナゾーンに置き、デッキをシャッフルする。
 -- 【起】エナゾーンからそれぞれ名前の異なる、カード名に《サーバント》を含むシグニ１５枚をトラッシュに置く：対戦相手のすべてのシグニと、対戦相手の手札とエナゾーンにあるすべてのカードをトラッシュに置く。
 local s,id=GetID()
-function s.servant(x) return x:IsSigni() and aux.NameHas(x,"サーバント") end
+function s.servant(x) return x:IsSigni() and x:IsSetCard(SET_SERVANT) end
 function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)

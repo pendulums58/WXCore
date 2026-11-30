@@ -8,7 +8,7 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ATTACK)
   e1:SetOperation(function(e,tp)
-    local v=(Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"リカブト") end,tp,LOCATION_SZONE,0,nil):GetCount()>0) and -3000 or -1000
+    local v=(Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_RIKABUTO) end,tp,LOCATION_SZONE,0,nil):GetCount()>0) and -3000 or -1000
     for tc in Duel.GetMatchingGroup(Card.IsSigni,tp,0,LOCATION_SZONE,nil):Iter() do aux.AddPower(e,tc,v) end  -- [まで]
   end)
   c:RegisterEffect(e1)
@@ -17,7 +17,7 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetOperation(function(e,tp)
-    if not (Duel.GetMatchingGroup(function(x) return aux.NameHas(x,"リカブト") end,tp,LOCATION_TRASH,0,nil):GetCount()>0) then return end
+    if not (Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_RIKABUTO) end,tp,LOCATION_TRASH,0,nil):GetCount()>0) then return end
     local x=aux.Search(tp,function(c) return c:IsCardName(2017) end,1):GetFirst()
     aux.ShuffleDeck(tp)
     if not x then return end

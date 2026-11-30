@@ -114,9 +114,9 @@ TEST_CASE("deck check: 피스는 레벨 0 루리그 3장 이상일 때만 2장�
   const wx::Cid piece = 4705;  // ハーモニー・コール(【チーム】). DB 사본에서 사본 피스를 만든다
   const std::string path = patched_db("wx_piece.db",
                                       "INSERT INTO cards SELECT cid+900000,type,class,lrig_type,color,level,lim,limit_cost,power,cost_ena,cost_other,"
-                                      "limit_cond,team,coin,guard,life_burst,timing,formats,source,alias,back,front FROM cards WHERE cid=4705;"
+                                      "limit_cond,team,coin,guard,life_burst,timing,formats,source,alias,back,front,setcode FROM cards WHERE cid=4705;"
                                       "INSERT INTO cards SELECT cid+910000,type,class,lrig_type,color,level,lim,limit_cost,power,cost_ena,cost_other,"
-                                      "limit_cond,team,coin,guard,life_burst,timing,formats,source,alias,back,front FROM cards WHERE cid=4705;"
+                                      "limit_cond,team,coin,guard,life_burst,timing,formats,source,alias,back,front,setcode FROM cards WHERE cid=4705;"
                                       "INSERT INTO texts VALUES(904705,'ja','P2',''),(914705,'ja','P3','');"
                                       "INSERT INTO strings VALUES(904705,'ja',0,0,'カードを１枚引く。'),(914705,'ja',0,0,'【使用条件】【ドリームチーム】全員');");
   {
