@@ -101,6 +101,10 @@ bool Duel::limit_cond_ok(CardIdx c, PlayerId p) {
       if (std::find(conds.begin(), conds.end(), t) != conds.end()) return true;
     return false;
   };
+  // 「…の限定条件を無視して場に出すことができる」(WX14-003, WXK09-001)
+  if (effects.seen(EFFECT_IGNORE_LIMIT_CARD) && (type_of(c) & TYPE_SIGNI))
+    for (Effect* e : player_effects(p, EFFECT_IGNORE_LIMIT_CARD))
+      if (!e->target_ref || call_filter(e->target_ref, e->id, c)) return true;
   if (!ok(data(text_of(c)).limit_cond)) return false;
   // 「…の能力と、限定条件を得る」(WX21-024 FAQ 2): 얻은 한정 조건도 각각 맞아야 한다
   if (effects.seen(EFFECT_UNDER_ABILITY)) {

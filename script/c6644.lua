@@ -5,7 +5,14 @@
 -- ライフバースト：カードを１枚引く。あなたのライフクロスが４枚以下の場合、追加で【エナチャージ１】をする。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】「デッキからカードを探している間、このカードを公開し…手札に加える」는 아직
+  -- [の間] 【常】 덱에서 「探す」 동안 공개하고 《青》《無》를 내면 패에(aux.Search. 이노센스는 막지 못한다, FAQ 2)
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_SINGLE)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_SEARCH_REVEAL)
+  e0:SetRange(LOCATION_MDECK)
+  e0:SetEnaCost("{U}{C}")
+  c:RegisterEffect(e0)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,1))

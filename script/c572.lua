@@ -5,9 +5,9 @@
 -- ライフバースト：あなたのトラッシュから《クロスアイコン》を持つシグニを２枚まで対象とし、それらを手札に加える。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 「《ドーラ》の右　かつ　《ドスラフ》の左」(3체 크로스)는 아직: 둘 중 한쪽으로 근사
-  aux.AddCross(c,1412,CROSS_RIGHT)
-  aux.AddCross(c,1413,CROSS_LEFT)
+  -- 「《ドーラ》の右　かつ　《ドスラフ》の左」: 둘 다 채워야 한다. 채우면 3체 모두 크로스 상태(FAQ 1)
+  aux.AddCross(c,1412,CROSS_RIGHT):SetProperty(EFFECT_FLAG_CROSS_ALL)
+  aux.AddCross(c,1413,CROSS_LEFT):SetProperty(EFFECT_FLAG_CROSS_ALL)
   -- [の間] 【常】 バニッシュされる場合、代わりにバニッシュされず、ターン終了時まで、この能力を失う(두 번째는 바니시된다, FAQ 2)
   local e0=Effect.CreateEffect(c)
   e0:SetType(EFFECT_TYPE_SINGLE)

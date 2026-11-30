@@ -79,6 +79,7 @@ struct ActCtx {
   PlayerId recast = 2;          // 「その後、あなたはそれをトラッシュから…コストを支払わずに限定条件を無視して使用してもよい」(WX07-014)의 플레이어
   bool bet = false;  // ベット했다(Duel.IsBet)
   uint32_t bet_coins = 0;  // ベット한 코인 수(Duel.GetBetCount)
+  bool encore_fn = false;  // 함수로 낸 アンコール 코스트(확정 뒤에 낸다)
   CardIdx event_source = kNoCard;  // 트리거한 사건을 일으킨 시그니(Duel.GetBanisher·GetCrusher)
   std::string base_cost;  // 카드 밖의 감소까지 뺀 사용 코스트(Duel.GetUseCost)
   std::optional<std::string> use_cost;  // 선언 때 정한 사용 코스트(Duel.SetUseCost)

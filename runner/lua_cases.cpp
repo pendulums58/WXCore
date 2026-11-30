@@ -461,6 +461,7 @@ int t_remove_virus(lua_State* L) {
 int t_infected(lua_State* L) { lua_pushboolean(L, D(L).infected(card_arg(L, 2))); return 1; }
 int t_drive(lua_State* L) { lua_pushboolean(L, D(L).is_drive(card_arg(L, 2))); return 1; }
 int t_hand_limit(lua_State* L) { lua_pushinteger(L, D(L).hand_limit(player_arg(L, 2))); return 1; }
+int t_cross(lua_State* L) { lua_pushboolean(L, D(L).is_cross(card_arg(L, 2))); return 1; }
 int t_keyword(lua_State* L) { lua_pushboolean(L, D(L).has_keyword(card_arg(L, 2), code_arg(L, 3))); return 1; }
 int t_power(lua_State* L) { lua_pushinteger(L, D(L).power_of(card_arg(L, 2))); return 1; }
 int t_power_raw(lua_State* L) { lua_pushinteger(L, D(L).power_raw(card_arg(L, 2))); return 1; }
@@ -753,7 +754,7 @@ const luaL_Reg kMethods[] = {
     {"attach", t_attach}, {"put_under", t_put_under}, {"set_trap", t_set_trap}, {"set_seed", t_set_seed}, {"seed", t_seed}, {"trap", t_trap}, {"drive", t_drive}, {"set_flags", t_set_flags},
     {"remove_zone", t_remove_zone}, {"reset_phase", t_reset_phase}, {"single", t_single}, {"grant", t_grant},
     {"field", t_field}, {"suppress", t_suppress}, {"copy", t_copy}, {"expect", t_expect},
-    {"allow_logs", t_allow_logs}, {"undo", t_undo}, {"keyword", t_keyword}, {"abilities", t_abilities}, {"granted", t_granted}, {"desc_text", t_desc_text}, {"has_script", t_has_script}, {"step", t_step}, {"script_cids", t_script_cids},
+    {"allow_logs", t_allow_logs}, {"undo", t_undo}, {"keyword", t_keyword}, {"cross", t_cross}, {"abilities", t_abilities}, {"granted", t_granted}, {"desc_text", t_desc_text}, {"has_script", t_has_script}, {"step", t_step}, {"script_cids", t_script_cids},
     {"coins", t_coins}, {"subscribers", t_subscribers}, {"add_subscribers", t_add_subscribers}, {"hand_limit", t_hand_limit}, {"add_coin", t_add_coin}, {"gate", t_gate}, {"place_gate", t_place_gate}, {"virus", t_virus}, {"place_virus", t_place_virus}, {"infected", t_infected}, {"remove_virus", t_remove_virus}, {"no", t_no}, {"deck_file", t_deck_file},
     {nullptr, nullptr}};
 
@@ -769,7 +770,7 @@ const Const kConstants[] = {
     WX_C(EFFECT_MULTI_KEY), WX_C(EFFECT_SKIP_MAIN), WX_C(EFFECT_SKIP_ATTACK_PHASE), WX_C(EFFECT_DRAW_LIMIT),
     WX_C(EFFECT_NO_UP), WX_C(EFFECT_NO_ENCORE_BET), WX_C(EFFECT_NO_PUT_NONHAND), WX_C(EFFECT_CRUSH_LIMIT),
     WX_C(EFFECT_NO_MOVE), WX_C(EFFECT_GROW_ONLY), WX_C(EFFECT_NO_BURST_CRUSH), WX_C(EFFECT_FLAG_EICHI), WX_C(EFFECT_FLAG_LAYER),
-    WX_C(EVENT_ABILITY_FIRED), WX_C(EFFECT_FLAG_PAY_COLORED), WX_C(EFFECT_PAY_SUBSTITUTE), WX_C(EFFECT_PAY_MULTI), WX_C(EFFECT_PAY_COLORED_ONLY), WX_C(EFFECT_COIN_COST_ZERO), WX_C(EFFECT_CHECK_TO_TRASH), WX_C(EFFECT_NEXT_CRUSH_NO_BURST), WX_C(EFFECT_ACCE_LIMIT), WX_C(EFFECT_ACCE_COST_DOWN), WX_C(EFFECT_NO_ATTACK_DAMAGE), WX_C(EFFECT_ATTACK_COST), WX_C(EFFECT_SET_CLASS), WX_C(EFFECT_ALL_CLASS), WX_C(EFFECT_BANISH_REPLACE), WX_C(EFFECT_MOVE_REDIRECT), WX_C(EFFECT_FLAG_REPLACE_FORCED), WX_C(EFFECT_ADD_TIMING), WX_C(EFFECT_RIDE_TIMING), WX_C(EFFECT_HOLOGRAPH_PEEK), WX_C(EFFECT_FLAG_RESONA_LTRASH), WX_C(EFFECT_FLAG_RULE_TRASH), WX_C(EFFECT_FLAG_LOSE_TIMED), WX_C(EFFECT_ATTACK_DOWN), WX_C(EFFECT_ATTACK_COUNT), WX_C(EFFECT_POWER_CAP), WX_C(EFFECT_ON_PLAY_COST_DOWN), WX_C(EFFECT_ATTACK_BOTH_SIDES), WX_C(EFFECT_LOSE_GAINED), WX_C(EFFECT_EMPTY_ZONE_DAMAGE), WX_C(EFFECT_ATTACH_RETURN), WX_C(EVENT_ATTACH_RETURNED), WX_C(EVENT_ATTACK_END), WX_C(EVENT_DECK_TO_TRASH),
+    WX_C(EVENT_ABILITY_FIRED), WX_C(EFFECT_FLAG_PAY_COLORED), WX_C(EFFECT_PAY_SUBSTITUTE), WX_C(EFFECT_PAY_MULTI), WX_C(EFFECT_PAY_COLORED_ONLY), WX_C(EFFECT_COIN_COST_ZERO), WX_C(EFFECT_CHECK_TO_TRASH), WX_C(EFFECT_NEXT_CRUSH_NO_BURST), WX_C(EFFECT_ACCE_LIMIT), WX_C(EFFECT_ACCE_COST_DOWN), WX_C(EFFECT_NO_ATTACK_DAMAGE), WX_C(EFFECT_ATTACK_COST), WX_C(EFFECT_SET_CLASS), WX_C(EFFECT_ALL_CLASS), WX_C(EFFECT_BANISH_REPLACE), WX_C(EFFECT_MOVE_REDIRECT), WX_C(EFFECT_FLAG_REPLACE_FORCED), WX_C(EFFECT_ADD_TIMING), WX_C(EFFECT_RIDE_TIMING), WX_C(EFFECT_HOLOGRAPH_PEEK), WX_C(EFFECT_FLAG_RESONA_LTRASH), WX_C(EFFECT_FLAG_RULE_TRASH), WX_C(EFFECT_FLAG_LOSE_TIMED), WX_C(EFFECT_ATTACK_DOWN), WX_C(EFFECT_ATTACK_COUNT), WX_C(EFFECT_POWER_CAP), WX_C(EFFECT_ON_PLAY_COST_DOWN), WX_C(EFFECT_ATTACK_BOTH_SIDES), WX_C(EFFECT_LOSE_GAINED), WX_C(EFFECT_EMPTY_ZONE_DAMAGE), WX_C(EFFECT_ATTACH_RETURN), WX_C(EFFECT_FLAG_CROSS_ALL), WX_C(EFFECT_SEARCH_REVEAL), WX_C(EFFECT_GROW_ANY_TYPE), WX_C(EFFECT_IGNORE_LIMIT_CARD), WX_C(EVENT_ATTACH_RETURNED), WX_C(EVENT_ATTACK_END), WX_C(EVENT_DECK_TO_TRASH),
     WX_C(EFFECT_COPY), WX_C(EFFECT_CHANGE_COLOR), WX_C(EFFECT_ADD_COLOR), WX_C(EFFECT_ADD_CLASS),
     WX_C(EFFECT_CHANGE_LEVEL), WX_C(EFFECT_UPDATE_LEVEL), WX_C(EFFECT_UPDATE_LIMIT), WX_C(EFFECT_LOSE_ABILITY),
     WX_C(EFFECT_SET_POWER), WX_C(EFFECT_UPDATE_POWER), WX_C(EFFECT_MULTI_ENA), WX_C(EFFECT_LANCER), WX_C(EFFECT_S_LANCER), WX_C(EFFECT_CANNOT_BANISH),

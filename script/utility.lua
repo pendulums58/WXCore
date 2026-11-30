@@ -575,6 +575,14 @@ end
 -- 「デッキから…を（N枚まで）探して」: 덱을 전부 보고 맞는 카드를 0~max장 고른다. 있어도 찾지 않았다고 할 수 있다(용어집: 探す).
 -- 고른 묶음만 돌려준다. 어디에 놓을지와 셔플(aux.ShuffleDeck)은 부른 쪽이 한다
 function aux.Search(tp, filter, max)
+  -- 「デッキからカードを探している間、このカードを公開し…を支払ってもよい。そうした場合、これを手札に加える」(WXK06-029 FAQ 1)
+  for x in Duel.GetMatchingGroup(function(y) return y:HasKeyword(EFFECT_SEARCH_REVEAL) end, tp, LOCATION_MDECK, 0, nil):Iter() do
+    local cost = x:GetSearchRevealCost()
+    if Duel.CanPayEna(tp, cost) and Duel.SelectYesNo(tp, x) then
+      Duel.RevealCards(Group.CreateGroup(x))
+      if Duel.PayEna(tp, cost) then Duel.SendToHand(x) end
+    end
+  end
   Duel.ConfirmCards(tp, Duel.GetMatchingGroup(nil, tp, LOCATION_MDECK, 0, nil))
   return Duel.SelectCards(tp, Duel.GetMatchingGroup(filter, tp, LOCATION_MDECK, 0, nil), 0, max)
 end

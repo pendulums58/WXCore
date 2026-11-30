@@ -167,7 +167,13 @@ enum EffectCode : uint32_t {
   EFFECT_EMPTY_ZONE_DAMAGE = 920,
   // 「そのシグニが場を離れる場合、追加でこれによって付けたカードを公開し手札に戻す」(붙은 카드에 SINGLE, WX16-003 カンニング).
   // 붙은 시그니가 장을 떠나면 공개해 패에 넣고 EVENT_ATTACH_RETURNED
-  EFFECT_ATTACH_RETURN = 921,     // 「このシグニのパワーはＮより大きくならない」: 다 계산한 뒤 value로 자른다(WX22-022 FAQ 3)  // 「【ライド】を《メインフェイズアイコン》と《アタックフェイズアイコン》を持つかのように使用できる」(플레이어에, WXK03-059)
+  EFFECT_ATTACH_RETURN = 921,
+  // 「あなたがデッキからカードを探している間、このカードをデッキから公開し…を支払ってもよい。そうした場合、これを手札に加える」
+  // (SINGLE, 덱에서. ena_cost = 낼 코스트. aux.Search가 본다, WXK06-029)
+  EFFECT_SEARCH_REVEAL = 922,
+  EFFECT_GROW_ANY_TYPE = 923,     // 「このルリグにグロウするためのルリグタイプは無視される」(SINGLE, 루리그 덱의 그 루리그. 이 루리그에서 다른 루리그로는 아니다, WX14-003 FAQ 1)
+  // 「あなたは…の限定条件を無視して場に出すことができる」(플레이어에, target = 그 시그니). 장에 있는 동안도 맞지 않는 것으로 보지 않는다(WX14-003 FAQ 2)
+  EFFECT_IGNORE_LIMIT_CARD = 924,     // 「このシグニのパワーはＮより大きくならない」: 다 계산한 뒤 value로 자른다(WX22-022 FAQ 3)  // 「【ライド】を《メインフェイズアイコン》と《アタックフェイズアイコン》を持つかのように使用できる」(플레이어에, WXK03-059)
   EFFECT_DAMAGE_SUBSTITUTE = 875,  // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(플레이어에, handler = 그 카드)
   EFFECT_GROW_LEVEL_FREE = 872,    // 레벨 N(value)의 루리그에서 이 루리그로 그로우할 수 있다(SINGLE은 그 루리그에, FIELD는 플레이어에 target = 그 루리그)
   EFFECT_USE_AS_LDECK = 871,       // 「このターン、それをあなたのルリグデッキにあるかのように使用してもよい」(아츠에. value = 쓸 수 있는 플레이어, 색은 무시)
@@ -246,7 +252,9 @@ constexpr uint32_t EFFECT_FLAG_RESONA_LTRASH = 0x20;
 // EFFECT_CANNOT_PLAY: 「（すでに場に出ている…はトラッシュに置かれる）」 장에 있는 것도 룰 처리로 트래시(WX14-017)
 constexpr uint32_t EFFECT_FLAG_RULE_TRASH = 0x40;
 // EFFECT_LOSE_KEYWORD: 그 카드 자신의 것은 늘 잃고, 다른 카드가 준 것은 이 효과보다 먼저 생긴 것만 잃는다(나온 순서, WXK03-002 FAQ 1, WX19-002 FAQ 13)
-constexpr uint32_t EFFECT_FLAG_LOSE_TIMED = 0x80;  // EFFECT_BANISH_REPLACE: 「～てもよい」가 아니다(반드시 대신한다)
+constexpr uint32_t EFFECT_FLAG_LOSE_TIMED = 0x80;
+// EFFECT_CROSS: 「《A》の右　かつ　《B》の左」(WX13-031): 이 표시가 붙은 조건을 모두 채워야 이 카드의 조건이 성립한다
+constexpr uint32_t EFFECT_FLAG_CROSS_ALL = 0x100;  // EFFECT_BANISH_REPLACE: 「～てもよい」가 아니다(반드시 대신한다)
 constexpr uint32_t EFFECT_FLAG_LAYER = 0x4;  // 《レイヤーアイコン》 능력(【レイヤー】로 주는 능력). 비트 8~15 = 그 카드 안의 레이어 번호(1부터, aux.LayerProp)
 constexpr uint32_t layer_index(uint32_t property) { return (property >> 8) & 0xff; }
 constexpr uint32_t EFFECT_FLAG_PAY_COLORED = 0x10000;  // 「この能力の使用コストは無色ではないカードでしか支払えない」(WX20-027)
@@ -333,6 +341,7 @@ struct Effect {
   uint32_t exceed = 0;       // エクシードＮ
   uint32_t encore = 0;       // アンコール 코인 수(아츠)
   std::string encore_cost;   // アンコール의 에나 코스트(アンコール －《黒》)
+  int encore_ref = 0;        // アンコール의 그 밖의 코스트: function(e, tp, eg, ep, ev, re, r, rp, chk)(「アンコール －手札から…を１枚捨てる」)
   uint32_t bet = 0;          // ベット 코인 수(아츠. 용어집: ベット)
   uint32_t bet_max = 0;      // bet보다 크면 bet~bet_max 중에서 고른다(「ベット―好きな枚数」「《コイン》or《コイン》《コイン》」)
   bool has_bet_cost = false;  // ベット하면 사용 코스트가 bet_cost로 바뀐다(WDK08-Y06 「ベットする場合、使用コストは…になる」)

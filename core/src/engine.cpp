@@ -385,7 +385,8 @@ bool Duel::can_grow(ZoneId z, CardIdx next) {
     if (e->target_ref && !call_filter(e->target_ref, e->id, next)) return false;
   const auto base_types = lrig_types_of(base);
   const auto types = lrig_types_of(next);
-  if (std::none_of(types.begin(), types.end(), [&](uint32_t x) {
+  const bool any_type = effects.seen(EFFECT_GROW_ANY_TYPE) && has_keyword(next, EFFECT_GROW_ANY_TYPE);
+  if (!any_type && std::none_of(types.begin(), types.end(), [&](uint32_t x) {
         return std::find(base_types.begin(), base_types.end(), x) != base_types.end();
       }))
     return false;
@@ -429,7 +430,8 @@ bool Duel::grow_by_effect(PlayerId p, CardIdx next, bool strict) {
     if (e->target_ref && !call_filter(e->target_ref, e->id, next)) return false;
   const auto base_types = lrig_types_of(base);
   const auto types = lrig_types_of(next);
-  if (std::none_of(types.begin(), types.end(), [&](uint32_t x) {
+  const bool any_type = effects.seen(EFFECT_GROW_ANY_TYPE) && has_keyword(next, EFFECT_GROW_ANY_TYPE);
+  if (!any_type && std::none_of(types.begin(), types.end(), [&](uint32_t x) {
         return std::find(base_types.begin(), base_types.end(), x) != base_types.end();
       }))
     return false;
@@ -1770,6 +1772,14 @@ Task<bool> Duel::use(Action a) {
       encore = res.picks[0] == 1;
       if (encore) cost += ue.encore_cost;
     }
+    bool encore_fn = false;
+    if (is_card && ue.encore_ref && !encore && !player_affected(p, EFFECT_NO_ENCORE_BET) && call_trigger_check(ue.encore_ref, t, true)) {
+      Request r = yesno_req(p, HINT_ENCORE);
+      r.cancelable = true;
+      Response res = co_await ask(std::move(r));
+      encore = encore_fn = res.picks[0] == 1;
+    }
+    chain.back().encore_fn = encore_fn;
     paid = co_await pay_ena(p, cost, !free_card, eid);
     exceed = co_await pick_exceed(p, free_card ? 0 : effects.get(eid)->exceed, !free_card, effects.get(eid)->check_ref);
     // 앙코르 코스트는 카드 코스트와 같이 낸다(WDK09-006 FAQ 2, 용어집: アンコール)
@@ -1812,6 +1822,8 @@ Task<bool> Duel::use(Action a) {
   if (!free_card) pay_coin(p, coins + chain.back().bet_coins + (encore ? effects.get(eid)->encore : 0));
   if (free) delete_effect(free_id);  // 「次に」: 한 번
   if (!free && !free_card && effects.get(eid)->cost_ref) co_await run_lua(effects.get(eid)->cost_ref, t, true);
+  // 함수로 낸 アンコール 코스트: 카드 코스트와 같이 낸다(WX14-016 FAQ 1)
+  if (chain.back().encore_fn) co_await run_lua(effects.get(eid)->encore_ref, t, false);
   if (is_card) {
     Event used;
     used.code = EVENT_USE_CARD;

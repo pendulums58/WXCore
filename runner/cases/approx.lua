@@ -1329,3 +1329,65 @@ case("ママ♥４ MODE２ カンニング: 붙인 시그니가 떠나면 공개
   t:step()
   t:expect(t:is_in(x, 0, "hand") and t:is_in(o, 1, "ena"), "패로 돌아오고 상대 시그니 바니시 ")
 end)
+
+-- ── 목록 밖 근사 ──
+
+case("弩中砲 グスタフト: 「ドーラの右 かつ ドスラフの左」는 둘 다 채워야 크로스(채우면 3체 모두)", "WX13-031 FAQ 1, WX13-045 FAQ", function(t)
+  base(t)
+  local g = t:put(t:no("WX13-031"), 0, "signi_center")
+  local d = t:put(t:no("WX13-045"), 0, "signi_left")
+  t:expect(t:cross(g) == false, "ドーラ만: 크로스가 아니다")
+  local r = t:put(t:no("WX13-046"), 0, "signi_right")
+  t:expect(t:cross(g) and t:cross(d) and t:cross(r), "3체 모두 크로스")
+end)
+
+case("紡ぐ者: 이 루리그로는 타입을 무시하고 그로우, 레벨 5 시그니의 한정 조건을 무시", "WX14-003 FAQ 1·2", function(t)
+  base(t, {"タマ"}, nil, 4)
+  local n = t:put(t:no("WX14-003"), 0, "lrig_deck")
+  t:card{cid = 909860, power = 1000, level = 5, color = COLOR_WHITE, limit_cond = {"ピルルク"}}
+  local s5 = t:put(909860, 0, "hand")
+  for _ = 1, 5 do t:put(WS, 0, "ena") end
+  t:begin(0, PHASE_GROW)
+  t:expect(t:wait(HINT_GROW) and t:answer(n), "＜タマ＞에서 그로우")
+  t:expect(until_hint(t, HINT_MAIN) and t:is_in(n, 0, "lrig_center"))
+  t:expect(t:action(ACT_PLAY, s5, "signi_center") ~= nil, "레벨 5는 한정 조건을 무시")
+end)
+
+case("彫心鏤骨: アンコール 코스트로 ＜美巧＞를 버리면 루리그 덱에 돌아간다", "WX14-016 FAQ 1", function(t)
+  base(t, {"アン"})
+  t:card{cid = 909861, power = 1000, level = 1, classes = {"精像：美巧"}, color = COLOR_WHITE}
+  t:signi(909862, 1000, COLOR_GREEN, 1)
+  local a = t:put(t:no("WX14-016"), 0, "lrig_deck")
+  local b = t:put(909861, 0, "hand")
+  for _ = 1, 2 do t:put(909862, 0, "ena") end
+  t:put(WS, 0, "ena")
+  local o = t:put(OPP, 1, "signi_center")
+  main(t)
+  t:expect(t:answer(t:action(ACT_USE, a)))
+  t:expect(t:wait(HINT_ENCORE) and t:answer(1), "アンコール")
+  t:expect(until_hint(t, HINT_MAIN))
+  t:expect(t:is_in(b, 0, "trash") and t:is_in(a, 0, "lrig_deck") and t:is_in(o, 1, "hand"), "버리고 효과, 루리그 덱으로")
+end)
+
+case("フリーダム団 ワイルドライガー: 덱을 「探す」 동안 공개하고 《青》《無》를 내면 패에", "WXK06-029 FAQ 1", function(t)
+  base(t)
+  t:signi(909863, 1000, COLOR_BLUE, 1)
+  t:card{cid = 909864, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(909864, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp) aux.SearchToHand(tp,function(x) return false end,1) end)
+  c:RegisterEffect(e1)
+end]])
+  local w = t:put(t:no("WXK06-029"), 0, "main_deck")
+  t:put(909863, 0, "ena")
+  t:put(909863, 0, "ena")
+  local p = t:put(909864, 0, "signi_left")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)))
+  t:expect(t:wait(HINT_SCRIPT) and t:answer(1), "공개할까")
+  t:expect(until_hint(t, HINT_MAIN) and t:is_in(w, 0, "hand") and t:count(0, "ena") == 0)
+end)

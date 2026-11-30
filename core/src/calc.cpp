@@ -486,9 +486,23 @@ bool Duel::has_keyword(CardIdx c, uint32_t code) {
 // ── 크로스(용어집: クロスシグニ, クロス条件) ──
 
 bool Duel::cross_to(CardIdx c, CardIdx partner, int64_t side) {
+  auto is = [&](const Effect* e, CardIdx o) {
+    const Cid t = text_of(o), alias = data(t).alias;
+    const Cid want = static_cast<Cid>(e->value);
+    return want == t || (alias && want == alias);
+  };
+  const auto list = affecting(c, EFFECT_CROSS);
+  // 「かつ」: 표시된 조건을 모두 채우지 않으면 한쪽만으로는 크로스하지 않는다(WX13-031 FAQ 1)
+  const ZoneId z = state.cards.get(c).zone;
+  for (Effect* e : list) {
+    if (!(e->property & EFFECT_FLAG_CROSS_ALL)) continue;
+    const ZoneId pz = e->label == CROSS_LEFT ? state.zones.right(z) : state.zones.left(z);
+    const CardIdx o = pz == kNoZone ? kNoCard : occupant(pz);
+    if (o == kNoCard || !is(e, o)) return false;
+  }
   const Cid t = text_of(partner);
   const Cid alias = data(t).alias;
-  for (Effect* e : affecting(c, EFFECT_CROSS)) {
+  for (Effect* e : list) {
     const Cid want = static_cast<Cid>(e->value);
     if (e->label == side && (want == t || (alias && want == alias))) return true;
   }

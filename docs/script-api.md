@@ -164,6 +164,10 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.GetEnaPlacedThisTurn(p)` · `c:GetFieldID()` | 이 턴에 p의 에나 존에 놓인 카드(지금 어디 있든) · 지금 객체 번호(영역을 옮기면 바뀐다) |
 | `Duel.LoseGranted(c)` · `EFFECT_LOSE_GAINED` | 「効果によって得ている能力を失う」: 준 능력을 없애고, 다른 카드의 【常】·조건 붙은 「…を得る」로 가진 키워드도 이 턴 동안 잃는다(뒤에 얻는 것은 가진다) |
 | `Duel.AttachFaceDown(c, host)` · `EFFECT_ATTACH_RETURN` · `EVENT_ATTACH_RETURNED` | 뒷면으로 붙인다 · 붙은 시그니가 떠나는 경우 추가로 공개해 패에 · 그때의 이벤트(「この方法で…公開したとき」) |
+| `EFFECT_SEARCH_REVEAL` · `c:GetSearchRevealCost()` | 「デッキからカードを探している間、このカードを公開し…を支払ってもよい。そうした場合、これを手札に加える」(덱에서 SINGLE, ena_cost. `aux.Search`가 끼워 넣는다) |
+| `EFFECT_GROW_ANY_TYPE` · `EFFECT_IGNORE_LIMIT_CARD` | 「このルリグにグロウするためのルリグタイプは無視される」(루리그 덱의 그 루리그에) · 「…の限定条件を無視して場に出すことができる」(플레이어에, target = 그 시그니. 장에 있는 동안도) |
+| `e:SetEncoreCost(f)` | アンコール 코스트가 에나가 아닐 때 `function(e,tp,...,chk)`(「アンコール －手札から…を１枚捨てる」). 카드 코스트와 같이 낸다 |
+| `EFFECT_FLAG_CROSS_ALL` | EFFECT_CROSS: 「《A》の右　かつ　《B》の左」 표시된 조건을 모두 채워야 한다(`aux.AddCross(...):SetProperty`) |
 | `EFFECT_SET_CLASS` · `EFFECT_ALL_CLASS` | 「クラスを失い、＜…＞を得る」(value = 클래스 하나. ADD_CLASS와 타임스탬프 순) · 「すべてのクラスを持つ」(IsClass가 늘 참) |
 | `EFFECT_ATTACK_COST` | 「…を支払わないかぎりアタックできない」·「手札をＮ枚捨てないかぎり」: 시그니에(SetEnaCost = 에나, value = 버릴 장수). 낼 수 없으면 어택 후보가 아니고, 어택하면 선언할 때 낸다 |
 | `EFFECT_NO_ATTACK_DAMAGE` · `Duel.GetAttacker()` | 「それはこのアタックでダメージを与えない」(어택하는 카드에 SINGLE, RESET_ATTACK. 【ランサー】 크러시는 대미지가 아니라 그대로) · 지금 어택하고 있는 카드 |
