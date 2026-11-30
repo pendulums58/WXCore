@@ -103,9 +103,9 @@ class ClassTable:
 
     def __init__(self, path):
         j = json.loads(path.read_text(encoding="utf-8"))
-        self.rows = [(kind, r["id"], r["const"], r["ja"]) for kind, part in
+        self.rows = [(kind, r["id"], r["const"], r["ja"], r.get("ko")) for kind, part in
                      ((CLASS_SYS, "sys"), (CLASS_RACE, "race"), (CLASS_LRIG, "lrig")) for r in j[part]]
-        self.ids = {(kind, ja): i for kind, i, _, ja in self.rows}
+        self.ids = {(kind, ja): i for kind, i, _, ja, _ in self.rows}
         self.alias = j.get("alias", {})
         self.fix = j.get("fix", {})
         self.unknown = []
@@ -451,10 +451,10 @@ def main():
     """)
 
     classes = ClassTable(CLASSES)
-    db.executemany("INSERT INTO classes VALUES(?,?,?,?,NULL)", classes.rows)
+    db.executemany("INSERT INTO classes VALUES(?,?,?,?,?)", classes.rows)
     # 카드군(「カード名に《X》を含む」): cid → 코드 목록
     sets = json.loads(SETCODES.read_text(encoding="utf-8"))["sets"]
-    db.executemany("INSERT INTO classes VALUES(3,?,?,?,NULL)", [(int(s["code"], 16), s["const"], s["ja"]) for s in sets])
+    db.executemany("INSERT INTO classes VALUES(3,?,?,?,?)", [(int(s["code"], 16), s["const"], s["ja"], s.get("ko")) for s in sets])
     setcode_of = defaultdict(list)
     for s in sets:
         for c in s["cids"]:

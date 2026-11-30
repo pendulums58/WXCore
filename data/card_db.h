@@ -85,7 +85,7 @@ class CardDb {
   uint32_t class_id(int kind, const std::string& ja) const;  // 없으면 0
   // 「精像：悪魔」·「精元」 → 코드(wx::class_code). 모르는 이름이면 false
   bool parse_class(const std::string& name, uint32_t& code) const;
-  std::string class_name(uint32_t code) const;    // 「精像：悪魔」(한국어 이름이 있으면 한국어)
+  std::string class_name(uint32_t code, bool ja = false) const;  // 「정상：악마」(한국어 이름이 없거나 ja면 「精像：悪魔」)
   std::string lrig_type_name(uint32_t id) const;
   // 코어에 넘길 상수 스크립트: SYS_SEIZOU=3 … RACE_YUGU=4 … LRIG_UMR=12
   std::string classes_lua() const;

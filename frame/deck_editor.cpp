@@ -69,10 +69,18 @@ std::string color_label(uint8_t color) {
   return s.empty() ? "무" : s;
 }
 
+// 덱 포맷 → 검색 포맷(올스타는 모든 카드라 「전부」)
+int pool_of(const std::string& f);
+
 int format_index(const std::string& f) {
   for (int i = 0; i < 3; ++i)
     if (f == kFormats[i]) return i;
   return 2;
+}
+
+int pool_of(const std::string& f) {
+  const int i = format_index(f);
+  return std::string(kFormats[i]) == "allstar" ? -1 : i;
 }
 
 // 정렬 순서: 루리그 → 어시스트 → 피스 → 아츠 → 키 → 레조나 / 시그니 → 스펠, 그다음 레벨·cid
@@ -124,6 +132,7 @@ void App::ed_new() {
   ed_.file = -1;
   ed_.deck = wxtest::DeckFile{};
   ed_.deck.format = "diva";
+  ed_.pool = pool_of(ed_.deck.format);
   ed_.sel = -1;
   std::snprintf(ed_.name, sizeof ed_.name, "새 덱");
   ed_.save_as[0] = 0;
@@ -143,6 +152,7 @@ void App::ed_load(int file) {
   }
   ed_.file = file;
   ed_.deck = std::move(d);
+  ed_.pool = pool_of(ed_.deck.format);
   ed_.sel = -1;
   std::snprintf(ed_.name, sizeof ed_.name, "%s", ed_.deck.name.c_str());
   std::snprintf(ed_.save_as, sizeof ed_.save_as, "%s", decks_[file].c_str());
@@ -337,6 +347,7 @@ void App::ed_toolbar() {
   ImGui::SetNextItemWidth(140);
   if (ImGui::Combo("##format", &f, kFormatLabels, 3)) {
     ed_.deck.format = kFormats[f];
+    ed_.pool = pool_of(ed_.deck.format);
     ed_.dirty = true;
     ed_.results_dirty = true;
     ed_validate();
@@ -534,7 +545,7 @@ void App::ed_refresh_results() {
       }
     }
   }
-  const int f = format_index(ed_.deck.format);
+  const int f = ed_.pool;
   const uint32_t tbits = kTypeFilters[ed_.type].bits;
   auto in = [](int v, int lo, int hi) { return (lo < 0 || v >= lo) && (hi < 0 || v <= hi); };
   const bool leveled = ed_.level_min >= 0 || ed_.level_max >= 0;
@@ -561,7 +572,7 @@ void App::ed_refresh_results() {
     if (ed_.timing && !(e.timing & ed_.timing)) continue;
     // 구현됨 = 스크립트가 있거나 능력이 없는 카드(바닐라)
     if (ed_.scripted && !e.no_ability && (e.cid >= ed_.has_script.size() || !ed_.has_script[e.cid])) continue;
-    if (ed_.pool && f != 2) {
+    if (f >= 0) {
       // 포맷 FAQ: 아이콘이 붙은 카드와 같은 이름이면 이전 카드도 쓸 수 있다. 레벨 0 루리그 예외는 덱 검사가 본다
       const uint32_t bits = f == 0 ? wxtest::kFormatDiva : (wxtest::kFormatDiva | wxtest::kFormatKey);
       const bool lrig0 = (e.type & wx::TYPE_LRIG) && e.level == 0;
@@ -667,7 +678,17 @@ void App::ed_search_panel() {
     ImGui::SameLine();
   }
   ImGui::NewLine();
-  if (ImGui::Checkbox("덱 포맷에서 쓸 수 있는 카드만", &ed_.pool)) dirty = true;
+  // 포맷: 그 포맷에서 쓸 수 있는 카드만(유프로의 금지 목록 필터처럼). 덱 포맷과 따로 바꿀 수 있다
+  {
+    const char* fl[] = {"전부", kFormatLabels[0], kFormatLabels[1]};
+    int sel = ed_.pool + 1;
+    ImGui::SetNextItemWidth(150);
+    if (ImGui::Combo("포맷", &sel, fl, 3)) {
+      ed_.pool = sel - 1;
+      dirty = true;
+    }
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("그 포맷에서 쓸 수 있는 카드만 검색한다(올스타는 「전부」)");
+  }
   ImGui::SameLine();
   if (ImGui::Checkbox("구현된 카드만", &ed_.scripted)) dirty = true;
   if (ImGui::IsItemHovered()) ImGui::SetTooltip("스크립트가 있거나 능력이 없는 카드(바닐라)");

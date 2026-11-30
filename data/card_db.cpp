@@ -152,11 +152,11 @@ bool CardDb::parse_class(const std::string& name, uint32_t& code) const {
   return true;
 }
 
-std::string CardDb::class_name(uint32_t code) const {
+std::string CardDb::class_name(uint32_t code, bool ja) const {
   auto name = [&](int kind, uint32_t id) {
     auto it = class_names_.find({kind, id});
     if (it == class_names_.end()) return "?" + std::to_string(id);
-    return it->second.ko.empty() ? it->second.ja : it->second.ko;
+    return ja || it->second.ko.empty() ? it->second.ja : it->second.ko;
   };
   std::string s = name(kClassSys, wx::class_sys(code));
   if (wx::class_race(code)) s += "\xEF\xBC\x9A" + name(kClassRace, wx::class_race(code));
@@ -455,6 +455,10 @@ const std::vector<CardEntry>& CardDb::all_cards() {
     // 이름·읽기·클래스·텍스트(능력 줄·LB, 일본어·한국어)
     std::string search = e.name + "\n" + e.name_ja + "\n" + col(11) + "\n";
     for (const auto& c : e.classes) search += c + "\n";
+    // 일본어 클래스·루리그 타입 이름으로도 찾는다
+    for (uint32_t code : json_classes(text_col(st, 2))) search += class_name(code, true) + "\n";
+    for (uint32_t t : e.lrig_types)
+      if (auto it = class_names_.find({kClassLrig, t}); it != class_names_.end()) search += it->second.ja + "\n";
     e.no_ability = col(13).empty();
     search += col(13);
     std::transform(search.begin(), search.end(), search.begin(),

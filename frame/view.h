@@ -248,7 +248,7 @@ class App {
     uint32_t timing = 0;                 // 사용 타이밍 비트 중 하나라도(0 = 전부)
     bool scripted = false;               // 스크립트가 있는 카드만
     int sort = 0;                        // 0 번호, 1 레벨, 2 파워, 3 코스트, 4 이름
-    bool pool = true; // 덱 포맷에서 쓸 수 있는 카드만
+    int pool = -1;  // 검색 포맷: kFormats 번호(그 포맷에서 쓸 수 있는 카드만), -1 = 전부. 덱을 열거나 덱 포맷을 바꾸면 따라간다
     std::vector<wx::Cid> results;
     // 필터 선택지(DB를 처음 읽을 때 만든다)
     std::vector<std::string> class_list;
