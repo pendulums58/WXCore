@@ -6,10 +6,10 @@ function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_ACTIVATE)
   e1:SetDescription(aux.Ability(id,0))
-  -- 「基本コスト」를 바꾼다
-  aux.SetCostBy(e1,function(e,tp,base)
+  -- 「基本コスト」를 바꾼다. 다른 카드의 감소·増える는 그 뒤에(FAQ)
+  aux.SetBaseCostBy(e1,function(e,tp)
     local lc=Duel.GetMatchingGroup(nil,tp,0,LOCATION_LRIG,nil):GetFirst()
-    return lc and lc:IsColor(COLOR_GREEN) and "{R}{R}" or base
+    return lc and lc:IsColor(COLOR_GREEN) and "{R}{R}" or nil
   end)
   e1:SetTarget(aux.BanishPowerTarget(15000))
   e1:SetOperation(aux.BanishOp)

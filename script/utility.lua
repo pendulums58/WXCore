@@ -13,9 +13,7 @@ function aux.LifeBurst(id) return id * 32 + 31 end
 
 -- 「ターン終了時まで、それのパワーを＋N/－Nする」: tc에 턴 종료 시까지 파워 v. 대상 고정([まで]). 만든 효과를 돌려준다
 function aux.AddPower(e, tc, v)
-  -- 「あなたのシグニの効果で対戦相手のシグニのパワーが－される場合、代わりに２倍」(EFFECT_DOUBLE_MINUS, WX04-038)
-  local h = e:GetHandler()
-  if v < 0 and h:IsSigni() and tc:GetControler() ~= h:GetControler() and Duel.IsPlayerAffected(h:GetControler(), EFFECT_DOUBLE_MINUS) then v = v * 2 end
+  -- 「…－される場合、代わりに２倍」(EFFECT_DOUBLE_MINUS)는 코어가 등록할 때 2배로 한다
   local e1 = Effect.CreateEffect(e:GetHandler())
   e1:SetType(EFFECT_TYPE_SINGLE)
   e1:SetCode(EFFECT_UPDATE_POWER)
@@ -112,6 +110,15 @@ function aux.RefLevel(tp, c)
   if not Duel.SelectYesNo(tp) then return lv end
   if #alt == 1 then return alt[1] end
   return Duel.AnnounceNumber(tp, alt[1], alt[#alt])
+end
+
+-- 「あなたの場にある他のシグニが持つ色が合計Ｎ種類」: h를 뺀 tp의 시그니 색 가짓수. 무색은 세지 않고, 두 색을 가진 시그니는 혼자 2가지(WXK11-051 FAQ 1·2)
+function aux.OtherColorCount(h, tp)
+  local bits = 0
+  for x in Duel.GetMatchingGroup(Card.IsSigni, tp, LOCATION_SZONE, 0, h):Iter() do bits = bits | x:GetColor() end
+  local n = 0
+  for _, col in ipairs{COLOR_WHITE, COLOR_RED, COLOR_BLUE, COLOR_GREEN, COLOR_BLACK} do if bits & col ~= 0 then n = n + 1 end end
+  return n
 end
 
 -- 「それぞれレベルの異なる」: 레벨이 모두 다른가. EFFECT_ANY_LEVEL이 걸린 카드는 1~4 가운데 남는 레벨로 칠 수 있다
@@ -465,6 +472,14 @@ function aux.SetCostBy(e, f)
   set_declare(e)
 end
 
+-- 「このカードの基本コストは…になる」: f(e,tp) → 새 기본 코스트(바뀌지 않으면 nil). 다른 효과의 감소·増える는 그 뒤에 적용한다(WX03-005 FAQ 1)
+function aux.SetBaseCostBy(e, f)
+  aux.SetCostBy(e, function(e2, tp, base)
+    local b = f(e2, tp)
+    return b and Duel.ModifyCost(e2:GetHandler(), b, tp) or base
+  end)
+end
+
 -- 「《ダウン》」: 업 상태의 자신을 다운한다. e:SetCost(aux.SelfDownCost)
 function aux.SelfDownCost(e, tp, eg, ep, ev, re, r, rp, chk)
   if chk == 0 then return e:GetHandler():IsUp() end
@@ -545,14 +560,19 @@ for _, name in ipairs{"SendToTrash", "SendToHand", "SendToEna", "SendToLife", "E
 end
 
 -- 「対戦相手のパワーN以下のシグニ１体を対象とし」 대상 지정. 파워는 대상으로 고를 때 본다. e:SetTarget(aux.BanishPowerTarget(8000))
+-- 「対戦相手のパワーＮ以下のシグニ１体を対象とし、それをバニッシュする」의 Ｎ.
+-- 《羅石　オリハルティア》(WX09-027): 장의 다른 시그니의 그 문구가 7000이면 15000
+function aux.BanishPowerLimit(e, n)
+  local h = e:GetHandler()
+  if n == 7000 and h:IsSigni() and h:IsLocation(LOCATION_SZONE) and not h:IsCardName(2351)
+    and Duel.GetMatchingGroup(function(x) return x:IsCardName(2351) and x:HasAbility() end, e:GetHandlerPlayer(), LOCATION_SZONE, 0, nil):GetCount() > 0 then return 15000 end
+  return n
+end
+
 function aux.BanishPowerTarget(n)
   return function(e, tp, eg, ep, ev, re, r, rp, chk)
     if chk == 0 then return true end
-    local m = n
-    -- 《羅石　オリハルティア》(WX09-027): 장의 다른 시그니의 「パワー7000以下…バニッシュする」는 15000. 이 헬퍼를 쓰는 것만
-    local h = e:GetHandler()
-    if n == 7000 and h:IsSigni() and h:IsLocation(LOCATION_SZONE) and not h:IsCardName(2351)
-      and Duel.GetMatchingGroup(function(x) return x:IsCardName(2351) and x:HasAbility() end, tp, LOCATION_SZONE, 0, nil):GetCount() > 0 then m = 15000 end
+    local m = aux.BanishPowerLimit(e, n)
     Duel.SelectTarget(tp, function(c) return c:IsSigni() and c:GetPower() <= m end, tp, 0, LOCATION_SZONE, 1, 1, nil)
   end
 end

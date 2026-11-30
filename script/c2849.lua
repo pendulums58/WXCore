@@ -23,7 +23,8 @@ function s.initial_effect(c)
         tc:RegisterEffect(e1)
       end
     elseif m==1 then
-      local tc=Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetPower()<=7000 end,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
+      local m=aux.BanishPowerLimit(e,7000)  -- 《羅石　オリハルティア》면 15000
+      local tc=Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetPower()<=m end,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
       if tc then Duel.Banish(tc) end
     else
       local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_SZONE,0,1,1,nil):GetFirst()

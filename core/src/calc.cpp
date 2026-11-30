@@ -477,7 +477,11 @@ bool Duel::has_keyword(CardIdx c, uint32_t code) {
       if (static_cast<uint32_t>(eval_value(*e, c)) != code) continue;
       if (!(e->property & EFFECT_FLAG_LOSE_TIMED)) return false;
       const uint64_t t = time_of(*e);
-      std::erase_if(list, [&](Effect* g) { return (g->handler == c && g->printed) || time_of(*g) < t; });
+      // 「新たに得られない」(EFFECT_FLAG_NO_NEW): 뒤에 나온 것도 「得る」면 잃는다. 「持つ」(EFFECT_FLAG_HAS)는 나온 순서대로(WX19-002 FAQ 13)
+      const bool no_new = e->property & EFFECT_FLAG_NO_NEW;
+      std::erase_if(list, [&](Effect* g) {
+        return (g->handler == c && g->printed) || time_of(*g) < t || (no_new && !(g->property & EFFECT_FLAG_HAS));
+      });
       if (list.empty()) return false;
     }
   return true;

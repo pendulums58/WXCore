@@ -60,3 +60,33 @@ case("彷徨変異の中悪　シユラギ: 트래시에 《サユラギ》가 �
     t:expect(t:power(x) == (with and 7000 or 9000), "3+5=8장: －2000 " .. t:power(x))
   end
 end)
+
+case("フンフ＝ヨルムガン: 상대 시그니에 걸리는 마이너스는 aux.AddPower가 아니어도 2배", "WX22-023", function(t)
+  wd(t)
+  t:put(t:no("WX22-023"), 0, "signi_left")
+  local o = t:put(OPP, 1, "signi_center")
+  t:card{cid = 909220, power = 1000, level = 1, color = COLOR_BLACK}
+  t:script(909220, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp)
+    for x in Duel.GetMatchingGroup(Card.IsSigni,tp,0,LOCATION_SZONE,nil):Iter() do
+      local e1=Effect.CreateEffect(e:GetHandler())
+      e1:SetType(EFFECT_TYPE_SINGLE)
+      e1:SetCode(EFFECT_UPDATE_POWER)
+      e1:SetValue(-1000)
+      e1:SetReset(RESET_PHASE+PHASE_END)
+      x:RegisterEffect(e1)
+    end
+  end)
+  c:RegisterEffect(e1)
+end]])
+  local p = t:put(909220, 0, "signi_right")
+  t:begin(0, PHASE_MAIN)
+  t:expect(t:wait(HINT_MAIN) and t:answer(t:action(ACT_ABILITY, p, 0)))
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:power(o) == 1000, "3000 - 2000 = " .. t:power(o))
+end)

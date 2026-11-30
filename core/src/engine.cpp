@@ -1476,6 +1476,11 @@ std::string Duel::use_cost(PlayerId p, CardIdx c, uint32_t mult) {
   if ((location_of(c) & LOCATION_LTRASH) && usable_as_ldeck(c, p))
     for (char& ch : cost)
       if (ch == 'W' || ch == 'R' || ch == 'U' || ch == 'G' || ch == 'B') ch = 'C';
+  return modified_cost(p, c, cost);
+}
+
+// 다른 효과의 코스트 수정(감소·増える)을 cost에 적용한다. 「コストを特定の値に変更する効果」 뒤에 적용된다(WX03-005 FAQ 1)
+std::string Duel::modified_cost(PlayerId p, CardIdx c, std::string cost) {
   for (Effect* e : cost_reducers(p, c))
     // 값이 음수면 「…増える」(WX09-Re05): 그만큼 붙인다
     for (int32_t n = eval_value(*e, c); n != 0; n += n > 0 ? -1 : 1) cost = n > 0 ? reduce_ena_cost(cost, e->ena_cost) : cost + e->ena_cost;

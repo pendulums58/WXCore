@@ -255,7 +255,10 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `aux.DiscardCost(n, filter)` | 「手札をＮ枚捨てる」 코스트: `e:SetCost(aux.DiscardCost(1))` |
 | `aux.GrantKeyword(e, tc, code, reset)` | 「ターン終了時まで、…を得る」(키워드·어택 불가 등). reset 기본 = 턴 종료 시 |
 | `aux.ExcavateToHand(tp, n, filter, min, max, hidden)` | 덱 위 n장을 공개(hidden이면 자기만 봄)해 min~max장을 패에. 고른 묶음과 나머지를 돌려준다(나머지는 부른 쪽이 옮긴다) |
-| `aux.BanishPowerTarget(n)` · `aux.BanishOp` | 「対戦相手のパワーＮ以下のシグニ１体を対象とし」 대상 지정 · 대상 바니시 처리 |
+| `aux.BanishPowerTarget(n)` · `aux.BanishOp` · `aux.BanishPowerLimit(e, n)` | 「対戦相手のパワーＮ以下のシグニ１体を対象とし」 대상 지정 · 대상 바니시 처리 · 그 Ｎ(《羅石　オリハルティア》가 있으면 7000 → 15000. 직접 대상을 고르는 스크립트도 이것을 쓴다) |
+| `aux.SetBaseCostBy(e, f)` · `Duel.ModifyCost(c, cost, p)` | 「このカードの基本コストは…になる」: f(e,tp) → 새 기본 코스트(아니면 nil). 다른 효과의 감소·増える는 그 뒤(WX03-005 FAQ 1) · cost에 다른 효과의 코스트 수정을 적용 |
+| `aux.OtherColorCount(h, tp)` | 「あなたの場にある他のシグニが持つ色が合計Ｎ種類」(무색은 세지 않는다) |
+| `EFFECT_FLAG_NO_NEW` · `EFFECT_FLAG_HAS` | EFFECT_LOSE_KEYWORD(+LOSE_TIMED)의 「新たに得られない」: 뒤에 「得る」로 준 것도 잃는다 · 키워드를 주는 효과가 「…を持つ」(나온 순서로만 정한다, WX19-002 FAQ 13) |
 | `aux.SelfDownCost` | 「《ダウン》」 코스트: `e:SetCost(aux.SelfDownCost)`(업 상태의 자신을 다운) |
 | `aux.EnaChargeOp(n)` | 【エナチャージＮ】 처리 함수. `e:SetOperation(aux.EnaChargeOp(1))`. 조건은 `SetCondition`으로 따로 붙인다 |
 | `aux.Search(tp, filter, max)` · `aux.ShuffleDeck(tp)` | 「デッキから…を探して」 고른 묶음만 돌려준다(0~max장) · 「デッキをシャッフルする」. 예: `Duel.SendToEna(aux.Search(tp,f,1)) aux.ShuffleDeck(tp)` |
@@ -280,7 +283,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.SetTrap(c, p, zone)` `Duel.OpenTrap(c)` `Duel.GetTrap(zone)` `c:HasTrapIcon()` | 【トラップ】 설치(존은 p가 고른다. zone을 주면 그 존에: 「それがあったシグニゾーンに」) / 표면으로 하고 발동 / 그 존의 것 / 《トラップアイコン》를 가졌다. 능력은 `SetType(EFFECT_TYPE_TRAP)`, 위치는 `LOCATION_TRAP`, 발동하면 `EVENT_TRAP` |
 | `Duel.UseFree(c, p)` | 「コストを支払わずに(…手札にあるかのように)使用する」: 상대 패·덱의 스펠, 루리그 덱의 아츠도. 왼쪽 위 코스트·베트·앙코르 없음, 한정 조건은 보지 않는다. 사용하면 true |
 | `Duel.SwapSigni(a, b또는zone)` · `Duel.GetPaidEna()` · `Duel.IsPlayerAffected(p, code)` · `Duel.GetBattleOpponent()` · `c:HasTiming(t)` | 두 시그니 자리 바꾸기(같은 객체) · 사용 코스트로 낸 에나 · 플레이어에 걸린 효과 |
-| `EFFECT_SIGNI_LIMIT` `EFFECT_DRAW_PHASE_COUNT` `EFFECT_ZERO_TO_TRASH` `EFFECT_DOUBLE_MINUS` `EFFECT_NO_REMOVE` `EFFECT_NO_NEGATE` · `EVENT_BATTLE` | WX04 플레이어 효과(값은 effect.h). `EVENT_BATTLE`: 시그니끼리 배틀한 뒤(배틀로 떠났어도) |
+| `EFFECT_SIGNI_LIMIT` `EFFECT_DRAW_PHASE_COUNT` `EFFECT_ZERO_TO_TRASH` `EFFECT_DOUBLE_MINUS` `EFFECT_NO_REMOVE` `EFFECT_NO_NEGATE` | WX04 플레이어 효과(값은 effect.h). `EFFECT_DOUBLE_MINUS`는 플레이어(그 플레이어의 시그니가 상대 시그니에 거는 것)나 카드(그 카드에 걸리는 것)에 걸고, 코어가 파워 마이너스를 등록할 때 2배로 한다 |
 | `EFFECT_SIGNI_ATTACK_ONCE` `EFFECT_NO_BOUNCE` `EFFECT_NO_DOWN_BY_OPP` `EFFECT_NO_LRIG_DAMAGE` | 시그니 어택 스텝에 합계 1번 / 장에서 패로 돌아가지 않는다 / 상대 효과로 다운하지 않는다 / 상대 루리그가 대미지를 주지 않는다 |
 | `Duel.GetBanishedCount(p)` `Duel.FireLifeBurst(c, p)` `c:GetCrossPartners()` | 이 턴에 바니시된 p의 시그니 수 / 그 카드의 라이프 버스트를 p가 발동(p 기본 = 주인. 「あなたは…発動させる」면 tp) / 크로스 짝 cid 표 |
 | `EFFECT_DRIVE_ATTACK` `EFFECT_IGNITION_COST_UP` 값 `EFFECT_LTRASH_IGNITION` + `SetTarget` `c:IsPreviousAcceCard()` | 드라이브 상태의 루리그도 어택한다 / 값(함수)이 있으면 그 횟수만큼 더한다 / 그 루리그의 【起】만 / 직전에 【アクセ】로 붙어 있었다 |

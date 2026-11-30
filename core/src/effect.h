@@ -198,7 +198,7 @@ enum EffectCode : uint32_t {
   EFFECT_NEGATE_NEXT_ATTACK = 847,  // 「次にセンタールリグかシグニがアタックしたとき、そのアタックを無効にする」(플레이어에, 한 번)      // 「シグニを１体しか場に出すことができない」(FIELD를 플레이어에, value = 체수)
   EFFECT_DRAW_PHASE_COUNT = 838,  // 「ドローフェイズにカードを１枚しか引くことができない」(FIELD를 플레이어에, value = 장수)
   EFFECT_ZERO_TO_TRASH = 839,    // 「パワーが０以下のシグニがバニッシュされる場合、…代わりにトラッシュに」(FIELD를 플레이어에)
-  EFFECT_DOUBLE_MINUS = 840,     // 「あなたのシグニの効果で対戦相手のシグニのパワーが－される場合、代わりに２倍」(플레이어에. aux.AddPower가 본다)
+  EFFECT_DOUBLE_MINUS = 840,     // 「…パワーが－される場合、代わりに２倍」: 플레이어에 걸면 그 플레이어의 시그니가 상대 시그니에 거는 마이너스, 카드에 걸면 그 카드에 걸리는 마이너스(코어가 등록할 때 2배)
   EFFECT_NO_REMOVE = 841,        // 「カードの効果を除き、自分で自分のシグニを場からトラッシュに置くことができない」(플레이어에)
   EFFECT_NO_NEGATE = 842,        // 「次にスペルを使用する場合…対戦相手の効果によって打ち消されない」(플레이어에, EFFECT_FLAG_NEXT_USE)
   // 「…ルリグのグロウコストは《無×0》になる」(FIELD를 플레이어에, target_ref = (e,c) 루리그 덱의 그 루리그)
@@ -264,6 +264,10 @@ constexpr uint32_t layer_index(uint32_t property) { return (property >> 8) & 0xf
 constexpr uint32_t EFFECT_FLAG_PAY_COLORED = 0x10000;  // 「この能力の使用コストは無色ではないカードでしか支払えない」(WX20-027)
 // コイン技: 「オーネスト」「ベルセルク」처럼 코인을 내고 발동하는 이름 붙은 능력(WX16-002 FAQ 3. 코인만 내는 이름 없는 능력은 아니다)
 constexpr uint32_t EFFECT_FLAG_COIN_TECH = 0x40000;
+// EFFECT_LOSE_KEYWORD(+LOSE_TIMED): 「…を失い、新たに得られない」. 뒤에 나온 「得る」도 잃고, 「持つ」(EFFECT_FLAG_HAS)만 나온 순서로 정한다
+constexpr uint32_t EFFECT_FLAG_NO_NEW = 0x80000;
+// 키워드를 주는 효과가 「…を持つ」 문구다(「新たに得られない」로 막지 못한다, WX19-002 FAQ 13)
+constexpr uint32_t EFFECT_FLAG_HAS = 0x100000;
 
 // 능력의 분류(비트). 타입·코드에서 정하고(ability_type_of), 다르면 SetAbilityType으로 정한다.
 // 능력이 아닌 것(생성된 지속 효과·크로스 조건 등)은 0

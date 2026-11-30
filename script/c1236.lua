@@ -5,9 +5,10 @@
 -- ライフバースト：あなたのデッキから白のカードを１枚探して公開し手札に加え、デッキをシャッフルする。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- [の間] 【常】
+  -- [の間] 【常】 「持つ」라 「新たに得られない」로 막지 못한다(WX19-002 FAQ 13)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD)
+  e1:SetProperty(EFFECT_FLAG_HAS)
   e1:SetCode(EFFECT_MULTI_ENA)
   e1:SetRange(LOCATION_SZONE)
   e1:SetTargetRange(LOCATION_ENA,0)

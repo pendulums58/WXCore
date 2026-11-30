@@ -831,6 +831,7 @@ void Duel::register_effect(EffectId id, CardIdx handler) {
     e.bind_oid = card.oid;
     e.timestamp = state.cards.tick();
     note_maker(e);
+    if (power && e.code == EFFECT_UPDATE_POWER && !e.value_ref && e.value < 0 && double_minus(handler)) e.value *= 2;
   }
   if (e.owner_player == kNoPlayer) e.owner_player = card.controller;
   if (power) check_power(e.owner_player);
@@ -842,6 +843,19 @@ void Duel::note_down(CardIdx c) {
   ev.cards = {c};
   ev.player = state.cards.get(c).controller;
   raise(ev);
+}
+
+// 「…のパワーが－される場合、代わりに２倍－される」: 지금 처리 중인 효과가 c(시그니)에 거는 마이너스를 2배로 하는가.
+// 카드에 걸린 것(WX22-023·WXK08-049)은 출처를 가리지 않고, 플레이어에 걸린 것은 그 플레이어의 시그니가 상대 시그니에 거는 것(WX04-038)
+bool Duel::double_minus(CardIdx c) {
+  if (!effects.seen(EFFECT_DOUBLE_MINUS) || !(type_of(c) & TYPE_SIGNI) || !(location_of(c) & LOCATION_SZONE)) return false;
+  if (has_keyword(c, EFFECT_DOUBLE_MINUS)) return true;
+  const Effect* re = chain.empty() ? nullptr : effects.get(chain.back().effect);
+  if (!re) return false;
+  const CardIdx src = (re->type & kActionTypes) || re->printed ? re->handler : re->owner_card;
+  if (src == kNoCard || !(type_of(src) & TYPE_SIGNI)) return false;
+  const PlayerId p = state.cards.get(src).controller;
+  return p != state.cards.get(c).controller && player_affected(p, EFFECT_DOUBLE_MINUS);
 }
 
 void Duel::note_maker(Effect& e) {

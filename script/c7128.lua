@@ -3,14 +3,6 @@
 -- 【出】手札を１枚捨てる：あなたのトラッシュからレベル２以下のシグニ１枚を対象とし、あなたのターンの場合、それを場に出す。
 -- ライフバースト：あなたのトラッシュからレベル２以下のシグニ１枚を対象とし、それを手札に加える。
 local s,id=GetID()
--- 「あなたの場にある他のシグニが持つ色が合計Ｎ種類」: 무색은 세지 않는다. 두 색을 가진 시그니는 혼자서 2가지(FAQ 1·2)
-function s.colors(h,tp)
-  local bits=0
-  for x in Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SZONE,0,h):Iter() do bits=bits|x:GetColor() end
-  local n=0
-  for _,col in ipairs{COLOR_WHITE,COLOR_RED,COLOR_BLUE,COLOR_GREEN,COLOR_BLACK} do if bits&col~=0 then n=n+1 end end
-  return n
-end
 function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
@@ -19,7 +11,7 @@ function s.initial_effect(c)
   e1:SetTarget(aux.BanishPowerTarget(8000))
   e1:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) and s.colors(e:GetHandler(),tp)>=2 then Duel.Banish(tc) end
+    if tc and tc:IsRelateToEffect(e) and aux.OtherColorCount(e:GetHandler(),tp)>=2 then Duel.Banish(tc) end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

@@ -1151,6 +1151,31 @@ end]])
   t:expect(t:global("PAY") == true, "MAIS 뒤에 얻었다: 가진다")
 end)
 
+case("カーニバル ＭＡＩＳ(WX19): 「新たに得られない」면 뒤에 「得る」로 준 【マルチエナ】도 잃고, 「持つ」는 나온 순서로", "WX19-002 FAQ 13", function(t)
+  base(t)
+  t:card{cid = 909833, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(909833, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp) PAY=Duel.CanPayEna(tp,"{R}") end)
+  c:RegisterEffect(e1)
+end]])
+  local p = t:put(909833, 0, "signi_left")
+  t:put(WS, 0, "ena")
+  t:move(t:center(1), 1, "lrig_trash")
+  t:put(3034, 1, "lrig_center")
+  t:field(EFFECT_MULTI_ENA, 0, 0, LOCATION_ENA, 0)  -- MAIS 뒤에 「得る」
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN))
+  t:expect(t:global("PAY") == false, "뒤에 「得る」로 준 것도 잃는다")
+  t:put(1236, 0, "signi_right")  -- 原槍 エナジェ: 「持つ」
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN))
+  t:expect(t:global("PAY") == true, "MAIS 뒤의 「持つ」는 가진다")
+end)
+
 case("緑羅植 ユグドラ: 이미 장에 있는 무색 시그니는 룰 처리로 트래시", "WX14-017", function(t)
   base(t, {"緑子"})
   t:signi(909833, 1000, 0, 1)

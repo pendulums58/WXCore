@@ -3,7 +3,7 @@
 -- 【出】：対戦相手のパワー7000以下のシグニ１体を対象とし、あなたのトラッシュにカード名に《アダマスフィア》を含むシグニがある場合、それをバニッシュする。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- [の間] 【常】 다른 시그니의 「パワー7000以下…バニッシュ」를 15000으로(aux.BanishPowerTarget를 쓰는 것만)
+  -- [の間] 【常】 다른 시그니의 「パワー7000以下…バニッシュ」를 15000으로(aux.BanishPowerLimit. 라이프 버스트는 장의 시그니 능력이 아니다)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,1))

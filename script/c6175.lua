@@ -17,7 +17,8 @@ function s.initial_effect(c)
     for x in g:Iter() do if x:IsSigni() and x:IsLocation(LOCATION_TRASH) then sum=sum+x:GetLevel() end end
     if sum==7 then Duel.Crush(1-tp,1) end
     if sum>=7 then
-      local tc=Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetPower()<=7000 end,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
+      local m=aux.BanishPowerLimit(e,7000)  -- 《羅石　オリハルティア》면 15000
+      local tc=Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetPower()<=m end,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
       if tc then Duel.Banish(tc) end
     end
   end)
