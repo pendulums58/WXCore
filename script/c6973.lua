@@ -5,7 +5,6 @@ local s,id=GetID()
 function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
-  -- 뒷부분(대상 상대 시그니 －)은 근사: －3000
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp,eg)

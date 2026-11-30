@@ -3,7 +3,16 @@
 -- 【常】：対戦相手のターンの間、あなたの場に他の＜宇宙＞のシグニがあるかぎり、このシグニは対戦相手のシグニの効果を受けない。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】 「レゾナの出現条件に《アタックフェイズアイコン》」는 아직(근사 없음)
+  -- [の間] 【常】 내 루리그 덱의 레조나는 출현 조건에 추가로 《アタックフェイズアイコン》
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_FIELD)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_ADD_TIMING)
+  e0:SetRange(LOCATION_SZONE)
+  e0:SetTargetRange(LOCATION_LDECK,0)
+  e0:SetTarget(function(e,x) return x:IsType(TYPE_RESONA) end)
+  e0:SetValue(TIMING_ATTACK)
+  c:RegisterEffect(e0)
   -- [の間] 【常】
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE)

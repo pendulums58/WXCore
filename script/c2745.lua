@@ -34,10 +34,10 @@ function s.initial_effect(c)
     g:SetRange(LOCATION_LRIG)
     g:SetCondition(function(e2,tp2,eg) local x=eg:GetFirst() return x:GetControler()~=tp2 and x:IsType(TYPE_LRIG) end)
     g:SetOperation(function(e2,tp2)
-      local x=Duel.GetDecktopGroup(tp2,1):GetFirst()
-      if not x then return end
-      -- 상대가 선언: 예 = 《トラップアイコン》을 가진다
+      if Duel.GetDecktopGroup(tp2,1):GetCount()==0 then return end
+      -- 상대가 선언: 예 = 《トラップアイコン》을 가진다. 「３枚見て」는 선언 뒤(WX16-004 FAQ 2)
       local say=Duel.SelectYesNo(1-tp2)
+      local x=aux.HolographTop(tp2)
       Duel.RevealCards(Group.CreateGroup(x))
       if say~=x:HasTrapIcon() then
         local e1=Effect.CreateEffect(e2:GetHandler())

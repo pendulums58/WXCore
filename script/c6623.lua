@@ -17,14 +17,18 @@ function s.initial_effect(c)
       Duel.SelectTarget(tp,function(x) return x:IsType(TYPE_SPELL) end,tp,LOCATION_TRASH,0,1,1,nil)
     end)
     g:SetOperation(function(e,tp)
-      -- 코스트를 2배 내고 쓴다. 이 턴 체크 존에서 옮겨지면 제외(근사: 쓴 뒤 트래시에 있으면 제외)
+      -- 왼쪽 위 코스트를 2배로 내고 쓴다(그 카드 자신의 감소는 2배 코스트에서 뺀다, FAQ 1. 늘어난 코스트는 2배가 아니다, FAQ 2)
       local tc=Duel.GetFirstTarget()
       if not (tc and tc:IsRelateToEffect(e)) then return end
-      local cost=tc:GetEnaCost()..tc:GetEnaCost()
-      if not Duel.CanPayEna(tp,cost) then return end
-      if cost~="" then Duel.SendToTrash(Duel.SelectEnaCost(tp,cost),REASON_COST) end
-      Duel.UseFree(tc,tp)
-      if tc:IsLocation(LOCATION_TRASH) then Duel.Exclude(tc) end
+      -- [の間] 「このターン、それがチェックゾーンから別の領域に移動される場合、代わりにゲームから除外される」
+      local ex=Effect.CreateEffect(e:GetHandler())
+      ex:SetType(EFFECT_TYPE_FIELD)
+      ex:SetCode(EFFECT_MOVE_REDIRECT)
+      ex:SetTargetRange(1,1)
+      ex:SetValue(function(e2,y,from) if y==tc and from==LOCATION_CHECK then return LOCATION_EXCLUDE end end)
+      ex:SetReset(RESET_PHASE+PHASE_END)
+      Duel.RegisterEffect(ex,tp)
+      Duel.UseFree(tc,tp,true,2)
     end)
     local e91=Effect.CreateEffect(c)
     e91:SetType(EFFECT_TYPE_FIELD)

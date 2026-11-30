@@ -208,7 +208,11 @@ function aux.AddRide(c, desc)
   e1:SetDescription(desc)
   e1:SetRange(LOCATION_LRIG)
   e1:SetCountLimit(1)
-  e1:SetCondition(function(e) return not e:GetHandler():IsDrive() end)
+  -- 어택 페이즈에는 EFFECT_RIDE_TIMING(WXK03-059)이 있을 때만
+  e1:SetTiming(TIMING_MAIN + TIMING_ATTACK)
+  e1:SetCondition(function(e)
+    return not e:GetHandler():IsDrive() and (Duel.GetPhase() ~= PHASE_ATTACK or Duel.IsPlayerAffected(e:GetHandlerPlayer(), EFFECT_RIDE_TIMING))
+  end)
   e1:SetTarget(function(e, tp, eg, ep, ev, re, r, rp, chk)
     if chk == 0 then return true end
     Duel.SelectTarget(tp, aux.ClassFilter(0, RACE_JOUKI), tp, LOCATION_SZONE, 0, 1, 1, nil)
@@ -627,6 +631,19 @@ function aux.RevealFromHand(tp, filter, n)
 end
 
 -- 「それらを好きな順番でデッキの一番上に戻す」: 고른 순서대로 덱 위에(처음 고른 카드가 맨 위)
+-- ホログラフの効果で「あなたのデッキの一番上を公開する」: 그 카드(없으면 nil). EFFECT_HOLOGRAPH_PEEK면 먼저 3장을 보고
+-- 좋아하는 순서로 덱 위에 돌려놓는다(WX16-004). 공개는 부르는 쪽이 한다
+function aux.HolographTop(tp)
+  if Duel.IsPlayerAffected(tp, EFFECT_HOLOGRAPH_PEEK) then
+    local g = Duel.GetDecktopGroup(tp, 3)
+    if g:GetCount() > 0 then
+      Duel.ConfirmCards(tp, g)
+      aux.ToDeckTopInOrder(tp, g)
+    end
+  end
+  return Duel.GetDecktopGroup(tp, 1):GetFirst()
+end
+
 function aux.ToDeckTopInOrder(tp, g)
   local list = {}
   for c in Duel.SelectOrder(tp, g):Iter() do list[#list + 1] = c end

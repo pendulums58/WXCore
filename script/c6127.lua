@@ -20,7 +20,7 @@ function s.initial_effect(c)
     if g:GetCount()>0 then Duel.SendToHand(g,REASON_EFFECT) end
   end)
   c:RegisterEffect(e1)
-  -- 적힌 코스트만 본다(FAQ 3). 늘어난 코스트는 따로(FAQ 4): UseFree는 코스트 없이 쓰는 것으로 근사
+  -- 적힌 코스트만 본다(FAQ 3). 늘어난 코스트는 낸다(FAQ 4: UseFree)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_IGNITION)
   e2:SetDescription(aux.Ability(id,1))

@@ -88,6 +88,13 @@ bool immune_code(uint32_t code) {
 }  // namespace
 
 bool Duel::immune(CardIdx c, const Effect& src) { return immune_by(c, src, EFFECT_IMMUNE); }
+uint32_t Duel::timing_of(CardIdx c) {
+  uint32_t t = data(text_of(c)).timing;
+  if (effects.seen(EFFECT_ADD_TIMING))
+    for (Effect* e : affecting(c, EFFECT_ADD_TIMING)) t |= static_cast<uint32_t>(eval_value(*e, c));
+  return t;
+}
+
 bool Duel::banish_immune(CardIdx c, const Effect& src) { return immune_by(c, src, EFFECT_BANISH_IMMUNE); }
 
 bool Duel::immune_by(CardIdx c, const Effect& src, uint32_t code) {

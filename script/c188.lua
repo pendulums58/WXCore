@@ -7,9 +7,7 @@ function s.initial_effect(c)
   e1:SetType(EFFECT_TYPE_ACTIVATE)
   e1:SetDescription(aux.Ability(id,0))
   aux.SetCostBy(e1,function(e,tp,base) if Duel.GetTurnPlayer()~=tp then return "{C}{C}{C}" end return base end)
-  -- 「エクシードの値が３以下の能力をコストを支払わずに使用」은 아직(근사 없음)
-  e1:SetOperation(function(e,tp)
-    
-  end)
+  -- 내 루리그의 エクシード 3 이하 능력 하나를 코스트 없이(사용 타이밍 무시. 《ターン１回》는 지킨다, FAQ 3. 늘어난 코스트는 낸다, FAQ 5)
+  e1:SetOperation(function(e,tp) Duel.UseExceedFree(tp,nil,3) end)
   c:RegisterEffect(e1)
 end

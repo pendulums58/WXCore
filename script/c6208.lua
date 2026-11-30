@@ -13,7 +13,7 @@ function s.initial_effect(c)
     g:SetExceedCost(2)
     g:SetCountLimit(1)
     g:SetOperation(function(e,tp)
-      -- 한정 조건은 무시하지 않는다. 늘어난 코스트는 낸다(FAQ 2, 근사: 내지 않는다)
+      -- 한정 조건은 무시하지 않는다. 늘어난 코스트는 낸다(FAQ 4: UseFree)
       local h=Duel.GetMatchingGroup(function(x) return x:IsType(TYPE_SPELL) and x:GetCostTotal()<=3 and x:IsLimitCond(tp) end,tp,LOCATION_HAND,0,nil)
       if h:GetCount()>0 then Duel.UseFree(Duel.SelectCards(tp,h,1,1):GetFirst(),tp) end
     end)

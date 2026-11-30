@@ -77,6 +77,7 @@ struct ActCtx {
   EffectId bounce = kNoEffect;  // 打ち消し한 효과가 「トラッシュから手札に戻す」면 그 효과
   PlayerId recast = 2;          // 「その後、あなたはそれをトラッシュから…コストを支払わずに限定条件を無視して使用してもよい」(WX07-014)의 플레이어
   bool bet = false;  // ベット했다(Duel.IsBet)
+  uint32_t bet_coins = 0;  // ベット한 코인 수(Duel.GetBetCount)
   CardIdx event_source = kNoCard;  // 트리거한 사건을 일으킨 시그니(Duel.GetBanisher·GetCrusher)
   std::string base_cost;  // 카드 밖의 감소까지 뺀 사용 코스트(Duel.GetUseCost)
   std::optional<std::string> use_cost;  // 선언 때 정한 사용 코스트(Duel.SetUseCost)
@@ -304,6 +305,9 @@ class Duel {
   Task<bool> replace_banish(CardIdx c, uint32_t reason, EffectId re = kNoEffect);
   // 지금 대신하는 중인 대체 효과. 하나의 바니시를 같은 능력으로 두 번 대신하지 않는다(WX12-024 FAQ 6)
   std::vector<EffectId> replacing_;
+  // 「（あなたのルリグの）エクシードの値がＮ以下の能力１つをコストを支払わずに使用する」: lrig = kNoCard면 내 루리그 모두.
+  // 《ターン１回》 같은 제한은 지킨다(WX21-Re04 FAQ 3), 늘어난 코스트는 낸다(FAQ 5)
+  Task<bool> use_exceed_free(PlayerId p, CardIdx lrig, uint32_t max_exceed);
   // 코인(용어집: コイン). 상한 5장
   void gain_coin(PlayerId p, int32_t n);
   void gain_subscribers(PlayerId p, uint32_t n);
@@ -328,6 +332,7 @@ class Duel {
   // 자기 루리그(센터·어시스트) 아래 카드(엑시드 코스트. 용어집: エクシード)
   std::vector<CardIdx> exceed_cards(PlayerId p);
   bool can_play_key(PlayerId p, CardIdx key);
+  uint32_t timing_of(CardIdx c);  // 사용 타이밍(인쇄 + EFFECT_ADD_TIMING)
   // 장에 있는 「…を得る」(EFFECT_GRANT) 부여를 대상마다 실제 능력으로 만든다(레이어 3)
   void sync_grants();
   bool grant_source_ok(const Effect& x);
@@ -372,6 +377,7 @@ class Duel {
   // Lua가 엔진 절차(예: 카드 사용)를 기다릴 때. 결과 bool을 Lua에 돌려준다
   std::function<Task<bool>()> lua_task;
   bool free_use_ = false;
+  uint32_t cost_mult_ = 1;  // 「コストを２倍支払って使用する」(WXK06-005): 다음 사용의 왼쪽 위 코스트 배수
   Task<bool> use_card(Action a) { return use(a); }
   void request_end_turn() { end_turn_requested_ = true; }
   void request_end_main() { if (phase == PHASE_MAIN) end_main_requested_ = true; }
@@ -479,7 +485,10 @@ class Duel {
 
   // 카드 밖의 「使用コストは…減る」(EFFECT_REDUCE_COST)와 그것을 뺀 사용 코스트
   std::vector<Effect*> cost_reducers(PlayerId p, CardIdx c);
-  std::string use_cost(PlayerId p, CardIdx c);
+  std::string use_cost(PlayerId p, CardIdx c, uint32_t mult = 1);
+  // 「コストを支払わずに使用する」여도 내는 것: 다른 효과로 늘어난 사용 코스트(WXEX2-14 FAQ 4, WX19-002 FAQ 11)
+  std::string added_use_cost(PlayerId p, CardIdx c);
+  std::string added_ability_cost(PlayerId p, const Effect& e);  // 루리그 【起】에 늘어난 코스트(EFFECT_IGNITION_COST_UP)
   bool usable_as_ldeck(CardIdx c, PlayerId p);  // EFFECT_USE_AS_LDECK
   std::string ability_cost(PlayerId p, const Effect& e);
   uint32_t coin_cost(const Action& a);

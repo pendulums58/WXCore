@@ -1113,14 +1113,14 @@ std::vector<Action> Duel::usable_actions(PlayerId p, uint32_t timing) {
   for (CardIdx c : state.zones.get(state.zones.find(p, ZoneKind::LrigDeck)).cards) {
     const uint32_t t = type_of(c);
     if (!(t & TYPE_ARTS) && !((t & TYPE_PIECE) && three)) continue;
-    if ((data(text_of(c)).timing & timing) && (limit_cond_ok(c, p) || player_affected(p, EFFECT_IGNORE_LIMIT)))
+    if ((timing_of(c) & timing) && (limit_cond_ok(c, p) || player_affected(p, EFFECT_IGNORE_LIMIT)))
       if (EffectId e = activate_of(c)) out.push_back({ActionKind::UseCard, c, kNoZone, e, p});
   }
   // 「このターン、それをあなたのルリグデッキにあるかのように使用してもよい」(PR-433): 루리그 트래시의 아츠
   if (effects.seen(EFFECT_USE_AS_LDECK))
     for (PlayerId q = 0; q < 2; ++q)
       for (CardIdx c : state.zones.get(state.zones.find(q, ZoneKind::LrigTrash)).cards)
-        if ((type_of(c) & TYPE_ARTS) && usable_as_ldeck(c, p) && (data(text_of(c)).timing & timing) &&
+        if ((type_of(c) & TYPE_ARTS) && usable_as_ldeck(c, p) && (timing_of(c) & timing) &&
             (limit_cond_ok(c, p) || player_affected(p, EFFECT_IGNORE_LIMIT)))
           if (EffectId e = activate_of(c)) out.push_back({ActionKind::UseCard, c, kNoZone, e, p});
   // 【起】
@@ -1135,11 +1135,16 @@ std::vector<Action> Duel::usable_actions(PlayerId p, uint32_t timing) {
     out.push_back({ActionKind::UseAbility, e->handler, kNoZone, e->id, p});
   }
   std::erase_if(out, [&](const Action& a) { return !can_use(a); });
+  // 「このキーは《アタックフェイズアイコン》を得る」(WXK08-005): 메인 페이즈 밖에서도 키를 낸다(메인 페이즈는 main_phase가 넣는다)
+  if (!(timing & TIMING_MAIN) && effects.seen(EFFECT_ADD_TIMING))
+    for (CardIdx c : state.zones.get(state.zones.find(p, ZoneKind::LrigDeck)).cards)
+      if ((type_of(c) & TYPE_KEY) && (timing_of(c) & timing) && can_play_key(p, c))
+        out.push_back({ActionKind::PlayKey, c, state.zones.find(p, ZoneKind::Key), kNoEffect, p});
   // 레조나: 출현 조건의 타이밍이 맞고 조건을 채울 수 있는 것(faq.txt 「メインフェイズ」 2)
   for (CardIdx c : state.zones.get(state.zones.find(p, ZoneKind::LrigDeck)).cards) {
     if (!(type_of(c) & TYPE_RESONA)) continue;
     for (Effect* e : affecting(c, EFFECT_RESONA))
-      if (((e->timing ? e->timing : TIMING_MAIN) & timing) && resona_feasible(c, *e)) {
+      if ((((e->timing ? e->timing : TIMING_MAIN) | timing_of(c)) & timing) && resona_feasible(c, *e)) {
         out.push_back({ActionKind::PlayResona, c, kNoZone, e->id, p});
         break;
       }
@@ -1148,7 +1153,7 @@ std::vector<Action> Duel::usable_actions(PlayerId p, uint32_t timing) {
   const auto& ldeck = state.zones.get(state.zones.find(p, ZoneKind::LrigDeck)).cards;
   for (ZoneId z : state.zones.zones_of(p, ZoneKind::LrigAssist))
     for (CardIdx c : ldeck)
-      if ((type_of(c) & TYPE_ASSIST_LRIG) && (data(text_of(c)).timing & timing) && can_grow(z, c))
+      if ((type_of(c) & TYPE_ASSIST_LRIG) && (timing_of(c) & timing) && can_grow(z, c))
         out.push_back({ActionKind::Grow, c, z, kNoEffect, p});
   return out;
 }
@@ -1318,8 +1323,37 @@ std::vector<Effect*> Duel::cost_reducers(PlayerId p, CardIdx c) {
 }
 
 // 【起】의 엔 코스트. 「対戦相手のルリグの【起】能力の使用コストは《無×1》増える」(PR-046, EFFECT_IGNITION_COST_UP)
-std::string Duel::ability_cost(PlayerId p, const Effect& e) {
-  std::string cost = e.ena_cost;
+std::string Duel::ability_cost(PlayerId p, const Effect& e) { return e.ena_cost + added_ability_cost(p, e); }
+
+Task<bool> Duel::use_exceed_free(PlayerId p, CardIdx lrig, uint32_t max_exceed) {
+  std::vector<Effect*> list;
+  effects.for_each([&](Effect& e) {
+    if ((e.type & EFFECT_TYPE_IGNITION) && e.exceed > 0 && e.exceed <= max_exceed && e.handler != kNoCard &&
+        (lrig == kNoCard ? (location_of(e.handler) & (LOCATION_LRIG | LOCATION_ASSIST)) != 0 : e.handler == lrig))
+      list.push_back(&e);
+  });
+  std::erase_if(list, [&](Effect* e) {
+    return state.cards.get(e->handler).controller != p || !effect_live(*e) || !ability_active(*e) || effect_suppressed(*e) ||
+           !count_ok(*e);
+  });
+  if (list.empty()) co_return false;
+  Request r;
+  r.type = ReqType::SelectOption;
+  r.player = p;
+  r.hint = HINT_SCRIPT;
+  for (uint32_t i = 0; i < list.size(); ++i) {
+    r.options.push_back(i);
+    r.option_descs.push_back(desc_of(list[i]->id));
+  }
+  const Effect* e = list[(co_await ask(std::move(r))).picks[0]];
+  free_use_ = true;
+  const bool ok = co_await use(Action{ActionKind::UseAbility, e->handler, kNoZone, e->id, p});
+  free_use_ = false;
+  co_return ok;
+}
+
+std::string Duel::added_ability_cost(PlayerId p, const Effect& e) {
+  std::string cost;
   if (e.handler != kNoCard && (location_of(e.handler) & (LOCATION_LRIG | LOCATION_ASSIST)))
     for (Effect* up : player_effects(p, EFFECT_IGNITION_COST_UP)) {
       // 값이 있으면 그 횟수만큼(「凍結状態のシグニ１体につき《無×1》」, WXEX2-02). 없으면 한 번
@@ -1349,8 +1383,16 @@ bool Duel::usable_as_ldeck(CardIdx c, PlayerId p) {
   return false;
 }
 
-std::string Duel::use_cost(PlayerId p, CardIdx c) {
-  std::string cost = data(text_of(c)).cost_ena;
+std::string Duel::added_use_cost(PlayerId p, CardIdx c) {
+  std::string cost;
+  for (Effect* e : cost_reducers(p, c))
+    for (int32_t n = eval_value(*e, c); n < 0; ++n) cost += e->ena_cost;
+  return cost;
+}
+
+std::string Duel::use_cost(PlayerId p, CardIdx c, uint32_t mult) {
+  std::string cost;
+  for (uint32_t i = 0; i < mult; ++i) cost += data(text_of(c)).cost_ena;
   // 「そのコストの色を無視して支払ってもよい」: 색 기호를 《無》로
   if ((location_of(c) & LOCATION_LTRASH) && usable_as_ldeck(c, p))
     for (char& ch : cost)
@@ -1632,25 +1674,42 @@ Task<bool> Duel::use(Action a) {
   bool canceled = false, encore = false;
   // 효과로 「コストを支払わずに使用する」: 왼쪽 위의 코스트만 없다(WX04-015 FAQ 5)
   const bool free_card = std::exchange(free_use_, false);
+  const uint32_t mult = std::exchange(cost_mult_, 1);
   const uint32_t coins = coin_cost(a);
   try {
     // ベット: 사용할 때 코인을 더 내도 된다. 코스트·모드·대상이 달라지므로 에나보다 먼저 묻는다(용어집: ベット, WDK-F03-10 FAQ 1, WDK08-Y06).
     // ベット 코스트로만 낼 수 있으면 묻지 않고 ベット한다
     const Effect& ue = *effects.get(eid);
-    std::string cost = is_card ? use_cost(p, a.card) : ability_cost(p, ue);
+    std::string cost = is_card ? use_cost(p, a.card, mult) : ability_cost(p, ue);
     // 「使用コストは《黒×0》になる」: 에나·그 밖의 코스트 모두 없다(WD08-001 FAQ 3)
     if (free) cost.clear();
-    if (free_card) cost.clear();
+    // 「コストを支払わずに」: 왼쪽 위의 코스트만 없다. 늘어난 만큼은 낸다(낼 수 없으면 쓰지 못한다)
+    if (free_card) {
+      cost = is_card ? added_use_cost(p, a.card) : added_ability_cost(p, ue);
+      if (!cost.empty() && !can_pay(p, cost, eid)) throw Canceled{};
+    }
     if (!free_card && can_bet(a)) {
       const bool must = ue.has_bet_cost && !can_pay(p, cost, eid);
-      if (must) {
-        chain.back().bet = true;
-      } else {
+      uint32_t n = ue.bet;
+      if (ue.bet_max > ue.bet) {
+        // 몇 개 ベット할지 고른다(0 = ベット하지 않는다)
+        Request r;
+        r.type = ReqType::SelectOption;
+        r.player = p;
+        r.hint = HINT_BET;
+        r.cancelable = true;
+        if (!must) r.options.push_back(0);
+        const uint32_t top = std::min(ue.bet_max, players[p].coins - coins);
+        for (uint32_t v = ue.bet; v <= top; ++v) r.options.push_back(v);
+        n = (co_await ask(std::move(r))).picks[0];
+      } else if (!must) {
         Request r = yesno_req(p, HINT_BET);
         r.cancelable = true;
         Response res = co_await ask(std::move(r));
-        chain.back().bet = res.picks[0] == 1;
+        if (res.picks[0] != 1) n = 0;
       }
+      chain.back().bet = n > 0;
+      chain.back().bet_coins = n;
       if (chain.back().bet && ue.has_bet_cost) cost = ue.bet_cost;
     }
     // 사용 선언 때 모드를 고른다. 코스트보다 먼저(faq 「スペルの使用手順」 1)
@@ -1666,9 +1725,9 @@ Task<bool> Duel::use(Action a) {
       if (encore) cost += ue.encore_cost;
     }
     paid = co_await pay_ena(p, cost, !free_card, eid);
-    exceed = co_await pick_exceed(p, effects.get(eid)->exceed, !free_card, effects.get(eid)->check_ref);
+    exceed = co_await pick_exceed(p, free_card ? 0 : effects.get(eid)->exceed, !free_card, effects.get(eid)->check_ref);
     // 앙코르 코스트는 카드 코스트와 같이 낸다(WDK09-006 FAQ 2, 용어집: アンコール)
-    const uint32_t bet = chain.back().bet ? effects.get(eid)->bet : 0;
+    const uint32_t bet = chain.back().bet_coins;
     if (!free_card && is_card && effects.get(eid)->encore && !player_affected(p, EFFECT_NO_ENCORE_BET) &&
         players[p].coins >= coins + bet + effects.get(eid)->encore) {
       Request r = yesno_req(p, HINT_ENCORE);
@@ -1704,7 +1763,7 @@ Task<bool> Duel::use(Action a) {
   for (CardIdx c : paid) move_card(c, paid_to(c), REASON_COST, p);
   for (CardIdx c : exceed)
     move_card(c, state.zones.find(state.cards.get(c).owner, ZoneKind::LrigTrash), REASON_COST | REASON_EXCEED, p);
-  if (!free_card) pay_coin(p, coins + (chain.back().bet ? effects.get(eid)->bet : 0) + (encore ? effects.get(eid)->encore : 0));
+  if (!free_card) pay_coin(p, coins + chain.back().bet_coins + (encore ? effects.get(eid)->encore : 0));
   if (free) delete_effect(free_id);  // 「次に」: 한 번
   if (!free && !free_card && effects.get(eid)->cost_ref) co_await run_lua(effects.get(eid)->cost_ref, t, true);
   if (is_card) {

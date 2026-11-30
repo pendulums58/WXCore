@@ -19,10 +19,16 @@ function s.initial_effect(c)
   e1:SetRange(LOCATION_SZONE)
   e1:SetCountLimit(1)
   e1:SetEnaCost("{B}")
-  e1:SetOperation(function(e,tp,eg)
-    local x=Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_TRASH,0,1,1,nil):GetFirst()
-    local host=Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:IsClass(0,RACE_WEAPON) end,tp,LOCATION_SZONE,0,1,1,nil):GetFirst()
-    if x and host then Duel.PutUnder(host,x) end
+  e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_TRASH,0,1,1,nil)
+    Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:IsClass(0,RACE_WEAPON) end,tp,LOCATION_SZONE,0,1,1,nil)
+  end)
+  e1:SetOperation(function(e,tp)
+    local g=Duel.GetTargets():Filter(function(x) return x:IsRelateToEffect(e) end,nil)
+    local x=g:Filter(function(y) return y:IsLocation(LOCATION_TRASH) end,nil):GetFirst()
+    local host=g:Filter(function(y) return y:IsLocation(LOCATION_SZONE) end,nil):GetFirst()
+    if x and host then Duel.PutUnder(host,Group.CreateGroup(x)) end
   end)
   c:RegisterEffect(e1)
 end

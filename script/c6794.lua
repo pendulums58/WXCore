@@ -6,7 +6,18 @@
 -- 【出】：対戦相手のシグニ１体を対象とし、それをデッキの一番上に置く。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 「アタックフェイズの間…このキーは《アタックフェイズアイコン》を得る」(어택 페이즈에 키를 쓸 수 있다)는 아직
+  -- [の間] 어택 페이즈 동안 내 센터 루리그의 레벨이 상대보다 낮으면 이 키는 《アタックフェイズアイコン》을 얻는다(그때 낼 수 있다, FAQ 1)
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_SINGLE)
+  e0:SetCode(EFFECT_ADD_TIMING)
+  e0:SetCondition(function(e)
+    local tp=e:GetHandlerPlayer()
+    local a=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
+    local b=Duel.GetMatchingGroup(nil,1-tp,LOCATION_LRIG,0,nil):GetFirst()
+    return Duel.GetPhase()==PHASE_ATTACK and a and b and a:GetLevel()<b:GetLevel()
+  end)
+  e0:SetValue(TIMING_ATTACK)
+  c:RegisterEffect(e0)
   do
     local g=Effect.CreateEffect(c)
     g:SetType(EFFECT_TYPE_IGNITION)

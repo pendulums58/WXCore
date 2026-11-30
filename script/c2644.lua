@@ -12,7 +12,7 @@ function s.initial_effect(c)
     if not (l and d) then return end
     Duel.ConfirmCards(tp,l)
     Duel.ConfirmCards(tp,d)
-    -- 맞바꾼다: 라이프 맨 위를 덱 위로, 덱 위를 라이프로(근사)
+    -- 맞바꾼다: 덱 위를 라이프 맨 위에, 라이프에 있던 카드를 덱 위에
     if Duel.SelectYesNo(tp) then
       Duel.SendToLife(d)
       Duel.SendToDeckPosition(l,1)

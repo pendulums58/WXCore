@@ -911,3 +911,136 @@ case("羅星姫 レオニズ: 상대의 동결 시그니는 장을 떠나면 대
   t:expect(until_hint(t, HINT_MAIN) or true)
   t:expect(t:is_in(x, 1, "trash"), "에나 대신 트래시")
 end)
+
+-- ── 사용 타이밍 더하기 ──
+
+case("グレイブ・ラッシュ: 라이프 클로스가 2장 이하면 어택 페이즈에도 쓸 수 있다", "WX16-Re20", function(t)
+  base(t)
+  t:signi(909810, 1000, COLOR_BLACK, 1)
+  local a = t:put(t:no("WX16-Re20"), 0, "lrig_deck")
+  t:put(909810, 0, "ena")
+  local life = t:cards(0, "life_cloth")
+  for i = 1, 3 do t:move(life[i], 0, "trash") end
+  t:begin(0, PHASE_ATTACK)
+  t:expect(t:wait(HINT_PRE_ATTACK) and t:action(ACT_USE, a) ~= nil, "라이프 2장: 어택 페이즈에도")
+end)
+
+case("ぶりっつあーや！: 어택 페이즈에 내 레벨이 낮으면 키를 낼 수 있다", "WXK08-005 FAQ 1", function(t)
+  base(t)
+  t:lrig(909811, 5, 11, {"タマ"}, COLOR_WHITE)
+  t:move(t:center(1), 1, "lrig_trash")
+  t:put(909811, 1, "lrig_center")
+  local k = t:put(t:no("WXK08-005"), 0, "lrig_deck")
+  t:add_coin(0, 2)
+  t:begin(0, PHASE_ATTACK)
+  t:expect(t:wait(HINT_PRE_ATTACK) and t:answer(t:action(ACT_KEY, k)), "어택 페이즈에 키")
+  t:expect(until_hint(t, HINT_PRE_ATTACK) and t:is_in(k, 0, "key"))
+end)
+
+-- ── ベット 장수 고르기 ──
+
+case("グレイブ・ディガー: 코인 2개 ベット → ① 코스트 《黒×3》 감소 + ② 한 번 더", "WX22-016 FAQ 1", function(t)
+  base(t, {"グズ子"})
+  t:signi(909812, 1000, COLOR_BLACK, 1)
+  local a = t:put(t:no("WX22-016"), 0, "lrig_deck")
+  for _ = 1, 6 do t:put(909812, 0, "ena") end
+  t:put(OPP, 1, "signi_left")
+  t:put(OPP, 1, "signi_center")
+  t:add_coin(0, 2)
+  main(t)
+  t:expect(t:answer(t:action(ACT_USE, a)))
+  t:expect(t:wait(HINT_BET) and #t:request().options == 3 and t:answer(2), "0~2개 중 2개")
+  t:step()
+  t:expect(t:answer(t:request().options[1]), "1개째: ①")
+  t:step()
+  t:expect(t:answer(t:request().options[2]), "2개째: ②")
+  t:expect(until_hint(t, HINT_MAIN))
+  t:expect(t:coins(0) == 0 and t:count(0, "ena") == 3, "코인 2개와 《黒×3》만 냈다 " .. t:count(0, "ena"))
+  t:expect(t:count(1, "signi_left") + t:count(1, "signi_center") == 0, "두 번 바니시")
+end)
+
+-- ── 「コストを支払わずに使用する」 ──
+
+-- 【起】: 스펠 사용 코스트를 《無×1》 늘리고, 패의 스펠을 코스트 없이 쓴다
+local FREEUSER = 909820
+local SPELL1 = 909821
+local function freeuser(t)
+  t:card{cid = FREEUSER, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(FREEUSER, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp)
+    local up=Effect.CreateEffect(e:GetHandler())
+    up:SetType(EFFECT_TYPE_FIELD)
+    up:SetCode(EFFECT_REDUCE_COST)
+    up:SetTargetRange(1,0)
+    up:SetTarget(function(e2,x) return x:IsType(TYPE_SPELL) end)
+    up:SetEnaCost("{C}")
+    up:SetValue(-1)
+    Duel.RegisterEffect(up,tp)
+    local sp=Duel.GetMatchingGroup(function(x) return x:IsType(TYPE_SPELL) end,tp,LOCATION_HAND,0,nil):GetFirst()
+    FREE=sp and Duel.UseFree(sp,tp) or false
+  end)
+  c:RegisterEffect(e1)
+end]])
+  t:card{cid = SPELL1, type = TYPE_SPELL, color = COLOR_WHITE, cost = "{W}{W}{W}"}
+  t:script(SPELL1, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_ACTIVATE)
+  e1:SetOperation(function() CAST=true end)
+  c:RegisterEffect(e1)
+end]])
+end
+
+case("UseFree: 왼쪽 위 코스트는 내지 않고 늘어난 코스트만 낸다", "WXEX2-14 FAQ 4", function(t)
+  base(t)
+  freeuser(t)
+  local p = t:put(FREEUSER, 0, "signi_left")
+  t:put(SPELL1, 0, "hand")
+  t:put(WS, 0, "ena")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN))
+  t:expect(t:global("CAST") == true and t:count(0, "ena") == 0, "《無》 1장만 냈다")
+end)
+
+-- 루리그: エクシード２ 【起】(EX에 적는다)
+local EXLRIG = 909822
+case("Duel.UseExceedFree: エクシード 능력을 엑시드·코스트 없이 쓴다", "WX21-Re04 FAQ 1", function(t)
+  base(t)
+  t:lrig(EXLRIG, 4, 11, {"タマ"}, COLOR_WHITE)
+  t:script(EXLRIG, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_LRIG)
+  e1:SetExceedCost(2)
+  e1:SetEnaCost("{W}")
+  e1:SetCountLimit(1)
+  e1:SetOperation(function() EX=(EX or 0)+1 end)
+  c:RegisterEffect(e1)
+end]])
+  t:card{cid = 909823, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(909823, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp) Duel.UseExceedFree(tp,nil,3) end)
+  c:RegisterEffect(e1)
+end]])
+  t:move(t:center(0), 0, "lrig_trash")
+  t:put(EXLRIG, 0, "lrig_center")
+  local p = t:put(909823, 0, "signi_left")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN))
+  t:expect(t:global("EX") == 1, "아래 카드·《白》 없이 썼다")
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN))
+  t:expect(t:global("EX") == 1, "《ターン１回》는 지킨다(FAQ 3)")
+end)

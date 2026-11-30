@@ -8,13 +8,11 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_CRUSHED)
   e1:SetRange(LOCATION_LRIG)
   e1:SetCondition(function(e,tp,eg,ep) return ep~=tp and Duel.GetCrusher()==e:GetHandler() end)
-  -- 【ダブルクラッシュ】면 2번(FAQ 2). 크러시 1장마다 한 번으로 근사
-  e1:SetOperation(function(e,tp,eg)
-    for _=1,math.max(1,eg:GetCount()) do
-      for p=0,1 do
-        local g=Duel.GetDecktopGroup(p,5)
-        if g:GetCount()>0 then Duel.SendToTrash(g,REASON_EFFECT) end
-      end
+  -- 크러시 1장마다 트리거한다: 【ダブルクラッシュ】면 2번(FAQ 2)
+  e1:SetOperation(function(e,tp)
+    for p=0,1 do
+      local g=Duel.GetDecktopGroup(p,5)
+      if g:GetCount()>0 then Duel.SendToTrash(g,REASON_EFFECT) end
     end
   end)
   c:RegisterEffect(e1)

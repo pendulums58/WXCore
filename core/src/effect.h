@@ -148,6 +148,11 @@ enum EffectCode : uint32_t {
   // 「…に置かれる場合、代わりに…に置かれる」: 옮겨질 카드의 컨트롤러에 거는 FIELD(SetTargetRange(자신, 상대)).
   // value(e, c, from_loc, to_loc, reason, rp) → 새 영역 LOCATION_*(그대로면 nil), 둘째 값이 true면 덱 맨 아래
   EFFECT_MOVE_REDIRECT = 910,
+  // 「（追加で）《アタックフェイズアイコン》を持つ / 得る」: 카드(아츠·키·레조나의 출현 조건)에. value = TIMING_* 비트
+  EFFECT_ADD_TIMING = 911,
+  EFFECT_RIDE_TIMING = 912,
+  // 「ホログラフの効果によってあなたのデッキの一番上を公開する場合、代わりに…３枚見て…戻してから公開する」(플레이어에, WX16-004. aux.HolographTop이 본다)
+  EFFECT_HOLOGRAPH_PEEK = 913,  // 「【ライド】を《メインフェイズアイコン》と《アタックフェイズアイコン》を持つかのように使用できる」(플레이어에, WXK03-059)
   EFFECT_DAMAGE_SUBSTITUTE = 875,  // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(플레이어에, handler = 그 카드)
   EFFECT_GROW_LEVEL_FREE = 872,    // 레벨 N(value)의 루리그에서 이 루리그로 그로우할 수 있다(SINGLE은 그 루리그에, FIELD는 플레이어에 target = 그 루리그)
   EFFECT_USE_AS_LDECK = 871,       // 「このターン、それをあなたのルリグデッキにあるかのように使用してもよい」(아츠에. value = 쓸 수 있는 플레이어, 색은 무시)
@@ -308,6 +313,7 @@ struct Effect {
   uint32_t encore = 0;       // アンコール 코인 수(아츠)
   std::string encore_cost;   // アンコール의 에나 코스트(アンコール －《黒》)
   uint32_t bet = 0;          // ベット 코인 수(아츠. 용어집: ベット)
+  uint32_t bet_max = 0;      // bet보다 크면 bet~bet_max 중에서 고른다(「ベット―好きな枚数」「《コイン》or《コイン》《コイン》」)
   bool has_bet_cost = false;  // ベット하면 사용 코스트가 bet_cost로 바뀐다(WDK08-Y06 「ベットする場合、使用コストは…になる」)
   std::string bet_cost;
 

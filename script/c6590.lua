@@ -31,6 +31,10 @@ function s.initial_effect(c)
     if m==4 then Duel.PutOnField(tc,tp) end
   end)
   c:RegisterEffect(e1)
-  -- 합계는 0 이하로 되지 않는다(근사: 최소 《無》 1)
-  aux.SetCostBy(e1,function(e,tp,base) local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst() local n=math.min(5,lc and lc:GetLevel() or 0) return Duel.ReduceCost(base,"{C}",n) end)
+  -- 센터 루리그 레벨 1마다 《無×1》 감소. 합계는 0 이하가 되지 않는다(다른 카드의 감소까지 뺀 뒤 비면 《無》 1)
+  aux.SetCostBy(e1,function(e,tp,base)
+    local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
+    local r=Duel.ReduceCost(base,"{C}",lc and lc:GetLevel() or 0)
+    return r=="" and "{C}" or r
+  end)
 end

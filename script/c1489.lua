@@ -9,14 +9,14 @@ function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_ACTIVATE)
   e1:SetDescription(aux.Ability(id,0))
-  -- 「ベット―好きな枚数」: 코인 1개마다 코스트 감소 또는 반복을 고른다(사용 선언 때 고르는 것으로 근사)
+  -- 「ベット―好きな枚数」: ベット한 코인 1개마다 ①(코스트 《黒×3》 감소)·② 반복 중 하나를 고른다(같은 것을 여러 번 골라도 된다, FAQ 1).
+  -- 코스트가 달라지므로 사용 선언 때 고른다
+  e1:SetBet(1,99)
   e1:SetDeclare(function(e,tp)
-    local n=Duel.GetCoin(tp)>0 and Duel.AnnounceNumber(tp,0,Duel.GetCoin(tp)) or 0
     local rep=0
-    for _=1,n do
-      if Duel.SelectYesNo(tp) then Duel.SetUseCost(Duel.ReduceCost(Duel.GetUseCost(),"{B}",3)) else rep=rep+1 end
+    for _=1,Duel.GetBetCount() do
+      if Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.SetUseCost(Duel.ReduceCost(Duel.GetUseCost(),"{B}",3)) else rep=rep+1 end
     end
-    if n>0 then Duel.AddCoin(tp,-n) end
     e:SetLabel(rep)
   end)
   e1:SetOperation(function(e,tp)

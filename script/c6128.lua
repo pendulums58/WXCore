@@ -35,7 +35,7 @@ function s.initial_effect(c)
   e2:SetCoinCost(1)
   e2:SetOperation(function(e,tp)
     Duel.Draw(tp,1)
-    local x=Duel.GetDecktopGroup(tp,1):GetFirst()
+    local x=aux.HolographTop(tp)
     if not x then return end
     Duel.RevealCards(x)
     if not (x:IsSigni() and x:IsClass(0,RACE_TRICK)) then return end
