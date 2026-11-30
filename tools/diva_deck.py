@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""
+디바 부스터 카드로 만든 랜덤 대전용 시험 덱(공식 덱이 아니다). python tools/diva_deck.py WXDi-P00
+
+- 루리그 3체(센터 + 어시스트 2). 센터는 그 루리그 타입의 레벨 0~3, 어시스트는 레벨 0~2. 이 세트의 카드를 먼저, 모자라면 다른 디바 세트에서
+- 남는 자리(12장까지, 레벨 0 루리그 3장이면 피스 2장 더)는 이 세트의 피스(색이 맞는 것)
+- 순서대로·거꾸로·가운데부터 3개씩. 메인은 루리그 색의 시그니·스펠 10종×4(라이프 버스트는 サーバント ＃까지 5종), 이 세트를 먼저, 모자라면 다른 디바 세트·サーバント
+- 스크립트가 있거나 능력이 없는 카드만 넣는다
+"""
+import json
+import os
+import re
+import sys
+
+A = json.load(open(r'D:\Claude Workspace\WixossArchive\cards.json', encoding='utf8'))
+A = A if isinstance(A, list) else list(A.values())
+nos = json.load(open('tools/card_nos.json', encoding='utf8'))
+SET = sys.argv[1]
+# (이름, 센터 루리그 타입, 어시스트 루리그 타입 2개, 색)
+CONF = {
+    'WXDi-P00': [('tawil', 'タウィル', ['ウムル', 'アト'], ['赤', '青', '緑']), ('umr', 'ウムル', ['タウィル', 'アト'], ['赤', '青', '緑']),
+                 ('ato', 'アト', ['タウィル', 'ウムル'], ['赤', '青', '緑']), ('rize', 'リゼ', ['アンジュ', 'とこ'], ['白', '黒']),
+                 ('ange', 'アンジュ', ['リゼ', 'とこ'], ['白', '黒']), ('toko', 'とこ', ['リゼ', 'アンジュ'], ['白', '黒'])],
+}[SET]
+SERVANT = 'WXDi-D01-020'  # サーバント ＃
+
+
+def usable(c):
+    cid = nos[c['card_no']][0]
+    return os.path.exists('script/c%d.lua' % cid) or not any(s.strip() for s in c.get('skills') or [])
+
+
+def lb(c):
+    return any('ライフバースト：' in s for s in c.get('skills') or [])
+
+
+def entry(no, n):
+    c, i = nos[no]
+    return [c, n] + ([i] if i > 1 else [])
+
+
+diva = [c for c in A if c['card_no'].startswith(('WXDi-', 'SPDi', 'PR-Di')) and c['card_no'] in nos and usable(c)]
+here = [c for c in diva if c['card_no'].startswith(SET + '-')]
+rest = [c for c in diva if not c['card_no'].startswith(SET + '-')]
+rest.sort(key=lambda c: not c['card_no'].startswith('WXDi-'))  # 정규 디바 세트 먼저(프로모는 나중)
+pool = here + rest
+
+
+def lv(c):
+    v = c['data'].get('レベル', '-')
+    return int(v) if v.isdigit() else -1
+
+
+def pick_lrig(lt, kinds, levels):
+    out = {}
+    for c in pool:
+        d = c['data']
+        if d['カード種類'] in kinds and lt in d.get('カードタイプ', '').split('/') and lv(c) in levels and lv(c) not in out:
+            out[lv(c)] = c['card_no']
+    return [out[x] for x in sorted(out)]
+
+
+ORDERS = [here, here[::-1], here[len(here) // 2:] + here[:len(here) // 2]]  # 순서대로·거꾸로·가운데부터
+for (name, center, assists, cols), k in [(x, k) for k in range(3) for x in CONF]:
+    pool = ORDERS[k] + rest
+    c_line = pick_lrig(center, ('ルリグ',), (0, 1, 2, 3))
+    lrig, start = [entry(no, 1) for no in c_line], {'center': nos[c_line[0]][0], 'assist': []}
+    for a in assists:
+        zero = pick_lrig(a, ('ルリグ',), (0,))
+        line = zero + pick_lrig(a, ('アシストルリグ',), (1, 2))
+        lrig += [entry(no, 1) for no in line]
+        start['assist'].append(nos[zero[0]][0])
+    seen = set()
+    for c in ORDERS[k]:
+        d = c['data']
+        if len(lrig) >= 12:
+            break
+        if d['カード種類'] == 'ピース' and all(x in cols + ['無'] for x in re.findall('[白赤青緑黒無]', d['色'])) and c['name'] not in seen:
+            seen.add(c['name'])
+            lrig.append(entry(c['card_no'], 1))
+    main, nlb, names = [], 0, set()
+    for c in pool:
+        d = c['data']
+        if d['カード種類'] not in ('シグニ', 'スペル') or not any(x in d['色'] for x in cols) or c['name'] in names:
+            continue
+        if any(x not in cols for x in re.findall('[白赤青緑黒]', d['色'])):
+            continue
+        if lb(c) and nlb >= 4:  # サーバント ＃까지 라이프 버스트 20장
+            continue
+        names.add(c['name'])
+        nlb += lb(c)
+        main.append(entry(c['card_no'], 4))
+        if len(main) == 9:
+            break
+    main.append(entry(SERVANT, 4))
+    f = 'decks/%s_%s%s.json' % (SET, name, str(k + 1) if k else '')
+    open(f, 'w', encoding='utf8', newline='\n').write(json.dumps({
+        'name': '%s %s (시험 덱%s)' % (SET, center, ' %d' % (k + 1) if k else ''), 'format': 'diva', 'lrig': lrig, 'main': main, 'start_lrig': start},
+        ensure_ascii=False).replace('], [', '],\n  [') + '\n')
+    print(f, len(lrig), sum(m[1] for m in main), 'LB 종류', nlb)

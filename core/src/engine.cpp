@@ -1023,6 +1023,7 @@ bool Duel::prevent_damage(PlayerId p, PlayerId by, CardIdx src) {
   // 값 2: 「対戦相手のルリグによってダメージを受ける場合、代わりに」(WXK01-002)만
   for (Effect* e : player_effects(p, EFFECT_PREVENT_DAMAGE)) {
     if (e->value == 2 && !(by != p && src != kNoCard && (type_of(src) & TYPE_LRIG))) continue;
+    if (e->value == 3 && !(src != kNoCard && (type_of(src) & TYPE_SIGNI))) continue;  // 「シグニからダメージを受ける場合」(WXDi-P00-039)
     // 카드의 【常】이면 지우지 않고 횟수를 쓴다(「ターン終了時まで、この能力を失う」)
     if (e->handler != kNoCard) {
       if (!count_ok(*e)) continue;
@@ -1099,6 +1100,9 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
           uint32_t extra = 0;
           for (Effect* e : player_effects(opp, EFFECT_GUARD_EXTRA)) extra += static_cast<uint32_t>(std::max(0, eval_value(*e, kNoCard)));
           const uint32_t per = 1 + extra;
+          // 「対戦相手は追加で《無》《無》を支払わないかぎり【ガード】ができない」(EFFECT_GUARD_ENA, 겹치면 더한다. WXDi-P01-035 FAQ 2)
+          std::string gcost;
+          for (Effect* e : player_effects(opp, EFFECT_GUARD_ENA)) gcost += e->ena_cost;
           std::vector<CardIdx> guards;
           bool can = false;
           for (CardIdx c : state.zones.get(state.zones.find(opp, ZoneKind::Hand)).cards) {
@@ -1108,8 +1112,17 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
             if (ok || extra) guards.push_back(c);
           }
           if (!can || guards.size() < per || player_affected(opp, EFFECT_NO_GUARD)) guards.clear();
-          if (!guards.empty()) {
-            const uint32_t most = std::min<uint32_t>(static_cast<uint32_t>(hits), static_cast<uint32_t>(guards.size()) / per);
+          uint32_t most = std::min<uint32_t>(static_cast<uint32_t>(hits), static_cast<uint32_t>(guards.size()) / per);
+          if (!gcost.empty()) {
+            uint32_t k = 0;
+            std::string all;
+            while (k < most && can_pay(opp, all + gcost)) {
+              all += gcost;
+              ++k;
+            }
+            most = k;
+          }
+          if (!guards.empty() && most > 0) {
             Request gr = cards_req(opp, HINT_GUARD, guards, 0, most * per);
             gr.check = [this, opp, per](const std::vector<uint32_t>& picks, std::string& why) {
               if (picks.empty()) return true;
@@ -1125,6 +1138,7 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
             Response g = co_await ask(std::move(gr));
             for (uint32_t c : g.picks) move_card(c, state.zones.find(opp, ZoneKind::Trash), REASON_DISCARD | REASON_GUARD, opp);
             guarded_hits = static_cast<uint32_t>(g.picks.size()) / per;
+            for (uint32_t i = 0; i < guarded_hits && !gcost.empty(); ++i) co_await pay_by_effect(opp, gcost);
             for (uint32_t i = 0; i < guarded_hits; ++i) {
               Event gd;
               gd.code = EVENT_GUARDED;

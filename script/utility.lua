@@ -670,7 +670,8 @@ end
 
 -- 「それぞれ異なるクラスを持つ」: 카드마다 서로 다른 클래스를 하나씩 맞출 수 있는가(이분 매칭).
 -- ＜英知/遊具＞·＜宇宙/遊具＞·＜英知/トリック＞ 셋은 된다(WXDi-D01-004 FAQ 5, WXDi-D01-017 FAQ 2)
-function aux.DistinctClasses(g)
+-- n을 주면 「g에서 서로 다른 클래스를 가진 n장을 고를 수 있는가」(WXDi-P00-023: 트래시에서 7장)
+function aux.DistinctClasses(g, n)
   local cards = {}
   for c in g:Iter() do cards[#cards + 1] = c:GetClasses() end
   local owner = {}  -- 클래스 → 카드 번호
@@ -686,10 +687,11 @@ function aux.DistinctClasses(g)
     end
     return false
   end
+  local matched = 0
   for i = 1, #cards do
-    if not try(i, {}) then return false end
+    if try(i, {}) then matched = matched + 1 elseif not n then return false end
   end
-  return true
+  return not n or matched >= n
 end
 
 -- 「共通するクラスを持たない」: 어느 두 장도 같은 클래스를 갖지 않는다(WXDi-D01-004 FAQ 5)

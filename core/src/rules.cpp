@@ -207,7 +207,7 @@ Task<bool> Duel::rule_processing() {
     for (CardIdx c : std::vector<CardIdx>(state.zones.get(trash).cards)) state.move(c, deck);
     state.shuffle(deck);
     const ZoneId life = state.zones.find(p, ZoneKind::LifeCloth);
-    if (CardIdx top = top_of(life); top != kNoCard) move_card(top, trash, REASON_RULE, kNoPlayer);
+    if (CardIdx top = top_of(life); top != kNoCard && !player_affected(p, EFFECT_NO_REFRESH_LIFE)) move_card(top, trash, REASON_RULE, kNoPlayer);
     ++players[p].refreshes_this_turn;
     msg_player(WX_MSG_REFRESH, p);
     Event ev;

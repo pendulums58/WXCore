@@ -62,7 +62,7 @@ enum EffectCode : uint32_t {
   EFFECT_UPDATE_HAND_LIMIT = 801,   // 손패 상한 ±(FIELD, SetTargetRange(1,0)=자기, (0,1)=상대. WDK09-009 FAQ 1)
   EFFECT_CANNOT_GUARD = 802,
   EFFECT_CANNOT_BANISH = 803,       // 「バニッシュされない」: 효과·배틀·룰 처리(파워 0 이하) 모두(룰 해설 160513_02 問1, WDK08-Y07 FAQ 3)
-  EFFECT_PREVENT_DAMAGE = 804,      // 「次にダメージを受ける場合、代わりにダメージを受けない」(플레이어 효과, 한 번 쓰면 사라진다. WDK08-L06)
+  EFFECT_PREVENT_DAMAGE = 804,      // 「次にダメージを受ける場合、代わりにダメージを受けない」(플레이어 효과, 한 번 쓰면 사라진다. WDK08-L06). 값 2 = 상대 루리그에게서만, 3 = 시그니에게서만
   EFFECT_CANNOT_CRUSH = 805,        // 「ライフクロスはクラッシュされない」(플레이어 효과). 어택·효과 모두(WD06-008 FAQ 1)
   EFFECT_MUST_ATTACK = 806,         // 「可能ならばアタックしなければならない」: 시그니 어택 스텝에 어택할 수 있으면 끝낼 수 없다(WD07-004 FAQ 1)
   EFFECT_MUST_FRONT = 807,          // 「対戦相手がシグニを配置する場合、可能ならばこのシグニの正面に」(시그니 자신의 키워드형). 여럿이면 놓는 쪽이 고른다(WD07-009 FAQ 1)
@@ -177,6 +177,12 @@ enum EffectCode : uint32_t {
   // 「このゲームの間、あなたの＜レイラ＞が持つコイン技の《ゲーム１回》を《ゲーム２回》にし」(플레이어에, target = 그 루리그. SPK06-01)
   EFFECT_COIN_TECH_TWICE = 925,
   // 「あなたが次に使用するコイン技の使用コストは《コイン×1》減る」(플레이어에, value = 줄이는 코인. 다음 コイン技를 쓰면 사라진다)
+  // 「このシグニのパワーが対戦相手の効果によって－される場合、代わりに＋される」(SINGLE, WXDi-P00-039)
+  EFFECT_INVERT_MINUS = 927,
+  // 「あなたのライフクロスはリフレッシュによってトラッシュに移動しない」(플레이어에, WXDi-P00-041)
+  EFFECT_NO_REFRESH_LIFE = 928,
+  // 「対戦相手は追加で《無》《無》を支払わないかぎり【ガード】ができない」(FIELD를 플레이어에, ena_cost = 추가 코스트. 겹치면 더한다)
+  EFFECT_GUARD_ENA = 929,
   EFFECT_COIN_TECH_COST_DOWN = 926,     // 「このシグニのパワーはＮより大きくならない」: 다 계산한 뒤 value로 자른다(WX22-022 FAQ 3)  // 「【ライド】を《メインフェイズアイコン》と《アタックフェイズアイコン》を持つかのように使用できる」(플레이어에, WXK03-059)
   EFFECT_DAMAGE_SUBSTITUTE = 875,  // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(플레이어에, handler = 그 카드)
   EFFECT_GROW_LEVEL_FREE = 872,    // 레벨 N(value)의 루리그에서 이 루리그로 그로우할 수 있다(SINGLE은 그 루리그에, FIELD는 플레이어에 target = 그 루리그)

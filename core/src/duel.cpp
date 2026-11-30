@@ -340,7 +340,7 @@ bool Duel::attach_charm(CardIdx c, CardIdx host) {
 std::vector<EffectId> Duel::leave_guards(CardIdx c) {
   std::vector<EffectId> out;
   for (Effect* e : affecting(c, EFFECT_LEAVE_GUARD))
-    if (e->handler != c) out.push_back(e->id);
+    if (e->handler != c || (e->type & EFFECT_TYPE_SINGLE)) out.push_back(e->id);  // SINGLE = 자기 자신의 대체(WXDi-P00-038)
   return out;
 }
 

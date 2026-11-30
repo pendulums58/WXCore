@@ -431,6 +431,7 @@ int32_t Duel::power_raw(CardIdx c) {
     for (PlayerId p = 0; p < 2; ++p)
       if (player_affected(p, EFFECT_INVERT_PLUS)) invert |= static_cast<uint8_t>(1u << opponent(p));
   const PlayerId owner_c = state.cards.get(c).controller;
+  const bool invert_minus = effects.seen(EFFECT_INVERT_MINUS) && has_keyword(c, EFFECT_INVERT_MINUS);
   for (Effect* e : affecting(c, EFFECT_UPDATE_POWER)) {
     if (!ok(e)) continue;
     int32_t x = eval_value(*e, c);
@@ -442,6 +443,10 @@ int32_t Duel::power_raw(CardIdx c) {
     if (x > 0 && owner_c < 2 && (invert & (1u << owner_c))) {
       const PlayerId by = e->handler != kNoCard && (e->type & EFFECT_TYPE_FIELD) ? state.cards.get(e->handler).controller : e->owner_player;
       if (by == owner_c) x = -x;
+    }
+    if (x < 0 && invert_minus) {
+      const PlayerId by = e->handler != kNoCard && (e->type & EFFECT_TYPE_FIELD) ? state.cards.get(e->handler).controller : e->owner_player;
+      if (by < 2 && by != owner_c) x = -x;
     }
     v += x;
   }

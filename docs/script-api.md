@@ -95,7 +95,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.IsExistingTarget(f, tp, self_loc, opp_loc, n, ex, ...)` | n장 이상 있는가 |
 | `Duel.GetDecktopGroup(p, n)` | 덱 위 n장(맨 위가 첫째) |
 | `Duel.GetLifetopGroup(p, n)` | 라이프 클로스 위 n장(맨 위가 첫째) |
-| `Duel.IsTeam(p, "アンシエント・サプライズ")` | 루리그 3체가 모두 그 팀인가 |
+| `Duel.IsTeam(p, "アンシエント・サプライズ")` · `c:IsTeam("さんばか")` | 루리그 3체가 모두 그 팀인가 · 그 카드가 그 팀인가(「＜さんばか＞のルリグ」) |
 | `Duel.GetDiscardedCount(p)` | 이 턴에 p가 버린 패의 장수(룰·코스트·출현 조건 포함). 「手札を１枚捨てたとき」는 FIELD `EVENT_TO_TRASH` + `r`에 `REASON_DISCARD`(가드로 버린 것은 `REASON_GUARD`도) |
 | `Duel.GetUseCost()` `Duel.ReduceCost(cost, "{R}", n)` | 선언 중인 카드의 사용 코스트 / 기호를 n번 뺀 코스트 |
 | `Duel.GetArtsUsedCount(p)` `Duel.GetSpellsUsedCount(p)` `Duel.GetRefreshCount(p)` | 이 턴에 p가 쓴 아츠 / 스펠 수 / 리프레시한 횟수 |
@@ -158,6 +158,9 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `c:IsPreviousCross()` · `c:GetPreviousControler()` | 장을 떠날 때 크로스 상태였는가 · 직전에 있던 존의 주인(붙어 있던 카드는 붙은 시그니 쪽) |
 | `Duel.GetFieldTrashedCount(p)` | 이 페이즈에 장에서 트래시에 놓인 p의 시그니 수 |
 | `EFFECT_FLAG_RESONA_LTRASH` · `EFFECT_FLAG_RULE_TRASH` · `EFFECT_FLAG_LOSE_TIMED` | 출현 조건의 레조나는 루리그 트래시에 · `EFFECT_CANNOT_PLAY`를 장의 시그니에도 걸어 룰 처리로 트래시 · `EFFECT_LOSE_KEYWORD`를 나온 순서로(그 카드 자신의 것은 늘 잃는다) |
+| `EFFECT_INVERT_MINUS` · `EFFECT_NO_REFRESH_LIFE` · `EFFECT_PREVENT_DAMAGE` 값 3 | 「このシグニのパワーが対戦相手の効果によって－される場合、代わりに＋」(SINGLE) · 「ライフクロスはリフレッシュによってトラッシュに移動しない」(FIELD를 플레이어에) · 「次にシグニからダメージを受ける場合」(시그니에게서만) |
+| `EFFECT_LEAVE_GUARD`를 SINGLE로 | 자기 자신의 「場を離れる場合、代わりに…」(상대 효과로 옮겨질 때. 대신하는 행동은 `aux.LEAVE_GUARD_OPS[cid]`, WXDi-P00-038) |
+| `aux.DistinctClasses(g, n)` | n을 주면 「g에서 서로 다른 클래스를 가진 n장을 고를 수 있는가」(트래시·에나에서 고를 때) |
 | `EFFECT_NO_UP` value 1 · `EFFECT_NO_LRIG_DAMAGE` value 1 · `EFFECT_NO_OPP_POWER_CARD` value +4 | 「アップフェイズにアップしない」(효과로는 업한다) · 루리그의 효과 데미지도 막는다 · 컨트롤러 자신의 효과로 바뀌는 것을 막는다 |
 | `EFFECT_ATTACK_DOWN` · `EFFECT_ATTACK_COUNT` · `EFFECT_POWER_CAP` | 「ダウン状態でもアタックできる」 · 이 턴에 어택할 수 있는 횟수(value 함수) · 「パワーはＮより大きくならない」(마지막에 자른다) |
 | `EFFECT_ON_PLAY_COST_DOWN` · `EFFECT_ATTACK_BOTH_SIDES` · `EFFECT_EMPTY_ZONE_DAMAGE` | 「次に【出】能力を発動する場合…減る」(플레이어에, ena_cost. 다음 【出】을 발동하면 사라진다) · 「正面に加えてその両隣にもアタック」 · 「シグニのないシグニゾーンにアタックする場合…ダメージを与える」(플레이어에, target = 시그니) |
@@ -315,7 +318,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.GrowByEffect(c, p, no_play, strict)` | 「グロウコストを支払わず…グロウする」: 센터를 c로(같은 레벨도, 공통 루리그 타입은 필요, 다운이면 다운으로). no_play면 【出】이 발동하지 않는다. strict면 통상 그로우 조건(레벨이 하나 위)을 지키고 체크 존의 뒤집은 카드로도 된다(WXDi-P16-001A FAQ 2) |
 | `EFFECT_GROW_COST_ZERO` · `EFFECT_POWER_WATCH`·`EVENT_POWER_REACHED` | 그로우 코스트 《無×0》(플레이어에, target = 그 루리그) · 「パワーがN以上になったとき」(SINGLE 값 N, 넘을 때 이벤트) |
 | `Duel.GetTurnCount()` | 게임의 몇 번째 턴인가(「次のあなたのターン」을 셀 때) |
-| `Duel.SetSeed(c, p)` `Duel.Bloom(c)` | 【シード】로 낸다(존은 p가 고른다) / 開花する(같은 존에 시그니가 있으면 false). 위치는 `LOCATION_SEED`, 개화하면 `EVENT_BLOOM`. 장에 새로 나온 것이 아니다 |
+| `Duel.SetSeed(c, p, zone)` `Duel.Bloom(c)` | 【シード】로 낸다(존은 p가 고른다. zone을 주면 그 존에) / 開花する(같은 존에 시그니가 있으면 false). 위치는 `LOCATION_SEED`, 개화하면 `EVENT_BLOOM`. 장에 새로 나온 것이 아니다 |
 | `aux.AddDecore(c, desc)` · `EVENT_ACCE` | 【デコレ】 · 「このシグニに【アクセ】が付いたとき」(eg = 붙은 쪽) |
 | `Duel.NegateSpell(true)` `EFFECT_CANNOT_USE` `EFFECT_BANISH_IMMUNE` | 「打ち消し、トラッシュから手札に戻す」 / 「…を使用できない」(플레이어에) / 「…の効果によってバニッシュされない」(값은 `EFFECT_IMMUNE`과 같다) |
 | `Duel.CanPutAll(g, p)` | 이 시그니들을 한꺼번에 낼 수 있는가 |
