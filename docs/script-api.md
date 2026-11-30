@@ -274,6 +274,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EVENT_BATTLE` · `EVENT_BATTLE_END` | 「バトルしたとき」: 배틀이 정해졌을 때, 처리한 뒤 실제 배틀(그 사이 떠난 시그니는 배틀하지 않는다) · 「バトル終了時」: 배틀 결과까지 끝난 뒤(배틀로 떠났어도 그 직전 능력으로) |
 | `EVENT_BECAME_DOWN` | 「ダウン状態になったとき」: 효과·코스트·어택으로 업에서 다운이 됐다(다운 상태로 나온 것은 아니다). `EVENT_DOWN`은 `Duel.Down`만 |
 | `c:GetPreviousPower()` · `c:IsPreviousCharmed()` · `c:IsLimitOk(p)` | 장을 떠나기 직전의 파워 · 떠날 때 【チャーム】이 붙어 있었다 · p의 센터 루리그로 한정 조건이 맞는가 |
+| `EFFECT_COIN_TECH_TWICE` · `EFFECT_COIN_TECH_COST_DOWN` | 「…が持つコイン技の《ゲーム１回》を《ゲーム２回》にし」(플레이어에, target = 그 루리그) · 「次に使用するコイン技の使用コストは《コイン×N》減る」(플레이어에, value = N. 다음 コイン技를 쓰면 사라진다) |
 | `EFFECT_NO_PUT_NONHAND` value 1 | 「自分のシグニの効果によってシグニを新たに場に出せない」(패에서도) |
 | `aux.AbilityGroup(c)` · `aux.SameAbility(g)` · `aux.ABILITY_GROUPS` | 「能力が同じシグニ」(WXK05-029): 텍스트 칸이 모두 같은 시그니 묶음 번호(없으면 nil) · g가 모두 같은 묶음인가 · 묶음 표(`tools/ability_groups.py <전체 DB>`가 utility.lua에 만든다. 능력 없는 시그니도 한 묶음, 오리카는 손으로 더한다) |
 | `Duel.SetTrap(c, p, zone)` `Duel.OpenTrap(c)` `Duel.GetTrap(zone)` `c:HasTrapIcon()` | 【トラップ】 설치(존은 p가 고른다. zone을 주면 그 존에: 「それがあったシグニゾーンに」) / 표면으로 하고 발동 / 그 존의 것 / 《トラップアイコン》를 가졌다. 능력은 `SetType(EFFECT_TYPE_TRAP)`, 위치는 `LOCATION_TRAP`, 발동하면 `EVENT_TRAP` |

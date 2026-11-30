@@ -138,7 +138,9 @@ class Duel {
   EffectId suppress_effect(EffectId target, PlayerId by, uint32_t reset);  // 「（ターン終了時まで、）この能力を失う」
   EffectId suppress_coin_techs(uint32_t turn, PlayerId by, uint32_t reset);  // 「…前のターンに発動したコイン技を無効にする」
   void note_maker(Effect& e);
-  void note_down(CardIdx c);  // 업 상태에서 다운 상태가 됐다: EVENT_BECAME_DOWN
+  void note_down(CardIdx c);
+  uint32_t coin_tech_cost(PlayerId p, const Effect& e);  // 능력의 코인 코스트(「次に使用するコイン技の使用コストは…減る」 포함)
+  void used_coin_tech(PlayerId p, const Effect& e);      // コイン技를 썼다: 「次に」 감소를 지운다  // 업 상태에서 다운 상태가 됐다: EVENT_BECAME_DOWN
   void reset_phase(uint32_t phase_bit);
   void reset_attack();  // RESET_ATTACK: 어택 하나가 끝났다
 

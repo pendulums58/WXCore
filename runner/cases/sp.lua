@@ -284,3 +284,29 @@ case("サーバント　#: 라이프 버스트로 트래시의 시그니를 패�
   t:step()
   t:expect(t:is_in(x, 1, "hand"), "패에 " .. tostring(t:at(x)))
 end)
+
+case("千差爆別: ＜レイラ＞의 コイン技가 《ゲーム２回》가 되고, 다음 コイン技는 코인 1 적게", "SPK06-01 FAQ 2", function(t)
+  local lc = base(t, {types = {"レイラ"}, color = COLOR_RED, center = t:no("WXK01-001")})
+  local a = t:put(t:no("SPK06-01"), 0, "lrig_deck")
+  local o = t:put(OPP, 1, "signi_center")
+  t:put(OPP, 0, "ena")
+  t:put(OPP, 0, "ena")
+  for _ = 1, 4 do t:put(WS, 0, "hand") end
+  t:add_coin(0, 5)
+  main(t)
+  use(t, a)
+  t:expect(until_hint(t, HINT_TARGET) and t:answer(o))
+  t:expect(until_hint(t, HINT_MAIN) and t:is_in(o, 1, "ena"), "바니시")
+  -- 0번은 【ライド】, 1번이 ドーピング
+  local function doping()
+    local act = t:action(ACT_ABILITY, lc, 1)
+    if not act then return nil end
+    local before = t:coins(0)
+    t:expect(t:answer(act))
+    t:expect(until_hint(t, HINT_MAIN))
+    return before - t:coins(0)
+  end
+  t:expect(doping() == 1, "첫 ドーピング: 코인 1")
+  t:expect(doping() == 2, "두 번째도 쓸 수 있다(코인 2)")
+  t:expect(t:action(ACT_ABILITY, lc, 1) == nil, "코인이 남아도 세 번째는 없다(《ゲーム２回》)")
+end)

@@ -768,7 +768,27 @@ int32_t Duel::hand_limit(PlayerId p) {
 bool Duel::count_ok(Effect& e) {
   if (!e.count_limit) return true;
   if (!e.count_game && e.handler != kNoCard && state.cards.get(e.handler).oid != e.count_oid) return true;
-  return e.count_used < e.count_limit;
+  uint32_t limit = e.count_limit;
+  // 「コイン技の《ゲーム１回》を《ゲーム２回》にし」(SPK06-01)
+  if (e.count_game && limit == 1 && (e.property & EFFECT_FLAG_COIN_TECH) && e.handler != kNoCard && effects.seen(EFFECT_COIN_TECH_TWICE))
+    for (Effect* t : player_effects(state.cards.get(e.handler).controller, EFFECT_COIN_TECH_TWICE))
+      if (!t->target_ref || call_filter(t->target_ref, t->id, e.handler)) {
+        limit = 2;
+        break;
+      }
+  return e.count_used < limit;
+}
+
+uint32_t Duel::coin_tech_cost(PlayerId p, const Effect& e) {
+  uint32_t n = e.coin_cost;
+  if ((e.property & EFFECT_FLAG_COIN_TECH) && effects.seen(EFFECT_COIN_TECH_COST_DOWN))
+    for (Effect* d : player_effects(p, EFFECT_COIN_TECH_COST_DOWN)) n -= std::min<uint32_t>(n, static_cast<uint32_t>(std::max(0, d->value)));
+  return n;
+}
+
+void Duel::used_coin_tech(PlayerId p, const Effect& e) {
+  if (!(e.property & EFFECT_FLAG_COIN_TECH) || !effects.seen(EFFECT_COIN_TECH_COST_DOWN)) return;
+  for (Effect* d : player_effects(p, EFFECT_COIN_TECH_COST_DOWN)) delete_effect(d->id);  // 「次に」: 한 번
 }
 
 void Duel::count_use(Effect& e) {

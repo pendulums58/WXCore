@@ -3,7 +3,7 @@
 cards.json(공식 크롤링 결과) -> wixoss.db(SQLite) 변환
 
   python tools/build_db.py [아카이브 폴더] [출력 폴더] [--decks]
-    --decks: decks/*.json에 든 카드와 스크립트가 있는 카드만 DB에 넣는다(내부 테스트용). cid_map.json은 전체 기준 그대로
+    --decks: decks/*.json에 든 카드, 스크립트가 있는 카드, 능력이 없는 디바 이전 카드만 DB에 넣는다(내부 테스트용). cid_map.json은 전체 기준 그대로
     아카이브 폴더 기본값: D:/Claude Workspace/WixossArchive (cards.json을 읽기만 한다)
     출력 폴더 기본값: 레포 최상단 (wixoss.db. YGOPro의 cards.cdb 자리)
     cid_map.json·card_nos.json·texts_ko.json·build_report.txt는 tools/
@@ -387,6 +387,11 @@ def main():
             t = f.read_text(encoding="utf-8")
             for m in re.findall(r"(?:BecomeCopy|Flip)\([^,()]+,\s*(\d+)|AddCraft\((\d+)|SERVANT_ZERO\s*=\s*(\d+)", t):
                 deck_cids |= {int(n) for n in m if n}
+        # 능력이 없는 디바 이전 카드(배포 0레벨 루리그·토큰 등)는 스크립트 없이 돌아가므로 모두 넣는다
+        pre_diva = lambda no: "Di" not in no and not re.match(r"WX2[4-9]", no)
+        for k, cs in groups.items():
+            if all(pre_diva(c["card_no"]) and not any(s.strip() for s in c.get("skills", [])) for c in cs):
+                deck_cids.add(cid_map[map_key(k)])
         groups = {k: cs for k, cs in groups.items() if cid_map[map_key(k)] in deck_cids}
         found = {cid_map[map_key(k)] for k in groups}
         for cid in sorted(deck_cids - found):
