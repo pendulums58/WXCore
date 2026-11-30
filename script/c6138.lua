@@ -4,7 +4,7 @@
 -- 【起】《アタックフェイズアイコン》《コインアイコン》：対戦相手のセンタールリグ１体を対象とし、ターン終了時まで、それは「【常】：このルリグより低いレベルを持つあなたのシグニのパワーを－8000する。」を得る。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 처음 효과로 나온 시그니에 반드시(FAQ 1). 2체가 같이 나오면 하나만(FAQ 6: 근사로 첫째). 패가 없으면 트래시(FAQ 5)
+  -- 처음 효과로 나온 시그니에 반드시(FAQ 1). 2체가 같이 나오면 고른 하나만(FAQ 6). 패가 없으면 트래시(FAQ 5)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,0))
@@ -15,8 +15,9 @@ function s.initial_effect(c)
     return r&REASON_EFFECT~=0 and rp==1-tp and eg:Filter(function(x) return x:IsSigni() and x:GetControler()==1-tp end,nil):GetCount()>0
   end)
   e1:SetOperation(function(e,tp,eg)
-    local x=eg:Filter(function(w) return w:IsSigni() and w:GetControler()==1-tp end,nil):GetFirst()
-    if not x then return end
+    local g=eg:Filter(function(w) return w:IsSigni() and w:GetControler()==1-tp end,nil)
+    if g:GetCount()==0 then return end
+    local x=g:GetCount()==1 and g:GetFirst() or Duel.SelectCards(tp,g,1,1):GetFirst()
     -- 「効果を受けない」면 버리지 않아도 남는다(FAQ 3)
     local d=Duel.SelectDiscard(1-tp,0,1)
     if d:GetCount()>0 then

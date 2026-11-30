@@ -14,7 +14,7 @@ function s.initial_effect(c)
     if not (h:IsLocation(LOCATION_TRASH) and Duel.CanPayEna(tp,"{U}") and Duel.SelectYesNo(tp)) then return end
     Duel.SendToTrash(Duel.SelectEnaCost(tp,"{U}"),REASON_COST)
     if not Duel.PutOnField(h,tp) then return end
-    -- 떠나면 제외(근사: 【常】 「場を離れる場合ゲームから除外」), 턴 종료 시 제외
+    -- 장을 떠나는 경우 대신 제외(효과라 능력을 잃어도 남는다, FAQ 1·4), 턴 종료 시 제외
     local e1=Effect.CreateEffect(h)
     e1:SetType(EFFECT_TYPE_SINGLE)
     e1:SetCode(EFFECT_LEAVE_EXCLUDE)

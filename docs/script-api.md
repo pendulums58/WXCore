@@ -153,6 +153,12 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `aux.HolographTop(tp)` · `EFFECT_HOLOGRAPH_PEEK` | ホログラフの効果で「デッキの一番上を公開する」 카드(공개는 부르는 쪽). EFFECT_HOLOGRAPH_PEEK면 먼저 3장을 보고 순서를 바꾼다(WX16-004) |
 | `Duel.UseFree(c, p, pay, mult)` | `pay`가 없으면 왼쪽 위 코스트만 없고 늘어난 코스트는 낸다(낼 수 없으면 쓰지 못한다, WXEX2-14 FAQ 4). `mult` = 왼쪽 위 코스트 배수(「２倍支払って」) |
 | `Duel.UseExceedFree(p, lrig, n)` | 「エクシードの値がｎ以下の能力１つをコストを支払わずに使用する」(lrig가 nil이면 내 루리그 모두). 《ターン１回》는 지키고 늘어난 코스트는 낸다 |
+| `EVENT_ATTACK_END` · `EVENT_DECK_TO_TRASH` | 「そのアタック終了時」(배틀·데미지와 그 뒤 처리까지 끝난 뒤, eg = 어택한 카드) · 「効果１つによってデッキから…トラッシュに置かれたとき」(효과 하나가 끝날 때 그 효과로 덱에서 트래시에 간 카드를 모아 한 번) |
+| `c:IsPreviousCross()` · `c:GetPreviousControler()` | 장을 떠날 때 크로스 상태였는가 · 직전에 있던 존의 주인(붙어 있던 카드는 붙은 시그니 쪽) |
+| `Duel.GetFieldTrashedCount(p)` | 이 페이즈에 장에서 트래시에 놓인 p의 시그니 수 |
+| `EFFECT_FLAG_RESONA_LTRASH` · `EFFECT_FLAG_RULE_TRASH` · `EFFECT_FLAG_LOSE_TIMED` | 출현 조건의 레조나는 루리그 트래시에 · `EFFECT_CANNOT_PLAY`를 장의 시그니에도 걸어 룰 처리로 트래시 · `EFFECT_LOSE_KEYWORD`를 나온 순서로(그 카드 자신의 것은 늘 잃는다) |
+| `EFFECT_NO_UP` value 1 · `EFFECT_NO_LRIG_DAMAGE` value 1 · `EFFECT_NO_OPP_POWER_CARD` value +4 | 「アップフェイズにアップしない」(효과로는 업한다) · 루리그의 효과 데미지도 막는다 · 컨트롤러 자신의 효과로 바뀌는 것을 막는다 |
+| `EFFECT_ATTACK_DOWN` · `EFFECT_ATTACK_COUNT` · `EFFECT_POWER_CAP` | 「ダウン状態でもアタックできる」 · 이 턴에 어택할 수 있는 횟수(value 함수) · 「パワーはＮより大きくならない」(마지막에 자른다) |
 | `EFFECT_SET_CLASS` · `EFFECT_ALL_CLASS` | 「クラスを失い、＜…＞を得る」(value = 클래스 하나. ADD_CLASS와 타임스탬프 순) · 「すべてのクラスを持つ」(IsClass가 늘 참) |
 | `EFFECT_ATTACK_COST` | 「…を支払わないかぎりアタックできない」·「手札をＮ枚捨てないかぎり」: 시그니에(SetEnaCost = 에나, value = 버릴 장수). 낼 수 없으면 어택 후보가 아니고, 어택하면 선언할 때 낸다 |
 | `EFFECT_NO_ATTACK_DAMAGE` · `Duel.GetAttacker()` | 「それはこのアタックでダメージを与えない」(어택하는 카드에 SINGLE, RESET_ATTACK. 【ランサー】 크러시는 대미지가 아니라 그대로) · 지금 어택하고 있는 카드 |

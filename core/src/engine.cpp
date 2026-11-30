@@ -677,7 +677,8 @@ Task<> Duel::attack_phase() {
     if (signi_attacks >= 1 && player_affected(tp, EFFECT_SIGNI_ATTACK_ONCE)) break;
     std::vector<CardIdx> attackers;
     for (ZoneId z : state.zones.zones_of(tp, ZoneKind::Signi))
-      if (CardIdx c = occupant(z); c != kNoCard && !(state.cards.get(c).flags & CF_DOWN) && can_attack(c) && attack_cost_ok(c))
+      if (CardIdx c = occupant(z); c != kNoCard && (!(state.cards.get(c).flags & CF_DOWN) || has_keyword(c, EFFECT_ATTACK_DOWN)) &&
+                                   can_attack(c) && attack_cost_ok(c))
         attackers.push_back(c);
     // 치어 존의 시그니도 어택한다(용어집: チアゾーン 4)
     if (CardIdx c = occupant(state.zones.find(tp, ZoneKind::Cheer));
@@ -704,7 +705,7 @@ Task<> Duel::attack_phase() {
     const ZoneId target = neighbor == kNoZone ? co_await attack_zone(a, tp) : kNoZone;
     attack_target_ = target;
     set_flags(a, state.cards.get(a).flags | CF_DOWN);
-    attacked_.insert(oid);
+    ++attacked_[oid];
     ++attacks_this_turn_;
     attacking = a;
     msg_attack(a);
@@ -745,6 +746,13 @@ Task<> Duel::attack_phase() {
       co_await signi_battle(x, tp, x == a ? neighbor : kNoZone, x == a ? target : kNoZone);
       co_await resolve();
     }
+    // 「そのアタック終了時」: 배틀·데미지와 그로 트리거한 것까지 다 처리한 뒤(WX14-018 FAQ 3)
+    Event fin;
+    fin.code = EVENT_ATTACK_END;
+    fin.cards = {a};
+    fin.player = tp;
+    raise(fin);
+    co_await resolve();
     attack_target_ = kNoZone;
     reset_attack();  // 「そのアタックの間」
   }
@@ -1012,7 +1020,7 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
     {
       const ObjId oid = state.cards.get(center).oid;
       set_flags(center, state.cards.get(center).flags | CF_DOWN);
-      attacked_.insert(oid);
+      ++attacked_[oid];
       ++attacks_this_turn_;
       attacking = center;
       msg_attack(center);
@@ -1024,50 +1032,65 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
       ev.reason_player = tp;
       raise(ev);
       co_await resolve();
-      // 「ダメージを３回与える」: 대미지마다 가드를 묻는다(근사. WXK01-004 FAQ 3은 처음에 몇 번 가드할지 정한다)
+      // 「ダメージを３回与える」: 몇 번 가드할지 첫 대미지 전에 한꺼번에 정한다(WXK01-004 FAQ 7·8)
       int32_t hits = 1;
       for (Effect* e : affecting(center, EFFECT_MULTI_DAMAGE)) hits = std::max(hits, eval_value(*e, center));
+      uint32_t guarded_hits = 0;
+      bool asked = false;
       for (int32_t hit = 0; hit < hits; ++hit)
       if (state.cards.get(center).oid == oid && !attack_negated) {
-        // 추가로 버려야 하는 장수. 추가로 버리는 카드는 가드할 수 없는 레벨이어도 된다(WDK04-001 FAQ 1·2)
-        uint32_t extra = 0;
-        for (Effect* e : player_effects(opp, EFFECT_GUARD_EXTRA)) extra += static_cast<uint32_t>(std::max(0, eval_value(*e, kNoCard)));
-        std::vector<CardIdx> guards;
-        bool can = false;
-        for (CardIdx c : state.zones.get(state.zones.find(opp, ZoneKind::Hand)).cards) {
-          if (!has_guard(c)) continue;
-          const bool ok = !cannot_guard(opp, c);
-          can |= ok;
-          if (ok || extra) guards.push_back(c);
-        }
-        if (!can || guards.size() < 1 + extra || player_affected(opp, EFFECT_NO_GUARD)) guards.clear();
-        bool guarded = false;
-        if (!guards.empty()) {
-          Request gr = cards_req(opp, HINT_GUARD, guards, 0, 1 + extra);
-          gr.check = [this, opp, extra](const std::vector<uint32_t>& picks, std::string& why) {
-            if (picks.empty()) return true;
-            if (picks.size() != 1 + extra) {
-              why = "가드하려면 " + std::to_string(1 + extra) + "장을 버려야 함";
+        if (!asked) {
+          asked = true;
+          // 추가로 버려야 하는 장수. 추가로 버리는 카드는 가드할 수 없는 레벨이어도 된다(WDK04-001 FAQ 1·2)
+          uint32_t extra = 0;
+          for (Effect* e : player_effects(opp, EFFECT_GUARD_EXTRA)) extra += static_cast<uint32_t>(std::max(0, eval_value(*e, kNoCard)));
+          const uint32_t per = 1 + extra;
+          std::vector<CardIdx> guards;
+          bool can = false;
+          for (CardIdx c : state.zones.get(state.zones.find(opp, ZoneKind::Hand)).cards) {
+            if (!has_guard(c)) continue;
+            const bool ok = !cannot_guard(opp, c);
+            can |= ok;
+            if (ok || extra) guards.push_back(c);
+          }
+          if (!can || guards.size() < per || player_affected(opp, EFFECT_NO_GUARD)) guards.clear();
+          if (!guards.empty()) {
+            const uint32_t most = std::min<uint32_t>(static_cast<uint32_t>(hits), static_cast<uint32_t>(guards.size()) / per);
+            Request gr = cards_req(opp, HINT_GUARD, guards, 0, most * per);
+            gr.check = [this, opp, per](const std::vector<uint32_t>& picks, std::string& why) {
+              if (picks.empty()) return true;
+              if (picks.size() % per) {
+                why = "가드 한 번에 " + std::to_string(per) + "장을 버려야 함";
+                return false;
+              }
+              const auto ok = std::count_if(picks.begin(), picks.end(), [&](uint32_t c) { return !cannot_guard(opp, c); });
+              if (static_cast<size_t>(ok) >= picks.size() / per) return true;
+              why = "그 카드로는 가드할 수 없음";
               return false;
+            };
+            Response g = co_await ask(std::move(gr));
+            for (uint32_t c : g.picks) move_card(c, state.zones.find(opp, ZoneKind::Trash), REASON_DISCARD | REASON_GUARD, opp);
+            guarded_hits = static_cast<uint32_t>(g.picks.size()) / per;
+            for (uint32_t i = 0; i < guarded_hits; ++i) {
+              Event gd;
+              gd.code = EVENT_GUARDED;
+              gd.player = opp;
+              raise(gd);
             }
-            if (std::any_of(picks.begin(), picks.end(), [&](uint32_t c) { return !cannot_guard(opp, c); })) return true;
-            why = "그 카드로는 가드할 수 없음";
-            return false;
-          };
-          Response g = co_await ask(std::move(gr));
-          for (uint32_t c : g.picks) move_card(c, state.zones.find(opp, ZoneKind::Trash), REASON_DISCARD | REASON_GUARD, opp);
-          guarded = !g.picks.empty();
-          if (guarded) {
-            Event gd;
-            gd.code = EVENT_GUARDED;
-            gd.player = opp;
-            raise(gd);
           }
         }
+        const bool guarded = static_cast<uint32_t>(hit) < guarded_hits;
         // 「対戦相手のルリグはあなたにダメージを与えない」(WX14-003)
         if (!guarded && !player_affected(opp, EFFECT_NO_LRIG_DAMAGE)) co_await damage(opp, crush_count(center), tp, center);
         co_await resolve();
       }
+      // 「そのアタック終了時」
+      Event fin;
+      fin.code = EVENT_ATTACK_END;
+      fin.cards = {center};
+      fin.player = tp;
+      raise(fin);
+      co_await resolve();
       reset_attack();  // 「そのアタックの間」
     }
   }
@@ -1631,8 +1654,9 @@ Task<bool> Duel::play_resona(PlayerId p, CardIdx c, EffectId eid) {
   auto& rec = resona_mats_[c];
   rec.clear();
   for (CardIdx m : mats) rec.push_back(text_of(m));
+  const bool to_ltrash = effects.get(eid) && (effects.get(eid)->property & EFFECT_FLAG_RESONA_LTRASH);
   for (CardIdx m : mats)
-    move_card(m, state.zones.find(state.cards.get(m).owner, ZoneKind::Trash),
+    move_card(m, state.zones.find(state.cards.get(m).owner, to_ltrash && (type_of(m) & TYPE_RESONA) ? ZoneKind::LrigTrash : ZoneKind::Trash),
               (location_of(m) & LOCATION_HAND ? REASON_RULE | REASON_DISCARD : REASON_RULE) | REASON_RESONA, p);
   const auto zones = resona_zones(p, {});
   ZoneId z = zones.empty() ? kNoZone : zones.front();
@@ -1844,6 +1868,10 @@ Task<> Duel::use_window(PlayerId p, uint32_t timing, uint32_t hint) {
 Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
   // 「代わりにダメージを受けない」: 대체는 강제이고, 라이프 클로스가 없을 때의 데미지(패배)도 대체한다(용어집: ダメージ)
   if (prevent_damage(p, by, src)) co_return;
+  // 「あなたはルリグによってダメージを受けない」(EFFECT_NO_LRIG_DAMAGE value 1): 루리그의 효과 데미지도(WXK03-001 FAQ 11)
+  if (src != kNoCard && (type_of(src) & TYPE_LRIG) && effects.seen(EFFECT_NO_LRIG_DAMAGE))
+    for (Effect* e : player_effects(p, EFFECT_NO_LRIG_DAMAGE))
+      if (e->value == 1) co_return;
   // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(PR-K085)
   for (Effect* e : player_effects(p, EFFECT_DAMAGE_SUBSTITUTE)) {
     if (e->handler == kNoCard || !(location_of(e->handler) & LOCATION_KEY)) continue;

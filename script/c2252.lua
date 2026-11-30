@@ -4,10 +4,10 @@
 -- 【常】：このシグニは対戦相手の白のカードの効果を受けない。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 레조나 1체 + 레조나가 아닌 레벨 3 이상 1체. 레조나 재료는 루리그 덱으로 돌아간다(근사: 원문은 루리그 트래시)
+  -- 레조나 1체(루리그 트래시에) + 레조나가 아닌 레벨 3 이상 1체(트래시에)
   aux.AddResonaProc(c,2,function(x) return x:IsSigni() and (x:IsType(TYPE_RESONA) or x:GetLevel()>=3) end,nil,nil,nil,function(g)
     return g:Filter(function(x) return x:IsType(TYPE_RESONA) end,nil):GetCount()==1
-  end)
+  end):SetProperty(EFFECT_FLAG_RESONA_LTRASH)
   -- [の間] 【常】 둘
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD)

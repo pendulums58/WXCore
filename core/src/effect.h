@@ -119,7 +119,7 @@ enum EffectCode : uint32_t {
   // 「…によって…に移動しない」: 효과에 의한 이동(REASON_EFFECT. 크러시·룰·코스트는 아니다)을 막는다.
   // FIELD/SINGLE로 카드에. value_ref = (e, c, to_loc, reason, rp) → true면 그 이동은 일어나지 않는다
   EFFECT_NO_MOVE = 890,
-  EFFECT_NO_UP = 891,              // 「アップしない」(카드에. 업 페이즈·효과 모두)
+  EFFECT_NO_UP = 891,              // 「アップしない」(카드에. 업 페이즈·효과 모두). value 1 = 「アップフェイズにアップしない」(업 페이즈만, WX19-077)
   EFFECT_NO_ENCORE_BET = 892,      // 「アンコールとベットをできない」(FIELD를 플레이어에)
   EFFECT_NO_PUT_NONHAND = 893,     // 「自身の効果によって手札以外からシグニを場に出せない」(FIELD를 플레이어에)
   EFFECT_GROW_ONLY = 894,          // 「このルリグは…にしかグロウできない」(SINGLE, target_ref = (e, 다음 루리그))
@@ -152,7 +152,10 @@ enum EffectCode : uint32_t {
   EFFECT_ADD_TIMING = 911,
   EFFECT_RIDE_TIMING = 912,
   // 「ホログラフの効果によってあなたのデッキの一番上を公開する場合、代わりに…３枚見て…戻してから公開する」(플레이어에, WX16-004. aux.HolographTop이 본다)
-  EFFECT_HOLOGRAPH_PEEK = 913,  // 「【ライド】を《メインフェイズアイコン》と《アタックフェイズアイコン》を持つかのように使用できる」(플레이어에, WXK03-059)
+  EFFECT_HOLOGRAPH_PEEK = 913,
+  EFFECT_ATTACK_DOWN = 914,   // 「このシグニはダウン状態でもアタックできる」(SINGLE 표시, WX22-022)
+  EFFECT_ATTACK_COUNT = 915,  // 「各ターン、…N度までしかアタックできない」: value(e, c) = 이 턴에 어택할 수 있는 횟수
+  EFFECT_POWER_CAP = 916,     // 「このシグニのパワーはＮより大きくならない」: 다 계산한 뒤 value로 자른다(WX22-022 FAQ 3)  // 「【ライド】を《メインフェイズアイコン》と《アタックフェイズアイコン》を持つかのように使用できる」(플레이어에, WXK03-059)
   EFFECT_DAMAGE_SUBSTITUTE = 875,  // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(플레이어에, handler = 그 카드)
   EFFECT_GROW_LEVEL_FREE = 872,    // 레벨 N(value)의 루리그에서 이 루리그로 그로우할 수 있다(SINGLE은 그 루리그에, FIELD는 플레이어에 target = 그 루리그)
   EFFECT_USE_AS_LDECK = 871,       // 「このターン、それをあなたのルリグデッキにあるかのように使用してもよい」(아츠에. value = 쓸 수 있는 플레이어, 색은 무시)
@@ -225,7 +228,13 @@ constexpr int32_t CRUSH_NON_DAMAGE = 1;
 // SetProperty. EFFECT_REDUCE_COST: 「次に…を使用する場合」 한 번 쓰면 사라진다
 constexpr uint32_t EFFECT_FLAG_NEXT_USE = 0x1;
 constexpr uint32_t EFFECT_FLAG_EICHI = 0x2;  // 【英知】 능력(「英知＝Ｎ」 조건이 붙은 능력. aux.EichiCon을 걸면 붙는다)
-constexpr uint32_t EFFECT_FLAG_REPLACE_FORCED = 0x8;  // EFFECT_BANISH_REPLACE: 「～てもよい」가 아니다(반드시 대신한다)
+constexpr uint32_t EFFECT_FLAG_REPLACE_FORCED = 0x8;
+// EFFECT_RESONA: 출현 조건의 레조나는 루리그 트래시에(「レゾナ１体をあなたの場からルリグトラッシュに置き」, WX08-005)
+constexpr uint32_t EFFECT_FLAG_RESONA_LTRASH = 0x20;
+// EFFECT_CANNOT_PLAY: 「（すでに場に出ている…はトラッシュに置かれる）」 장에 있는 것도 룰 처리로 트래시(WX14-017)
+constexpr uint32_t EFFECT_FLAG_RULE_TRASH = 0x40;
+// EFFECT_LOSE_KEYWORD: 그 카드 자신의 것은 늘 잃고, 다른 카드가 준 것은 이 효과보다 먼저 생긴 것만 잃는다(나온 순서, WXK03-002 FAQ 1, WX19-002 FAQ 13)
+constexpr uint32_t EFFECT_FLAG_LOSE_TIMED = 0x80;  // EFFECT_BANISH_REPLACE: 「～てもよい」가 아니다(반드시 대신한다)
 constexpr uint32_t EFFECT_FLAG_LAYER = 0x4;  // 《レイヤーアイコン》 능력(【レイヤー】로 주는 능력). 비트 8~15 = 그 카드 안의 레이어 번호(1부터, aux.LayerProp)
 constexpr uint32_t layer_index(uint32_t property) { return (property >> 8) & 0xff; }
 constexpr uint32_t EFFECT_FLAG_PAY_COLORED = 0x10000;  // 「この能力の使用コストは無色ではないカードでしか支払えない」(WX20-027)

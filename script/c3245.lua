@@ -6,7 +6,16 @@
 -- ライフバースト：あなたのデッキから異なる色を持つ＜遊具＞のシグニ２枚を探して公開し手札に加え、デッキをシャッフルする。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 【常】 「ダウン状態でもアタック」·「パワー10000につき一度」·「30000より大きくならない」는 아직(근사 없음)
+  -- [の間] 【常】 셋: 다운 상태여도 어택 / 이 턴에 파워 10000마다 한 번까지 / 파워는 30000보다 커지지 않는다
+  for i,v in ipairs({{EFFECT_ATTACK_DOWN,0},{EFFECT_ATTACK_COUNT,function(e,x) return x:GetPower()//10000 end},{EFFECT_POWER_CAP,30000}}) do
+    local e0=Effect.CreateEffect(c)
+    e0:SetType(EFFECT_TYPE_SINGLE)
+    e0:SetDescription(aux.Ability(id,i-1))
+    e0:SetCode(v[1])
+    e0:SetRange(LOCATION_SZONE)
+    e0:SetValue(v[2])
+    c:RegisterEffect(e0)
+  end
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,3))

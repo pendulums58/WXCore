@@ -138,6 +138,7 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   const bool from_field = from != kNoZone && card.host == kNoCard && !leftover && state.zones.has_group(from, ZG_FIELD);
   if (from_field) card.prev_acce = state.has_acce(c);
   if (from_field) card.prev_infected = infected(c);
+  if (from_field) card.prev_cross = is_cross(c);
   card.prev_charm = card.charm && card.host != kNoCard;
   card.prev_acce_card = card.acce && card.host != kNoCard;
   // 傀儡状態(주인이 아닌 플레이어의 장)의 시그니가 장을 떠나면 대신 주인의 트래시로(WDK17-007 주석, WDK17-012 FAQ)
@@ -205,6 +206,11 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
     deck_moved_player_ = rp;
     if (state.cards.get(c).owner != rp) ++players[rp].opp_to_deck_this_turn;
   }
+  if (to_kind == ZoneKind::Trash && from != kNoZone && state.zones.get(from).kind == ZoneKind::MainDeck && (reason & REASON_EFFECT)) {
+    deck_trashed_.push_back(c);
+    deck_moved_effect_ = re;
+    deck_moved_player_ = rp;
+  }
 
   const bool discarded = (reason & REASON_DISCARD) && (card.prev_loc & LOCATION_HAND);
   if (discarded) ++players[card.owner].discarded_this_turn;
@@ -212,6 +218,7 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   const bool to_field = state.zones.has_group(to, ZG_FIELD);
   if (to_field && !from_field) card.enter_turn = static_cast<uint32_t>(turn_count) + 1;
   if (from_field && state.zones.get(to).kind == ZoneKind::Hand && (type_of(c) & TYPE_SIGNI)) ++bounced_this_turn_;
+  if (from_field && to_kind == ZoneKind::Trash && (type_of(c) & TYPE_SIGNI)) ++players[card.controller].field_trashed_phase;
   Event ev;
   ev.cards = {c};
   ev.player = card.controller;
@@ -344,6 +351,16 @@ std::vector<CardIdx> Duel::ena_charge(PlayerId p, uint32_t n, uint32_t reason, P
 }
 
 void Duel::flush_deck_moves() {
+  if (!deck_trashed_.empty()) {
+    Event ev;
+    ev.code = EVENT_DECK_TO_TRASH;
+    ev.cards = std::exchange(deck_trashed_, {});
+    ev.reason = REASON_EFFECT;
+    ev.reason_player = deck_moved_player_;
+    ev.reason_effect = deck_moved_effect_;
+    ev.player = deck_moved_player_;
+    raise(ev);
+  }
   if (deck_moved_.empty()) return;
   Event ev;
   ev.code = EVENT_MOVED_TO_DECK;

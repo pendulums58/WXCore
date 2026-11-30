@@ -265,6 +265,15 @@ Task<bool> Duel::rule_processing() {
     std::vector<CardIdx> bad;
     for (CardIdx s : field_signi(p, true))
       if (!limit_cond_ok(s, p)) bad.push_back(s);
+    // 「無色のシグニを場に出せず…（すでに場に出ている無色のシグニはトラッシュに置かれる）」(WX14-017)
+    if (effects.seen(EFFECT_CANNOT_PLAY))
+      for (CardIdx s : field_signi(p, true))
+        if (std::find(bad.begin(), bad.end(), s) == bad.end())
+          for (Effect* e : affecting(s, EFFECT_CANNOT_PLAY))
+            if (e->property & EFFECT_FLAG_RULE_TRASH) {
+              bad.push_back(s);
+              break;
+            }
     for (CardIdx key : state.zones.get(state.zones.find(p, ZoneKind::Key)).cards)
       if (!limit_cond_ok(key, p)) bad.push_back(key);
     for (CardIdx s : bad) move_card(s, zone_of(s, ZoneKind::Trash), REASON_RULE, kNoPlayer);

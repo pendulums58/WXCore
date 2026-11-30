@@ -88,6 +88,13 @@ bool immune_code(uint32_t code) {
 }  // namespace
 
 bool Duel::immune(CardIdx c, const Effect& src) { return immune_by(c, src, EFFECT_IMMUNE); }
+bool Duel::no_up_by_effect(CardIdx c) {
+  if (!effects.seen(EFFECT_NO_UP)) return false;
+  for (Effect* e : affecting(c, EFFECT_NO_UP))
+    if (eval_value(*e, c) != 1) return true;
+  return false;
+}
+
 uint32_t Duel::timing_of(CardIdx c) {
   uint32_t t = data(text_of(c)).timing;
   if (effects.seen(EFFECT_ADD_TIMING))
@@ -381,8 +388,12 @@ int32_t Duel::power_raw(CardIdx c) {
     for (PlayerId p = 0; p < 2; ++p)
       for (Effect* e : player_effects(p, EFFECT_NO_OPP_POWER)) add_block(e->value, opponent(p));
   // 「対戦相手の効果によって、あなたの＜空獣＞…のパワーは増減しない」(WX12-033): 이 카드에 걸렸으면 컨트롤러의 상대가 만든 것은 무시
+  // value에 4를 더하면 컨트롤러 자신이 만든 변경을 막는다(「対戦相手の効果によって、対戦相手のシグニのパワーは＋されない」 WXK03-018: 6)
   if (effects.seen(EFFECT_NO_OPP_POWER_CARD))
-    for (Effect* e : affecting(c, EFFECT_NO_OPP_POWER_CARD)) add_block(e->value, opponent(state.cards.get(c).controller));
+    for (Effect* e : affecting(c, EFFECT_NO_OPP_POWER_CARD)) {
+      const PlayerId ctrl = state.cards.get(c).controller;
+      add_block(e->value & 3, (e->value & 4) ? ctrl : opponent(ctrl));
+    }
   auto ok = [&](const Effect* e) {
     if (!blocked) return true;
     const PlayerId by = e->handler != kNoCard && (e->type & EFFECT_TYPE_FIELD) ? state.cards.get(e->handler).controller : e->owner_player;
@@ -411,6 +422,9 @@ int32_t Duel::power_raw(CardIdx c) {
     }
     v += x;
   }
+  // 「パワーはＮより大きくならない」: 더하고 뺀 뒤 마지막에 자른다(WX22-022 FAQ 3)
+  if (effects.seen(EFFECT_POWER_CAP))
+    for (Effect* e : affecting(c, EFFECT_POWER_CAP)) v = std::min(v, eval_value(*e, c));
   return v;
 }
 
@@ -438,8 +452,13 @@ bool Duel::has_keyword(CardIdx c, uint32_t code) {
     if (list.empty()) return false;
   }
   if (effects.seen(EFFECT_LOSE_KEYWORD))
-    for (Effect* e : affecting(c, EFFECT_LOSE_KEYWORD))
-      if (static_cast<uint32_t>(eval_value(*e, c)) == code) return false;
+    for (Effect* e : affecting(c, EFFECT_LOSE_KEYWORD)) {
+      if (static_cast<uint32_t>(eval_value(*e, c)) != code) continue;
+      if (!(e->property & EFFECT_FLAG_LOSE_TIMED)) return false;
+      const uint64_t t = time_of(*e);
+      std::erase_if(list, [&](Effect* g) { return (g->handler == c && g->printed) || time_of(*g) < t; });
+      if (list.empty()) return false;
+    }
   return true;
 }
 

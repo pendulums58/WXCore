@@ -4,7 +4,7 @@
 -- 【起】《アタックフェイズアイコン》《コインアイコン》：【チャーム】が付いている対戦相手のシグニ１体を対象とし、ターン終了時まで、それは「【常】：アタックできない。」を得る。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 처음 트래시에 놓였을 때 반드시(FAQ 2). 상대 장에 붙어 있던 【チャーム】은 주인으로 근사
+  -- 처음 트래시에 놓였을 때 반드시(FAQ 2). 상대 장의 시그니에 붙어 있던 【チャーム】(주인은 상관없다)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,0))
@@ -12,7 +12,7 @@ function s.initial_effect(c)
   e1:SetRange(LOCATION_LRIG)
   e1:SetCountLimit(1)
   e1:SetCondition(function(e,tp,eg)
-    return eg:Filter(function(x) return x:IsPreviousCharm() and x:GetOwner()~=tp end,nil):GetCount()>0
+    return eg:Filter(function(x) return x:IsPreviousCharm() and x:GetPreviousControler()~=tp end,nil):GetCount()>0
   end)
   e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end

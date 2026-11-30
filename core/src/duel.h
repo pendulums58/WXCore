@@ -52,6 +52,7 @@ struct PlayerState {
   // 이 턴에 상대 효과로 옮겨진 것(PR-463): 1 장의 시그니가 떠남, 2 에나에서 트래시, 4 패에서 트래시
   uint8_t moved_by_opp_this_turn = 0;
   uint32_t banished_this_turn = 0;     // 이 턴에 바니시된 이 플레이어의 시그니 수(WX13-026)
+  uint32_t field_trashed_phase = 0;    // 이 페이즈에 장에서 트래시에 놓인 이 플레이어의 시그니 수(WX18-056)
   uint32_t opp_to_deck_this_turn = 0;  // 이 턴에 이 플레이어의 효과로 상대 카드가 덱으로 옮겨진 장수(WDK09-014)
 };
 
@@ -333,6 +334,7 @@ class Duel {
   std::vector<CardIdx> exceed_cards(PlayerId p);
   bool can_play_key(PlayerId p, CardIdx key);
   uint32_t timing_of(CardIdx c);  // 사용 타이밍(인쇄 + EFFECT_ADD_TIMING)
+  bool no_up_by_effect(CardIdx c);  // 효과로 업하지 않는다(EFFECT_NO_UP 중 「アップフェイズに」만이 아닌 것)
   // 장에 있는 「…を得る」(EFFECT_GRANT) 부여를 대상마다 실제 능력으로 만든다(레이어 3)
   void sync_grants();
   bool grant_source_ok(const Effect& x);
@@ -345,8 +347,15 @@ class Duel {
   bool can_attack(CardIdx c) {
     // ドライブ状態의 루리그는 어택할 수 없다. 시그니는 할 수 있다
     if ((location_of(c) & LOCATION_LRIG) && is_drive(c) && !has_keyword(c, EFFECT_DRIVE_ATTACK)) return false;
-    return !has_keyword(c, EFFECT_CANNOT_ATTACK) &&
-           !(attacked_.count(state.cards.get(c).oid) && has_keyword(c, EFFECT_ATTACK_ONCE));
+    if (has_keyword(c, EFFECT_CANNOT_ATTACK) || (attacked_.count(state.cards.get(c).oid) && has_keyword(c, EFFECT_ATTACK_ONCE)))
+      return false;
+    if (effects.seen(EFFECT_ATTACK_COUNT)) {
+      const auto it = attacked_.find(state.cards.get(c).oid);
+      const uint32_t done = it == attacked_.end() ? 0 : it->second;
+      for (Effect* e : affecting(c, EFFECT_ATTACK_COUNT))
+        if (static_cast<int64_t>(done) >= eval_value(*e, c)) return false;
+    }
+    return true;
   }
   bool has_guard(CardIdx c) { return (data(text_of(c)).guard || has_keyword(c, EFFECT_GUARD_ICON)) && !has_keyword(c, EFFECT_LOSE_GUARD); }
   // 효과 처리 하나가 끝날 때: 그 사이 덱으로 옮겨진 카드로 EVENT_MOVED_TO_DECK을 한 번 낸다
@@ -390,8 +399,8 @@ class Duel {
   bool extra_attack_now_ = false;     // 지금 어택 페이즈가 효과로 추가된 것인가
   bool end_attack_requested_ = false;  // 「このアタックフェイズを終了する」(WX10-026)
   Task<bool> grow_paying(PlayerId p, CardIdx next) { return grow(p, state.zones.find(p, ZoneKind::LrigCenter), next, false); }
-  Task<bool> damage_by_effect(PlayerId p, PlayerId by) {
-    co_await damage(p, 1, by, kNoCard);
+  Task<bool> damage_by_effect(PlayerId p, PlayerId by, CardIdx src) {
+    co_await damage(p, 1, by, src);
     co_return true;
   }
   bool has_ability(CardIdx c) {
@@ -579,10 +588,11 @@ class Duel {
  private:
   bool end_turn_requested_ = false;
   bool end_main_requested_ = false;
-  std::unordered_set<ObjId> attacked_;  // 이 턴에 어택한 객체
+  std::unordered_map<ObjId, uint32_t> attacked_;  // 이 턴에 어택한 객체와 횟수
   bool grew_this_turn_ = false, removed_this_turn_ = false;
   std::unordered_map<ObjId, int32_t> last_levels_;  // 룰 처리 2의 B 판정용
   std::vector<CardIdx> deck_moved_;  // 지금 효과로 메인 덱에 옮겨진 카드
+  std::vector<CardIdx> deck_trashed_;  // 지금 효과로 메인 덱에서 트래시에 옮겨진 카드(EVENT_DECK_TO_TRASH)
   EffectId deck_moved_effect_ = kNoEffect;
   PlayerId deck_moved_player_ = kNoPlayer;
 };
