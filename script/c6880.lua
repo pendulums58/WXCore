@@ -39,6 +39,7 @@ function s.initial_effect(c)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_IGNITION)
   e2:SetDescription(aux.Ability(id,1))
+  e2:SetProperty(EFFECT_FLAG_COIN_TECH)  -- コイン技「イノセンス」
   e2:SetRange(LOCATION_LRIG)
   e2:SetTiming(TIMING_ATTACK)
   e2:SetCountLimit(1,true)

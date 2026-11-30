@@ -41,6 +41,7 @@ function s.initial_effect(c)
   local e3=Effect.CreateEffect(c)
   e3:SetType(EFFECT_TYPE_IGNITION)
   e3:SetDescription(aux.Ability(id,2))
+  e3:SetProperty(EFFECT_FLAG_COIN_TECH)  -- コイン技「ブラインド」
   e3:SetRange(LOCATION_LRIG)
   e3:SetTiming(TIMING_MAIN+TIMING_ATTACK)
   e3:SetCountLimit(1,true)

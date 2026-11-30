@@ -26,9 +26,12 @@ case("능력 분류: 모든 스크립트의 분류가 카드 텍스트와 맞는
       for _, a in ipairs(t:abilities(c)) do
         local text = a.desc % 32 >= 16 and a.desc % 32 < 31 and t:desc_text(a.desc) or ""
         local want = mark(text)
+        -- 「【出】／【起】」(WX16-002 FAQ 5): 두 능력으로 등록되므로 어느 쪽이든
+        local _, sep = text:find("】／", 1, true)
+        local alt = sep and mark(text:sub(sep + 1))
         if want then
           n = n + 1
-          t:expect(a.type == want, ("c%d: %s (분류 %d)"):format(cid, text:sub(1, 60), a.type))
+          t:expect(a.type == want or a.type == alt, ("c%d: %s (분류 %d)"):format(cid, text:sub(1, 60), a.type))
         elseif a.desc ~= 0 and a.type ~= 0 then
           t:expect(a.type == ABILITY_USE, ("c%d: 표시가 없는 문장인데 분류 %d: %s"):format(cid, a.type, text:sub(1, 60)))
         end

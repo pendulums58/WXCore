@@ -5,7 +5,6 @@
 -- 【出】／【起】オーネスト《コインアイコン》《コインアイコン》：ターン終了時まで、このターンの前のターンに発動したコイン技を無効にする。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- コイン技 무효는 아직(근사 없음)
   -- [の間] 【常】 対戦相手のターンの間、《ライズアイコン》を持つシグニがバニッシュされる場合、代わりにその下からカード２枚をトラッシュに置いてもよい
   local e0=Effect.CreateEffect(c)
   e0:SetType(EFFECT_TYPE_FIELD)
@@ -39,4 +38,24 @@ function s.initial_effect(c)
     Duel.Draw(tp,1)
   end)
   c:RegisterEffect(e2)
+  -- 【出】／【起】 オーネスト: [の間] ターン終了時まで 바로 앞 턴에 발동한 コイン技(양쪽 플레이어)가 만든 효과를 멈춘다. 이미 일어난 일은 그대로(FAQ 4)
+  local function honest(e,tp)
+    Duel.NegateCoinTechs(Duel.GetTurnCount()-1)
+  end
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e3:SetDescription(aux.Ability(id,3))
+  e3:SetProperty(EFFECT_FLAG_COIN_TECH)  -- コイン技「オーネスト」
+  e3:SetCode(EVENT_ON_PLAY)
+  e3:SetCoinCost(2)
+  e3:SetOperation(honest)
+  c:RegisterEffect(e3)
+  local e4=Effect.CreateEffect(c)
+  e4:SetType(EFFECT_TYPE_IGNITION)
+  e4:SetDescription(aux.Ability(id,3))
+  e4:SetProperty(EFFECT_FLAG_COIN_TECH)  -- コイン技「オーネスト」
+  e4:SetRange(LOCATION_LRIG)
+  e4:SetCoinCost(2)
+  e4:SetOperation(honest)
+  c:RegisterEffect(e4)
 end

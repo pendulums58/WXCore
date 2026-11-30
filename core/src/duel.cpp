@@ -810,9 +810,16 @@ void Duel::register_effect(EffectId id, CardIdx handler) {
   } else {
     e.bind_oid = card.oid;
     e.timestamp = state.cards.tick();
+    note_maker(e);
   }
   if (e.owner_player == kNoPlayer) e.owner_player = card.controller;
   if (power) check_power(e.owner_player);
+}
+
+void Duel::note_maker(Effect& e) {
+  if (chain.empty()) return;
+  e.made_by = chain.back().effect;
+  e.made_turn = turn_count;
 }
 
 void Duel::grant_effect(EffectId id, CardIdx handler) {
@@ -824,6 +831,7 @@ void Duel::grant_effect(EffectId id, CardIdx handler) {
   e.granted = true;
   e.bind_oid = card.oid;
   e.timestamp = state.cards.tick();
+  note_maker(e);
   if (e.owner_player == kNoPlayer) e.owner_player = card.controller;
 }
 
@@ -868,6 +876,7 @@ void Duel::register_player_effect(EffectId id, PlayerId p) {
   e.registered = true;
   effects.mark(e.code);
   e.timestamp = state.cards.tick();
+  note_maker(e);
   if (e.owner_player == kNoPlayer) e.owner_player = p;
   if (power) check_power(e.owner_player);
 }
@@ -995,6 +1004,23 @@ EffectId Duel::suppress_effect(EffectId target, PlayerId by, uint32_t reset) {
   s.owner_player = by;
   s.reset = reset;
   s.snapshot.push_back({target, oid});
+  register_player_effect(id, by);
+  return id;
+}
+
+// 「このターンの前のターンに発動したコイン技を無効にする」(WX16-002): 그 턴에 コイン技가 처리되며 만든 효과·얻게 한 능력을 모두 멈춘다.
+// 이미 일어난 일은 그대로다(FAQ 4)
+EffectId Duel::suppress_coin_techs(uint32_t turn, PlayerId by, uint32_t reset) {
+  EffectId id = effects.create();
+  Effect& s = *effects.get(id);
+  s.type = EFFECT_TYPE_FIELD;
+  s.code = EFFECT_SUPPRESS;
+  s.owner_player = by;
+  s.reset = reset;
+  effects.for_each([&](Effect& e) {
+    const Effect* m = effects.get(e.made_by);
+    if (m && e.made_turn == turn && (m->property & EFFECT_FLAG_COIN_TECH) && effect_live(e)) s.snapshot.push_back({e.id, kNoObj});
+  });
   register_player_effect(id, by);
   return id;
 }

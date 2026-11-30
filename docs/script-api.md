@@ -148,6 +148,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EFFECT_BANISH_REPLACE` · `Duel.ReplaceBanish(c)` | 「（この）シグニがバニッシュされる場合、代わりに…」: 바니시될 카드에(SINGLE 또는 FIELD+대상). SetValue(e, c) = 대신할 수 있는가, SetOperation(e, tp, eg) = 대신하는 행동(eg = 그 카드). 「～てもよい」면 컨트롤러에게 묻고 `EFFECT_FLAG_REPLACE_FORCED`면 반드시. 【チャーム】과 함께 하나를 고른다. 효과·배틀·룰 처리의 바니시 모두(대신하면 【ランサー】 없음). 같은 능력으로 한 바니시를 두 번 대신하지 않는다(WX12-024 FAQ 6). `Duel.Banish`가 부른다 |
 | `EFFECT_MOVE_REDIRECT` | 「…に置かれる / 場を離れる場合、代わりに…に置かれる」: 옮겨질 카드의 컨트롤러에 거는 FIELD(SetTargetRange(자신, 상대)). SetValue(e, c, from_loc, to_loc, reason, rp) → 새 LOCATION_*(그대로면 nil), 둘째 값 true면 덱 맨 아래. 처음 맞는 하나만 |
 | `Duel.LoseAbility(e, reset)` | 「（ターン終了時まで、）この能力を失う」: 능력 e를 reset(기본 턴 종료 시)까지 잃는다 |
+| `EFFECT_FLAG_COIN_TECH` · `Duel.NegateCoinTechs(turn, reset)` | コイン技(「オーネスト」처럼 코인을 내는 이름 붙은 능력, WX16-002 FAQ 3)에 SetProperty · 「…前のターンに発動したコイン技を無効にする」: turn에 처리된 コイン技가 만든 효과·얻게 한 능력을 reset(기본 턴 종료 시)까지 멈춘다. 양쪽 플레이어 것, 이미 일어난 일은 그대로(FAQ 4). 효과는 등록될 때 처리 중이던 능력을 기억한다(`made_by`) |
 | `EFFECT_ADD_TIMING` · `EFFECT_RIDE_TIMING` | 「（追加で）《アタックフェイズアイコン》を持つ / 得る」: 아츠·키·레조나(출현 조건)에 value = TIMING_* 비트(`c:HasTiming`도 본다). 키는 메인 페이즈 밖에서도 낼 수 있다 · 「【ライド】を…持つかのように使用できる」(플레이어에) |
 | `e:SetBet(n, max)` · `Duel.GetBetCount()` | ベット 코인을 n~max 중에서 고른다(「好きな枚数」「《コイン》or《コイン》《コイン》」) · 처리 중인 아츠에 ベット한 코인 수 |
 | `aux.HolographTop(tp)` · `EFFECT_HOLOGRAPH_PEEK` | ホログラフの効果で「デッキの一番上を公開する」 카드(공개는 부르는 쪽). EFFECT_HOLOGRAPH_PEEK면 먼저 3장을 보고 순서를 바꾼다(WX16-004) |
@@ -167,7 +168,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EFFECT_SEARCH_REVEAL` · `c:GetSearchRevealCost()` | 「デッキからカードを探している間、このカードを公開し…を支払ってもよい。そうした場合、これを手札に加える」(덱에서 SINGLE, ena_cost. `aux.Search`가 끼워 넣는다) |
 | `EFFECT_GROW_ANY_TYPE` · `EFFECT_IGNORE_LIMIT_CARD` | 「このルリグにグロウするためのルリグタイプは無視される」(루리그 덱의 그 루리그에) · 「…の限定条件を無視して場に出すことができる」(플레이어에, target = 그 시그니. 장에 있는 동안도) |
 | `e:SetEncoreCost(f)` | アンコール 코스트가 에나가 아닐 때 `function(e,tp,...,chk)`(「アンコール －手札から…を１枚捨てる」). 카드 코스트와 같이 낸다 |
-| `EFFECT_FLAG_CROSS_ALL` | EFFECT_CROSS: 「《A》の右　かつ　《B》の左」 표시된 조건을 모두 채워야 한다(`aux.AddCross(...):SetProperty`) |
+| `EFFECT_FLAG_CROSS_ALL`(0x20000) | EFFECT_CROSS: 「《A》の右　かつ　《B》の左」 표시된 조건을 모두 채워야 한다(`aux.AddCross(...):SetProperty`) |
 | `EFFECT_SET_CLASS` · `EFFECT_ALL_CLASS` | 「クラスを失い、＜…＞を得る」(value = 클래스 하나. ADD_CLASS와 타임스탬프 순) · 「すべてのクラスを持つ」(IsClass가 늘 참) |
 | `EFFECT_ATTACK_COST` | 「…を支払わないかぎりアタックできない」·「手札をＮ枚捨てないかぎり」: 시그니에(SetEnaCost = 에나, value = 버릴 장수). 낼 수 없으면 어택 후보가 아니고, 어택하면 선언할 때 낸다 |
 | `EFFECT_NO_ATTACK_DAMAGE` · `Duel.GetAttacker()` | 「それはこのアタックでダメージを与えない」(어택하는 카드에 SINGLE, RESET_ATTACK. 【ランサー】 크러시는 대미지가 아니라 그대로) · 지금 어택하고 있는 카드 |
@@ -269,6 +270,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.SelectModes(p, min, max, desc, …)` | 모드 여러 개. 고른 번호의 표(작은 번호부터) |
 | `Duel.GetPhase()` `Duel.SetLrigType(c, LRIG_X)` | 지금 페이즈 / 게임을 시작할 때 고른 루리그 타입(`EVENT_OPEN`의 처리) |
 | `aux.DistinctLevels(g)` | 「それぞれレベルの異なる」 |
+| `aux.AbilityGroup(c)` · `aux.SameAbility(g)` · `aux.ABILITY_GROUPS` | 「能力が同じシグニ」(WXK05-029): 텍스트 칸이 모두 같은 시그니 묶음 번호(없으면 nil) · g가 모두 같은 묶음인가 · 묶음 표(`tools/ability_groups.py <전체 DB>`가 utility.lua에 만든다. 능력 없는 시그니도 한 묶음, 오리카는 손으로 더한다) |
 | `Duel.SetTrap(c, p, zone)` `Duel.OpenTrap(c)` `Duel.GetTrap(zone)` `c:HasTrapIcon()` | 【トラップ】 설치(존은 p가 고른다. zone을 주면 그 존에: 「それがあったシグニゾーンに」) / 표면으로 하고 발동 / 그 존의 것 / 《トラップアイコン》를 가졌다. 능력은 `SetType(EFFECT_TYPE_TRAP)`, 위치는 `LOCATION_TRAP`, 발동하면 `EVENT_TRAP` |
 | `Duel.UseFree(c, p)` | 「コストを支払わずに(…手札にあるかのように)使用する」: 상대 패·덱의 스펠, 루리그 덱의 아츠도. 왼쪽 위 코스트·베트·앙코르 없음, 한정 조건은 보지 않는다. 사용하면 true |
 | `Duel.SwapSigni(a, b또는zone)` · `Duel.GetPaidEna()` · `Duel.IsPlayerAffected(p, code)` · `Duel.GetBattleOpponent()` · `c:HasTiming(t)` | 두 시그니 자리 바꾸기(같은 객체) · 사용 코스트로 낸 에나 · 플레이어에 걸린 효과 |

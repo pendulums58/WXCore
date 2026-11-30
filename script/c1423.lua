@@ -56,6 +56,7 @@ function s.initial_effect(c)
   local e4=Effect.CreateEffect(c)
   e4:SetType(EFFECT_TYPE_IGNITION)
   e4:SetDescription(aux.Ability(id,4))
+  e4:SetProperty(EFFECT_FLAG_COIN_TECH)  -- コイン技「ピーピング」
   e4:SetRange(LOCATION_LRIG)
   e4:SetCoinCost(2)
   e4:SetOperation(function(e,tp)

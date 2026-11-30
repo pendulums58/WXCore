@@ -246,7 +246,7 @@ constexpr int32_t CRUSH_NON_DAMAGE = 1;
 // SetProperty. EFFECT_REDUCE_COST: 「次に…を使用する場合」 한 번 쓰면 사라진다
 constexpr uint32_t EFFECT_FLAG_NEXT_USE = 0x1;
 constexpr uint32_t EFFECT_FLAG_EICHI = 0x2;  // 【英知】 능력(「英知＝Ｎ」 조건이 붙은 능력. aux.EichiCon을 걸면 붙는다)
-constexpr uint32_t EFFECT_FLAG_REPLACE_FORCED = 0x8;
+constexpr uint32_t EFFECT_FLAG_REPLACE_FORCED = 0x8;  // EFFECT_BANISH_REPLACE: 「～てもよい」가 아니다(반드시 대신한다)
 // EFFECT_RESONA: 출현 조건의 레조나는 루리그 트래시에(「レゾナ１体をあなたの場からルリグトラッシュに置き」, WX08-005)
 constexpr uint32_t EFFECT_FLAG_RESONA_LTRASH = 0x20;
 // EFFECT_CANNOT_PLAY: 「（すでに場に出ている…はトラッシュに置かれる）」 장에 있는 것도 룰 처리로 트래시(WX14-017)
@@ -254,10 +254,12 @@ constexpr uint32_t EFFECT_FLAG_RULE_TRASH = 0x40;
 // EFFECT_LOSE_KEYWORD: 그 카드 자신의 것은 늘 잃고, 다른 카드가 준 것은 이 효과보다 먼저 생긴 것만 잃는다(나온 순서, WXK03-002 FAQ 1, WX19-002 FAQ 13)
 constexpr uint32_t EFFECT_FLAG_LOSE_TIMED = 0x80;
 // EFFECT_CROSS: 「《A》の右　かつ　《B》の左」(WX13-031): 이 표시가 붙은 조건을 모두 채워야 이 카드의 조건이 성립한다
-constexpr uint32_t EFFECT_FLAG_CROSS_ALL = 0x100;  // EFFECT_BANISH_REPLACE: 「～てもよい」가 아니다(반드시 대신한다)
+constexpr uint32_t EFFECT_FLAG_CROSS_ALL = 0x20000;
 constexpr uint32_t EFFECT_FLAG_LAYER = 0x4;  // 《レイヤーアイコン》 능력(【レイヤー】로 주는 능력). 비트 8~15 = 그 카드 안의 레이어 번호(1부터, aux.LayerProp)
 constexpr uint32_t layer_index(uint32_t property) { return (property >> 8) & 0xff; }
 constexpr uint32_t EFFECT_FLAG_PAY_COLORED = 0x10000;  // 「この能力の使用コストは無色ではないカードでしか支払えない」(WX20-027)
+// コイン技: 「オーネスト」「ベルセルク」처럼 코인을 내고 발동하는 이름 붙은 능력(WX16-002 FAQ 3. 코인만 내는 이름 없는 능력은 아니다)
+constexpr uint32_t EFFECT_FLAG_COIN_TECH = 0x40000;
 
 // 능력의 분류(비트). 타입·코드에서 정하고(ability_type_of), 다르면 SetAbilityType으로 정한다.
 // 능력이 아닌 것(생성된 지속 효과·크로스 조건 등)은 0
@@ -307,6 +309,8 @@ struct Effect {
   EffectId copy_of = kNoEffect;  // 복사로 생긴 인쇄 효과면 그 복사 효과
   ObjId bind_oid = kNoObj;       // 생성: 등록 당시 객체. 객체가 바뀌면 끊긴다
   uint64_t timestamp = 0;        // 생성 효과의 등록 시각
+  EffectId made_by = kNoEffect;  // 생성: 등록할 때 처리 중이던 능력(「…コイン技を無効にする」가 그 능력이 만든 효과를 묶는다)
+  uint32_t made_turn = 0;        // 그때의 턴
 
   uint32_t range = 0;  // 핸들러가 있어야 하는 LOCATION. 0 = 어디서나
   uint32_t target_self = 0, target_opp = 0;  // FIELD 대상 범위

@@ -136,6 +136,8 @@ class Duel {
   EffectId become_copy(CardIdx c, Cid cid, PlayerId by, uint32_t reset);
   EffectId suppress_opponent_effects(PlayerId by, uint32_t reset);
   EffectId suppress_effect(EffectId target, PlayerId by, uint32_t reset);  // 「（ターン終了時まで、）この能力を失う」
+  EffectId suppress_coin_techs(uint32_t turn, PlayerId by, uint32_t reset);  // 「…前のターンに発動したコイン技を無効にする」
+  void note_maker(Effect& e);
   void reset_phase(uint32_t phase_bit);
   void reset_attack();  // RESET_ATTACK: 어택 하나가 끝났다
 
