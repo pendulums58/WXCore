@@ -246,6 +246,8 @@ void App::confirm_picks() {
 void App::back_out() {
   if (skip_confirm_) {
     skip_confirm_ = false;
+  } else if (ability_handle_) {
+    ability_handle_ = 0;
   } else if (menu_handle_) {
     menu_handle_ = 0;
   } else if (place_handle_) {

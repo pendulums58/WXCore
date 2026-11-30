@@ -38,17 +38,6 @@ const ImVec4 kSelectGlow(0.27f, 0.59f, 1.0f, 1.0f);  // 고를 수 있는 카드
 const ImVec4 kActGlow(0.30f, 0.90f, 0.45f, 1.0f);    // 행동할 수 있는 카드
 const ImVec4 kZoneGlow(1.0f, 0.85f, 0.25f, 1.0f);    // 고를 수 있는 존
 
-// UTF-8 글자 n개까지(줄바꿈에서 끊는다). 잘렸으면 「…」
-std::string utf8_prefix(const std::string& s, size_t n) {
-  size_t i = 0, count = 0;
-  while (i < s.size() && count < n && s[i] != '\n') {
-    const unsigned char c = static_cast<unsigned char>(s[i]);
-    i = std::min(s.size(), i + (c < 0x80 ? 1 : c < 0xE0 ? 2 : c < 0xF0 ? 3 : 4));
-    ++count;
-  }
-  return i < s.size() ? s.substr(0, i) + "…" : s;
-}
-
 // 깜박이는 테두리 색
 ImU32 glow(ImVec4 c) {
   c.w = 0.55f + 0.45f * std::sin(static_cast<float>(ImGui::GetTime()) * 5);
@@ -186,6 +175,7 @@ void App::draw_field(ImVec2 pos, ImVec2 size) {
   draw_zone_window();
   draw_host_window();
   draw_action_menu();
+  draw_ability_picker();
 }
 
 // 대전을 끝내는 버튼은 장 오른쪽 위 끝에 따로 둔다(가운데 줄의 턴 종료와 헷갈리지 않게). right_top = 버튼의 오른쪽 위
@@ -299,19 +289,6 @@ void App::draw_bar_request(ImVec2 a, ImVec2 b) {
         ImGui::PopClipRect();
         return;
       }
-    }
-    // 예전 방식 목록(빛나는 카드를 못 찾을 때)
-    if (button("목록")) ImGui::OpenPopup("actlist");
-    if (ImGui::BeginPopup("actlist")) {
-      for (const auto& o : r.options) {
-        const std::string label = action_label(o) + "##l" + std::to_string(o.value);
-        if (ImGui::Selectable(label.c_str())) {
-          picks_.clear();
-          game_.respond({o.value});
-          break;
-        }
-      }
-      ImGui::EndPopup();
     }
   } else if (r.type == WX_REQ_SELECT_CARDS) {
     ImGui::SameLine();
@@ -901,6 +878,53 @@ void App::source_label(uint32_t handle) {
   }
 }
 
+// 【起】 능력 고르기: 트리거 순서 창처럼 능력마다 전문 + 「발동」. 하나뿐이어도 띄운다(전문 확인)
+void App::draw_ability_picker() {
+  if (!ability_handle_) return;
+  std::vector<ReqOption> abilities;
+  for (const auto& o : card_actions(ability_handle_))
+    if (o.kind == WX_ACT_ABILITY) abilities.push_back(o);
+  if (abilities.empty()) {  // 요청이 바뀌어 더 발동할 수 없다
+    ability_handle_ = 0;
+    return;
+  }
+  ImGui::SetNextWindowPos(ImVec2(field_center_.x, field_center_.y - 30), ImGuiCond_Appearing, ImVec2(0.5f, 1.0f));
+  ImGui::SetNextWindowFocus();
+  ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(24, 28, 40, 255));
+  const bool shown = ImGui::Begin("【起】 능력###ability", nullptr,
+                                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
+  ImGui::PopStyleColor();
+  if (!shown) {
+    ImGui::End();
+    return;
+  }
+  option_card(ability_handle_, 48.0f);
+  ImGui::SameLine();
+  ImGui::BeginGroup();
+  source_label(ability_handle_);
+  ImGui::TextDisabled("발동할 능력을 누른다");
+  ImGui::EndGroup();
+  ImGui::Separator();
+  for (size_t i = 0; i < abilities.size(); ++i) {
+    const ReqOption& o = abilities[i];
+    ImGui::PushID(static_cast<int>(i));
+    if (i) ImGui::Separator();
+    if (o.desc && !game_.db().desc_text(o.desc).empty()) desc_text(o.desc, 420.0f);
+    else ImGui::Text("【起】 %zu", i + 1);
+    const bool pressed = ImGui::Button("발동", ImVec2(140, 0));
+    ImGui::PopID();
+    if (pressed) {
+      ability_handle_ = 0;
+      picks_.clear();
+      game_.respond({o.value});
+      break;
+    }
+  }
+  ImGui::Separator();
+  if (ImGui::Button("취소", ImVec2(140, 0))) ability_handle_ = 0;
+  ImGui::End();
+}
+
 // 카드를 눌렀을 때 뜨는 행동 메뉴
 void App::draw_action_menu() {
   if (!menu_handle_) return;
@@ -917,8 +941,7 @@ void App::draw_action_menu() {
   ImGui::TextDisabled("%s", game_.card_label(viewer_, menu_handle_).c_str());
   ImGui::Separator();
   // 시그니 내기는 존마다 행동이 따로 오지만 「배치」 하나로 묶고, 존은 장에서 누른다
-  bool placed_item = false;
-  int ability_no = 0;
+  bool placed_item = false, ability_item = false;
   for (const auto& o : acts) {
     std::string label;
     switch (o.kind) {
@@ -931,12 +954,15 @@ void App::draw_action_menu() {
         }
         continue;
       case WX_ACT_USE: label = "사용"; break;
-      case WX_ACT_ABILITY: {
-        ++ability_no;
-        const std::string d = o.desc ? game_.db().desc_text(o.desc) : std::string();
-        label = d.empty() ? "【起】 " + std::to_string(ability_no) : utf8_prefix(d, 28);
-        break;
-      }
+      case WX_ACT_ABILITY:
+        // 【起】 능력은 하나여도 고르기 창에서 전문을 보고 발동한다
+        if (ability_item) continue;
+        ability_item = true;
+        if (ImGui::Selectable("【起】 발동")) {
+          ability_handle_ = menu_handle_;
+          menu_handle_ = 0;
+        }
+        continue;
       case WX_ACT_GROW: label = "그로우"; break;
       case WX_ACT_KEY: label = "키 내기"; break;
       case WX_ACT_RESONA: label = "레조나 내기"; break;

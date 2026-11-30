@@ -112,6 +112,7 @@ class App {
   void draw_host_window();  // 붙은 카드·밑의 카드
   void draw_exit_button(ImVec2 right_top);  // 새 대전·나가기·방으로(장 오른쪽 위)
   void draw_action_menu();
+  void draw_ability_picker();
   void toggle_pick(uint32_t handle);
   void click_pick(uint32_t handle);  // 후보 카드를 눌렀다(더블클릭이면 확정)
   // 지금 행동 요청에서 이 카드로 할 수 있는 행동
@@ -172,6 +173,7 @@ class App {
   int open_zone_ = -1;           // 펼쳐 보는 더미(트래시 등)
   bool zone_focus_ = false;      // 더미를 눌렀다: 그 창을 맨 앞으로
   uint32_t menu_handle_ = 0;     // 행동 메뉴를 띄운 카드
+  uint32_t ability_handle_ = 0;  // 【起】 능력 고르기 창을 띄운 카드
   uint32_t place_handle_ = 0;    // 「배치」를 고른 시그니. 존을 누르면 낸다
   ImVec2 menu_pos_;
   int menu_frame_ = 0;
