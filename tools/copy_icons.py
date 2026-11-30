@@ -43,6 +43,9 @@ ICONS = {
 EXTRA = {
     "《ターン２回》": "turn_02", "《ゲーム１回》": "game_01", "《ゲーム２回》": "game_02", "【クロス自】": "auto_cross",
     "《ダウン》": "down", "《ガードアイコン》": "guard", "《ビートアイコン》": "beat",
+    # 코스트 줄 전용(카드 텍스트에는 없는 토큰). 프레임의 cost_icons가 쓴다
+    "《白コスト》": "cost_white", "《赤コスト》": "cost_red", "《青コスト》": "cost_blue",
+    "《緑コスト》": "cost_green", "《黒コスト》": "cost_black", "《無コスト》": "cost_null",
 }
 
 

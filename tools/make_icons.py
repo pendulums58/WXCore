@@ -7,6 +7,7 @@
 - 《ターン２回》·《ゲーム１回》·《ゲーム２回》: 《ターン１回》(turn_01) 그림의 글자·숫자를 바꿔 그린다
 - 【クロス自】: 【クロス出】(arrival_cross)의 X 부분을 【自】 색으로 바꾸고 【自】(auto)를 붙인다
 - 《ダウン》·《ガードアイコン》·《ビートアイコン》: 【ライド】처럼 검은 띠에 흰 글자(어두운 화면용 흰 테두리)
+- 코스트 줄용 색 아이콘(cost_<색>): 텍스트 아이콘을 카드 왼쪽 위 코스트처럼 진한 그라데이션 + 어두운 테두리로
 tools/copy_icons.py가 이 폴더의 그림도 icons/에 복사하고 icons.json에 넣는다. 글꼴은 Windows의 Yu Gothic Bold
 """
 import sys
@@ -85,6 +86,36 @@ def banner(text):
     return im
 
 
+# 코스트 줄용 색 아이콘: 카드 왼쪽 위 코스트처럼 진한 색 그라데이션 + 어두운 테두리
+COST_COLORS = {  # 밝은 쪽, 어두운 쪽
+    "white": ((255, 248, 220), (196, 170, 110)), "red": ((250, 120, 70), (170, 30, 20)),
+    "blue": ((150, 220, 255), (30, 110, 190)), "green": ((170, 225, 120), (40, 130, 50)),
+    "black": ((200, 150, 220), (90, 40, 120)), "null": ((250, 250, 250), (165, 165, 170)),
+}
+
+
+def cost_icon(name):
+    flat = src(name)
+    light, dark = COST_COLORS[name]
+    w, h = flat.size
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    fp, op = flat.load(), out.load()
+    cx, cy, r = (w - 1) / 2, (h - 1) / 2, min(w, h) / 2
+    for y in range(h):
+        for x in range(w):
+            pr, pg, pb, a = fp[x, y]
+            if a == 0: continue
+            d = ((x - cx) ** 2 + (y - cy) ** 2) ** 0.5 / r
+            if d > 0.86:  # 테두리
+                op[x, y] = DARK[:3] + (a,)
+                continue
+            k = max(0.0, min(1.0, (pr + pg + pb - 3 * 35) / (3 * 200)))  # 1 = 바탕, 0 = 기호
+            t = max(0.0, min(1.0, 0.5 + ((x - cx) + (y - cy)) / (2.2 * r)))  # 왼쪽 위가 밝게
+            fill = tuple(round(l * (1 - t) + dk * t) for l, dk in zip(light, dark))
+            op[x, y] = tuple(round(DARK[i] * (1 - k) + fill[i] * k) for i in range(3)) + (a,)
+    return out
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     made = {
@@ -96,6 +127,7 @@ def main():
         "guard": banner("ガード"),
         "beat": banner("ビート"),
     }
+    for c in COST_COLORS: made["cost_" + c] = cost_icon(c)
     for name, im in made.items():
         im.save(OUT / f"{name}.png")
     print(f"아이콘 {len(made)}개 -> {OUT}")

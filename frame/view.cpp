@@ -6,6 +6,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cfloat>
 #include <cstdio>
 #include <filesystem>
@@ -383,18 +384,20 @@ bool App::selectable(uint32_t handle) const {
   return std::any_of(r->options.begin(), r->options.end(), [&](const ReqOption& o) { return o.handle == handle; });
 }
 
-// 실제 카드처럼 아이콘 오른쪽 아래 모서리에 겹친 흰 원 안의 검은 수. 아이콘 오른쪽으로 더 차지하는 너비
+// 실제 카드처럼 아이콘 오른쪽 아래 모서리에 겹친 흰 굵은 수(검은 외곽). 아이콘 오른쪽으로 더 차지하는 너비
 float App::icon_count(ImDrawList* dl, float right, float bottom, float size, const std::string& num, bool draw) {
-  const float nw = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0, num.c_str()).x;
-  const float r = size * 0.55f, half = std::max(r, nw * 0.5f + size * 0.2f);
-  const ImVec2 c(right - r * 0.35f, bottom - r * 0.75f);
+  const float nw = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0, num.c_str()).x + 1;
   if (draw) {
-    const ImVec2 lo(c.x - half, c.y - r), hi(c.x + half, c.y + r);
-    dl->AddRectFilled(ImVec2(lo.x - 1, lo.y - 1), ImVec2(hi.x + 1, hi.y + 1), IM_COL32(35, 24, 21, 255), r + 1);
-    dl->AddRectFilled(lo, hi, IM_COL32_WHITE, r);
-    dl->AddText(nullptr, size, ImVec2(c.x - nw * 0.5f, c.y - size * 0.52f), IM_COL32(35, 24, 21, 255), num.c_str());
+    const ImVec2 np(right - nw * 0.55f, bottom - size * 0.92f);
+    const float o = std::max(1.0f, size * 0.12f);
+    for (int k = 0; k < 16; ++k) {  // 외곽
+      const float a = k * 3.14159265f / 8;
+      dl->AddText(nullptr, size, ImVec2(np.x + std::cos(a) * o, np.y + std::sin(a) * o), IM_COL32(35, 24, 21, 255), num.c_str());
+    }
+    for (float d : {0.0f, 1.0f})  // 굵게
+      dl->AddText(nullptr, size, ImVec2(np.x + d, np.y), IM_COL32_WHITE, num.c_str());
   }
-  return std::max(0.0f, c.x + half + 1 - right);
+  return nw * 0.45f + 1;
 }
 
 // 에나 코스트: 실제 카드처럼 색 아이콘 오른쪽 아래에 필요한 수를 작게. 코스트 0이면 카드 색 아이콘에 0
@@ -437,8 +440,14 @@ void App::cost_icons(const char* label, const std::string& cost, uint8_t card_co
   float x = at.x + ImGui::CalcTextSize(label).x + fs * 0.5f;
   for (const auto& [tok, n] : parts) {
     std::string path;
-    for (const auto& seg : icons_.split(tok))
-      if (!seg.image.empty()) path = seg.image;
+    // 카드 왼쪽 위 코스트 모양(《白コスト》), 없으면 텍스트 아이콘(《白》)
+    std::string cost_tok = tok;
+    if (tok.size() > 6 && tok.compare(tok.size() - 3, 3, "》") == 0) cost_tok = tok.substr(0, tok.size() - 3) + "コスト》";
+    for (const auto& t : {cost_tok, tok}) {
+      for (const auto& seg : icons_.split(t))
+        if (!seg.image.empty()) path = seg.image;
+      if (!path.empty()) break;
+    }
     const Texture& t = path.empty() ? Texture{} : tex_.path(path);
     if (t.id) dl->AddImage(t.id, ImVec2(x, at.y), ImVec2(x + icon, at.y + icon));
     else dl->AddText(ImVec2(x, at.y + (icon - fs) / 2), dim, tok.c_str());
