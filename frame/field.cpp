@@ -168,9 +168,9 @@ void App::draw_field(ImVec2 pos, ImVec2 size) {
   const ImVec2 a = ImGui::GetWindowContentRegionMin(), b = ImGui::GetWindowContentRegionMax();
   const ImVec2 o(pos.x + a.x, pos.y + a.y);
   const float W = b.x - a.x, H = b.y - a.y;
-  // 높이: 상대 패 + 양쪽 (시그니·루리그·라이프) + 내 패 + 가운데 줄. 폭: 내 쪽 -5.1 ~ 4.7, 상대 쪽은 거울이라 ±5.1
+  // 높이: 상대 패 + 양쪽 (시그니·루리그·라이프) + 내 패 + 가운데 줄. 폭: 내 쪽 -5.1 ~ 6.1(키), 상대 쪽은 거울이라 ±6.1
   const float side = 4 * kGap + 2 * kSlot + kLife;
-  const float cw = std::min(W / 10.4f, (H - kBar) / (2 * side + kOppHand * kRatio + kRatio));
+  const float cw = std::min(W / 12.4f, (H - kBar) / (2 * side + kOppHand * kRatio + kRatio));
   const float top = (side + kOppHand * kRatio) * cw;
   const float cx = o.x + W / 2;
   const float cy = o.y + (H - (2 * side + kOppHand * kRatio + kRatio) * cw - kBar) / 2 + top + kBar / 2;
@@ -361,21 +361,22 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
     badge(dl, ImGui::GetFontSize() * 0.8f, at(-4.5f, g + ImGui::GetFontSize() * 0.6f), IM_COL32(0, 0, 0, 200),
           "에나 " + std::to_string(ena.size()));
 
-  // 시그니 줄
-  pile(p, "check", at(-3.0f, y_signi), cw, false);
+  // 시그니 줄. 치어 존은 그 플레이어가 처음 쓴 뒤부터(용어집: チアゾーン)
+  if (game_.model(viewer_).used(p, FieldModel::kUsedCheer)) field_slot(p, "cheer", at(-3.0f, y_signi), cw);
   field_slot(p, "signi_left", at(-1.5f, y_signi), cw);
   field_slot(p, "signi_center", at(0, y_signi), cw);
   field_slot(p, "signi_right", at(1.5f, y_signi), cw);
   pile(p, "main_deck", at(3.0f, y_signi), cw, false);
   pile(p, "trash", at(4.2f, y_signi), cw, false);
 
-  // 루리그 줄
-  field_slot(p, "key", at(-3.0f, y_lrig), cw);
+  // 루리그 줄. 체크 존은 루리그 왼쪽(실제 매트처럼), 키는 오른쪽 끝
+  pile(p, "check", at(-3.0f, y_lrig), cw, false);
   field_slot(p, "lrig_assist_left", at(-1.5f, y_lrig), cw);
   field_slot(p, "lrig_center", at(0, y_lrig), cw);
   field_slot(p, "lrig_assist_right", at(1.5f, y_lrig), cw);
   pile(p, "lrig_deck", at(3.0f, y_lrig), cw, true);
   pile(p, "lrig_trash", at(4.2f, y_lrig), cw, false);
+  field_slot(p, "key", at(5.4f, y_lrig), cw);
 
   // 라이프 클로스: 가로 카드를 옆으로 겹친다
   const auto life = cards_of("life_cloth");
@@ -383,16 +384,6 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
   lo.rot = true;
   lo.dir = ImVec2(s, 0);
   card_row(life, at(0, y_life), 4.4f * cw, L * 0.92f, lo);
-  // 치어 존: 시그니가 있을 때만 라이프 줄 왼쪽에 작게(용어집: チアゾーン)
-  if (const auto cheer = cards_of("cheer"); !cheer.empty()) {
-    const ImVec2 cc = at(-2.85f, y_life);
-    const float cwh = L * 0.92f / kRatio;
-    slot_rect(dl, cc, ImVec2(L, L), kSlotFill);
-    CardOpt co;
-    co.stats = true;
-    card_widget(cheer.back(), cc, cwh, co);
-    text_center(dl, ImGui::GetFontSize() * 0.7f, ImVec2(cc.x, cc.y - s * L * 0.62f), kFaint, "치어");
-  }
   zone_button(p, "exclude", at(3.6f, y_life));
   // 【ビート】는 그 플레이어가 처음 쓴 뒤부터 보인다
   if (game_.model(viewer_).used(p, FieldModel::kUsedBeat)) zone_button(p, "beat", at(4.8f, y_life));

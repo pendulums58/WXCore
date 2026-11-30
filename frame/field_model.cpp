@@ -107,6 +107,8 @@ void FieldModel::reset() {
 void FieldModel::mark_used() {
   for (const auto& z : zones_)
     if (z.name == "beat" && z.id < zone_cards_.size() && !zone_cards_[z.id].empty()) used_[z.owner & 1] |= kUsedBeat;
+  for (const auto& z : zones_)
+    if (z.name == "cheer" && z.id < zone_cards_.size() && !zone_cards_[z.id].empty()) used_[z.owner & 1] |= kUsedCheer;
   for (int p = 0; p < 2; ++p)
     if (players_[p].subscribers) used_[p] |= kUsedSubscribers;
 }
