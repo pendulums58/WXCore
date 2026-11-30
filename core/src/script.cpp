@@ -1156,10 +1156,8 @@ int d_GetMatchingGroup(lua_State* L) {
 // 고른 카드는 지금 처리 중인 사용·발동의 대상으로 기록된다. 확정 전이면 취소할 수 있다
 int select_target(lua_State* L, PlayerId sel, std::vector<CardIdx> cands, uint32_t mn, uint32_t mx) {
   Duel& d = D(L);
-  // 【シャドウ】: 상대가 대상으로 할 수 없다(장의 카드)
-  std::erase_if(cands, [&](CardIdx c) {
-    return (d.location_of(c) & LOCATION_FIELD) && d.state.cards.get(c).controller != sel && d.has_keyword(c, EFFECT_SHADOW);
-  });
+  // 【シャドウ】: 상대가 대상으로 할 수 없다(장의 카드). 【シャドウ（…）】는 그 종류의 효과만
+  std::erase_if(cands, [&](CardIdx c) { return d.shadowed(c, sel); });
   // 「N枚まで」가 아니면 N장을 다 대상으로 할 수 없을 때 1장도 대상으로 할 수 없다(WD22-021 FAQ 1·5, WD20-006 FAQ 3)
   if (cands.empty() || cands.size() < mn || d.chain.empty()) {
     drop_select_check(d);

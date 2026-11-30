@@ -104,21 +104,44 @@ uint32_t Duel::timing_of(CardIdx c) {
 
 bool Duel::banish_immune(CardIdx c, const Effect& src) { return immune_by(c, src, EFFECT_BANISH_IMMUNE); }
 
+// 효과의 출처 카드와 라이프 버스트 여부(면역·【シャドウ（…）】 함수에 넘긴다)
+bool Duel::effect_source(const Effect& src, CardIdx& from, bool& burst) {
+  // 능력은 그것을 가진 카드, 능력이 만든 지속 효과는 만든 카드가 출처
+  const bool own = (src.type & kActionTypes) || src.printed;
+  from = own && src.handler != kNoCard ? src.handler : src.owner_card;
+  if (from == kNoCard) return false;
+  // 라이프 버스트(또는 그것이 처리 중에 만든 효과)인가: 「ライフバーストの効果を受けない」(WX11-027)
+  burst = (src.type & EFFECT_TYPE_LIFEBURST) != 0;
+  if (!burst && !chain.empty())
+    if (const Effect* top = effects.get(chain.back().effect)) burst = (top->type & EFFECT_TYPE_LIFEBURST) && top->handler == from;
+  return true;
+}
+
 bool Duel::immune_by(CardIdx c, const Effect& src, uint32_t code) {
   if (!effects.seen(code) || !(location_of(c) & (LOCATION_SZONE | LOCATION_LRIG))) return false;
   std::vector<Effect*> list = affecting(c, code);
   if (list.empty()) return false;
-  // 능력은 그것을 가진 카드, 능력이 만든 지속 효과는 만든 카드가 출처
-  const bool own = (src.type & kActionTypes) || src.printed;
-  const CardIdx from = own && src.handler != kNoCard ? src.handler : src.owner_card;
-  if (from == kNoCard) return false;
-  // 라이프 버스트(또는 그것이 처리 중에 만든 효과)인가: 「ライフバーストの効果を受けない」(WX11-027)
-  bool burst = (src.type & EFFECT_TYPE_LIFEBURST) != 0;
-  if (!burst && !chain.empty())
-    if (const Effect* top = effects.get(chain.back().effect)) burst = (top->type & EFFECT_TYPE_LIFEBURST) && top->handler == from;
+  CardIdx from;
+  bool burst;
+  if (!effect_source(src, from, burst)) return false;
   for (Effect* e : list)
     if (e->value_ref && call_immune(e->value_ref, e->id, from, src.owner_player, burst)) return true;
   return false;
+}
+
+// 【シャドウ】: sel이 지금 처리 중인 효과로 c를 대상으로 할 수 없는가. 값이 함수면 「【シャドウ（…）】」(출처가 맞을 때만)
+bool Duel::shadowed(CardIdx c, PlayerId sel) {
+  if (!(location_of(c) & LOCATION_FIELD) || state.cards.get(c).controller == sel || !has_keyword(c, EFFECT_SHADOW)) return false;
+  std::vector<Effect*> list = affecting(c, EFFECT_SHADOW);
+  const Effect* src = chain.empty() ? nullptr : effects.get(chain.back().effect);
+  CardIdx from = kNoCard;
+  bool burst = false;
+  const bool known = src && effect_source(*src, from, burst);
+  for (Effect* e : list) {
+    if (!e->value_ref) return true;
+    if (known && call_immune(e->value_ref, e->id, from, src->owner_player, burst)) return true;
+  }
+  return list.empty();
 }
 
 std::vector<Effect*> Duel::player_effects(PlayerId p, uint32_t code) {

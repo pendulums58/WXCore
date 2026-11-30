@@ -309,6 +309,8 @@ class Duel {
   bool use_forbidden(PlayerId p, CardIdx c);  // EFFECT_CANNOT_USE_ARTS·EFFECT_CANNOT_USE
   bool banish_immune(CardIdx c, const Effect& src);  // EFFECT_BANISH_IMMUNE
   bool immune_by(CardIdx c, const Effect& src, uint32_t code);
+  bool effect_source(const Effect& src, CardIdx& from, bool& burst);
+  bool shadowed(CardIdx c, PlayerId sel);  // 【シャドウ】·【シャドウ（…）】
   // 바니시되는 대신 【チャーム】을 트래시에 놓을 수 있는가(EFFECT_CHARM_GUARD). 하면 charm_trash
   std::vector<EffectId> leave_guards(CardIdx c);
   bool has_data(Cid cid);  // 카드 데이터가 있는가
