@@ -7,7 +7,8 @@
     출력 폴더 기본값: 레포 최상단 (icons/는 git에 올리지 않는다. 카드 DB 저장소 묶음에는 넣는다)
 
 - icons.json: {"토큰": "그림 파일"}. 프레임이 데이터 폴더마다 읽고 뒤가 덮는다(오리카 팩은 자기 icons/를 둔다)
-- 매핑에 없는 토큰(《白×0》·카드 이름 인용 등)은 원문 그대로 보인다
+- 공식 그림이 없는 아이콘은 tools/icons_extra/(tools/make_icons.py로 만든다)에서 복사한다
+- 《白×0》처럼 색 뒤에 수가 붙은 것은 프레임이 색 아이콘 + 「×0」으로 그린다. 매핑에 없는 토큰(카드 이름 인용 등)은 원문 그대로 보인다
 """
 import json
 import shutil
@@ -30,6 +31,18 @@ ICONS = {
     "《メインフェイズアイコン》": "phase_main", "《アタックフェイズアイコン》": "phase_attack",
     "《スペルカットインアイコン》": "phase_spell",
     "《ターン１回》": "turn_01",
+    "《クロスアイコン》": "cross", "【クロス出】": "arrival_cross", "【クロス常】": "regular_cross", "【クロス起】": "starting_cross",
+    "《ライズアイコン》": "rise_02", "《レイヤーアイコン》": "layer_mark",
+    "《トラップアイコン》": "trap_mark", "【トラップアイコン】": "trap_mark",
+    "《ヘブン》": "heaven", "《アクセアイコン》": "accessories",
+    "【ライド】": "ride", "【チェイン】": "chain", "【デコレ】": "decoration", "【ハーモニー】": "harmony",
+    "《リコレクトアイコン》": "recollect", "【歌のカケラ】": "utanokakera",
+    "《自分ターン》": "my_turn", "《相手ターン》": "opponent_turn",
+}
+# 공식 그림이 없는 것: tools/make_icons.py가 만든 tools/icons_extra/<이름>.png
+EXTRA = {
+    "《ターン２回》": "turn_02", "《ゲーム１回》": "game_01", "《ゲーム２回》": "game_02", "【クロス自】": "auto_cross",
+    "《ダウン》": "down", "《ガードアイコン》": "guard", "《ビートアイコン》": "beat",
 }
 
 
@@ -38,6 +51,13 @@ def main():
     mapping, missing = {"_note": "토큰 -> 그림 파일(이 폴더 기준). tools/copy_icons.py로 만든다"}, []
     for token, name in ICONS.items():
         src = SRC / f"icon_txt_{name}.png"
+        if not src.exists():
+            missing.append(f"{token} ({src.name})")
+            continue
+        shutil.copyfile(src, OUT / f"{name}.png")
+        mapping[token] = f"{name}.png"
+    for token, name in EXTRA.items():
+        src = ROOT / "tools" / "icons_extra" / f"{name}.png"
         if not src.exists():
             missing.append(f"{token} ({src.name})")
             continue

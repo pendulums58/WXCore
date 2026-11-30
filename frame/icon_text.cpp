@@ -40,6 +40,26 @@ std::vector<IconMap::Segment> IconMap::split(const std::string& text) const {
   std::string plain;
   size_t i = 0;
   while (i < text.size()) {
+    // 《白×0》·《無×3》: 색 아이콘 + 「×0」(코스트 수량). 매핑에 「《白》」가 있을 때만
+    if (text.compare(i, 3, "《") == 0) {
+      static const char* kColors[] = {"白", "赤", "青", "緑", "黒", "無"};
+      bool done = false;
+      for (const char* c : kColors) {
+        const std::string head = std::string("《") + c + "×";  // 《色×
+        if (text.compare(i, head.size(), head) != 0) continue;
+        const size_t close = text.find("》", i + head.size());  // 》
+        auto icon = map_.find(std::string("《") + c + "》");
+        if (close == std::string::npos || close - (i + head.size()) > 8 || icon == map_.end()) break;
+        if (!plain.empty()) out.push_back({std::move(plain), {}});
+        plain.clear();
+        out.push_back({{}, icon->second});
+        plain = "×" + text.substr(i + head.size(), close - (i + head.size()));
+        i = close + 3;
+        done = true;
+        break;
+      }
+      if (done) continue;
+    }
     const std::string* best = nullptr;
     const std::string* image = nullptr;
     for (const auto& [token, path] : map_)

@@ -36,3 +36,14 @@ TEST_CASE("icons: 데이터 폴더 순서대로 읽고 뒤가 덮는다, 그림 
   CHECK(s.size() == 2 && s[0].image.find("b.png") != std::string::npos && s[1].text == "【自】");
   fs::remove_all(base, ec);
 }
+
+TEST_CASE("icons: 《白×0》은 색 아이콘 + 「×0」, 색 매핑이 없으면 원문 그대로", "카드 텍스트 아이콘(코스트 수량)") {
+  wxframe::IconMap m;
+  CHECK(m.add(R"({"《白》": "white.png", "《ダウン》": "down.png"})", "D:/icons", false));
+  const auto s = m.split("《ダウン》《白×0》：《赤×2》");
+  CHECK(s.size() == 3);
+  if (s.size() != 3) return;
+  CHECK(s[0].image.find("down.png") != std::string::npos);
+  CHECK(s[1].image.find("white.png") != std::string::npos);
+  CHECK(s[2].image.empty() && s[2].text == "×0：《赤×2》");  // 《赤》 매핑이 없으면 그대로
+}
