@@ -25,7 +25,7 @@ ICONS = {
     "【出】": "arrival", "【自】": "auto", "【起】": "starting", "【常】": "regular",
     "【チーム】": "team", "【チーム出】": "arrival_team", "【チーム自】": "auto_team",
     "【チーム起】": "starting_team", "【チーム常】": "regular_team", "【ドリームチーム】": "dreamteam",
-    "【ライフバースト】": "burst",
+    "【ライフバースト】": "burst", "《ライフバースト》": "burst",
     "《白》": "white", "《赤》": "red", "《青》": "blue", "《緑》": "green", "《黒》": "black", "《無》": "null",
     "《コインアイコン》": "coin",
     "《メインフェイズアイコン》": "phase_main", "《アタックフェイズアイコン》": "phase_attack",

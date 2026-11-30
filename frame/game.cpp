@@ -407,9 +407,9 @@ LogLine Game::describe(int view, const uint8_t* m, size_t len) {
       else if (f == "main_deck" && t == "life_cloth") l.text = "라이프 클로스에 놓음";
       else if (f == "life_cloth" && t == "check") l.text = "크러시";
       else if (f == "trash" && t == "main_deck") l.text = "리프레시: 트래시 → 덱";
-      else if (kind == 5) l.text = "【シード】(" + zlabel(to) + ")";
+      else if (kind == 5) l.text = "【시드】(" + zlabel(to) + ")";
       else if (starts_with(t, "signi") && kind == 0 && from == to) l.text = "개화(" + zlabel(to) + ")";
-      else if (kind == 4) l.text = "【トラップ】 설치(" + zlabel(to) + ")";
+      else if (kind == 4) l.text = "【트랩】 설치(" + zlabel(to) + ")";
       else if (starts_with(t, "signi") && !starts_with(f, "signi")) l.text = "시그니 배치(" + zlabel(to) + ")";
       else if (starts_with(t, "signi")) l.text = "시그니 이동(" + zlabel(from) + " → " + zlabel(to) + ")";
       else if (f == "lrig_deck" && (t == "lrig_center" || starts_with(t, "lrig_assist"))) l.text = "그로우(" + zlabel(to) + ")";
@@ -462,7 +462,7 @@ LogLine Game::describe(int view, const uint8_t* m, size_t len) {
     case WX_MSG_MARKER: {
       const uint32_t z = r.get(2), kind = r.get(1);
       l.who = zowner(z);
-      const std::string name = kind == 2 ? "【ウィルス】" : "【ゲート】";
+      const std::string name = kind == 2 ? "【바이러스】" : "【게이트】";
       l.text = name + (r.get(1) ? " 놓음(" : " 치움(") + zlabel(z) + ")";
       return l;
     }
@@ -519,7 +519,7 @@ const char* hint_name(uint32_t hint) {
     case WX_HINT_DECLARE: return "숫자 선언";
     case WX_HINT_ORDER: return "순서(고른 순서대로)";
     case WX_HINT_BET: return "ベット할까? (코인을 더 내고 효과를 강하게)";
-    case WX_HINT_TRAP: return "【トラップ】을 표면으로 할까";
+    case WX_HINT_TRAP: return "【트랩】을 표면으로 할까";
     case WX_HINT_ANNOUNCE: return "카드명 선언";
     case WX_HINT_RESONA: return "출현 조건: 트래시에 둘 카드";
     default: return "선택";

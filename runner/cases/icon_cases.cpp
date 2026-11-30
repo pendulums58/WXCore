@@ -37,13 +37,16 @@ TEST_CASE("icons: 데이터 폴더 순서대로 읽고 뒤가 덮는다, 그림 
   fs::remove_all(base, ec);
 }
 
-TEST_CASE("icons: 《白×0》은 색 아이콘 + 「×0」, 색 매핑이 없으면 원문 그대로", "카드 텍스트 아이콘(코스트 수량)") {
+TEST_CASE("icons: 《白×0》·《白0》·《コイン×1》은 아이콘 + 수, 그 아이콘 매핑이 없으면 원문 그대로", "카드 텍스트 아이콘(코스트 수량)") {
   wxframe::IconMap m;
-  CHECK(m.add(R"({"《白》": "white.png", "《ダウン》": "down.png"})", "D:/icons", false));
-  const auto s = m.split("《ダウン》《白×0》：《赤×2》");
-  CHECK(s.size() == 3);
-  if (s.size() != 3) return;
-  CHECK(s[0].image.find("down.png") != std::string::npos);
-  CHECK(s[1].image.find("white.png") != std::string::npos);
-  CHECK(s[2].image.empty() && s[2].text == "×0：《赤×2》");  // 《赤》 매핑이 없으면 그대로
+  CHECK(m.add(R"({"《白》": "white.png", "《コインアイコン》": "coin.png", "《ダウン》": "down.png"})", "D:/icons", false));
+  const auto s = m.split("《ダウン》《白×0》《白２》《コイン×1》：《赤×2》《白》");
+  CHECK(s.size() == 6);
+  if (s.size() != 6) return;
+  CHECK(s[0].image.find("down.png") != std::string::npos && s[0].count.empty());
+  CHECK(s[1].image.find("white.png") != std::string::npos && s[1].count == "0");
+  CHECK(s[2].image.find("white.png") != std::string::npos && s[2].count == "2");  // 전각 숫자도
+  CHECK(s[3].image.find("coin.png") != std::string::npos && s[3].count == "1");
+  CHECK(s[4].image.empty() && s[4].text == "：《赤×2》");  // 《赤》 매핑이 없으면 그대로
+  CHECK(s[5].image.find("white.png") != std::string::npos && s[5].count.empty());
 }

@@ -13,6 +13,7 @@ class IconMap {
   struct Segment {
     std::string text;   // 글자(image가 비었을 때)
     std::string image;  // 그림 파일 전체 경로(아이콘일 때)
+    std::string count;  // 《白×2》·《白2》의 수(아이콘 오른쪽 아래에 작게 그린다)
   };
 
   // 데이터 폴더들(우선순위 낮은 것부터)의 icons/icons.json을 읽는다. 읽은 파일 수
@@ -22,7 +23,8 @@ class IconMap {
   void clear();
   size_t size() const { return map_.size(); }
 
-  // 글자와 아이콘으로 나눈다. 같은 자리에서 여러 토큰이 맞으면 가장 긴 것
+  // 글자와 아이콘으로 나눈다. 같은 자리에서 여러 토큰이 맞으면 가장 긴 것.
+  // 《白×2》·《白2》·《コイン×1》(수가 붙은 색·코인)은 《白》·《コインアイコン》 그림 + count
   std::vector<Segment> split(const std::string& text) const;
 
  private:

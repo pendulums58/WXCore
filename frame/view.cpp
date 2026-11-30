@@ -29,11 +29,11 @@ std::string state_text(const wx_card_info& c) {
   if (c.flags & 1) s += "[다운]";
   if (c.flags & 2) s += "[동결]";
   if (c.flags & 16) s += "[드라이브]";
-  if (c.keywords & WX_KW_LANCER) s += "[ランサー]";
-  if (c.keywords & WX_KW_S_LANCER) s += "[Ｓランサー]";
-  if (c.keywords & WX_KW_TRIPLE_CRUSH) s += "[トリプルクラッシュ]";
-  if (c.keywords & WX_KW_DOUBLE_CRUSH) s += "[ダブルクラッシュ]";
-  if (c.keywords & WX_KW_ASSASSIN) s += "[アサシン]";
+  if (c.keywords & WX_KW_LANCER) s += "[랜서]";
+  if (c.keywords & WX_KW_S_LANCER) s += "[S랜서]";
+  if (c.keywords & WX_KW_TRIPLE_CRUSH) s += "[트리플 크러시]";
+  if (c.keywords & WX_KW_DOUBLE_CRUSH) s += "[더블 크러시]";
+  if (c.keywords & WX_KW_ASSASSIN) s += "[어새신]";
   if (c.keywords & WX_KW_CANNOT_ATTACK) s += "[어택 불가]";
   if (c.n_attached) s += "[붙음 " + std::to_string(c.n_attached) + "]";
   if (c.n_under) s += "[아래 " + std::to_string(c.n_under) + "]";
@@ -383,6 +383,20 @@ bool App::selectable(uint32_t handle) const {
   return std::any_of(r->options.begin(), r->options.end(), [&](const ReqOption& o) { return o.handle == handle; });
 }
 
+// 실제 카드처럼 아이콘 오른쪽 아래 모서리에 겹친 흰 원 안의 검은 수. 아이콘 오른쪽으로 더 차지하는 너비
+float App::icon_count(ImDrawList* dl, float right, float bottom, float size, const std::string& num, bool draw) {
+  const float nw = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0, num.c_str()).x;
+  const float r = size * 0.55f, half = std::max(r, nw * 0.5f + size * 0.2f);
+  const ImVec2 c(right - r * 0.35f, bottom - r * 0.75f);
+  if (draw) {
+    const ImVec2 lo(c.x - half, c.y - r), hi(c.x + half, c.y + r);
+    dl->AddRectFilled(ImVec2(lo.x - 1, lo.y - 1), ImVec2(hi.x + 1, hi.y + 1), IM_COL32(35, 24, 21, 255), r + 1);
+    dl->AddRectFilled(lo, hi, IM_COL32_WHITE, r);
+    dl->AddText(nullptr, size, ImVec2(c.x - nw * 0.5f, c.y - size * 0.52f), IM_COL32(35, 24, 21, 255), num.c_str());
+  }
+  return std::max(0.0f, c.x + half + 1 - right);
+}
+
 // 에나 코스트: 실제 카드처럼 색 아이콘 오른쪽 아래에 필요한 수를 작게. 코스트 0이면 카드 색 아이콘에 0
 void App::cost_icons(const char* label, const std::string& cost, uint8_t card_color) {
   static const std::pair<char, const char*> kSyms[] = {
@@ -429,14 +443,7 @@ void App::cost_icons(const char* label, const std::string& cost, uint8_t card_co
     if (t.id) dl->AddImage(t.id, ImVec2(x, at.y), ImVec2(x + icon, at.y + icon));
     else dl->AddText(ImVec2(x, at.y + (icon - fs) / 2), dim, tok.c_str());
     const float w = t.id ? icon : ImGui::CalcTextSize(tok.c_str()).x;
-    // 실제 카드처럼 아이콘 오른쪽 아래에 작은 숫자(첨자)
-    const std::string num = std::to_string(n);
-    const float nw = ImGui::GetFont()->CalcTextSizeA(small, FLT_MAX, 0, num.c_str()).x;
-    const ImVec2 np(x + w - nw * 0.35f, at.y + icon - small * 0.75f);
-    for (const ImVec2 d : {ImVec2(-1, 0), ImVec2(1, 0), ImVec2(0, -1), ImVec2(0, 1)})
-      dl->AddText(nullptr, small, ImVec2(np.x + d.x, np.y + d.y), IM_COL32(0, 0, 0, 230), num.c_str());
-    dl->AddText(nullptr, small, np, IM_COL32_WHITE, num.c_str());
-    x += w + nw * 0.65f + fs * 0.45f;
+    x += w + icon_count(dl, x + w, at.y + icon, small, std::to_string(n)) + fs * 0.45f;
   }
   ImGui::Dummy(ImVec2(x - at.x, icon + small * 0.3f));
 }
@@ -844,7 +851,7 @@ void App::draw_card_info() {
   const bool lrig = d.type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG);
   if (!d.cost_ena.empty() || (d.type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG | wx::TYPE_ARTS | wx::TYPE_SPELL | wx::TYPE_PIECE)))
     cost_icons(lrig ? "그로우" : "코스트", d.cost_ena, d.color);
-  if (d.cost_coin) rich_text("코인 코스트 《コインアイコン》×" + std::to_string(d.cost_coin), 0, dim);
+  if (d.cost_coin) rich_text("코인 코스트 《コイン×" + std::to_string(d.cost_coin) + "》", 0, dim);
   // 그 밖의 표기: 한정·팀·코인 아이콘·가드
   std::string extra;
   for (uint32_t lt : d.limit_cond) extra += std::string(extra.empty() ? "" : "  ") + "한정 <" + game_.db().lrig_type_name(lt) + ">";
@@ -876,11 +883,11 @@ void App::draw_card_info() {
       for (const wx_granted_info& g : granted) {
         std::string text = g.desc ? game_.db().desc_text(g.desc) : std::string();
         if (text.empty()) {
-          text = g.keyword == WX_KW_LANCER         ? "【ランサー】"
-                 : g.keyword == WX_KW_S_LANCER     ? "【Ｓランサー】"
-                 : g.keyword == WX_KW_DOUBLE_CRUSH ? "【ダブルクラッシュ】"
-                 : g.keyword == WX_KW_TRIPLE_CRUSH ? "【トリプルクラッシュ】"
-                 : g.keyword == WX_KW_ASSASSIN     ? "【アサシン】"
+          text = g.keyword == WX_KW_LANCER         ? "【랜서】"
+                 : g.keyword == WX_KW_S_LANCER     ? "【S랜서】"
+                 : g.keyword == WX_KW_DOUBLE_CRUSH ? "【더블 크러시】"
+                 : g.keyword == WX_KW_TRIPLE_CRUSH ? "【트리플 크러시】"
+                 : g.keyword == WX_KW_ASSASSIN     ? "【어새신】"
                                                    : "(설명 없는 능력)";
         }
         rich_text(text, 0, IM_COL32(255, 200, 120, 255));

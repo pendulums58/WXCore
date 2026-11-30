@@ -1,6 +1,8 @@
 #include "icon_text.h"
 
+#include <cstring>
 #include <filesystem>
+#include <optional>
 #include <fstream>
 #include <sstream>
 
@@ -35,30 +37,56 @@ bool IconMap::add(const std::string& json, const std::string& icons_dir, bool ch
 
 void IconMap::clear() { map_.clear(); }
 
+namespace {
+struct Counted {
+  std::string image, count;
+  size_t end;
+};
+}  // namespace
+
+// text[i]부터 「《이름×수》」·「《이름수》」(수는 반각·전각 숫자, 반각으로 바꾼다)
+template <size_t N>
+static std::optional<Counted> counted_at(const std::map<std::string, std::string>& map, const std::string& text, size_t i,
+                                         const std::pair<const char*, const char*> (&names)[N]) {
+  for (const auto& [name, token] : names) {
+    size_t k = i + 3;  // 《
+    if (text.compare(k, std::strlen(name), name) != 0) continue;
+    k += std::strlen(name);
+    if (text.compare(k, 2, "×") == 0) k += 2;
+    std::string num;
+    while (k < text.size()) {
+      if (text[k] >= '0' && text[k] <= '9') num += text[k++];
+      else if (text.compare(k, 2, "\xEF\xBC") == 0 && k + 2 < text.size() &&
+               static_cast<unsigned char>(text[k + 2]) >= 0x90 && static_cast<unsigned char>(text[k + 2]) <= 0x99) {
+        num += static_cast<char>('0' + static_cast<unsigned char>(text[k + 2]) - 0x90);  // ０~９
+        k += 3;
+      } else break;
+    }
+    auto icon = map.find(token);
+    if (num.empty() || text.compare(k, 3, "》") != 0 || icon == map.end()) return std::nullopt;
+    return Counted{icon->second, num, k + 3};
+  }
+  return std::nullopt;
+}
+
 std::vector<IconMap::Segment> IconMap::split(const std::string& text) const {
   std::vector<Segment> out;
   std::string plain;
   size_t i = 0;
   while (i < text.size()) {
-    // 《白×0》·《無×3》: 색 아이콘 + 「×0」(코스트 수량). 매핑에 「《白》」가 있을 때만
+    // 《白×0》·《白0》·《コイン×1》: 색·코인 아이콘 + 수. 매핑에 그 아이콘(《白》·《コインアイコン》)이 있을 때만
     if (text.compare(i, 3, "《") == 0) {
-      static const char* kColors[] = {"白", "赤", "青", "緑", "黒", "無"};
-      bool done = false;
-      for (const char* c : kColors) {
-        const std::string head = std::string("《") + c + "×";  // 《色×
-        if (text.compare(i, head.size(), head) != 0) continue;
-        const size_t close = text.find("》", i + head.size());  // 》
-        auto icon = map_.find(std::string("《") + c + "》");
-        if (close == std::string::npos || close - (i + head.size()) > 8 || icon == map_.end()) break;
-        if (!plain.empty()) out.push_back({std::move(plain), {}});
+      static const std::pair<const char*, const char*> kCounted[] = {
+          {"白", "《白》"}, {"赤", "《赤》"}, {"青", "《青》"}, {"緑", "《緑》"},
+          {"黒", "《黒》"}, {"無", "《無》"}, {"コイン", "《コインアイコン》"},
+      };
+      if (auto c = counted_at(map_, text, i, kCounted)) {
+        if (!plain.empty()) out.push_back({std::move(plain), {}, {}});
         plain.clear();
-        out.push_back({{}, icon->second});
-        plain = "×" + text.substr(i + head.size(), close - (i + head.size()));
-        i = close + 3;
-        done = true;
-        break;
+        out.push_back({{}, c->image, c->count});
+        i = c->end;
+        continue;
       }
-      if (done) continue;
     }
     const std::string* best = nullptr;
     const std::string* image = nullptr;
@@ -71,12 +99,12 @@ std::vector<IconMap::Segment> IconMap::split(const std::string& text) const {
       plain += text[i++];
       continue;
     }
-    if (!plain.empty()) out.push_back({std::move(plain), {}});
+    if (!plain.empty()) out.push_back({std::move(plain), {}, {}});
     plain.clear();
-    out.push_back({{}, *image});
+    out.push_back({{}, *image, {}});
     i += best->size();
   }
-  if (!plain.empty()) out.push_back({std::move(plain), {}});
+  if (!plain.empty()) out.push_back({std::move(plain), {}, {}});
   return out;
 }
 

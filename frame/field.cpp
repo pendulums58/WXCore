@@ -845,12 +845,14 @@ ImVec2 App::rich_text_at(ImDrawList* dl, ImVec2 pos, const std::string& text, fl
       const Texture& t = tex_.path(seg.image);
       if (t.id) {
         const float w = icon_h * t.w / std::max(1, t.h);
-        if (x > 0 && x + w > width) newline();
-        if (draw) {
-          const float top = pos.y + y + (fs - icon_h) * 0.5f;
-          dl->AddImage(t.id, ImVec2(pos.x + x, top), ImVec2(pos.x + x + w, top + icon_h));
-        }
-        x += w + 1;
+        const float small = fs * 0.75f;
+        const float cw = seg.count.empty() ? 0.0f : icon_count(dl, 0, 0, small, seg.count, false);
+        if (x > 0 && x + w + cw > width) newline();
+        const float top = pos.y + y + (fs - icon_h) * 0.5f;
+        if (draw) dl->AddImage(t.id, ImVec2(pos.x + x, top), ImVec2(pos.x + x + w, top + icon_h));
+        // 《白×2》: 실제 카드처럼 아이콘 오른쪽 아래에 작은 수
+        if (!seg.count.empty()) icon_count(dl, pos.x + x + w, top + icon_h, small, seg.count, draw);
+        x += w + cw + 1;
         continue;
       }
     }
