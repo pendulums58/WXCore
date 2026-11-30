@@ -1102,7 +1102,8 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
           const uint32_t per = 1 + extra;
           // 「対戦相手は追加で《無》《無》を支払わないかぎり【ガード】ができない」(EFFECT_GUARD_ENA, 겹치면 더한다. WXDi-P01-035 FAQ 2)
           std::string gcost;
-          for (Effect* e : player_effects(opp, EFFECT_GUARD_ENA)) gcost += e->ena_cost;
+          for (Effect* e : player_effects(opp, EFFECT_GUARD_ENA))
+            for (int32_t i = 0; i < eval_value(*e, kNoCard); ++i) gcost += "{C}";
           std::vector<CardIdx> guards;
           bool can = false;
           for (CardIdx c : state.zones.get(state.zones.find(opp, ZoneKind::Hand)).cards) {

@@ -1,0 +1,38 @@
+-- WXDi-P01-075 コードメイズ　キヨステイ
+-- 【常】：このシグニが中央のシグニゾーンにあるかぎり、このシグニのパワーは＋4000される。
+-- 【出】：対戦相手の場にあるすべてのシグニを好きなように配置し直す。
+-- ライフバースト：【エナチャージ１】をする。このターン、次にシグニがアタックしたとき、そのアタックを無効にする。
+local s,id=GetID()
+function s.initial_effect(c)
+  -- [の間] 【常】
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EFFECT_UPDATE_POWER)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetCondition(function(e) return e:GetHandler():IsInZone("signi_center") end)
+  e1:SetValue(4000)
+  c:RegisterEffect(e1)
+  -- 그대로 둬도 된다(FAQ 1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EVENT_ON_PLAY)
+  e2:SetOperation(function(e,tp) Duel.Rearrange(tp,1-tp,false) end)
+  c:RegisterEffect(e2)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_LIFEBURST)
+  e3:SetOperation(function(e,tp)
+    Duel.EnaCharge(tp,1)
+    -- [の間] このターン、次に (어느 쪽 시그니든)
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+    e1:SetCode(EVENT_ATTACK)
+    e1:SetCountLimit(1)
+    e1:SetCondition(function(e2,tp2,eg) return eg:GetFirst():IsSigni() end)
+    e1:SetOperation(function() Duel.NegateAttack() end)
+    e1:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(e1,tp)
+  end)
+  c:RegisterEffect(e3)
+end

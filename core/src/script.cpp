@@ -284,6 +284,12 @@ int c_GrantEffect(lua_State* L) {
 
 int c_GetCode(lua_State* L) { lua_pushinteger(L, D(L).text_of(check_card(L, 1))); return 1; }
 int c_GetOriginalCode(lua_State* L) { lua_pushinteger(L, D(L).state.cards.get(check_card(L, 1)).cid); return 1; }
+// c:GetOriginalLevel() — 카드에 표기된 레벨(「基本レベル」를 바꾸는 효과의 대상 판정, WXDi-P01-039)
+int c_GetOriginalLevel(lua_State* L) {
+  Duel& d = D(L);
+  lua_pushinteger(L, d.data(d.text_of(check_card(L, 1))).level);
+  return 1;
+}
 int c_GetPower(lua_State* L) { lua_pushinteger(L, D(L).power_of(check_card(L, 1))); return 1; }
 // c:GetBasePower() — 카드에 표기된 파워(「表記されているパワー」, WX22-047)
 int c_GetBasePower(lua_State* L) {
@@ -1426,11 +1432,12 @@ int d_SwapSigni(lua_State* L) {
     return 1;
   }
   // 빈 자리를 거쳐 옮긴다: a → (b 자리), b → (a 자리). 장 안 이동이라 같은 객체
-  auto moved = [&](CardIdx x) {
+  // 바꾼 두 장은 한 이벤트(「同時に移動する効果の場合、1体以上が1回移動」 WXDi-P01-041 FAQ 2)
+  auto moved = [&](std::vector<CardIdx> xs) {
     Event ev;
     ev.code = EVENT_SIGNI_MOVED;
-    ev.cards = {x};
-    ev.player = d.state.cards.get(x).controller;
+    ev.cards = xs;
+    ev.player = d.state.cards.get(xs[0]).controller;
     ev.reason = REASON_EFFECT;
     ev.reason_player = reason_player(d);
     ev.reason_effect = reason_effect(d);
@@ -1438,13 +1445,12 @@ int d_SwapSigni(lua_State* L) {
   };
   if (b == kNoCard) {
     const bool ok2 = d.move_card(a, zb, REASON_EFFECT, reason_player(d), Pos::Top, reason_effect(d));
-    if (ok2) moved(a);
+    if (ok2) moved({a});
     lua_pushboolean(L, ok2);
     return 1;
   }
   d.state.swap_field(a, b);
-  moved(a);
-  moved(b);
+  moved({a, b});
   lua_pushboolean(L, true);
   return 1;
 }
@@ -2258,7 +2264,7 @@ void Duel::init_lua() {
       {"GetHandlerPlayer", e_GetHandlerPlayer}, {nullptr, nullptr}};
   static const luaL_Reg card_funcs[] = {
       {"RegisterEffect", c_RegisterEffect}, {"GrantEffect", c_GrantEffect}, {"GetCode", c_GetCode},
-      {"GetOriginalCode", c_GetOriginalCode}, {"GetPower", c_GetPower}, {"GetBasePower", c_GetBasePower}, {"GetLevel", c_GetLevel},
+      {"GetOriginalCode", c_GetOriginalCode}, {"GetOriginalLevel", c_GetOriginalLevel}, {"GetPower", c_GetPower}, {"GetBasePower", c_GetBasePower}, {"GetLevel", c_GetLevel},
       {"GetColor", c_GetColor}, {"IsColor", c_IsColor}, {"IsType", c_IsType}, {"IsSigni", c_IsSigni},
       {"IsClass", c_IsClass}, {"GetLocation", c_GetLocation}, {"IsLocation", c_IsLocation},
       {"GetPreviousLocation", c_GetPreviousLocation}, {"IsPreviousLocation", c_IsPreviousLocation},

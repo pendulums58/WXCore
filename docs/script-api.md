@@ -158,8 +158,10 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `c:IsPreviousCross()` · `c:GetPreviousControler()` | 장을 떠날 때 크로스 상태였는가 · 직전에 있던 존의 주인(붙어 있던 카드는 붙은 시그니 쪽) |
 | `Duel.GetFieldTrashedCount(p)` | 이 페이즈에 장에서 트래시에 놓인 p의 시그니 수 |
 | `EFFECT_FLAG_RESONA_LTRASH` · `EFFECT_FLAG_RULE_TRASH` · `EFFECT_FLAG_LOSE_TIMED` | 출현 조건의 레조나는 루리그 트래시에 · `EFFECT_CANNOT_PLAY`를 장의 시그니에도 걸어 룰 처리로 트래시 · `EFFECT_LOSE_KEYWORD`를 나온 순서로(그 카드 자신의 것은 늘 잃는다) |
+| `EFFECT_GUARD_ENA` | 「対戦相手は追加で《無》《無》を支払わないかぎり【ガード】ができない」(FIELD `(0,1)`, value = 추가 《無》 개수, 겹치면 더한다) |
 | `EFFECT_INVERT_MINUS` · `EFFECT_NO_REFRESH_LIFE` · `EFFECT_PREVENT_DAMAGE` 값 3 | 「このシグニのパワーが対戦相手の効果によって－される場合、代わりに＋」(SINGLE) · 「ライフクロスはリフレッシュによってトラッシュに移動しない」(FIELD를 플레이어에) · 「次にシグニからダメージを受ける場合」(시그니에게서만) |
 | `EFFECT_LEAVE_GUARD`를 SINGLE로 | 자기 자신의 「場を離れる場合、代わりに…」(상대 효과로 옮겨질 때. 대신하는 행동은 `aux.LEAVE_GUARD_OPS[cid]`, WXDi-P00-038) |
+| `c:GetOriginalLevel()` | 카드에 표기된 레벨(「基本レベルは…になる」의 대상을 고를 때) |
 | `aux.DistinctClasses(g, n)` | n을 주면 「g에서 서로 다른 클래스를 가진 n장을 고를 수 있는가」(트래시·에나에서 고를 때) |
 | `EFFECT_NO_UP` value 1 · `EFFECT_NO_LRIG_DAMAGE` value 1 · `EFFECT_NO_OPP_POWER_CARD` value +4 | 「アップフェイズにアップしない」(효과로는 업한다) · 루리그의 효과 데미지도 막는다 · 컨트롤러 자신의 효과로 바뀌는 것을 막는다 |
 | `EFFECT_ATTACK_DOWN` · `EFFECT_ATTACK_COUNT` · `EFFECT_POWER_CAP` | 「ダウン状態でもアタックできる」 · 이 턴에 어택할 수 있는 횟수(value 함수) · 「パワーはＮより大きくならない」(마지막에 자른다) |
