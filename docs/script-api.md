@@ -270,6 +270,11 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.SelectModes(p, min, max, desc, …)` | 모드 여러 개. 고른 번호의 표(작은 번호부터) |
 | `Duel.GetPhase()` `Duel.SetLrigType(c, LRIG_X)` | 지금 페이즈 / 게임을 시작할 때 고른 루리그 타입(`EVENT_OPEN`의 처리) |
 | `aux.DistinctLevels(g)` | 「それぞれレベルの異なる」 |
+| `Duel.IsAttackGuarded()` · `Duel.IsAttackDamaged()` | `EVENT_ATTACK_END`에서: 그 루리그 어택의 대미지를 모두 【ガード】했는가(무효는 아니다) · 그 어택으로 상대에게 대미지를 줬는가(【ランサー】 크러시는 아니다) |
+| `EVENT_BATTLE` · `EVENT_BATTLE_END` | 「バトルしたとき」: 배틀이 정해졌을 때, 처리한 뒤 실제 배틀(그 사이 떠난 시그니는 배틀하지 않는다) · 「バトル終了時」: 배틀 결과까지 끝난 뒤(배틀로 떠났어도 그 직전 능력으로) |
+| `EVENT_BECAME_DOWN` | 「ダウン状態になったとき」: 효과·코스트·어택으로 업에서 다운이 됐다(다운 상태로 나온 것은 아니다). `EVENT_DOWN`은 `Duel.Down`만 |
+| `c:GetPreviousPower()` · `c:IsPreviousCharmed()` · `c:IsLimitOk(p)` | 장을 떠나기 직전의 파워 · 떠날 때 【チャーム】이 붙어 있었다 · p의 센터 루리그로 한정 조건이 맞는가 |
+| `EFFECT_NO_PUT_NONHAND` value 1 | 「自分のシグニの効果によってシグニを新たに場に出せない」(패에서도) |
 | `aux.AbilityGroup(c)` · `aux.SameAbility(g)` · `aux.ABILITY_GROUPS` | 「能力が同じシグニ」(WXK05-029): 텍스트 칸이 모두 같은 시그니 묶음 번호(없으면 nil) · g가 모두 같은 묶음인가 · 묶음 표(`tools/ability_groups.py <전체 DB>`가 utility.lua에 만든다. 능력 없는 시그니도 한 묶음, 오리카는 손으로 더한다) |
 | `Duel.SetTrap(c, p, zone)` `Duel.OpenTrap(c)` `Duel.GetTrap(zone)` `c:HasTrapIcon()` | 【トラップ】 설치(존은 p가 고른다. zone을 주면 그 존에: 「それがあったシグニゾーンに」) / 표면으로 하고 발동 / 그 존의 것 / 《トラップアイコン》를 가졌다. 능력은 `SetType(EFFECT_TYPE_TRAP)`, 위치는 `LOCATION_TRAP`, 발동하면 `EVENT_TRAP` |
 | `Duel.UseFree(c, p)` | 「コストを支払わずに(…手札にあるかのように)使用する」: 상대 패·덱의 스펠, 루리그 덱의 아츠도. 왼쪽 위 코스트·베트·앙코르 없음, 한정 조건은 보지 않는다. 사용하면 true |

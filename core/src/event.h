@@ -48,7 +48,7 @@ constexpr uint32_t EVENT_USE_CARD = 1026;
 constexpr uint32_t EVENT_BLOOM = 1027;  // 【シード】가 개화해 시그니가 됐다(eg = 그 시그니)
 constexpr uint32_t EVENT_ACCE = 1028;   // 【アクセ】가 붙었다(eg = 붙은 쪽 시그니)
 constexpr uint32_t EVENT_POWER_REACHED = 1029;  // 파워가 EFFECT_POWER_WATCH의 값 미만에서 그 이상이 됐다(eg = 그 시그니)
-constexpr uint32_t EVENT_BATTLE = 1030;  // 시그니끼리 배틀한 뒤(eg = 두 시그니. 배틀로 떠났어도 그 직전 능력으로)
+constexpr uint32_t EVENT_BATTLE = 1030;  // 「バトルしたとき」: 시그니끼리 배틀이 정해졌다. 처리한 뒤 실제 배틀(eg = 그 시그니, WX25-CP1-081 FAQ)
 constexpr uint32_t EVENT_DOWN = 1031;      // 효과로 다운 상태가 됐다(코스트·어택은 아니다. eg = 그 카드)
 constexpr uint32_t EVENT_GUARDED = 1032;   // 【ガード】했다(ep = 가드한 플레이어)
 constexpr uint32_t EVENT_NEGATED = 1033;   // 어택을 효과로 무효로 했다(eg = 어택한 카드, rp = 무효로 한 플레이어)
@@ -56,19 +56,22 @@ constexpr uint32_t EVENT_ARTS_HIT = 1034;  // 장의 시그니가 상대 아츠�
 constexpr uint32_t EVENT_FROZEN = 1035;    // 동결 상태가 됐다(eg = 그 카드)
 constexpr uint32_t EVENT_TO_LTRASH = 1036;  // 루리그 트래시에 놓였다(엑시드 코스트면 r에 REASON_EXCEED)
 constexpr uint32_t EVENT_VIRUS_PLACED = 1038;  // 【ウィルス】가 놓였다(ep = 그 존의 주인)
-constexpr uint32_t EVENT_FLIPPED = 1042;
+constexpr uint32_t EVENT_FLIPPED = 1042;  // 양면 카드가 「裏返す」로 다른 면이 됐다(eg = 그 카드, ev = 전의 cid)
 constexpr uint32_t EVENT_UP = 1043;          // 장의 카드가 다운에서 업 상태가 됐다(업 페이즈·효과 모두. eg = 그 카드, ep = 컨트롤러)
 constexpr uint32_t EVENT_POWER_DOWN = 1044;  // 효과로 시그니의 파워가 줄었다(eg = 그 시그니, ev = 줄어든 값, rp = 그 효과의 플레이어)
 constexpr uint32_t EVENT_POWER_ZERO = 1045;  // 시그니의 파워가 0 이하가 됐다(룰 처리로 바니시되기 전. eg = 그 시그니, ep = 컨트롤러)
 constexpr uint32_t EVENT_TRAP_SET = 1046;    // 【トラップ】이 설치됐다(eg = 그 카드, ep = 설치한 존의 주인)
 constexpr uint32_t EVENT_ON_PLAY_FIRED = 1047;  // 【出】 능력이 발동했다(eg = 그 카드, ep = 그 능력의 플레이어)
-constexpr uint32_t EVENT_LIFE_LEFT = 1048;
-constexpr uint32_t EVENT_LRIG_ATTACK_STEP = 1049;
-constexpr uint32_t EVENT_ATTACK_END = 1051;
+constexpr uint32_t EVENT_LIFE_LEFT = 1048;  // 라이프 클로스의 카드가 다른 영역으로 옮겨졌다(크러시 포함. eg = 그 카드, ep = 주인)
+constexpr uint32_t EVENT_LRIG_ATTACK_STEP = 1049;  // 「ルリグアタックステップ開始時」(ep = 턴 플레이어)
+constexpr uint32_t EVENT_ATTACK_END = 1051;  // 「そのアタック終了時」: 배틀·데미지와 그 뒤의 처리가 다 끝났다(WX14-018 FAQ 3). eg = 어택한 카드
 // 「効果１つによって（あなたの）デッキからカードがＮ枚以上トラッシュに置かれたとき」: 효과 하나의 처리가 끝날 때 그 효과로 덱에서 트래시에 간 카드를 모아 한 번
 constexpr uint32_t EVENT_DECK_TO_TRASH = 1052;
-constexpr uint32_t EVENT_ATTACH_RETURNED = 1053;  // EFFECT_ATTACH_RETURN으로 공개해 패에 넣었다(「この方法でシグニを公開したとき」). eg = 그 카드  // 「そのアタック終了時」: 배틀·데미지와 그 뒤의 처리가 다 끝났다(WX14-018 FAQ 3). eg = 어택한 카드
-constexpr uint32_t EVENT_ABILITY_FIRED = 1050;  // 트리거 능력이 발동했다(eg = 그 카드, ep = 그 능력의 플레이어, re = 그 능력)  // 「ルリグアタックステップ開始時」(ep = 턴 플레이어)   // 라이프 클로스의 카드가 다른 영역으로 옮겨졌다(크러시 포함. eg = 그 카드, ep = 주인)  // 양면 카드가 「裏返す」로 다른 면이 됐다(eg = 그 카드, ev = 전의 cid)
+constexpr uint32_t EVENT_ATTACH_RETURNED = 1053;  // EFFECT_ATTACH_RETURN으로 공개해 패에 넣었다(「この方法でシグニを公開したとき」). eg = 그 카드
+// 「ダウン状態になったとき」: 장의 카드가 업에서 다운 상태가 됐다(효과·코스트·어택 모두. 다운 상태로 나온 것은 아니다, WXK11-015 FAQ 2). eg = 그 카드, ep = 컨트롤러
+constexpr uint32_t EVENT_BECAME_DOWN = 1054;
+constexpr uint32_t EVENT_BATTLE_END = 1055;  // 「バトル終了時」: 배틀의 결과(바니시)까지 끝났다(eg = 그 시그니. 배틀로 떠났어도 그 직전 능력으로, PR-305 FAQ 1)
+constexpr uint32_t EVENT_ABILITY_FIRED = 1050;  // 트리거 능력이 발동했다(eg = 그 카드, ep = 그 능력의 플레이어, re = 그 능력)
 constexpr uint32_t EVENT_COIN_GAINED = 1041;  // 《コインアイコン》을 얻었다(ep = 얻은 플레이어. 상한 5로 늘지 않았으면 아니다)
 constexpr uint32_t EVENT_SHUFFLE = 1040;  // 덱이 셔플됐다(ep = 덱 주인. 리프레시 포함)
 constexpr uint32_t EVENT_BEAT = 1039;  // 【ビート】가 됐다(eg = 그 카드)

@@ -138,7 +138,11 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   const bool from_field = from != kNoZone && card.host == kNoCard && !leftover && state.zones.has_group(from, ZG_FIELD);
   if (from_field) card.prev_acce = state.has_acce(c);
   if (from_field) card.prev_infected = infected(c);
-  if (from_field) card.prev_cross = is_cross(c);
+  if (from_field) {
+    card.prev_cross = is_cross(c);
+    card.prev_charmed = state.charm_of(c) != kNoCard;
+    if (type_of(c) & TYPE_SIGNI) card.prev_power = power_of(c);
+  }
   card.prev_charm = card.charm && card.host != kNoCard;
   card.prev_acce_card = card.acce && card.host != kNoCard;
   // 傀儡状態(주인이 아닌 플레이어의 장)의 시그니가 장을 떠나면 대신 주인의 트래시로(WDK17-007 주석, WDK17-012 FAQ)

@@ -708,7 +708,9 @@ Task<> Duel::attack_phase() {
     const ZoneId neighbor = co_await attack_neighbor(a, tp);
     const ZoneId target = neighbor == kNoZone ? co_await attack_zone(a, tp) : kNoZone;
     attack_target_ = target;
+    const bool was_up = !(state.cards.get(a).flags & CF_DOWN);  // 「ダウン状態でもアタックできる」면 이미 다운
     set_flags(a, state.cards.get(a).flags | CF_DOWN);
+    if (was_up) note_down(a);
     ++attacked_[oid];
     ++attacks_this_turn_;
     attacking = a;
@@ -928,15 +930,42 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
       if (const ZoneId f = state.zones.front(state.cards.get(a).zone); f != kNoZone)
         for (ZoneId z : state.zones.adjacent(f))
           if (state.zones.get(z).kind == ZoneKind::Signi && !state.zones.get(z).absent) sides.push_back(occupant(z));
+    std::vector<CardIdx> foes;
+    if (def != kNoCard) foes.push_back(def);
+    for (CardIdx d : sides)
+      if (d != kNoCard) foes.push_back(d);
+    // 「バトルしたとき」: 배틀이 정해졌을 때 트리거하고, 처리한 뒤에 실제로 배틀한다(WX25-CP1-081 FAQ, WXK11-022 FAQ 3).
+    // 그 사이에 장을 떠난 시그니는 배틀하지 않는다. 어택한 시그니가 떠났으면 배틀도 데미지도 없다
+    if (!foes.empty()) {
+      std::vector<std::pair<CardIdx, ObjId>> keep{{a, state.cards.get(a).oid}};
+      for (CardIdx d : foes) keep.emplace_back(d, state.cards.get(d).oid);
+      std::vector<CardIdx> all{a};
+      all.insert(all.end(), foes.begin(), foes.end());
+      for (CardIdx c : all) {
+        Event bt;
+        bt.code = EVENT_BATTLE;
+        bt.cards = {c};
+        bt.player = state.cards.get(c).controller;
+        bt.source = battler = c == a ? foes.front() : a;
+        raise(bt);
+        battler = kNoCard;
+      }
+      co_await resolve();
+      auto stayed = [&](CardIdx c) {
+        for (auto [k, oid] : keep)
+          if (k == c) return state.cards.get(c).oid == oid && (location_of(c) & LOCATION_SZONE);
+        return false;
+      };
+      if (!stayed(a)) co_return;
+      std::erase_if(foes, [&](CardIdx d) { return !stayed(d); });
+    }
     const int32_t ap = power_of(a);
     std::vector<std::pair<CardIdx, int32_t>> defs;
-    if (def != kNoCard) defs.emplace_back(def, power_of(def));
-    for (CardIdx d : sides)
-      if (d != kNoCard) defs.emplace_back(d, power_of(d));
+    for (CardIdx d : foes) defs.emplace_back(d, power_of(d));
     const bool s_lancer = has_keyword(a, EFFECT_S_LANCER);
     const bool lancer = s_lancer || has_keyword(a, EFFECT_LANCER);
     std::vector<CardIdx> lost;
-    // 「バトルしたとき」: 배틀로 떠나도 그 직전의 능력으로 트리거한다(WX04-099)
+    // 「バトル終了時」: 배틀로 떠나도 그 직전의 능력으로 트리거한다(WX04-099)
     std::vector<std::pair<CardIdx, std::vector<EffectId>>> fought;
     if (!defs.empty()) fought.emplace_back(a, active_single_triggers(a));
     for (auto [d, dp] : defs) fought.emplace_back(d, active_single_triggers(d));
@@ -959,7 +988,7 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
     }
     for (auto& [c, before] : fought) {
       Event bt;
-      bt.code = EVENT_BATTLE;
+      bt.code = EVENT_BATTLE_END;
       bt.cards = {c};
       bt.player = state.cards.get(c).controller;
       bt.source = battler = c == a ? (defs.empty() ? kNoCard : defs.front().first) : a;
@@ -1044,6 +1073,7 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
     {
       const ObjId oid = state.cards.get(center).oid;
       set_flags(center, state.cards.get(center).flags | CF_DOWN);
+      note_down(center);
       ++attacked_[oid];
       ++attacks_this_turn_;
       attacking = center;
@@ -1108,6 +1138,8 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
         if (!guarded && !player_affected(opp, EFFECT_NO_LRIG_DAMAGE)) co_await damage(opp, crush_count(center), tp, center);
         co_await resolve();
       }
+      // 「そのアタックがすべて【ガード】されていた」: 무효가 된 어택은 가드한 것이 아니다(WXK11-006 FAQ 5·6)
+      attack_all_guarded = guarded_hits > 0 && guarded_hits >= static_cast<uint32_t>(hits);
       // 「そのアタック終了時」
       Event fin;
       fin.code = EVENT_ATTACK_END;
@@ -1920,6 +1952,7 @@ Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
     break;
   }
   const ZoneId life = state.zones.find(p, ZoneKind::LifeCloth);
+  if (src != kNoCard && src == attacking) attack_damaged = true;
   msg_player(WX_MSG_DAMAGE, p);
   // 「このターン、あなたはゲームに敗北しない」(WX12-002)
   if (state.zones.get(life).cards.empty() && !player_affected(p, EFFECT_CANNOT_LOSE)) throw GameEnd{opponent(p)};

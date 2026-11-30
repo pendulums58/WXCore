@@ -816,6 +816,14 @@ void Duel::register_effect(EffectId id, CardIdx handler) {
   if (power) check_power(e.owner_player);
 }
 
+void Duel::note_down(CardIdx c) {
+  Event ev;
+  ev.code = EVENT_BECAME_DOWN;
+  ev.cards = {c};
+  ev.player = state.cards.get(c).controller;
+  raise(ev);
+}
+
 void Duel::note_maker(Effect& e) {
   if (chain.empty()) return;
   e.made_by = chain.back().effect;
@@ -1053,6 +1061,8 @@ EffectId Duel::suppress_opponent_effects(PlayerId by, uint32_t reset) {
 
 void Duel::reset_attack() {
   attacking = kNoCard;
+  attack_all_guarded = false;
+  attack_damaged = false;
   effects.for_each([&](Effect& e) {
     if (effect_live(e) && (e.reset & RESET_ATTACK)) delete_effect(e.id);
   });

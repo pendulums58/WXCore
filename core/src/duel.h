@@ -138,6 +138,7 @@ class Duel {
   EffectId suppress_effect(EffectId target, PlayerId by, uint32_t reset);  // 「（ターン終了時まで、）この能力を失う」
   EffectId suppress_coin_techs(uint32_t turn, PlayerId by, uint32_t reset);  // 「…前のターンに発動したコイン技を無効にする」
   void note_maker(Effect& e);
+  void note_down(CardIdx c);  // 업 상태에서 다운 상태가 됐다: EVENT_BECAME_DOWN
   void reset_phase(uint32_t phase_bit);
   void reset_attack();  // RESET_ATTACK: 어택 하나가 끝났다
 
@@ -261,6 +262,8 @@ class Duel {
   // 【チャーム】으로 붙인다. 「効果を受けない」 시그니에도 붙는다(용어집: チャーム)
   bool attach_charm(CardIdx c, CardIdx host);
   bool attack_negated = false;
+  bool attack_damaged = false;  // 이 어택으로 상대에게 데미지를 줬다(「そのアタックによって対戦相手にダメージが与えられていない」, WXK11-018). 어택이 끝나면 지운다
+  bool attack_all_guarded = false;  // 이 루리그 어택의 대미지를 모두 【ガード】했다(「そのアタックがすべて【ガード】されていた」, WXK11-006). 어택이 끝나면 지운다
   ZoneId attack_target_ = kNoZone;  // 정면 대신 어택한 존(치어 존·EFFECT_ATTACK_ZONE). Duel.GetAttackZone
   std::vector<CardIdx> no_burst_;  // 「この効果でクラッシュされたカードのライフバーストは発動しない」  // 지금 어택이 무효가 됐다(「そのアタックを無効にする」)
   bool put_key(PlayerId p, CardIdx key, uint32_t reason, EffectId re);  // 키를 키 존에. 있던 키는 루리그 트래시로

@@ -42,6 +42,8 @@ struct Card {
   bool prev_acce_card = false; // 직전에 【アクセ】로 붙어 있었다(「あなたの【アクセ】１枚がトラッシュに置かれたとき」, WXEX2-19)
   bool prev_infected = false;  // 장을 떠날 때 감염 상태였다(「感染状態のシグニをバニッシュしたとき」)
   bool prev_cross = false;     // 장을 떠날 때 크로스 상태였다(「クロス状態のシグニ１体が場を離れたとき」)
+  bool prev_charmed = false;   // 장을 떠날 때 【チャーム】이 붙어 있었다(「【チャーム】が付いているシグニ１体がバニッシュされたとき」, WXK11-041)
+  int32_t prev_power = 0;      // 장을 떠나기 직전의 파워(「そのシグニよりパワーの低い」, WXK11-048 FAQ 1)
   uint32_t enter_turn = 0;     // 장에 나온 턴 + 1(「このターンに場に出た」)
   uint32_t discard_turn = 0;   // 패에서 버려진 턴 + 1(「このターンに手札から捨てた」). 다른 이동이면 0
   bool face_up = false;
