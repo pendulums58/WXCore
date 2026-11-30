@@ -35,9 +35,13 @@ function s.initial_effect(c)
     s.b=m&2~=0 and Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst() or nil
   end)
   e1:SetOperation(function(e,tp)
-    -- 코스트를 줄이는 【ウィルス】 제거는 사용 선언 때. 최소 코스트 검사는 원래 코스트로 한다(근사)
+    -- 코스트를 줄이는 【ウィルス】 제거는 사용 선언 때(SetMinCost: 상대 장에 【ウィルス】가 있으면 줄어든 코스트로 쓸 수 있는지 본다)
     if s.a and s.a:IsRelateToEffect(e) then Duel.SendToHand(s.a) end
     if s.b and s.b:IsRelateToEffect(e) then aux.AddPower(e,s.b,-7000) end  -- [まで]
+  end)
+  e1:SetMinCost(function(e,tp,base)
+    for _,z in ipairs(Duel.GetSigniZones(1-tp)) do if Duel.HasVirus(z) then return Duel.ReduceCost(base,"{B}",2) end end
+    return base
   end)
   c:RegisterEffect(e1)
 end

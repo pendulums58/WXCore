@@ -439,6 +439,19 @@ uint32_t Duel::any_levels(CardIdx c) {
   return mask;
 }
 
+void Duel::lose_gained(CardIdx c) {
+  EffectId id = effects.create();
+  Effect& l = *effects.get(id);
+  l.type = EFFECT_TYPE_SINGLE;
+  l.code = EFFECT_LOSE_GAINED;
+  l.reset = RESET_PHASE | PHASE_END;
+  for (uint32_t code : {EFFECT_LANCER, EFFECT_S_LANCER, EFFECT_DOUBLE_CRUSH, EFFECT_TRIPLE_CRUSH, EFFECT_ASSASSIN, EFFECT_SHADOW})
+    for (Effect* e : affecting(c, code))
+      if (!(e->printed && e->handler == c && !e->condition_ref)) effects.get(id)->snapshot.push_back({e->id, kNoObj});
+  register_effect(id, c);
+  effects.get(id)->bind_oid = state.cards.get(c).oid;
+}
+
 bool Duel::has_keyword(CardIdx c, uint32_t code) {
   auto list = affecting(c, code);
   if (list.empty()) return false;
@@ -446,8 +459,16 @@ bool Duel::has_keyword(CardIdx c, uint32_t code) {
   // 이 카드에 준 것(aux.GrantKeyword)은 abilities_of에서 걸러진다
   static constexpr uint32_t kKeywordAbilities[] = {EFFECT_LANCER, EFFECT_S_LANCER, EFFECT_DOUBLE_CRUSH, EFFECT_TRIPLE_CRUSH,
                                                   EFFECT_ASSASSIN, EFFECT_SHADOW};
-  if (effects.seen(EFFECT_NO_GAIN_ABILITY) &&
-      std::find(std::begin(kKeywordAbilities), std::end(kKeywordAbilities), code) != std::end(kKeywordAbilities)) {
+  const bool keyword = std::find(std::begin(kKeywordAbilities), std::end(kKeywordAbilities), code) != std::end(kKeywordAbilities);
+  // 「効果によって得ている能力を失う」: 그때 주던 효과는 이 카드에 대해 없는 것으로
+  if (keyword && effects.seen(EFFECT_LOSE_GAINED))
+    for (Effect* l : affecting(c, EFFECT_LOSE_GAINED)) {
+      std::erase_if(list, [&](Effect* e) {
+        return std::any_of(l->snapshot.begin(), l->snapshot.end(), [&](const auto& s) { return s.first == e->id; });
+      });
+      if (list.empty()) return false;
+    }
+  if (effects.seen(EFFECT_NO_GAIN_ABILITY) && keyword) {
     std::erase_if(list, [&](Effect* e) { return e->handler != c && gain_blocked(c, *e); });
     if (list.empty()) return false;
   }

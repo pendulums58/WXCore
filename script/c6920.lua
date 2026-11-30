@@ -6,12 +6,15 @@ local s,id=GetID()
 function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
-  -- 「コストの合計が１以下の…」 뒷부분은 아직(バニッシュされない만)
+  -- 조건은 발동할 때만 본다(FAQ 2). 「バニッシュされない」와 「コストの合計が１以下の対戦相手のアーツの効果を受けない」
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_CUSTOM+6974)
   e1:SetOperation(function(e,tp,eg)
     local h=e:GetHandler()
-    if h:IsLocation(LOCATION_SZONE) and (function(p) for lv=1,4 do if Duel.GetMatchingGroup(function(x) return (function(x) return x:IsSigni() and x:IsClass(0,RACE_DENKI) end)(x) and x:GetLevel()==lv end,p,LOCATION_ENA,0,nil):GetCount()<2 then return false end end return true end)(tp) then aux.GrantKeyword(e,h,EFFECT_CANNOT_BANISH) end
+    if h:IsLocation(LOCATION_SZONE) and (function(p) for lv=1,4 do if Duel.GetMatchingGroup(function(x) return (function(x) return x:IsSigni() and x:IsClass(0,RACE_DENKI) end)(x) and x:GetLevel()==lv end,p,LOCATION_ENA,0,nil):GetCount()<2 then return false end end return true end)(tp) then
+      aux.GrantKeyword(e,h,EFFECT_CANNOT_BANISH)
+      aux.GrantKeyword(e,h,EFFECT_IMMUNE):SetValue(function(e2,sc,sp) return sp~=e2:GetHandlerPlayer() and sc:IsType(TYPE_ARTS) and sc:GetCostTotal()<=1 end)
+    end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

@@ -15,7 +15,7 @@ function s.initial_effect(c)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
-  -- 공개 영역의 앞면 시그니(근사: 장·에나·트래시)
+  -- 공개 영역의 앞면 시그니: 장·체크 존·에나·트래시·루리그 트래시·제외 영역, 장의 시그니 아래 카드와 【アクセ】(FAQ 1)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetCost(aux.DiscardCost(1))
@@ -26,7 +26,10 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp,eg)
     local tc=Duel.GetFirstTarget()
     if tc and tc:IsRelateToEffect(e) then
-      local all=Duel.GetMatchingGroup(function(y) return y:IsType(TYPE_SIGNI) end,tp,LOCATION_SZONE+LOCATION_ENA+LOCATION_TRASH,0,nil)
+      local all=Duel.GetMatchingGroup(function(y) return y:IsType(TYPE_SIGNI) end,tp,LOCATION_SZONE+LOCATION_ENA+LOCATION_TRASH+LOCATION_CHECK+LOCATION_LTRASH+LOCATION_EXCLUDE+LOCATION_ACCE,0,nil)
+      for x in Duel.GetMatchingGroup(nil,tp,LOCATION_SZONE,0,nil):Iter() do
+        for u in x:GetUnderGroup():Iter() do if u:IsType(TYPE_SIGNI) then all:AddCard(u) end end
+      end
       if all:Filter(function(x) return x:GetLevel()%2==0 end,nil):GetCount()==0 then Duel.Banish(tc) end
     end
   end)

@@ -179,6 +179,8 @@ class Duel {
   int32_t power_raw(CardIdx c);
   int32_t power_of(CardIdx c);
   bool has_keyword(CardIdx c, uint32_t code);
+  // 「効果によって得ている能力を失う」: 다른 카드의 【常】·생성된 효과·조건이 붙은 인쇄 「…を得る」로 지금 가진 키워드를 이 턴 동안 잃는다(SPK01-13 FAQ 4)
+  void lose_gained(CardIdx c);
   // 효과가 참조할 때 c를 다룰 수 있는 레벨 비트(실제 레벨 + EFFECT_ANY_LEVEL. 지금 처리하는 효과가 주인의 것일 때만, WD21-012)
   uint32_t any_levels(CardIdx c);  // EFFECT_LANCER 등
 
@@ -193,7 +195,8 @@ class Duel {
   bool limit_cond_ok(CardIdx c, PlayerId p);
   bool can_play_signi(CardIdx c, ZoneId z);
   // 【ライズ】: c를 z의 시그니 위에 낼 수 있는가(ライズ条件). c에 라이즈가 있으면 그런 존에만 낸다
-  bool has_rise(CardIdx c) { return effects.seen(EFFECT_RISE) && has_keyword(c, EFFECT_RISE); }
+  bool has_rise(CardIdx c) { return c != ignore_rise_ && effects.seen(EFFECT_RISE) && has_keyword(c, EFFECT_RISE); }
+  CardIdx ignore_rise_ = kNoCard;  // 「【ライズ】を無視して場に出す」(WXK08-003): 이 카드를 내는 동안 라이즈 조건이 없는 것처럼
   size_t key_max(PlayerId p);  // 장에 둘 수 있는 키 장수(보통 1, EFFECT_MULTI_KEY)
   bool rise_ok(CardIdx c, ZoneId z, PlayerId p) { return rise_effect(c, z, p) != nullptr; }
   // z에 낼 수 있게 하는 라이즈 효과(없으면 nullptr). accept면 나머지 소재 조합도 그것을 채워야 한다(리미트)
@@ -589,6 +592,9 @@ class Duel {
   bool end_turn_requested_ = false;
   bool end_main_requested_ = false;
   std::unordered_map<ObjId, uint32_t> attacked_;  // 이 턴에 어택한 객체와 횟수
+ public:
+  std::vector<CardIdx> ena_log_[2];  // 이 턴에 그 플레이어의 에나 존에 놓인 카드(「このターンにあなたのエナゾーンに…置かれていた」)
+ private:
   bool grew_this_turn_ = false, removed_this_turn_ = false;
   std::unordered_map<ObjId, int32_t> last_levels_;  // 룰 처리 2의 B 판정용
   std::vector<CardIdx> deck_moved_;  // 지금 효과로 메인 덱에 옮겨진 카드

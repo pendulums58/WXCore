@@ -997,6 +997,16 @@ int d_LoseAbility(lua_State* L) {
   d.suppress_effect(e, reason_player(d), reset);
   return 0;
 }
+// Duel.AttachFaceDown(c, host) — c를 host(장의 시그니)에 뒷면으로 붙인다(「それにあなたの手札からカード１枚を裏向きで付ける」 WX16-003).
+// 【チャーム】과는 따로 붙는다(FAQ 6). 붙은 시그니가 떠나면 룰 처리로 트래시(EFFECT_ATTACH_RETURN이 없으면)
+int d_AttachFaceDown(lua_State* L) {
+  Duel& d = D(L);
+  const CardIdx c = check_card(L, 1), host = check_card(L, 2);
+  const bool ok = (d.location_of(host) & LOCATION_SZONE) != 0;
+  if (ok) d.state.attach(c, host, false, true);
+  lua_pushboolean(L, ok);
+  return 1;
+}
 // Duel.Charm(c, host) — c를 host의 【チャーム】으로. 이미 붙어 있거나 장을 떠났으면 false
 int d_Charm(lua_State* L) { lua_pushboolean(L, D(L).attach_charm(check_card(L, 1), check_card(L, 2))); return 1; }
 // c:GetCharm() — 붙어 있는 【チャーム】(없으면 nil)
@@ -1016,7 +1026,10 @@ int d_PutOnField(lua_State* L) {
   const PlayerId p = lua_isnoneornil(L, 2) ? reason_player(d) : check_player(L, 2);
   const bool no_play = lua_toboolean(L, 3);  // 「それの【出】能力は発動しない」
   const bool down = lua_toboolean(L, 4);     // 「ダウン状態で場に出す」
+  const bool no_rise = lua_toboolean(L, 5);  // 「【ライズ】を無視して」: 빈 존에만, 겹치지 않는다(WXK08-003 FAQ 1)
+  if (no_rise) d.ignore_rise_ = c;
   auto zones = d.signi_zones_for(c, p);
+  if (no_rise) d.ignore_rise_ = kNoCard;
   // 「自身の効果によって手札以外からシグニを場に出せない」(WX22-024)
   if (d.player_affected(p, EFFECT_NO_PUT_NONHAND) && !(d.location_of(c) & LOCATION_HAND)) {
     const Effect* re = d.effects.get(reason_effect(d));
@@ -1028,7 +1041,12 @@ int d_PutOnField(lua_State* L) {
   }
   // 존을 고르고, 2체 이상 라이즈면 나머지 소재를 고른 뒤 옮긴다(효과로 낼 때도 라이즈 조건을 채운다. 용어집: ライズ)
   const EffectId re = reason_effect(d);
-  d.lua_task = [&d, c, p, no_play, down, zones, re]() { return d.put_on_field(c, p, zones, no_play, down, re); };
+  d.lua_task = [&d, c, p, no_play, down, zones, re, no_rise]() -> Task<bool> {
+    if (no_rise) d.ignore_rise_ = c;
+    const bool ok = co_await d.put_on_field(c, p, zones, no_play, down, re);
+    d.ignore_rise_ = kNoCard;
+    co_return ok;
+  };
   return lua_yield(L, 0);
 }
 
@@ -1328,6 +1346,15 @@ int d_GetFieldTrashedCount(lua_State* L) {
   lua_pushinteger(L, D(L).players[check_player(L, 1)].field_trashed_phase);
   return 1;
 }
+// Duel.GetEnaPlacedThisTurn(p) → 이 턴에 p의 에나 존에 놓인 카드(지금 어디 있든)
+int d_GetEnaPlacedThisTurn(lua_State* L) {
+  Duel& d = D(L);
+  std::vector<CardIdx> list = d.ena_log_[check_player(L, 1)];
+  std::sort(list.begin(), list.end());
+  list.erase(std::unique(list.begin(), list.end()), list.end());
+  push_group(L, list);
+  return 1;
+}
 // Duel.UseExceedFree(p, lrig, n) → 「エクシードの値がｎ以下の能力１つをコストを支払わずに使用する」(lrig가 nil이면 내 루리그 모두)
 int d_UseExceedFree(lua_State* L) {
   Duel& d = D(L);
@@ -1390,12 +1417,19 @@ int d_GetPaidEna(lua_State* L) {
   push_group(L, d.chain.empty() ? std::vector<CardIdx>{} : d.chain.back().paid);
   return 1;
 }
-// Duel.Grow(c, p) — 「センタールリグはグロウする（グロウコストは支払う）」(WXK02-029): 센터를 c로, 코스트를 내고
+// Duel.Grow(c, p, no_play) — 「センタールリグはグロウする（グロウコストは支払う）」(WXK02-029): 센터를 c로, 코스트를 내고.
+// no_play면 「この方法でグロウしたルリグの【出】能力は発動しない」
 int d_Grow(lua_State* L) {
   Duel& d = D(L);
   const CardIdx c = check_card(L, 1);
   const PlayerId p = lua_isnoneornil(L, 2) ? reason_player(d) : check_player(L, 2);
-  d.lua_task = [&d, p, c]() { return d.grow_paying(p, c); };
+  const bool no_play = lua_toboolean(L, 3);
+  d.lua_task = [&d, p, c, no_play]() -> Task<bool> {
+    d.no_play_trigger = no_play;
+    const bool ok = co_await d.grow_paying(p, c);
+    d.no_play_trigger = false;
+    co_return ok;
+  };
   return lua_yield(L, 0);
 }
 // Duel.Damage(p) — 「対戦相手にダメージを与える」(라이프 1장 크러시, 없으면 승리)
@@ -1866,6 +1900,7 @@ int d_LoseGranted(lua_State* L) {
     if (e.granted && e.handler == c && e.bind_oid == oid) gone.push_back(e.id);
   });
   for (EffectId id : gone) d.delete_effect(id);
+  d.lose_gained(c);
   return 0;
 }
 // Duel.AddCraft(cid, p) — 「ルリグデッキに《…》１枚を加える」(クラフト, WXK01-042). 만든 카드
@@ -1926,6 +1961,8 @@ int c_IsDiscardedThisTurn(lua_State* L) {
   return 1;
 }
 int c_IsPreviousInfected(lua_State* L) { lua_pushboolean(L, D(L).state.cards.get(check_card(L, 1)).prev_infected); return 1; }
+// c:GetFieldID() — 지금 객체의 번호(영역을 옮기면 바뀐다. 「この上の【貯菌】」처럼 그 객체에만 남는 것)
+int c_GetFieldID(lua_State* L) { lua_pushinteger(L, D(L).state.cards.get(check_card(L, 1)).oid); return 1; }
 // c:IsPreviousCross() — 장을 떠날 때 크로스 상태였는가
 int c_IsPreviousCross(lua_State* L) { lua_pushboolean(L, D(L).state.cards.get(check_card(L, 1)).prev_cross); return 1; }
 // c:GetHost() — c가 아래에 있는 카드(「このカードの上にある」). 아래가 아니면 nil
@@ -2085,7 +2122,7 @@ const Const kConstants[] = {
     WX_C(EFFECT_CHANGE_LEVEL), WX_C(EFFECT_UPDATE_LEVEL), WX_C(EFFECT_UPDATE_LIMIT),
     WX_C(EFFECT_LOSE_ABILITY), WX_C(EFFECT_SET_POWER), WX_C(EFFECT_UPDATE_POWER), WX_C(EFFECT_MULTI_ENA),
     WX_C(EFFECT_ACCE), WX_C(EVENT_ARTS_HIT), WX_C(EFFECT_LTRASH_IGNITION), WX_C(EFFECT_IGNORE_LIMIT), WX_C(EFFECT_NO_HAND_ADD), WX_C(EFFECT_NO_OPP_POWER), WX_C(EFFECT_NEGATE_NEXT_ATTACK), WX_C(EFFECT_REVEAL_PLUS), WX_C(EFFECT_SIGNI_ATTACK_ONCE), WX_C(EFFECT_NO_BOUNCE), WX_C(EFFECT_NO_DOWN_BY_OPP), WX_C(EFFECT_NO_LRIG_DAMAGE), WX_C(EFFECT_SHADOW), WX_C(EFFECT_ATTACK_ZONE), WX_C(EFFECT_BANISH_ONCE), WX_C(EFFECT_ADD_LRIG_TYPE), WX_C(EFFECT_UNDER_IGNITION), WX_C(EFFECT_LOSE_GUARD), WX_C(EFFECT_NO_OPP_POWER_CARD), WX_C(EFFECT_CANNOT_LOSE), WX_C(EVENT_TO_LTRASH), WX_C(EVENT_SIGNI_MOVED), WX_C(EVENT_VIRUS_PLACED), WX_C(EVENT_BEAT), WX_C(EVENT_SHUFFLE), WX_C(EVENT_COIN_GAINED), WX_C(EVENT_FLIPPED), WX_C(EVENT_UP), WX_C(EVENT_POWER_DOWN), WX_C(EVENT_POWER_ZERO), WX_C(EVENT_TRAP_SET), WX_C(EVENT_ON_PLAY_FIRED), WX_C(EVENT_LIFE_LEFT), WX_C(EFFECT_LOSE_KEYWORD), WX_C(EFFECT_NO_ENA_PAY), WX_C(EFFECT_MULTI_DAMAGE), WX_C(EFFECT_DRAW_PHASE_DOUBLE), WX_C(EFFECT_USE_AS_LDECK), WX_C(EFFECT_GROW_LEVEL_FREE), WX_C(EFFECT_IGNITION_COST_UP), WX_C(EFFECT_DRIVE_ATTACK), WX_C(EFFECT_UNDER_ABILITY), WX_C(EFFECT_MULTI_KEY), WX_C(EFFECT_SET_BASE_LEVEL), WX_C(EFFECT_SET_BASE_LIMIT), WX_C(EFFECT_NO_GAIN_ABILITY), WX_C(EFFECT_NO_LOSE_ABILITY), WX_C(EFFECT_LEAVE_TO_LTRASH), WX_C(EFFECT_DAMAGE_SUBSTITUTE), WX_C(REASON_EXCEED), WX_C(EFFECT_CANNOT_GROW), WX_C(EFFECT_RESONA_TO_LTRASH), WX_C(EFFECT_INVERT_PLUS), WX_C(EFFECT_KILL_TO_TRASH), WX_C(EFFECT_SKIP_SIGNI_ATTACK), WX_C(EFFECT_SKIP_LRIG_ATTACK), WX_C(EVENT_FROZEN), WX_C(EFFECT_NO_DAMAGE), WX_C(EFFECT_ZONE_LOCK), WX_C(EFFECT_ADD_PAY_COLOR), WX_C(EFFECT_NO_SELF_TRASH), WX_C(REASON_LANCER), WX_C(EVENT_DOWN), WX_C(EVENT_GUARDED), WX_C(EVENT_NEGATED), WX_C(EFFECT_SIGNI_LIMIT), WX_C(EFFECT_DRAW_PHASE_COUNT), WX_C(EFFECT_ZERO_TO_TRASH), WX_C(EFFECT_DOUBLE_MINUS), WX_C(EFFECT_NO_REMOVE), WX_C(EFFECT_NO_NEGATE), WX_C(EVENT_BATTLE), WX_C(EFFECT_GROW_COST_ZERO), WX_C(EFFECT_POWER_WATCH), WX_C(EVENT_POWER_REACHED), WX_C(EFFECT_SKIP_GROW), WX_C(RESET_MY_TURN), WX_C(RESET_ATTACK), WX_C(EFFECT_SKIP_MAIN), WX_C(EFFECT_NO_MOVE), WX_C(EFFECT_NO_UP), WX_C(EFFECT_NO_ENCORE_BET), WX_C(EFFECT_NO_PUT_NONHAND), WX_C(EFFECT_GROW_ONLY), WX_C(EFFECT_CRUSH_LIMIT), WX_C(EFFECT_SKIP_ATTACK_PHASE), WX_C(EFFECT_DRAW_LIMIT), WX_C(EVENT_LRIG_ATTACK_STEP), WX_C(REASON_GUARD), WX_C(LOCATION_SEED), WX_C(LOCATION_UNDER), WX_C(EVENT_BLOOM), WX_C(EVENT_ACCE), WX_C(EFFECT_BANISH_IMMUNE), WX_C(EFFECT_CANNOT_USE), WX_C(EFFECT_GUARD_EXTRA), WX_C(EVENT_USE_CARD), WX_C(EVENT_DRIVE), WX_C(EFFECT_CHARM_GUARD), WX_C(EFFECT_LEAVE_EXCLUDE), WX_C(EVENT_DRAW_ONE), WX_C(EVENT_OPEN), WX_C(EFFECT_ANY_LEVEL), WX_C(EFFECT_TRIPLE_CRUSH), WX_C(REASON_RESONA), WX_C(REASON_BANISH), WX_C(EFFECT_ATTACK_NEIGHBOR), WX_C(LOCATION_ACCE), WX_C(EFFECT_LANCER), WX_C(EFFECT_S_LANCER), WX_C(EFFECT_DOUBLE_CRUSH), WX_C(EFFECT_ASSASSIN), WX_C(EFFECT_GRANT),
-    WX_C(EFFECT_CANNOT_ATTACK), WX_C(EFFECT_UPDATE_HAND_LIMIT), WX_C(EFFECT_CANNOT_GUARD), WX_C(EVENT_MOVED_TO_DECK), WX_C(EVENT_VIRUS_REMOVED), WX_C(EVENT_BLOOD_ARMED), WX_C(EVENT_REVEALED_FROM_HAND), WX_C(EFFECT_CANNOT_BANISH), WX_C(EFFECT_PREVENT_DAMAGE), WX_C(EFFECT_CANNOT_CRUSH), WX_C(EFFECT_SET_BASE_POWER), WX_C(EVENT_LIFE_ADDED), WX_C(EVENT_LIFEBURST), WX_C(EFFECT_MUST_ATTACK), WX_C(EFFECT_MUST_FRONT), WX_C(EFFECT_FREE_IGNITION), WX_C(EFFECT_RESONA), WX_C(EFFECT_CROSS), WX_C(CROSS_LEFT), WX_C(CROSS_RIGHT), WX_C(EVENT_HEAVEN), WX_C(EFFECT_IMMUNE), WX_C(EFFECT_BANISH_TO_TRASH), WX_C(EFFECT_SKIP_ENA), WX_C(EFFECT_ATTACK_ONCE), WX_C(EFFECT_GUARD_ICON), WX_C(EFFECT_GROW_PROC), WX_C(CRUSH_NON_DAMAGE), WX_C(EFFECT_NO_GUARD), WX_C(EFFECT_GRANT_LIFEBURST), WX_C(EFFECT_DISABLE_ABILITY), WX_C(EFFECT_CANNOT_USE_ARTS), WX_C(EFFECT_REDUCE_COST), WX_C(EFFECT_RISE), WX_C(EVENT_RISEN), WX_C(EFFECT_CANNOT_PLAY), WX_C(EFFECT_FLAG_NEXT_USE), WX_C(EFFECT_FLAG_EICHI), WX_C(EFFECT_FLAG_LAYER), WX_C(EFFECT_FLAG_PAY_COLORED), WX_C(EFFECT_PAY_SUBSTITUTE), WX_C(EFFECT_PAY_MULTI), WX_C(EFFECT_PAY_COLORED_ONLY), WX_C(EFFECT_COIN_COST_ZERO), WX_C(EFFECT_CHECK_TO_TRASH), WX_C(EFFECT_NEXT_CRUSH_NO_BURST), WX_C(EFFECT_ACCE_LIMIT), WX_C(EFFECT_ACCE_COST_DOWN), WX_C(EFFECT_NO_ATTACK_DAMAGE), WX_C(EFFECT_ATTACK_COST), WX_C(EFFECT_SET_CLASS), WX_C(EFFECT_ALL_CLASS), WX_C(EFFECT_BANISH_REPLACE), WX_C(EFFECT_MOVE_REDIRECT), WX_C(EFFECT_FLAG_REPLACE_FORCED), WX_C(EFFECT_ADD_TIMING), WX_C(EFFECT_RIDE_TIMING), WX_C(EFFECT_HOLOGRAPH_PEEK), WX_C(EFFECT_FLAG_RESONA_LTRASH), WX_C(EFFECT_FLAG_RULE_TRASH), WX_C(EFFECT_FLAG_LOSE_TIMED), WX_C(EFFECT_ATTACK_DOWN), WX_C(EFFECT_ATTACK_COUNT), WX_C(EFFECT_POWER_CAP), WX_C(EVENT_ATTACK_END), WX_C(EVENT_DECK_TO_TRASH), WX_C(EFFECT_NO_BURST_CRUSH), WX_C(EVENT_ABILITY_FIRED),
+    WX_C(EFFECT_CANNOT_ATTACK), WX_C(EFFECT_UPDATE_HAND_LIMIT), WX_C(EFFECT_CANNOT_GUARD), WX_C(EVENT_MOVED_TO_DECK), WX_C(EVENT_VIRUS_REMOVED), WX_C(EVENT_BLOOD_ARMED), WX_C(EVENT_REVEALED_FROM_HAND), WX_C(EFFECT_CANNOT_BANISH), WX_C(EFFECT_PREVENT_DAMAGE), WX_C(EFFECT_CANNOT_CRUSH), WX_C(EFFECT_SET_BASE_POWER), WX_C(EVENT_LIFE_ADDED), WX_C(EVENT_LIFEBURST), WX_C(EFFECT_MUST_ATTACK), WX_C(EFFECT_MUST_FRONT), WX_C(EFFECT_FREE_IGNITION), WX_C(EFFECT_RESONA), WX_C(EFFECT_CROSS), WX_C(CROSS_LEFT), WX_C(CROSS_RIGHT), WX_C(EVENT_HEAVEN), WX_C(EFFECT_IMMUNE), WX_C(EFFECT_BANISH_TO_TRASH), WX_C(EFFECT_SKIP_ENA), WX_C(EFFECT_ATTACK_ONCE), WX_C(EFFECT_GUARD_ICON), WX_C(EFFECT_GROW_PROC), WX_C(CRUSH_NON_DAMAGE), WX_C(EFFECT_NO_GUARD), WX_C(EFFECT_GRANT_LIFEBURST), WX_C(EFFECT_DISABLE_ABILITY), WX_C(EFFECT_CANNOT_USE_ARTS), WX_C(EFFECT_REDUCE_COST), WX_C(EFFECT_RISE), WX_C(EVENT_RISEN), WX_C(EFFECT_CANNOT_PLAY), WX_C(EFFECT_FLAG_NEXT_USE), WX_C(EFFECT_FLAG_EICHI), WX_C(EFFECT_FLAG_LAYER), WX_C(EFFECT_FLAG_PAY_COLORED), WX_C(EFFECT_PAY_SUBSTITUTE), WX_C(EFFECT_PAY_MULTI), WX_C(EFFECT_PAY_COLORED_ONLY), WX_C(EFFECT_COIN_COST_ZERO), WX_C(EFFECT_CHECK_TO_TRASH), WX_C(EFFECT_NEXT_CRUSH_NO_BURST), WX_C(EFFECT_ACCE_LIMIT), WX_C(EFFECT_ACCE_COST_DOWN), WX_C(EFFECT_NO_ATTACK_DAMAGE), WX_C(EFFECT_ATTACK_COST), WX_C(EFFECT_SET_CLASS), WX_C(EFFECT_ALL_CLASS), WX_C(EFFECT_BANISH_REPLACE), WX_C(EFFECT_MOVE_REDIRECT), WX_C(EFFECT_FLAG_REPLACE_FORCED), WX_C(EFFECT_ADD_TIMING), WX_C(EFFECT_RIDE_TIMING), WX_C(EFFECT_HOLOGRAPH_PEEK), WX_C(EFFECT_FLAG_RESONA_LTRASH), WX_C(EFFECT_FLAG_RULE_TRASH), WX_C(EFFECT_FLAG_LOSE_TIMED), WX_C(EFFECT_ATTACK_DOWN), WX_C(EFFECT_ATTACK_COUNT), WX_C(EFFECT_POWER_CAP), WX_C(EFFECT_ON_PLAY_COST_DOWN), WX_C(EFFECT_ATTACK_BOTH_SIDES), WX_C(EFFECT_LOSE_GAINED), WX_C(EFFECT_EMPTY_ZONE_DAMAGE), WX_C(EFFECT_ATTACH_RETURN), WX_C(EVENT_ATTACH_RETURNED), WX_C(EVENT_ATTACK_END), WX_C(EVENT_DECK_TO_TRASH), WX_C(EFFECT_NO_BURST_CRUSH), WX_C(EVENT_ABILITY_FIRED),
     WX_C(ABILITY_AUTO), WX_C(ABILITY_ON_PLAY), WX_C(ABILITY_IGNITION), WX_C(ABILITY_CONTINUOUS), WX_C(ABILITY_LIFEBURST), WX_C(ABILITY_USE),
     WX_C(RESET_PHASE), WX_C(RESET_EVENT), WX_C(RESETS_STANDARD),
     WX_C(PHASE_UP), WX_C(PHASE_DRAW), WX_C(PHASE_ENA), WX_C(PHASE_GROW), WX_C(PHASE_MAIN),
@@ -2147,7 +2184,7 @@ void Duel::init_lua() {
       {"GetControler", c_GetControler}, {"GetOwner", c_GetOwner}, {"IsFaceup", c_IsFaceup},
       {"IsDown", c_IsDown}, {"IsUpByEffectThisTurn", c_IsUpByEffectThisTurn}, {"IsUp", c_IsUp}, {"IsFrozen", c_IsFrozen}, {"HasKeyword", c_HasKeyword},
       {"GetClasses", c_GetClasses}, {"GetLrigTypes", c_GetLrigTypes}, {"IsLrigType", c_IsLrigType},
-      {"GetZone", c_GetZone}, {"GetFrontCard", c_GetFrontCard}, {"IsDiscardedThisTurn", c_IsDiscardedThisTurn}, {"GetLimit", c_GetLimit}, {"GetCoinCost", c_GetCoinCost}, {"IsAdjacent", c_IsAdjacent}, {"IsEnteredThisTurn", c_IsEnteredThisTurn}, {"IsInZone", c_IsInZone}, {"GetPreviousZone", c_GetPreviousZone}, {"HasRiseIcon", c_HasRiseIcon}, {"IsDrive", c_IsDrive}, {"HasAbility", c_HasAbility}, {"GetCrossPartners", c_GetCrossPartners}, {"GetResonaMaterials", c_GetResonaMaterials}, {"HasTiming", c_HasTiming}, {"HasAttacked", c_HasAttacked}, {"HasTrapIcon", c_HasTrapIcon}, {"GetCostTotal", c_GetCostTotal}, {"GetEnaCost", c_GetEnaCost}, {"IsCardName", c_IsCardName}, {"GetCharm", c_GetCharm}, {"IsLevelBetween", c_IsLevelBetween}, {"GetUnderGroup", c_GetUnderGroup}, {"HasAcceIcon", c_HasAcceIcon}, {"IsAcce", c_IsAcce}, {"GetAcceCount", c_GetAcceCount}, {"CanAcce", c_CanAcce}, {"GetAcceGroup", c_GetAcceGroup}, {"IsPreviousAcce", c_IsPreviousAcce}, {"IsPreviousCharm", c_IsPreviousCharm}, {"GetPreviousControler", c_GetPreviousControler}, {"IsPreviousAcceCard", c_IsPreviousAcceCard}, {"IsPuppet", c_IsPuppet}, {"IsLimitCond", c_IsLimitCond}, {"GetTriggerDescs", c_GetTriggerDescs}, {"GetLayerIndices", c_GetLayerIndices}, {"IsPreviousInfected", c_IsPreviousInfected}, {"IsPreviousCross", c_IsPreviousCross}, {"GetAcceHost", c_GetAcceHost}, {"GetHost", c_GetHost}, {"CanBeLevel", c_CanBeLevel}, {"GetAnyLevels", c_GetAnyLevels}, {"WasUnder", c_WasUnder}, {"IsLifeBurst", c_IsLifeBurst},
+      {"GetZone", c_GetZone}, {"GetFrontCard", c_GetFrontCard}, {"IsDiscardedThisTurn", c_IsDiscardedThisTurn}, {"GetLimit", c_GetLimit}, {"GetCoinCost", c_GetCoinCost}, {"IsAdjacent", c_IsAdjacent}, {"IsEnteredThisTurn", c_IsEnteredThisTurn}, {"IsInZone", c_IsInZone}, {"GetPreviousZone", c_GetPreviousZone}, {"HasRiseIcon", c_HasRiseIcon}, {"IsDrive", c_IsDrive}, {"HasAbility", c_HasAbility}, {"GetCrossPartners", c_GetCrossPartners}, {"GetResonaMaterials", c_GetResonaMaterials}, {"HasTiming", c_HasTiming}, {"HasAttacked", c_HasAttacked}, {"HasTrapIcon", c_HasTrapIcon}, {"GetCostTotal", c_GetCostTotal}, {"GetEnaCost", c_GetEnaCost}, {"IsCardName", c_IsCardName}, {"GetCharm", c_GetCharm}, {"IsLevelBetween", c_IsLevelBetween}, {"GetUnderGroup", c_GetUnderGroup}, {"HasAcceIcon", c_HasAcceIcon}, {"IsAcce", c_IsAcce}, {"GetAcceCount", c_GetAcceCount}, {"CanAcce", c_CanAcce}, {"GetAcceGroup", c_GetAcceGroup}, {"IsPreviousAcce", c_IsPreviousAcce}, {"IsPreviousCharm", c_IsPreviousCharm}, {"GetPreviousControler", c_GetPreviousControler}, {"IsPreviousAcceCard", c_IsPreviousAcceCard}, {"IsPuppet", c_IsPuppet}, {"IsLimitCond", c_IsLimitCond}, {"GetTriggerDescs", c_GetTriggerDescs}, {"GetLayerIndices", c_GetLayerIndices}, {"IsPreviousInfected", c_IsPreviousInfected}, {"IsPreviousCross", c_IsPreviousCross}, {"GetFieldID", c_GetFieldID}, {"GetAcceHost", c_GetAcceHost}, {"GetHost", c_GetHost}, {"CanBeLevel", c_CanBeLevel}, {"GetAnyLevels", c_GetAnyLevels}, {"WasUnder", c_WasUnder}, {"IsLifeBurst", c_IsLifeBurst},
       {"IsCanAttack", c_IsCanAttack}, {"IsRelateToEffect", c_IsRelateToEffect}, {"IsInfected", c_IsInfected},
       {"IsBloodArmed", c_IsBloodArmed}, {"IsSameName", c_IsSameName}, {"IsCross", c_IsCross}, {"HasCrossIcon", c_HasCrossIcon}, {"HasGuardIcon", c_HasGuardIcon},
       {nullptr, nullptr}};
@@ -2168,9 +2205,9 @@ void Duel::init_lua() {
                                         {"MoveSigni", d_MoveSigni}, {"Cheer", d_Cheer}, {"BecomeCopy", d_BecomeCopy}, {"Flip", d_Flip}, {"GetAttackZone", d_GetAttackZone}, {"AnnounceNumber", d_AnnounceNumber},
                                         {"SelectOrder", d_SelectOrder}, {"GetDeckMovedCount", d_GetDeckMovedCount},
                                         {"HasGate", d_HasGate}, {"PlaceGate", d_PlaceGate},
-                                        {"BloodArm", d_BloodArm}, {"GetSpellsUsedCount", d_GetSpellsUsedCount}, {"GetRefreshCount", d_GetRefreshCount}, {"Damage", d_Damage}, {"GetBanishedCount", d_GetBanishedCount}, {"FireLifeBurst", d_FireLifeBurst}, {"IsExtraTurn", d_IsExtraTurn}, {"GetDownLog", d_GetDownLog}, {"ExtraTurn", d_ExtraTurn}, {"EndTurn", d_EndTurn}, {"UseFree", d_UseFree}, {"UseExceedFree", d_UseExceedFree}, {"GetFieldTrashedCount", d_GetFieldTrashedCount}, {"SwapSigni", d_SwapSigni}, {"IsPlayerAffected", d_IsPlayerAffected}, {"GetPaidEna", d_GetPaidEna}, {"GrowByEffect", d_GrowByEffect}, {"CenterGrewThisTurn", d_CenterGrewThisTurn}, {"SetSeed", d_SetSeed}, {"Bloom", d_Bloom}, {"GetDeckbottomGroup", d_GetDeckbottomGroup}, {"NegateAttack", d_NegateAttack}, {"PutKey", d_PutKey}, {"Ride", d_Ride}, {"SetTrap", d_SetTrap}, {"OpenTrap", d_OpenTrap}, {"FireTrapIcon", d_FireTrapIcon}, {"GetTrap", d_GetTrap}, {"FireTrapOf", d_FireTrapOf}, {"GetAttacker", d_GetAttacker}, {"Rearrange", d_Rearrange}, {"PayEna", d_PayEna}, {"CanPutAll", d_CanPutAll},
+                                        {"BloodArm", d_BloodArm}, {"GetSpellsUsedCount", d_GetSpellsUsedCount}, {"GetRefreshCount", d_GetRefreshCount}, {"Damage", d_Damage}, {"GetBanishedCount", d_GetBanishedCount}, {"FireLifeBurst", d_FireLifeBurst}, {"IsExtraTurn", d_IsExtraTurn}, {"GetDownLog", d_GetDownLog}, {"ExtraTurn", d_ExtraTurn}, {"EndTurn", d_EndTurn}, {"UseFree", d_UseFree}, {"UseExceedFree", d_UseExceedFree}, {"GetFieldTrashedCount", d_GetFieldTrashedCount}, {"GetEnaPlacedThisTurn", d_GetEnaPlacedThisTurn}, {"SwapSigni", d_SwapSigni}, {"IsPlayerAffected", d_IsPlayerAffected}, {"GetPaidEna", d_GetPaidEna}, {"GrowByEffect", d_GrowByEffect}, {"CenterGrewThisTurn", d_CenterGrewThisTurn}, {"SetSeed", d_SetSeed}, {"Bloom", d_Bloom}, {"GetDeckbottomGroup", d_GetDeckbottomGroup}, {"NegateAttack", d_NegateAttack}, {"PutKey", d_PutKey}, {"Ride", d_Ride}, {"SetTrap", d_SetTrap}, {"OpenTrap", d_OpenTrap}, {"FireTrapIcon", d_FireTrapIcon}, {"GetTrap", d_GetTrap}, {"FireTrapOf", d_FireTrapOf}, {"GetAttacker", d_GetAttacker}, {"Rearrange", d_Rearrange}, {"PayEna", d_PayEna}, {"CanPutAll", d_CanPutAll},
                                         {"GetAttackDrawCount", d_GetAttackDrawCount}, {"GetCutinSpell", d_GetCutinSpell}, {"NegateSpell", d_NegateSpell},
-                                        {"AnnounceCard", d_AnnounceCard}, {"GetLeaveGuards", d_GetLeaveGuards}, {"SelectModes", d_SelectModes}, {"ReplaceBanish", d_ReplaceBanish}, {"LoseAbility", d_LoseAbility}, {"Charm", d_Charm}, {"SetLrigType", d_SetLrigType}, {"GetPhase", d_GetPhase}, {"GetCrushedCount", d_GetCrushedCount}, {"Exclude", d_Exclude}, {"Beat", d_Beat}, {"SkipTurn", d_SkipTurn}, {"Acce", d_Acce}, {"HasVirus", d_HasVirus}, {"PlaceVirus", d_PlaceVirus}, {"RemoveVirus", d_RemoveVirus},
+                                        {"AnnounceCard", d_AnnounceCard}, {"GetLeaveGuards", d_GetLeaveGuards}, {"SelectModes", d_SelectModes}, {"ReplaceBanish", d_ReplaceBanish}, {"LoseAbility", d_LoseAbility}, {"Charm", d_Charm}, {"AttachFaceDown", d_AttachFaceDown}, {"SetLrigType", d_SetLrigType}, {"GetPhase", d_GetPhase}, {"GetCrushedCount", d_GetCrushedCount}, {"Exclude", d_Exclude}, {"Beat", d_Beat}, {"SkipTurn", d_SkipTurn}, {"Acce", d_Acce}, {"HasVirus", d_HasVirus}, {"PlaceVirus", d_PlaceVirus}, {"RemoveVirus", d_RemoveVirus},
                                         {"GetSigniZones", d_GetSigniZones}, {"SelectZone", d_SelectZone},
                                         {"GetTurnPlayer", d_GetTurnPlayer}, {"GetTurnCount", d_GetTurnCount}, {"SelectYesNo", d_SelectYesNo},
                                         {"IsBet", d_IsBet}, {"GetBetCount", d_GetBetCount}, {"SetUseCost", d_SetUseCost}, {"GetUseCost", d_GetUseCost}, {"ReduceCost", d_ReduceCost}, {"GetBanisher", d_GetBanisher}, {"GetRiser", d_GetRiser}, {"GetFrontZone", d_GetFrontZone}, {"GetCrusher", d_GetCrusher}, {"GetBattleOpponent", d_GetBattleOpponent}, {"GetArtsUsedCount", d_GetArtsUsedCount}, {"GetDiscardedCount", d_GetDiscardedCount}, {"Up", d_Up}, {"PutUnder", d_PutUnder}, {"SendToLrigDeck", d_SendToLrigDeck}, {"SendToLrigTrash", d_SendToLrigTrash}, {"CanPayEna", d_CanPayEna},

@@ -142,7 +142,7 @@ void State::move(CardIdx c, ZoneId to, Pos pos) {
   finish_record(rec);
 }
 
-void State::host_card(CardIdx c, CardIdx host, bool under) {
+void State::host_card(CardIdx c, CardIdx host, bool under, bool face_down) {
   MoveRecord rec = begin_record(c, under ? MoveKind::Under : MoveKind::Attach);
   detach_from_source(c);
   Card& card = cards.get(c);
@@ -151,9 +151,9 @@ void State::host_card(CardIdx c, CardIdx host, bool under) {
   (under ? h.under : h.attached).push_back(c);
   card.host = host;
   card.zone = h.zone;
-  card.face_up = true;
+  card.face_up = !face_down;
   card.flags = 0;
-  card.known_by = 0b11;  // 장(공개 영역)에 앞면으로 놓인다
+  card.known_by = face_down ? static_cast<uint8_t>(1u << card.owner) : 0b11;  // 장(공개 영역)에 앞면으로 놓인다(뒷면이면 주인만)
   cards.renew(c);
   finish_record(rec);
 }
@@ -175,8 +175,8 @@ void State::stack_on(CardIdx base, CardIdx host) {
 }
 
 void State::put_under(CardIdx c, CardIdx host) { host_card(c, host, true); }
-void State::attach(CardIdx c, CardIdx host, bool acce) {
-  host_card(c, host, false);
+void State::attach(CardIdx c, CardIdx host, bool acce, bool face_down) {
+  host_card(c, host, false, face_down);
   cards.get(c).acce = acce;
 }
 

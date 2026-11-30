@@ -12,9 +12,9 @@ function s.initial_effect(c)
   e1:SetOperation(function(e,tp,eg)
     for _,m in ipairs(Duel.SelectModes(tp,1,2,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2))) do
       if m==0 then
-        -- 「【ライズ】を無視して」(근사: 보통 장에 내기)
+        -- 「【ライズ】を無視して」: 겹치지 않고 빈 시그니 존에만(FAQ 1)
         local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_TRASH,0,1,1,nil):GetFirst()
-        if tc then Duel.PutOnField(tc,tp,true) end
+        if tc then Duel.PutOnField(tc,tp,true,false,true) end
       elseif m==1 then
         local tc=Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetLevel()<=3 end,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
         if tc then Duel.Banish(tc) end

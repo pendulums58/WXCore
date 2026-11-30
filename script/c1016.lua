@@ -18,12 +18,13 @@ function s.initial_effect(c)
   end)
   c:RegisterEffect(e1)
   local function host(e,x) return x==e:GetHandler():GetAcceHost() end
-  -- [の間] 【常】 이것이 붙은 시그니가 고른 능력을 얻는다. ②는 자기 효과도 막는 `EFFECT_NO_BOUNCE`로 근사
-  for i,code in ipairs({EFFECT_NO_DOWN_BY_OPP,EFFECT_NO_BOUNCE}) do
+  -- [の間] 【常】 이것이 붙은 시그니가 고른 능력을 얻는다. ② = 상대 효과로 패로 가지 않는다(EFFECT_NO_MOVE)
+  for i,v in ipairs({{EFFECT_NO_DOWN_BY_OPP},{EFFECT_NO_MOVE,function(ef,x,to,r,rp) return to==LOCATION_HAND and rp~=x:GetControler() end}}) do
     local e2=Effect.CreateEffect(c)
     e2:SetType(EFFECT_TYPE_FIELD)
     e2:SetDescription(aux.Ability(id,1))
-    e2:SetCode(code)
+    e2:SetCode(v[1])
+    if v[2] then e2:SetValue(v[2]) end
     e2:SetRange(LOCATION_ACCE)
     e2:SetTargetRange(LOCATION_SZONE,0)
     e2:SetTarget(host)

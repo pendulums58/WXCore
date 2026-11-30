@@ -5,7 +5,7 @@ local s,id=GetID()
 function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
-  -- 「アタックしているシグニとして」(근사: 다운 상태로 장에)
+  -- 「アタックしているシグニとして」: 【出】 뒤에 배틀·데미지(「アタックしたとき」는 아니다, FAQ 1). 빈 존 어디든(FAQ 2)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ATTACK)
   e1:SetOperation(function(e,tp,eg)
@@ -15,7 +15,7 @@ function s.initial_effect(c)
     local x=g:GetFirst()
     if not x then return end
     Duel.RevealCards(g)
-    if x:IsSigni() then Duel.PutOnField(x,tp,false,true) end
+    if x:IsSigni() then Duel.PutOnFieldAttacking(x,tp) end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

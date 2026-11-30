@@ -44,7 +44,7 @@ class State {
   // base와 그 아래 카드를 host 아래로 옮긴다(그로우·라이즈). base에 붙은 카드는 남는다(룰 처리 3)
   void stack_on(CardIdx base, CardIdx host);
   void put_under(CardIdx c, CardIdx host);
-  void attach(CardIdx c, CardIdx host, bool acce = false);
+  void attach(CardIdx c, CardIdx host, bool acce = false, bool face_down = false);
   bool has_acce(CardIdx host) const;
   size_t acce_count(CardIdx host) const;
   void swap_set(CardIdx a, ZoneId zb);  // 【トラップ】 a를 zb로(거기 있던 【トラップ】은 a의 자리로). 같은 객체
@@ -76,7 +76,7 @@ class State {
   void detach_from_source(CardIdx c);
   MoveRecord begin_record(CardIdx c, MoveKind kind) const;
   void finish_record(MoveRecord& r);
-  void host_card(CardIdx c, CardIdx host, bool under);
+  void host_card(CardIdx c, CardIdx host, bool under, bool face_down = false);
 };
 
 }  // namespace wx

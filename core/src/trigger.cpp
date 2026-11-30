@@ -194,6 +194,20 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   // REV:アンコーリング 「場以外の領域にあるかぎり、このカードは≪白熱する黒白≫である」(PR-Di017B)
   if (card.front && !state.zones.has_group(to, ZG_FIELD) && state.zones.get(to).kind != ZoneKind::Check) flip(c, card.front, kNoPlayer);
   if (base != kNoCard) state.stack_on(base, c);
+  // 「そのシグニが場を離れる場合、追加で…公開し手札に戻す」(WX16-003): 남은 붙은 카드 중 표시된 것
+  if (from_field && effects.seen(EFFECT_ATTACH_RETURN))
+    for (CardIdx u : std::vector<CardIdx>(state.zones.get(from).leftovers)) {
+      const auto marks = affecting(u, EFFECT_ATTACH_RETURN);
+      if (marks.empty()) continue;
+      const PlayerId by = marks.front()->owner_player;
+      reveal({u});
+      if (!move_card(u, state.zones.find(state.cards.get(u).owner, ZoneKind::Hand), REASON_EFFECT, by)) continue;
+      Event ev;
+      ev.code = EVENT_ATTACH_RETURNED;
+      ev.cards = {u};
+      ev.player = by;
+      raise(ev);
+    }
   for (const auto& [m, _] : extra_bases) state.stack_on(m, c);
   if (enter_down_ && state.zones.has_group(to, ZG_FIELD)) set_flags(c, state.cards.get(c).flags | CF_DOWN);
 
@@ -219,6 +233,7 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   if (to_field && !from_field) card.enter_turn = static_cast<uint32_t>(turn_count) + 1;
   if (from_field && state.zones.get(to).kind == ZoneKind::Hand && (type_of(c) & TYPE_SIGNI)) ++bounced_this_turn_;
   if (from_field && to_kind == ZoneKind::Trash && (type_of(c) & TYPE_SIGNI)) ++players[card.controller].field_trashed_phase;
+  if (to_kind == ZoneKind::Ena && (from == kNoZone || state.zones.get(from).kind != ZoneKind::Ena)) ena_log_[state.zones.get(to).owner].push_back(c);
   Event ev;
   ev.cards = {c};
   ev.player = card.controller;

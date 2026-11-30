@@ -5,13 +5,13 @@ function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_ACTIVATE)
   e1:SetDescription(aux.Ability(id,0))
-  -- 그로우 코스트는 낸다(FAQ 1): 코스트를 낼 수 있을 때만 효과로 그로우(코스트는 근사로 내지 않는다). 같은 레벨이면 그로우 없이 뒷부분만(FAQ 2)
+  -- 그로우 코스트를 내고 그로우 제한도 지킨다(FAQ 1). 같은 레벨이면 그로우 없이 뒷부분만(FAQ 2). 코인은 얻는다(FAQ 3)
   e1:SetOperation(function(e,tp)
     local lc,oc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst(),Duel.GetMatchingGroup(nil,tp,0,LOCATION_LRIG,nil):GetFirst()
     if lc and oc and lc:GetLevel()<oc:GetLevel() then
       local g=Duel.GetMatchingGroup(function(x) return x:IsType(TYPE_LRIG) and x:GetLevel()==lc:GetLevel()+1 end,tp,LOCATION_LDECK,0,nil)
       local n=g:GetCount()>0 and Duel.SelectYesNo(tp) and Duel.SelectCards(tp,g,1,1):GetFirst()
-      if n then Duel.GrowByEffect(n,tp,true) end
+      if n then Duel.Grow(n,tp,true) end
     end
     lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
     if not lc then return end

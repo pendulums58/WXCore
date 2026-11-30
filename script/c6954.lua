@@ -5,14 +5,26 @@ local s,id=GetID()
 function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
-  -- 「それぞれ２枚以上ある場合、代わりに…」(근사: 레벨 3 이하)
+  -- 각 레벨 1장 이상이면 레벨 1 이하, 2장 이상이면 대신 레벨 3 이하를 대상으로 한다
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
+  local function each(p,n)
+    for lv=1,4 do
+      if Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsClass(0,RACE_DENKI) and x:GetLevel()==lv end,p,LOCATION_ENA,0,nil):GetCount()<n then return false end
+    end
+    return true
+  end
+  e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    local lv=each(tp,2) and 3 or 1
+    e:SetLabel(lv)
+    Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetLevel()<=lv end,tp,0,LOCATION_SZONE,1,1,nil)
+  end)
   e1:SetOperation(function(e,tp,eg)
-    if not (function(p) for lv=1,4 do if Duel.GetMatchingGroup(function(x) return (function(x) return x:IsSigni() and x:IsClass(0,RACE_DENKI) end)(x) and x:GetLevel()==lv end,p,LOCATION_ENA,0,nil):GetCount()<1 then return false end end return true end)(tp) then return end
-    local lv=(function(p) for lv=1,4 do if Duel.GetMatchingGroup(function(x) return (function(x) return x:IsSigni() and x:IsClass(0,RACE_DENKI) end)(x) and x:GetLevel()==lv end,p,LOCATION_ENA,0,nil):GetCount()<2 then return false end end return true end)(tp) and 3 or 1
-    local tc=Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetLevel()<=lv end,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
-    if tc then Duel.SendToEna(tc) end
+    local tc=Duel.GetFirstTarget()
+    if not (tc and tc:IsRelateToEffect(e)) then return end
+    local lv=each(tp,2) and 3 or each(tp,1) and 1 or nil
+    if lv and tc:GetLevel()<=lv then Duel.SendToEna(tc) end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

@@ -232,6 +232,8 @@ Task<> Duel::turn(uint32_t from) {
   players[0].refreshes_this_turn = players[1].refreshes_this_turn = 0;
   grew_this_turn_ = removed_this_turn_ = false;
   attacked_.clear();
+  ena_log_[0].clear();
+  ena_log_[1].clear();
   attacks_this_turn_ = 0;
   players[0].discarded_this_turn = players[1].discarded_this_turn = 0;
   players[0].drawn_attack_this_turn = players[1].drawn_attack_this_turn = 0;
@@ -917,10 +919,17 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
     const ZoneId front = target != kNoZone ? target : state.zones.front(state.cards.get(a).zone);
     const CardIdx def = front != kNoZone && (target != kNoZone || !has_keyword(a, EFFECT_ASSASSIN)) ? occupant(front) : kNoCard;
     // 옆 존의 시그니와는 【アサシン】이어도 배틀한다(WX19-027 FAQ). 두 배틀은 동시라 파워를 먼저 다 본다
-    const CardIdx side = neighbor != kNoZone ? occupant(neighbor) : kNoCard;
+    std::vector<CardIdx> sides;
+    if (neighbor != kNoZone) sides.push_back(occupant(neighbor));
+    // 「正面に加えてその両隣のシグニゾーンにもアタックする」(WXK04-070): 정면 존의 양옆 모두. 【アサシン】은 정면에만(FAQ 6)
+    if (target == kNoZone && neighbor == kNoZone && effects.seen(EFFECT_ATTACK_BOTH_SIDES) && has_keyword(a, EFFECT_ATTACK_BOTH_SIDES))
+      if (const ZoneId f = state.zones.front(state.cards.get(a).zone); f != kNoZone)
+        for (ZoneId z : state.zones.adjacent(f))
+          if (state.zones.get(z).kind == ZoneKind::Signi && !state.zones.get(z).absent) sides.push_back(occupant(z));
     const int32_t ap = power_of(a);
     std::vector<std::pair<CardIdx, int32_t>> defs;
-    for (CardIdx d : {def, side})
+    if (def != kNoCard) defs.emplace_back(def, power_of(def));
+    for (CardIdx d : sides)
       if (d != kNoCard) defs.emplace_back(d, power_of(d));
     const bool s_lancer = has_keyword(a, EFFECT_S_LANCER);
     const bool lancer = s_lancer || has_keyword(a, EFFECT_LANCER);
@@ -955,7 +964,20 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
       collect(bt, &before);
       battler = kNoCard;
     }
-    if (def == kNoCard && target == kNoZone) {
+    bool hit = def == kNoCard && target == kNoZone;
+    // 「シグニのないシグニゾーンにアタックする場合…ダメージを与える」(WX16-021): 빈 존을 어택했으면(옆 존도) 데미지. 몇 개여도 한 번(FAQ 5)
+    if (!hit && effects.seen(EFFECT_EMPTY_ZONE_DAMAGE)) {
+      const bool empty_target = target != kNoZone && def == kNoCard;
+      bool empty_side = false;
+      if (neighbor != kNoZone && occupant(neighbor) == kNoCard) empty_side = true;
+      if (empty_target || empty_side)
+        for (Effect* e : player_effects(tp, EFFECT_EMPTY_ZONE_DAMAGE))
+          if (!e->target_ref || call_filter(e->target_ref, e->id, a)) {
+            hit = true;
+            break;
+          }
+    }
+    if (hit) {
       // 정면 존이 지워졌어도 데미지(WXK03-005 FAQ 4). 【ダブルクラッシュ】는 몇 개여도 2장(용어집)
       // 「それはこのアタックでダメージを与えない」
       if (!has_keyword(a, EFFECT_NO_ATTACK_DAMAGE)) co_await damage(opp, crush_count(a), tp, a);
@@ -2091,8 +2113,17 @@ Task<> Duel::resolve_trigger(Pending t) {
     bool use = count_ok(*e) && (!e->target_ref || call_trigger_check(e->target_ref, t, true));
     // 코스트가 있으면 낼 수 있을 때만, 내지 않고 발동하지 않을 수도 있다(WXDi-D01-010, WXDi-D01-015 FAQ 1)
     const bool has_cost = !e->ena_cost.empty() || e->cost_ref || e->coin_cost || e->exceed;
+    const bool on_play = ability_type_of(*e) == ABILITY_ON_PLAY;
+    std::string ena = e->ena_cost;
+    Effect* down = nullptr;
+    if (on_play && effects.seen(EFFECT_ON_PLAY_COST_DOWN))
+      for (Effect* d : player_effects(t.player, EFFECT_ON_PLAY_COST_DOWN)) {
+        down = d;
+        ena = reduce_ena_cost(ena, d->ena_cost);
+        break;
+      }
     if (use && has_cost)
-      use = can_pay(t.player, e->ena_cost, e->id) &&
+      use = can_pay(t.player, ena, e->id) &&
             players[t.player].coins >= e->coin_cost && exceed_ok(t.player, *e) &&
             (!e->cost_ref || call_trigger_check(e->cost_ref, t, true));
     if (use && (has_cost || (e->type & EFFECT_TYPE_TRIGGER_O))) {
@@ -2112,8 +2143,9 @@ Task<> Duel::resolve_trigger(Pending t) {
         fired.reason_effect = t.effect;
         raise(fired);
       }
+      if (down) delete_effect(down->id);  // 「次に」: 코스트가 줄었는지와 상관없이 한 번(WXK04-075 FAQ 2)
       // 「【出】能力が発動したとき」(WXEX1-77)
-      if (ability_type_of(*e) == ABILITY_ON_PLAY) {
+      if (on_play) {
         Event fired;
         fired.code = EVENT_ON_PLAY_FIRED;
         fired.cards = {t.handler};
@@ -2132,7 +2164,7 @@ Task<> Duel::resolve_trigger(Pending t) {
       chain.push_back(ActCtx{t.effect, t.player, t.handler, {}, false});
       chain.back().event_source = t.event.source;
       if (has_cost) {
-        const auto paid = co_await pay_ena(t.player, e->ena_cost, false, e->id);
+        const auto paid = co_await pay_ena(t.player, ena, false, e->id);
         for (CardIdx c : paid) move_card(c, paid_to(c), REASON_COST, t.player);
         for (CardIdx c : co_await pick_exceed(t.player, e->exceed, false, e->check_ref))
           move_card(c, state.zones.find(state.cards.get(c).owner, ZoneKind::LrigTrash), REASON_COST | REASON_EXCEED, t.player);

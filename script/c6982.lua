@@ -12,15 +12,17 @@ function s.initial_effect(c)
   e1:SetDeclare(function(e,tp) e:SetLabel(Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))) end)
   e1:SetOperation(function(e,tp,eg)
     if e:GetLabel()==0 then
-      -- 「エナゾーンにあるカードは色と能力を失う」(근사: 상대 에나 카드의 색을 무색으로)
+      -- [の間] 「このターン」 상대 에나 존의 카드는 색과 능력을 잃는다(뒤에 놓인 것도, FAQ 3. 장에 나오면 다시 가진다, FAQ 4·5)
       if not (Duel.GetTurnPlayer()~=tp) then return end
-      local e1=Effect.CreateEffect(e:GetHandler())
-      e1:SetType(EFFECT_TYPE_FIELD)
-      e1:SetCode(EFFECT_CHANGE_COLOR)
-      e1:SetTargetRange(0,LOCATION_ENA)
-      e1:SetValue(0)
-      e1:SetReset(RESET_PHASE+PHASE_END)
-      Duel.RegisterEffect(e1,tp)
+      for _,code in ipairs({EFFECT_CHANGE_COLOR,EFFECT_LOSE_ABILITY}) do
+        local e1=Effect.CreateEffect(e:GetHandler())
+        e1:SetType(EFFECT_TYPE_FIELD)
+        e1:SetCode(code)
+        e1:SetTargetRange(0,LOCATION_ENA)
+        if code==EFFECT_CHANGE_COLOR then e1:SetValue(0) end
+        e1:SetReset(RESET_PHASE+PHASE_END)
+        Duel.RegisterEffect(e1,tp)
+      end
     else
       local tc=Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetPower()<=7000 end,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
       if not tc then return end

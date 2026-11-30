@@ -155,7 +155,19 @@ enum EffectCode : uint32_t {
   EFFECT_HOLOGRAPH_PEEK = 913,
   EFFECT_ATTACK_DOWN = 914,   // 「このシグニはダウン状態でもアタックできる」(SINGLE 표시, WX22-022)
   EFFECT_ATTACK_COUNT = 915,  // 「各ターン、…N度までしかアタックできない」: value(e, c) = 이 턴에 어택할 수 있는 횟수
-  EFFECT_POWER_CAP = 916,     // 「このシグニのパワーはＮより大きくならない」: 다 계산한 뒤 value로 자른다(WX22-022 FAQ 3)  // 「【ライド】を《メインフェイズアイコン》と《アタックフェイズアイコン》を持つかのように使用できる」(플레이어에, WXK03-059)
+  EFFECT_POWER_CAP = 916,
+  // 「このターン、次にあなたが【出】能力を発動する場合、それの発動コストは…減る」(플레이어에, ena_cost = 줄일 기호). 다음 【出】을 발동하면 사라진다(WXK04-075 FAQ 2)
+  EFFECT_ON_PLAY_COST_DOWN = 917,
+  // 「正面に加えてその両隣のシグニゾーンにもアタックする」(SINGLE 표시, WXK04-070)
+  EFFECT_ATTACK_BOTH_SIDES = 918,
+  // 「効果によって得ている能力を失う」(SPK01-13 ⑤): SINGLE, snapshot = 그때 이 카드에 키워드를 주던 효과. 뒤에 얻는 것은 남는다(FAQ 5)
+  EFFECT_LOSE_GAINED = 919,
+  // 「…のシグニがシグニのない対戦相手のシグニゾーンにアタックする場合、代わりに…正面にあるかのように対戦相手にダメージを与える」
+  // (플레이어에, target = 그 시그니. WX16-021). 정면이 아닌 빈 존·옆 존 어택도 데미지 한 번
+  EFFECT_EMPTY_ZONE_DAMAGE = 920,
+  // 「そのシグニが場を離れる場合、追加でこれによって付けたカードを公開し手札に戻す」(붙은 카드에 SINGLE, WX16-003 カンニング).
+  // 붙은 시그니가 장을 떠나면 공개해 패에 넣고 EVENT_ATTACH_RETURNED
+  EFFECT_ATTACH_RETURN = 921,     // 「このシグニのパワーはＮより大きくならない」: 다 계산한 뒤 value로 자른다(WX22-022 FAQ 3)  // 「【ライド】を《メインフェイズアイコン》と《アタックフェイズアイコン》を持つかのように使用できる」(플레이어에, WXK03-059)
   EFFECT_DAMAGE_SUBSTITUTE = 875,  // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(플레이어에, handler = 그 카드)
   EFFECT_GROW_LEVEL_FREE = 872,    // 레벨 N(value)의 루리그에서 이 루리그로 그로우할 수 있다(SINGLE은 그 루리그에, FIELD는 플레이어에 target = 그 루리그)
   EFFECT_USE_AS_LDECK = 871,       // 「このターン、それをあなたのルリグデッキにあるかのように使用してもよい」(아츠에. value = 쓸 수 있는 플레이어, 색은 무시)

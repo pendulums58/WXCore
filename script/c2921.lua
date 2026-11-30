@@ -20,7 +20,7 @@ function s.initial_effect(c)
   e2:SetCode(EFFECT_CANNOT_ATTACK)
   e2:SetRange(LOCATION_SZONE)
   c:RegisterEffect(e2)
-  -- 【貯菌】은 이 카드마다 센다(장을 떠나도 남는다. 근사)
+  -- 【貯菌】은 이 객체 위에 놓인다: 장을 떠나면 없어지고, 능력을 잃어도 남는다(FAQ 2·4)
   local store={n=0}
   local e3=Effect.CreateEffect(c)
   e3:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
@@ -29,6 +29,7 @@ function s.initial_effect(c)
   e3:SetRange(LOCATION_SZONE)
   e3:SetCondition(function(e,tp,eg,ep) return ep~=tp end)
   e3:SetOperation(function(e,tp)
+    s.sync(store,e:GetHandler())
     store.n=store.n+1
   end)
   c:RegisterEffect(e3)
@@ -69,8 +70,13 @@ function s.initial_effect(c)
   end)
   c:RegisterEffect(e6)
 end
+-- 다른 객체가 되었으면(장을 떠났다가 다시) 【貯菌】은 0
+function s.sync(store,h)
+  if store.oid~=h:GetFieldID() then store.oid=h:GetFieldID() store.n=0 end
+end
 function s.cost(store,n)
   return function(e,tp,eg,ep,ev,re,r,rp,chk)
+    s.sync(store,e:GetHandler())
     if chk==0 then return store.n>=n end
     store.n=store.n-n
   end

@@ -8,7 +8,7 @@ local s,id=GetID()
 function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_ACTIVATE)
-  -- 「…を得る」 루리그 부여 둘(②③)은 근사: ②는 아직, ③은 어택할 때 상대 에나를 2장으로
+  -- 레벨만큼 되풀이하며 그때마다 고른다(FAQ 1). ②③은 센터 루리그가 얻는다(③을 두 번이면 【自】 둘, FAQ 4)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetOperation(function(e,tp,eg)
     local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
@@ -17,6 +17,9 @@ function s.initial_effect(c)
       if m==0 then
         local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_SZONE,LOCATION_SZONE,1,1,nil):GetFirst()
         if tc then aux.GrantKeyword(e,tc,EFFECT_DOUBLE_CRUSH) aux.GrantKeyword(e,tc,EFFECT_S_LANCER) end
+      elseif m==1 and lc then
+        -- [まで] ターン終了時まで
+        aux.GrantKeyword(e,lc,EFFECT_IMMUNE):SetValue(function(e2,sc,sp) return sp~=e2:GetHandlerPlayer() end)
       elseif m==2 and lc then
         local g=Effect.CreateEffect(e:GetHandler())
         g:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)

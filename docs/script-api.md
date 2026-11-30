@@ -159,6 +159,11 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EFFECT_FLAG_RESONA_LTRASH` · `EFFECT_FLAG_RULE_TRASH` · `EFFECT_FLAG_LOSE_TIMED` | 출현 조건의 레조나는 루리그 트래시에 · `EFFECT_CANNOT_PLAY`를 장의 시그니에도 걸어 룰 처리로 트래시 · `EFFECT_LOSE_KEYWORD`를 나온 순서로(그 카드 자신의 것은 늘 잃는다) |
 | `EFFECT_NO_UP` value 1 · `EFFECT_NO_LRIG_DAMAGE` value 1 · `EFFECT_NO_OPP_POWER_CARD` value +4 | 「アップフェイズにアップしない」(효과로는 업한다) · 루리그의 효과 데미지도 막는다 · 컨트롤러 자신의 효과로 바뀌는 것을 막는다 |
 | `EFFECT_ATTACK_DOWN` · `EFFECT_ATTACK_COUNT` · `EFFECT_POWER_CAP` | 「ダウン状態でもアタックできる」 · 이 턴에 어택할 수 있는 횟수(value 함수) · 「パワーはＮより大きくならない」(마지막에 자른다) |
+| `EFFECT_ON_PLAY_COST_DOWN` · `EFFECT_ATTACK_BOTH_SIDES` · `EFFECT_EMPTY_ZONE_DAMAGE` | 「次に【出】能力を発動する場合…減る」(플레이어에, ena_cost. 다음 【出】을 발동하면 사라진다) · 「正面に加えてその両隣にもアタック」 · 「シグニのないシグニゾーンにアタックする場合…ダメージを与える」(플레이어에, target = 시그니) |
+| `Duel.PutOnField(c, p, no_play, down, no_rise)` · `Duel.Grow(c, p, no_play)` | 5번째: 「【ライズ】を無視して」(빈 존에만) · 3번째: 그로우한 루리그의 【出】은 발동하지 않는다 |
+| `Duel.GetEnaPlacedThisTurn(p)` · `c:GetFieldID()` | 이 턴에 p의 에나 존에 놓인 카드(지금 어디 있든) · 지금 객체 번호(영역을 옮기면 바뀐다) |
+| `Duel.LoseGranted(c)` · `EFFECT_LOSE_GAINED` | 「効果によって得ている能力を失う」: 준 능력을 없애고, 다른 카드의 【常】·조건 붙은 「…を得る」로 가진 키워드도 이 턴 동안 잃는다(뒤에 얻는 것은 가진다) |
+| `Duel.AttachFaceDown(c, host)` · `EFFECT_ATTACH_RETURN` · `EVENT_ATTACH_RETURNED` | 뒷면으로 붙인다 · 붙은 시그니가 떠나는 경우 추가로 공개해 패에 · 그때의 이벤트(「この方法で…公開したとき」) |
 | `EFFECT_SET_CLASS` · `EFFECT_ALL_CLASS` | 「クラスを失い、＜…＞を得る」(value = 클래스 하나. ADD_CLASS와 타임스탬프 순) · 「すべてのクラスを持つ」(IsClass가 늘 참) |
 | `EFFECT_ATTACK_COST` | 「…を支払わないかぎりアタックできない」·「手札をＮ枚捨てないかぎり」: 시그니에(SetEnaCost = 에나, value = 버릴 장수). 낼 수 없으면 어택 후보가 아니고, 어택하면 선언할 때 낸다 |
 | `EFFECT_NO_ATTACK_DAMAGE` · `Duel.GetAttacker()` | 「それはこのアタックでダメージを与えない」(어택하는 카드에 SINGLE, RESET_ATTACK. 【ランサー】 크러시는 대미지가 아니라 그대로) · 지금 어택하고 있는 카드 |

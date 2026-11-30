@@ -54,7 +54,7 @@ function s.initial_effect(c)
         tc:GrantEffect(e1)
       end
     else
-      -- 쓴 때 효과로 얻어 있던 능력만(FAQ 5). 【常】이 주는 것은 남는다(근사)
+      -- 쓴 때 효과로 얻어 있던 능력만(FAQ 5). 【常】의 「【ランサー】を得る」도 잃고 「バニッシュされない」는 남는다(FAQ 4)
       for x in Duel.GetMatchingGroup(Card.IsSigni,tp,0,LOCATION_SZONE,nil):Iter() do Duel.LoseGranted(x) end
     end
     local me=e:GetHandler()

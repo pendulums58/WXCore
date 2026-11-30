@@ -66,7 +66,8 @@ constexpr uint32_t EVENT_LIFE_LEFT = 1048;
 constexpr uint32_t EVENT_LRIG_ATTACK_STEP = 1049;
 constexpr uint32_t EVENT_ATTACK_END = 1051;
 // 「効果１つによって（あなたの）デッキからカードがＮ枚以上トラッシュに置かれたとき」: 효과 하나의 처리가 끝날 때 그 효과로 덱에서 트래시에 간 카드를 모아 한 번
-constexpr uint32_t EVENT_DECK_TO_TRASH = 1052;  // 「そのアタック終了時」: 배틀·데미지와 그 뒤의 처리가 다 끝났다(WX14-018 FAQ 3). eg = 어택한 카드
+constexpr uint32_t EVENT_DECK_TO_TRASH = 1052;
+constexpr uint32_t EVENT_ATTACH_RETURNED = 1053;  // EFFECT_ATTACH_RETURN으로 공개해 패에 넣었다(「この方法でシグニを公開したとき」). eg = 그 카드  // 「そのアタック終了時」: 배틀·데미지와 그 뒤의 처리가 다 끝났다(WX14-018 FAQ 3). eg = 어택한 카드
 constexpr uint32_t EVENT_ABILITY_FIRED = 1050;  // 트리거 능력이 발동했다(eg = 그 카드, ep = 그 능력의 플레이어, re = 그 능력)  // 「ルリグアタックステップ開始時」(ep = 턴 플레이어)   // 라이프 클로스의 카드가 다른 영역으로 옮겨졌다(크러시 포함. eg = 그 카드, ep = 주인)  // 양면 카드가 「裏返す」로 다른 면이 됐다(eg = 그 카드, ev = 전의 cid)
 constexpr uint32_t EVENT_COIN_GAINED = 1041;  // 《コインアイコン》을 얻었다(ep = 얻은 플레이어. 상한 5로 늘지 않았으면 아니다)
 constexpr uint32_t EVENT_SHUFFLE = 1040;  // 덱이 셔플됐다(ep = 덱 주인. 리프레시 포함)

@@ -15,7 +15,7 @@ function s.initial_effect(c)
     local signi=Duel.SelectYesNo(1-tp)
     Duel.RevealCards(Group.CreateGroup(x))
     local col=cols[ci]
-    local hit_icon=col~=0 and x:IsColor(col) or (col==0 and x:GetColor()==0)  -- 「《色2》」 아이콘을 색으로 근사
+    local hit_icon=col~=0 and x:IsColor(col) or (col==0 and x:GetColor()==0)  -- 「宣言されたアイコン」은 오른쪽 위의 색 아이콘(색이 바뀌면 아이콘도, WX05-006 FAQ 1·2). 무색은 《無2》
     local hit_type=signi and x:IsSigni() or (not signi and x:IsType(TYPE_SPELL))
     if not hit_icon and not hit_type then
       local g=Duel.GetMatchingGroup(Card.IsSigni,tp,0,LOCATION_SZONE,nil)
