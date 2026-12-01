@@ -194,6 +194,7 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   }
   rise_extra_.clear();
   card.prev_zone = from;
+  card.prev_flags = card.flags;
   card.prev_loc = seed ? LOCATION_SEED : set ? LOCATION_TRAP : from != kNoZone && !leftover ? loc_bit(state.zones.get(from).kind) : 0;
 
   state.move(c, to, pos);
@@ -227,6 +228,7 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
     deck_moved_player_ = rp;
     if (state.cards.get(c).owner != rp) ++players[rp].opp_to_deck_this_turn;
   }
+  if (to_kind == ZoneKind::Trash && from != kNoZone && state.zones.get(from).kind == ZoneKind::MainDeck) ++players[card.owner].deck_trashed_this_turn;
   if (to_kind == ZoneKind::Trash && from != kNoZone && state.zones.get(from).kind == ZoneKind::MainDeck && (reason & REASON_EFFECT)) {
     deck_trashed_.push_back(c);
     deck_moved_effect_ = re;

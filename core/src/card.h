@@ -33,6 +33,7 @@ struct Card {
   uint64_t obj_time = 0;  // 지금 객체가 생긴 시각. 인쇄 효과의 타임스탬프로 쓴다
   ZoneId zone = kNoZone;
   ZoneId prev_zone = kNoZone;  // 직전에 있던 존(「正面にあるシグニをバニッシュしたとき」)
+  uint32_t prev_flags = 0;  // 직전 존에서의 상태(CF_*). 「アップ状態のこのシグニがバニッシュされたとき」「凍結状態のシグニが場を離れたとき」
   uint32_t prev_loc = 0;  // 직전에 있던 곳(LOCATION_* 비트). 「デッキから場に出た」「場から手札に戻った」
   bool acce = false;       // 【アクセ】로 붙어 있다(host에)
   bool charm = false;      // 【チャーム】으로 붙어 있다

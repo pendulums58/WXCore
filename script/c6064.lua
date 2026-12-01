@@ -23,7 +23,7 @@ function s.initial_effect(c)
   e2:SetRange(LOCATION_SZONE)
   e2:SetCountLimit(1)
   e2:SetCondition(function(e,tp,eg)
-    return eg:Filter(function(x) return x:IsSigni() and x:GetOwner()==1-tp and x:IsFrozen() end,nil):GetCount()>0
+    return eg:Filter(function(x) return x:IsSigni() and x:GetOwner()==1-tp and x:IsPreviousFrozen() end,nil):GetCount()>0
   end)
   e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end

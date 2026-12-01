@@ -247,6 +247,8 @@ Task<> Duel::turn(uint32_t from) {
   players[0].banished_this_turn = players[1].banished_this_turn = 0;
   players[0].moved_by_opp_this_turn = players[1].moved_by_opp_this_turn = 0;
   players[0].ena_trashed_by_opp = players[1].ena_trashed_by_opp = 0;
+  players[0].deck_trashed_this_turn = players[1].deck_trashed_this_turn = 0;
+  players[0].grows_this_turn = players[1].grows_this_turn = 0;
   players[0].opp_to_deck_this_turn = players[1].opp_to_deck_this_turn = 0;
   down_log_[0].clear();
   down_log_[1].clear();
@@ -443,6 +445,7 @@ bool Duel::grow_by_effect(PlayerId p, CardIdx next, bool strict) {
   if (down) set_flags(next, state.cards.get(next).flags | CF_DOWN);
   gain_coin(p, data(text_of(next)).coin);
   center_grew_turn_[p] = turn_count + 1;
+  ++players[p].grows_this_turn;
   Event ev;
   ev.code = EVENT_GROW;
   ev.cards = {next};
@@ -557,6 +560,7 @@ Task<bool> Duel::grow(PlayerId p, ZoneId z, CardIdx next, bool cancelable) {
     gain_coin(p, data(text_of(next)).coin);
     center_grew_turn_[p] = turn_count + 1;
   }
+  ++players[p].grows_this_turn;
   Event ev;
   ev.code = EVENT_GROW;
   ev.cards = {next};
@@ -1019,8 +1023,13 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
 
 bool Duel::prevent_damage(PlayerId p, PlayerId by, CardIdx src) {
   // 값 1: 「対戦相手の効果によってダメージを受けない」. 어택·【ランサー】 데미지는 효과가 아니다(SPK01-13 FAQ 3)
-  for (Effect* e : player_effects(p, EFFECT_NO_DAMAGE))
+  for (Effect* e : player_effects(p, EFFECT_NO_DAMAGE)) {
+    if (e->value == 2) {
+      if (src != kNoCard && (type_of(src) & TYPE_SIGNI) && (!e->target_ref || call_filter(e->target_ref, e->id, src))) return true;
+      continue;
+    }
     if (e->value != 1 || (src == kNoCard && by != p)) return true;
+  }
   // 값 2: 「対戦相手のルリグによってダメージを受ける場合、代わりに」(WXK01-002)만
   for (Effect* e : player_effects(p, EFFECT_PREVENT_DAMAGE)) {
     if (e->value == 2 && !(by != p && src != kNoCard && (type_of(src) & TYPE_LRIG))) continue;
@@ -1069,9 +1078,18 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
   for (;;) {
     if (end_attack_requested_ || player_affected(tp, EFFECT_SKIP_LRIG_ATTACK)) co_return;
     const CardIdx center = center_lrig(tp);
-    if (center == kNoCard || (state.cards.get(center).flags & CF_DOWN) || !can_attack(center)) co_return;
+    if (center == kNoCard || (state.cards.get(center).flags & CF_DOWN) || !can_attack(center) || !attack_cost_ok(center)) co_return;
     Response r = co_await ask(cards_req(tp, HINT_ATTACK_LRIG, {center}, 0, 1));
     if (r.picks.empty()) co_return;
+    // 「《無》《無》を支払わないかぎりアタックできない」(WXDi-P03-036): 루리그도 어택 코스트를 낸다
+    if (const auto [ena, discard] = attack_cost(center); !ena.empty() || discard) {
+      for (CardIdx c : co_await pay_ena(tp, ena)) move_card(c, paid_to(c), REASON_COST, tp);
+      if (discard) {
+        const auto hand = state.zones.get(state.zones.find(tp, ZoneKind::Hand)).cards;
+        Response d = co_await ask(cards_req(tp, HINT_DISCARD, hand, discard, discard));
+        for (uint32_t c : d.picks) move_card(c, state.zones.find(tp, ZoneKind::Trash), REASON_COST | REASON_DISCARD, tp);
+      }
+    }
     {
       const ObjId oid = state.cards.get(center).oid;
       set_flags(center, state.cards.get(center).flags | CF_DOWN);

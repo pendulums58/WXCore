@@ -183,6 +183,7 @@ enum EffectCode : uint32_t {
   EFFECT_NO_REFRESH_LIFE = 928,
   // 「対戦相手は追加で《無》《無》を支払わないかぎり【ガード】ができない」(FIELD를 플레이어에, value = 추가 《無》 개수. 겹치면 더한다)
   EFFECT_GUARD_ENA = 929,
+  EFFECT_MUST_TARGET = 930,  // 「対戦相手は、シグニの能力かシグニの効果で対象を選ぶ際、可能ならばこのシグニを対象とする」(WXDi-P03-053). 조건은 SetCondition
   EFFECT_COIN_TECH_COST_DOWN = 926,     // 「このシグニのパワーはＮより大きくならない」: 다 계산한 뒤 value로 자른다(WX22-022 FAQ 3)  // 「【ライド】を《メインフェイズアイコン》と《アタックフェイズアイコン》を持つかのように使用できる」(플레이어에, WXK03-059)
   EFFECT_DAMAGE_SUBSTITUTE = 875,  // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(플레이어에, handler = 그 카드)
   EFFECT_GROW_LEVEL_FREE = 872,    // 레벨 N(value)의 루리그에서 이 루리그로 그로우할 수 있다(SINGLE은 그 루리그에, FIELD는 플레이어에 target = 그 루리그)
@@ -198,7 +199,7 @@ enum EffectCode : uint32_t {
   EFFECT_KILL_TO_TRASH = 854,   // 「対戦相手のシグニがこのシグニによってバニッシュされる場合、…代わりにトラッシュ」(SINGLE, 배틀·이 카드의 효과)
   EFFECT_SKIP_SIGNI_ATTACK = 855,  // 「このターン、…シグニアタックステップをスキップする」(플레이어에)
   EFFECT_SKIP_LRIG_ATTACK = 856,   // 「このターン、…ルリグアタックステップをスキップする」(플레이어에)
-  EFFECT_NO_DAMAGE = 850,       // 「このターン、あなたはダメージを受けない」(플레이어에. 쓰여도 사라지지 않는다)
+  EFFECT_NO_DAMAGE = 850,       // 「このターン、あなたはダメージを受けない」(플레이어에. 쓰여도 사라지지 않는다). 값 2: 「…のシグニによって」 SetTarget의 시그니가 주는 것만(WXDi-P03-077)
   EFFECT_ZONE_LOCK = 851,       // 「…それがあったシグニゾーンにシグニを新たに配置することができない」(플레이어에, value = 존 번호)
   EFFECT_ADD_PAY_COLOR = 852,   // 「《白》を支払う際、代わりにエナゾーンからこのシグニをトラッシュに置いてもよい」(SINGLE, value = 색 비트)
   EFFECT_NEGATE_NEXT_ATTACK = 847,  // 「次にセンタールリグかシグニがアタックしたとき、そのアタックを無効にする」(플레이어에, 한 번)      // 「シグニを１体しか場に出すことができない」(FIELD를 플레이어에, value = 체수)

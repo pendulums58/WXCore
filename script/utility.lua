@@ -316,6 +316,8 @@ function aux.AddHarmony(c, desc, n, filter)
   e1:SetAbilityType(ABILITY_AUTO)
   e1:SetOperation(function(e, tp)
     local h = e:GetHandler()
+    -- 「能力を持たないシグニとして場に出す」(WXDi-P03-034)는 나온 직후 능력을 잃는다: 발동하지 않는다(FAQ 1)
+    if h:IsLocation(LOCATION_SIGNI) and not h:HasAbility() then return end
     local g = Duel.GetMatchingGroup(function(x) return x:IsUp() and (not filter or filter(x)) end, tp, LOCATION_LRIG + LOCATION_ASSIST, 0, nil)
     if g:GetCount() >= n and Duel.SelectYesNo(tp, h, desc) then
       Duel.Down(Duel.SelectCards(tp, g, n, n), REASON_EFFECT)
@@ -325,6 +327,19 @@ function aux.AddHarmony(c, desc, n, filter)
   end)
   c:RegisterEffect(e1)
   return e1
+end
+
+-- 「このカードを使用する際、使用コストとして追加でエクシードＮを支払ってもよい」: 코스트 단계에서 묻고 낸다(효과를 처리하기 전, WXDi-P03-005 FAQ 1).
+-- e:SetCost(aux.ExceedOption(4)). 냈으면 e:GetLabel()==1
+function aux.ExceedOption(n)
+  return function(e, tp, eg, ep, ev, re, r, rp, chk)
+    if chk == 0 then return true end
+    e:SetLabel(0)
+    local g = Group.CreateGroup()
+    for l in Duel.GetMatchingGroup(nil, tp, LOCATION_LRIG + LOCATION_ASSIST, 0, nil):Iter() do g:Merge(l:GetUnderGroup()) end
+    if g:GetCount() < n or not Duel.SelectYesNo(tp, e:GetHandler(), e:GetDescription()) then return end
+    if Duel.SendToLrigTrash(Duel.SelectCards(tp, g, n, n), REASON_COST + REASON_EXCEED) == n then e:SetLabel(1) end
+  end
 end
 
 -- 「カード名に《X》を含む」는 c:IsSetCard(SET_X)(카드 데이터의 카드군 코드, tools/setcodes.json)
