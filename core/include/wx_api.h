@@ -59,7 +59,7 @@ extern "C" {
 /* 코어 API 버전. 프레임은 major가 같은 코어 DLL만 쓴다(저장소로 받은 코어가 안 맞으면 동봉 코어).
  * 함수·구조체를 바꾸거나 빼면 major, 덧붙이기만 하면 minor를 올린다 */
 #define WX_API_VERSION_MAJOR 3  /* 3: wx_card_data.setcodes(카드군), 2: wx_card_data의 클래스·루리그 타입·한정 조건이 ID 배열 */
-#define WX_API_VERSION_MINOR 0  /* 3.0: setcodes, 2.9: 스크립트 API가 늘었다(대체 효과 EFFECT_BANISH_REPLACE, コイン技 무효, EVENT_BATTLE_END·EVENT_BECAME_DOWN 등. 「バトルしたとき」 시점이 바뀌었다), 2.8: 스크립트 API가 늘었다(Duel.Cheer·Flip·CenterGrewThisTurn, EFFECT_MULTI_KEY·SET_BASE_LEVEL/LIMIT, e:SetFlipTo 등). C 함수는 그대로지만 예전 저장소 코어가 새 스크립트를 돌리지 않게, 2.7: 존 「beat」(kind 14, 【ビート】)·wx_player_info.subscribers, 2.1: wx_add_deck_prints, wx_card_info.print, 2.2: WX_KW_S_LANCER, 2.3: wx_query_granted, 2.4: WX_ACT_RESONA·WX_HINT_RESONA, 2.5: wx_query_attached·flags 256·WX_KW_TRIPLE_CRUSH·wx_query_set, 2.6: wx_query_seed·flags 1024·MSG_MOVE kind 5 */
+#define WX_API_VERSION_MINOR 1  /* 3.1: 스크립트 API가 늘었다(조건부 EFFECT_SHADOW, EFFECT_GUARD_ENA, c:GetOriginalLevel·c:IsTeam 등), 3.0: setcodes, 2.9: 스크립트 API가 늘었다(대체 효과 EFFECT_BANISH_REPLACE, コイン技 무효, EVENT_BATTLE_END·EVENT_BECAME_DOWN 등. 「バトルしたとき」 시점이 바뀌었다), 2.8: 스크립트 API가 늘었다(Duel.Cheer·Flip·CenterGrewThisTurn, EFFECT_MULTI_KEY·SET_BASE_LEVEL/LIMIT, e:SetFlipTo 등). C 함수는 그대로지만 예전 저장소 코어가 새 스크립트를 돌리지 않게, 2.7: 존 「beat」(kind 14, 【ビート】)·wx_player_info.subscribers, 2.1: wx_add_deck_prints, wx_card_info.print, 2.2: WX_KW_S_LANCER, 2.3: wx_query_granted, 2.4: WX_ACT_RESONA·WX_HINT_RESONA, 2.5: wx_query_attached·flags 256·WX_KW_TRIPLE_CRUSH·wx_query_set, 2.6: wx_query_seed·flags 1024·MSG_MOVE kind 5 */
 
 /* 코어를 DLL로 빌드할 때 내보낸다(정적 링크·프레임의 불러오기 쪽에서는 비어 있다) */
 #if defined(_WIN32) && defined(WX_BUILD_DLL)
