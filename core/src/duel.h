@@ -51,6 +51,7 @@ struct PlayerState {
   uint32_t spells_used_this_turn = 0;  // 이 턴에 쓴 스펠 수(WX09-018)
   // 이 턴에 상대 효과로 옮겨진 것(PR-463): 1 장의 시그니가 떠남, 2 에나에서 트래시, 4 패에서 트래시
   uint8_t moved_by_opp_this_turn = 0;
+  uint32_t ena_trashed_by_opp = 0;     // 이 턴에 상대 효과로 에나에서 트래시에 놓인 이 플레이어의 카드 수(WXDi-P02-038)
   uint32_t banished_this_turn = 0;     // 이 턴에 바니시된 이 플레이어의 시그니 수(WX13-026)
   uint32_t field_trashed_phase = 0;    // 이 페이즈에 장에서 트래시에 놓인 이 플레이어의 시그니 수(WX18-056)
   uint32_t opp_to_deck_this_turn = 0;  // 이 턴에 이 플레이어의 효과로 상대 카드가 덱으로 옮겨진 장수(WDK09-014)

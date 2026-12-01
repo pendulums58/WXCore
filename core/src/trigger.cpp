@@ -171,7 +171,10 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
     const ZoneKind fk = state.zones.get(from).kind, tk = state.zones.get(to).kind;
     uint8_t& m = players[card.owner].moved_by_opp_this_turn;
     if (from_field && (type_of(c) & TYPE_SIGNI) && !state.zones.has_group(to, ZG_FIELD)) m |= 1;
-    if (fk == ZoneKind::Ena && tk == ZoneKind::Trash) m |= 2;
+    if (fk == ZoneKind::Ena && tk == ZoneKind::Trash) {
+      m |= 2;
+      ++players[card.owner].ena_trashed_by_opp;
+    }
     if (fk == ZoneKind::Hand && tk == ZoneKind::Trash) m |= 4;
   }
   // 떠나는 쪽 트리거는 이동 직전의 능력으로 판정한다(설계: LKI)

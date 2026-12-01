@@ -246,6 +246,7 @@ Task<> Duel::turn(uint32_t from) {
   players[0].spells_used_this_turn = players[1].spells_used_this_turn = 0;
   players[0].banished_this_turn = players[1].banished_this_turn = 0;
   players[0].moved_by_opp_this_turn = players[1].moved_by_opp_this_turn = 0;
+  players[0].ena_trashed_by_opp = players[1].ena_trashed_by_opp = 0;
   players[0].opp_to_deck_this_turn = players[1].opp_to_deck_this_turn = 0;
   down_log_[0].clear();
   down_log_[1].clear();

@@ -9,6 +9,7 @@ case("능력 분류: 모든 스크립트의 분류가 카드 텍스트와 맞는
   marks["【トラップアイコン】"] = ABILITY_TRAP
   marks["《トラップアイコン》"] = ABILITY_TRAP
   marks["【ライド】"], marks["【デコレ】"] = ABILITY_IGNITION, ABILITY_IGNITION
+  marks["【ハーモニー】"] = ABILITY_AUTO  -- 장에 나왔을 때의 능력이지만 【出】은 아니다(용어집: ハーモニー)
   local function mark(text)
     -- 【レイヤー】(한국어 텍스트는 【레이어】): 《レイヤーアイコン》 뒤의 표시가 그 능력의 분류
     if text:sub(1, #"【レイヤー】") == "【レイヤー】" or text:sub(1, #"【레이어】") == "【레이어】" then

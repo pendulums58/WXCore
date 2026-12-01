@@ -305,6 +305,28 @@ function aux.AddDecore(c, desc)
   return e1
 end
 
+-- 【ハーモニー】: 장에 나왔을 때 조건에 맞는 업 상태의 자기 루리그 n체를 다운하지 않으면 이 시그니를 다운한다.
+-- 【出】이 아니라 「【出】能力は発動しない」로 나와도 발동하고, 능력이라 능력을 잃고 나오면 발동하지 않는다(용어집: ハーモニー, WXDi-P03-034 FAQ).
+-- filter(lrig) → bool(없으면 아무 루리그). 루리그가 있어도 이 시그니를 다운할 수 있다
+function aux.AddHarmony(c, desc, n, filter)
+  local e1 = Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE + EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(desc)
+  e1:SetCode(EVENT_ON_PLAY)
+  e1:SetAbilityType(ABILITY_AUTO)
+  e1:SetOperation(function(e, tp)
+    local h = e:GetHandler()
+    local g = Duel.GetMatchingGroup(function(x) return x:IsUp() and (not filter or filter(x)) end, tp, LOCATION_LRIG + LOCATION_ASSIST, 0, nil)
+    if g:GetCount() >= n and Duel.SelectYesNo(tp, h, desc) then
+      Duel.Down(Duel.SelectCards(tp, g, n, n), REASON_EFFECT)
+    elseif h:IsLocation(LOCATION_SIGNI) then
+      Duel.Down(h, REASON_EFFECT)
+    end
+  end)
+  c:RegisterEffect(e1)
+  return e1
+end
+
 -- 「カード名に《X》を含む」는 c:IsSetCard(SET_X)(카드 데이터의 카드군 코드, tools/setcodes.json)
 -- 「場以外のあなたの領域」: 메인 덱·라이프·루리그 덱·패·트래시·루리그 트래시·에나·체크·제외
 aux.LOCATION_NONFIELD = LOCATION_MDECK + LOCATION_LIFE + LOCATION_LDECK + LOCATION_HAND + LOCATION_TRASH + LOCATION_LTRASH +

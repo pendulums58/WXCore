@@ -71,6 +71,8 @@ constexpr uint32_t EVENT_ATTACH_RETURNED = 1053;  // EFFECT_ATTACH_RETURN으로 
 // 「ダウン状態になったとき」: 장의 카드가 업에서 다운 상태가 됐다(효과·코스트·어택 모두. 다운 상태로 나온 것은 아니다, WXK11-015 FAQ 2). eg = 그 카드, ep = 컨트롤러
 constexpr uint32_t EVENT_BECAME_DOWN = 1054;
 constexpr uint32_t EVENT_BATTLE_END = 1055;  // 「バトル終了時」: 배틀의 결과(바니시)까지 끝났다(eg = 그 시그니. 배틀로 떠났어도 그 직전 능력으로, PR-305 FAQ 1)
+// 「対象になったとき」: 능력·효과의 대상으로 골라졌다(eg = 그 카드들, rp = 그 효과의 플레이어, re = 그 효과. WXDi-P02-043)
+constexpr uint32_t EVENT_TARGETED = 1056;
 constexpr uint32_t EVENT_ABILITY_FIRED = 1050;  // 트리거 능력이 발동했다(eg = 그 카드, ep = 그 능력의 플레이어, re = 그 능력)
 constexpr uint32_t EVENT_COIN_GAINED = 1041;  // 《コインアイコン》을 얻었다(ep = 얻은 플레이어. 상한 5로 늘지 않았으면 아니다)
 constexpr uint32_t EVENT_SHUFFLE = 1040;  // 덱이 셔플됐다(ep = 덱 주인. 리프레시 포함)
