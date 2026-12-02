@@ -6,12 +6,14 @@
 #include <windows.h>
 #endif
 
+#include "ai_match.h"
 #include "fuzz.h"
 #include "lua_cases.h"
 #include "test.h"
 
 // 사용법: wx_runner [이름 일부]  — 인자가 있으면 이름(또는 Lua 파일 이름)에 그 문자열이 든 케이스만
 //         wx_runner --fuzz [판 수] [시작 시드] [--no-undo] [-v] [-t] [--deck 이름] [--deck2 이름]  — 랜덤 AI 대전
+//         wx_runner --ai [판 수] [시작 시드] [--vs-ai] [-v] [-t] [--deck 이름] [--deck2 이름]  — AI 대 랜덤(AI 대 AI). 덱을 안 주면 모든 덱에서
 int main(int argc, char** argv) {
 #ifdef _WIN32
   SetConsoleOutputCP(CP_UTF8);
@@ -39,6 +41,35 @@ int main(int argc, char** argv) {
     std::printf("fuzz %d판: 실패 %d, 승리 p0 %d / p1 %d, 평균 %.1f턴, 응답 %llu, 되돌리기 %llu\n", s.games, s.failed,
                 s.wins[0], s.wins[1], s.games - s.failed ? double(s.turns) / (s.games - s.failed) : 0.0,
                 static_cast<unsigned long long>(s.responses), static_cast<unsigned long long>(s.undos));
+    return s.failed == 0 ? 0 : 1;
+  }
+  if (argc > 1 && std::strcmp(argv[1], "--ai") == 0) {
+    wxaimatch::Options o;
+    int pos = 0;
+    for (int i = 2; i < argc; ++i) {
+      if (std::strcmp(argv[i], "--vs-ai") == 0)
+        o.ai_vs_ai = true;
+      else if (std::strcmp(argv[i], "-v") == 0)
+        o.verbose = true;
+      else if (std::strcmp(argv[i], "-t") == 0)
+        o.trace = o.verbose = true;
+      else if (std::strcmp(argv[i], "--deck") == 0 && i + 1 < argc)
+        o.deck = argv[++i];
+      else if (std::strcmp(argv[i], "--deck2") == 0 && i + 1 < argc)
+        o.deck2 = argv[++i];
+      else if (pos++ == 0)
+        o.games = std::atoi(argv[i]);
+      else
+        o.seed = std::strtoull(argv[i], nullptr, 10);
+    }
+    const auto s = wxaimatch::run(o);
+    const int ok = s.games - s.failed;
+    if (s.skipped_decks) std::printf("못 읽은 덱 %d개(덱 풀에서 뺌)\n", s.skipped_decks);
+    std::printf("ai %d판(%s): 실패 %d, %s %d승(%.1f%%), 평균 %.1f턴, 결정 평균 %.3fms·최대 %.1fms, 요청 %llu·거부 %llu\n",
+                s.games, o.ai_vs_ai ? "AI 대 AI" : "AI 대 랜덤", s.failed, o.ai_vs_ai ? "0번 자리" : "AI", s.ai_wins,
+                ok ? 100.0 * s.ai_wins / ok : 0.0, ok ? double(s.turns) / ok : 0.0,
+                s.requests ? s.total_ms / s.requests : 0.0, s.max_ms, static_cast<unsigned long long>(s.requests),
+                static_cast<unsigned long long>(s.rejections));
     return s.failed == 0 ? 0 : 1;
   }
   const char* filter = argc > 1 ? argv[1] : nullptr;

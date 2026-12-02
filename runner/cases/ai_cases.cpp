@@ -3,6 +3,7 @@
 #include <set>
 #include <vector>
 
+#include "ai_match.h"
 #include "test.h"
 #include "wx_ai.h"
 #include "wx_api.h"
@@ -127,4 +128,24 @@ TEST_CASE("ai: 같은 시드면 같은 응답", "ai-design 1: 결정론") {
     wxai_destroy(ai);
   }
   CHECK(runs[0] == runs[1]);
+}
+
+TEST_CASE("ai: 실제 덱으로 AI 대 랜덤·AI 대 AI가 끝까지 간다", "ai-design 6: A1") {
+  wxaimatch::Summary sum;
+  std::string why;
+  CHECK(wxaimatch::play(10, "WXDi-D01_ancient_surprise", "WDK09_blue_umr", false, 0, why, sum));
+  CHECK(wxaimatch::play(11, "WDK09_blue_umr", "WXDi-D01_ancient_surprise", false, 1, why, sum));
+  CHECK(wxaimatch::play(12, "WXDi-D01_ancient_surprise", "WDK09_blue_umr", true, 0, why, sum));
+  CHECK(why.empty());
+  CHECK(sum.requests > 0 && sum.turns > 0);
+}
+
+TEST_CASE("ai: 같은 시드면 같은 판", "ai-design 8: 같은 시드·같은 가중치 → 같은 판") {
+  std::vector<uint8_t> view[2];
+  for (auto& v : view) {
+    wxaimatch::Summary sum;
+    std::string why;
+    CHECK(wxaimatch::play(20, "WXDi-D01_ancient_surprise", "WDK09_blue_umr", true, 0, why, sum, &v));
+  }
+  CHECK(!view[0].empty() && view[0] == view[1]);
 }

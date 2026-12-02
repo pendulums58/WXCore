@@ -43,8 +43,8 @@ function s.initial_effect(c)
   local e9=Effect.CreateEffect(c)
   e9:SetType(EFFECT_TYPE_LIFEBURST)
   e9:SetOperation(function(e,tp)
-    local top=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if Duel.EnaCharge(tp,1)>0 and top and top:IsLocation(LOCATION_ENA) and top:IsSigni() and top:IsClass(0,RACE_BIKOU) then
+    local top=Duel.EnaCharge(tp,1):GetFirst()
+    if top and top:IsLocation(LOCATION_ENA) and top:IsSigni() and top:IsClass(0,RACE_BIKOU) then
       local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
       if tc then Duel.SendToHand(tc) end
     end

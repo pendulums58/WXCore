@@ -161,3 +161,36 @@ case("コードＶＬ 健屋花那: 그 어택으로 대미지를 주지 않았�
   t:step()
   t:expect(t:flags(w) & CF_DOWN == 0, "대미지가 없어 업")
 end)
+
+-- 라이프 버스트를 낼 때까지 상대(1)가 루리그로 어택
+local function opp_lrig_attack_to_burst(t)
+  t:begin(1, PHASE_ATTACK)
+  t:expect(t:wait(HINT_ATTACK_LRIG) and t:answer(t:center(1)))  -- 상대 시그니가 없어 시그니 어택은 묻지 않는다
+  t:expect(until_hint(t, HINT_LIFEBURST) and t:answer(1))
+  t:step()
+end
+
+case("聖墓の蒼天 ムンカルン: 같은 레벨 짝이 없으면 대상을 고르지 않고 아무것도 넣지 않는다", "WXK11-023 FAQ 4, AI 대전 seed 5889", function(t)
+  base(t)
+  local a = t:put(WS, 0, "trash")
+  local b = t:put(MID, 0, "trash")
+  t:put(t:no("WXK11-023"), 0, "life_cloth")
+  opp_lrig_attack_to_burst(t)
+  local r = t:request()
+  t:expect(not r or r.hint ~= HINT_TARGET, "고를 수 없는 대상 요청이 오지 않는다")
+  t:expect(t:is_in(a, 0, "trash") and t:is_in(b, 0, "trash"), "트래시에 그대로")
+end)
+
+case("聖墓の蒼天 ムンカルン: 짝이 있는 시그니만 후보", "WXK11-023 FAQ 4", function(t)
+  base(t)
+  local a = t:put(WS, 0, "trash")
+  local b = t:put(GREEN, 0, "trash")
+  t:put(MID, 0, "trash")
+  t:put(t:no("WXK11-023"), 0, "life_cloth")
+  opp_lrig_attack_to_burst(t)
+  local r = t:request()
+  t:expect(r and r.hint == HINT_TARGET and #r.options == 2, "레벨 1 두 장만")
+  t:expect(t:answer(a, b))
+  t:step()
+  t:expect(t:is_in(a, 0, "hand") and t:is_in(b, 0, "hand"), "둘 다 패로")
+end)

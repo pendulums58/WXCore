@@ -31,8 +31,12 @@ function s.initial_effect(c)
   e3:SetType(EFFECT_TYPE_LIFEBURST)
   e3:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end
-    Duel.SetSelectCheck(function(g) local lv for x in g:Iter() do if lv and x:GetLevel()~=lv then return false end lv=x:GetLevel() end return true end)
-    Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_TRASH,0,2,2,nil)
+    -- 같은 레벨 짝이 있는 시그니만 후보. 짝이 없으면 고르지 않는다
+    local g=Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_TRASH,0,nil)
+    local function paired(x) return g:Filter(function(y) return y~=x and y:GetLevel()==x:GetLevel() end,nil):GetCount()>0 end
+    if g:Filter(paired,nil):GetCount()==0 then return end
+    Duel.SetSelectCheck(function(sg) local lv for x in sg:Iter() do if lv and x:GetLevel()~=lv then return false end lv=x:GetLevel() end return true end)
+    Duel.SelectTarget(tp,function(x) return x:IsSigni() and paired(x) end,tp,LOCATION_TRASH,0,2,2,nil)
   end)
   e3:SetOperation(function(e,tp)
     local g=Duel.GetTargets():Filter(function(x) return x:IsRelateToEffect(e) end,nil)

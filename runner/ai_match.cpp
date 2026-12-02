@@ -1,0 +1,237 @@
+// AI 대전. 코어는 공개 C API로, AI는 wx_ai.h로만 쓴다(프레임·aibot과 같은 길).
+// AI에게는 그 자리 뷰의 메시지만 넘긴다. 전체 뷰는 턴 수·승패·요청한 플레이어를 읽는 데만 쓴다
+#include "ai_match.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+
+#include "card_db.h"
+#include "fuzz.h"
+#include "wx_ai.h"
+#include "wx_api.h"
+
+namespace wxaimatch {
+
+namespace {
+
+constexpr int kMaxSteps = 200000;
+constexpr uint32_t kMaxTurns = 400;
+constexpr int kMaxAnswers = 50000;  // 요청 하나에 낼 수 있는 응답 수(wxai의 후보 한도보다 크게)
+bool g_trace = false;               // 전체 뷰 메시지·응답을 찍는다(실패한 시드를 볼 때)
+
+void on_log(void* user, const char* msg) { static_cast<std::vector<std::string>*>(user)->push_back(msg); }
+
+uint32_t u32(const uint8_t* p) { return p[0] | p[1] << 8 | p[2] << 16 | static_cast<uint32_t>(p[3]) << 24; }
+
+bool load(const std::string& name, wxtest::DeckFile& out, std::string& why) {
+  if (!wxfuzz::real_db().is_open()) {
+    why = "카드 DB를 못 열었음";
+    return false;
+  }
+  return wxtest::load_deck(wxtest::data_dir() + "/decks/" + name + ".json", wxfuzz::real_db(), out, why);
+}
+
+uint64_t mix(uint64_t z) {
+  z += 0x9E3779B97F4A7C15ull;
+  z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+  z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+  return z ^ (z >> 31);
+}
+
+}  // namespace
+
+bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
+          std::string& why, Summary& sum, std::vector<uint8_t>* all_view) {
+  wxtest::DeckFile deck[2];
+  if (!load(deck0, deck[0], why) || !load(deck1, deck[1], why)) return false;
+
+  std::vector<std::string> logs;
+  wx_duel_options o{};
+  o.schema_version = WX_SCHEMA_VERSION;
+  o.seed = seed;
+  o.first_player = 0xFF;
+  o.card_reader = wxfuzz::read_real_card;
+  o.script_reader = wxfuzz::read_real_script;
+  o.log_handler = on_log;
+  o.user = &logs;
+  wx_duel* duel = nullptr;
+  if (wx_create_duel(&o, &duel) != WX_OK) {
+    why = "대전 생성 실패";
+    return false;
+  }
+  wxai* ai[2]{};
+  struct Destroy {
+    wx_duel* d;
+    wxai** ai;
+    ~Destroy() {
+      wxai_destroy(ai[0]);
+      wxai_destroy(ai[1]);
+      wx_destroy_duel(d);
+    }
+  } destroy{duel, ai};
+  bool judged[2];  // 판단하는 AI 자리(랜덤이 아닌 자리). 통계는 이 자리만
+  for (uint8_t p = 0; p < 2; ++p) {
+    judged[p] = ai_vs_ai || p == ai_seat;
+    wxai_options ao{};
+    ao.seed = mix(seed * 2 + p);
+    ao.player = p;
+    ao.flags = judged[p] ? 0 : WXAI_FLAG_RANDOM;
+    ai[p] = wxai_create(&ao);
+    wx_add_deck(duel, p, deck[p].main.data(), deck[p].main.size(), deck[p].lrig.data(), deck[p].lrig.size());
+  }
+  wx_start(duel);
+
+  uint32_t turns = 0;
+  bool won = false;
+  uint8_t winner = 0, req_player = 0;
+  uint32_t req_hint = 0, req_min = 0, req_max = 0, req_n = 0;
+  bool has_req = false;
+  std::vector<uint32_t> picks(4096);
+  for (int step = 0; step < kMaxSteps; ++step) {
+    const int r = wx_process(duel);
+    for (uint8_t v = 0; v < 4; ++v) {
+      std::vector<uint8_t> buf(wx_get_messages(duel, v, nullptr, 0));
+      if (buf.empty()) continue;
+      wx_get_messages(duel, v, buf.data(), buf.size());
+      if (v <= WX_VIEW_P2) wxai_on_messages(ai[v], buf.data(), buf.size());
+      if (v != WX_VIEW_ALL) continue;
+      if (all_view) all_view->insert(all_view->end(), buf.begin(), buf.end());
+      for (size_t pos = 0; pos + 6 <= buf.size();) {
+        const uint8_t* m = buf.data() + pos;
+        const uint32_t size = u32(m);
+        const uint16_t type = static_cast<uint16_t>(m[4] | m[5] << 8);
+        if (g_trace) {
+          char line[512];
+          wx_dump_message(m, 4 + size, line, sizeof line);
+          std::printf("  %s\n", line);
+        }
+        if (type == WX_MSG_NEW_TURN) ++turns;
+        if (type == WX_MSG_WIN) {
+          won = true;
+          winner = m[6];
+        }
+        if (type == WX_MSG_REQUEST) {
+          has_req = true;
+          req_player = m[7] & 1;
+          req_hint = u32(m + 8);
+          req_min = u32(m + 12);
+          req_max = u32(m + 16);
+          req_n = m[20] | m[21] << 8;
+        }
+        pos += 4 + size;
+      }
+    }
+    if (!logs.empty()) {
+      why = "코어 로그: " + logs.front();
+      return false;
+    }
+    if (turns > kMaxTurns) {
+      why = "끝나지 않음(" + std::to_string(kMaxTurns) + "턴 초과)";
+      return false;
+    }
+    if (r == WX_END) {
+      if (!won) {
+        why = "WIN 없이 끝남";
+        return false;
+      }
+      if (ai_vs_ai ? winner == 0 : winner == ai_seat) ++sum.ai_wins;
+      sum.turns += turns;
+      for (int p = 0; p < 2; ++p)
+        if (judged[p]) sum.rejections += wxai_rejections(ai[p]);
+      return true;
+    }
+    if (r != WX_NEED_RESPONSE) continue;
+    if (!has_req) {
+      why = "NEED_RESPONSE인데 요청 메시지가 없음";
+      return false;
+    }
+    const uint8_t p = req_player;
+    double ms = 0;
+    bool done = false;
+    for (int a = 0; a < kMaxAnswers && !done; ++a) {
+      size_t n = 0;
+      const auto t0 = std::chrono::steady_clock::now();
+      const int res = wxai_respond(ai[p], picks.data(), picks.size(), &n);
+      ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+      if (res == WXAI_ANSWER) {
+        if (g_trace) {
+          std::printf("  -> answer");
+          for (size_t i = 0; i < n; ++i) std::printf(" %u", picks[i]);
+          std::printf("\n");
+        }
+        const int s = wx_set_response(duel, picks.data(), n);
+        if (s == WX_OK) done = true;
+        else if (s != WX_ERR_INVALID) {
+          why = "wx_set_response 오류 " + std::to_string(s);
+          return false;
+        }
+      } else if (res == WXAI_CANCEL) {
+        done = wx_cancel(duel) == WX_OK;
+      } else {
+        break;
+      }
+    }
+    if (!done) {
+      why = "AI가 답하지 못한 요청(플레이어 " + std::to_string(p) + ", hint " + std::to_string(req_hint) + ", 후보 " +
+            std::to_string(req_n) + ", " + std::to_string(req_min) + ".." + std::to_string(req_max) + ")";
+      return false;
+    }
+    if (judged[p]) {
+      ++sum.requests;
+      sum.total_ms += ms;
+      sum.max_ms = std::max(sum.max_ms, ms);
+    }
+    has_req = false;
+  }
+  why = "진행 단계 한도 초과(무한 루프?)";
+  return false;
+}
+
+Summary run(const Options& opt) {
+  g_trace = opt.trace;
+  Summary sum;
+  std::vector<std::string> pool;
+  if (opt.deck.empty()) {
+    for (const auto& f : std::filesystem::directory_iterator(wxtest::data_dir() + "/decks")) {
+      if (f.path().extension() != ".json") continue;
+      wxtest::DeckFile d;
+      std::string why;
+      if (load(f.path().stem().string(), d, why))
+        pool.push_back(f.path().stem().string());
+      else
+        ++sum.skipped_decks;
+    }
+    std::sort(pool.begin(), pool.end());  // 디렉터리 순서와 상관없이 같은 판
+    if (pool.empty()) {
+      std::printf("FAIL ai: 덱 풀이 비었음\n");
+      sum.failed = sum.games = opt.games;
+      return sum;
+    }
+  }
+  for (int i = 0; i < opt.games; ++i) {
+    const uint64_t seed = opt.seed + static_cast<uint64_t>(i);
+    std::string d0 = opt.deck, d1 = opt.deck2.empty() ? opt.deck : opt.deck2;
+    if (opt.deck.empty()) {
+      const uint64_t h = mix(seed);
+      d0 = pool[h % pool.size()];
+      d1 = pool[(h >> 32) % pool.size()];
+    }
+    const int ai_seat = i % 2;
+    if (opt.verbose) {
+      std::printf("seed %llu %s vs %s ...\n", static_cast<unsigned long long>(seed), d0.c_str(), d1.c_str());
+      std::fflush(stdout);
+    }
+    std::string why;
+    ++sum.games;
+    if (!play(seed, d0, d1, opt.ai_vs_ai, ai_seat, why, sum)) {
+      ++sum.failed;
+      std::printf("FAIL ai seed %llu (%s vs %s): %s\n", static_cast<unsigned long long>(seed), d0.c_str(), d1.c_str(),
+                  why.c_str());
+    }
+  }
+  return sum;
+}
+
+}  // namespace wxaimatch

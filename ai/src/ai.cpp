@@ -75,7 +75,10 @@ struct wxai {
   }
 
   // 첫 응답. A2에서 점수 함수로 바뀐다
-  std::vector<uint32_t> choose() { return random_picks(); }
+  std::vector<uint32_t> choose() {
+    if (opt.flags & WXAI_FLAG_RANDOM) return random_picks();
+    return random_picks();
+  }
 
   bool next_combo(std::vector<uint32_t>& out) {
     const size_t n = option_count();

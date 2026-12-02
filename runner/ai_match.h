@@ -1,0 +1,33 @@
+#pragma once
+// AI 대전(설계: docs/ai-design.md 4절 러너). 두 자리 모두 wxai가 맡는다. 랜덤 상대는 WXAI_FLAG_RANDOM
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace wxaimatch {
+
+struct Options {
+  int games = 100;
+  uint64_t seed = 1;
+  std::string deck, deck2;  // 비우면 decks/의 모든 덱에서 판마다 고른다. deck만 주면 미러전
+  bool ai_vs_ai = false;    // 끄면 AI 대 랜덤(AI 자리는 판마다 번갈아)
+  bool verbose = false;     // 판마다 시드·덱·결과
+  bool trace = false;       // 전체 뷰 메시지·응답을 전부 찍는다
+};
+
+struct Summary {
+  int games = 0, failed = 0;
+  int ai_wins = 0;  // AI 대 랜덤: AI가 이긴 판. AI 대 AI: 0번 자리가 이긴 판
+  uint64_t turns = 0;
+  uint64_t requests = 0, rejections = 0;  // AI 자리의 요청 수, 그중 거부된 응답 수(끝내 답한 것 포함)
+  double total_ms = 0, max_ms = 0;        // AI 자리의 결정 시간(요청 하나에 대한 wxai_respond 합)
+  int skipped_decks = 0;                  // 덱 풀에서 못 읽은 덱
+};
+
+// 한 판. all_view가 있으면 전체 뷰 메시지를 모은다(결정론 확인). ai_seat은 AI 대 랜덤에서 AI 자리
+bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
+          std::string& why, Summary& sum, std::vector<uint8_t>* all_view = nullptr);
+
+Summary run(const Options& opt);
+
+}  // namespace wxaimatch

@@ -4,7 +4,15 @@
 #include <string>
 #include <vector>
 
+#include "card_db.h"
+#include "wx_api.h"
+
 namespace wxfuzz {
+
+// 실제 카드 DB(wixoss.db)와 코어 콜백. --ai 대전도 같이 쓴다
+wxtest::CardDb& real_db();
+int read_real_card(void*, uint32_t cid, wx_card_data* out);
+const char* read_real_script(void*, const char* name, size_t* len);
 
 struct Options {
   int games = 200;

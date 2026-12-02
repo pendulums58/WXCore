@@ -304,6 +304,10 @@ const char* read_script(void*, const char* name, size_t* len) {
   return it->second.script;
 }
 
+void on_log(void* user, const char* msg) { static_cast<std::vector<std::string>*>(user)->push_back(msg); }
+
+}  // namespace
+
 // ── 실제 DB ──
 
 wxtest::CardDb& real_db() {
@@ -321,7 +325,7 @@ const char* read_real_script(void*, const char* name, size_t* len) {
   return code.c_str();
 }
 
-void on_log(void* user, const char* msg) { static_cast<std::vector<std::string>*>(user)->push_back(msg); }
+namespace {
 
 // ── 메시지 ──
 

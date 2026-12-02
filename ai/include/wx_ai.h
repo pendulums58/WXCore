@@ -23,7 +23,11 @@ typedef struct wxai wxai;
 typedef struct wxai_options {
   uint64_t seed;   /* AI 전용 PRNG 시드. 같은 시드 + 같은 메시지면 같은 응답 */
   uint8_t player;  /* AI가 맡은 플레이어(0 또는 1). 이 뷰의 메시지를 넘긴다 */
+  uint32_t flags;  /* WXAI_FLAG_* */
 } wxai_options;
+
+/* 판단 없이 후보 모양에 맞춘 무작위로 답한다(러너의 랜덤 상대, 학습 리그의 랜덤 상대) */
+#define WXAI_FLAG_RANDOM 0x1
 
 /* wxai_respond 결과 */
 #define WXAI_ANSWER 0      /* picks를 wx_set_response로 */
