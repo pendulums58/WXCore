@@ -687,9 +687,31 @@ void drop_select_check(Duel& d) {
   if (d.select_check_ref) luaL_unref(d.lua(), LUA_REGISTRYINDEX, std::exchange(d.select_check_ref, 0));
 }
 
-// 걸어 둔 검증 함수를 요청에 붙인다. 요청이 없어질 때 참조를 푼다
-void attach_select_check(Duel& d, Request& r) {
-  if (!d.select_check_ref) return;
+// 검증을 통과하는 min~max장 조합이 있는가. 조합이 너무 많으면 있다고 본다
+bool has_valid_pick(const Request& r) {
+  constexpr int kMaxChecks = 5000;
+  const size_t n = r.options.size();
+  int checks = 0;
+  std::string why;
+  for (size_t k = std::max<uint32_t>(r.min, 1); k <= std::min<size_t>(r.max, n); ++k) {
+    std::vector<bool> sel(n, false);
+    std::fill(sel.begin(), sel.begin() + static_cast<std::ptrdiff_t>(k), true);
+    do {
+      if (++checks > kMaxChecks) return true;
+      std::vector<uint32_t> picks;
+      for (size_t i = 0; i < n; ++i)
+        if (sel[i]) picks.push_back(r.options[i]);
+      if (r.check(picks, why)) return true;
+    } while (std::prev_permutation(sel.begin(), sel.end()));
+  }
+  return false;
+}
+
+// 걸어 둔 검증 함수를 요청에 붙인다. 요청이 없어질 때 참조를 푼다.
+// 최소 1장 이상인데 검증을 통과하는 조합이 하나도 없으면 false: 묻지 않고 빈 선택으로 한다
+// (할 수 없는 선택은 하지 않는다. WXK11-023 FAQ 4 「２枚を対象とすることができない場合は１枚も加えることはできません」)
+bool attach_select_check(Duel& d, Request& r) {
+  if (!d.select_check_ref) return true;
   lua_State* main = d.lua();
   auto ref = std::shared_ptr<int>(new int(std::exchange(d.select_check_ref, 0)), [main](int* p) {
     luaL_unref(main, LUA_REGISTRYINDEX, *p);
@@ -710,6 +732,7 @@ void attach_select_check(Duel& d, Request& r) {
     if (!ok) why = "카드 조건에 맞지 않는 조합";
     return ok;
   };
+  return r.min == 0 || has_valid_pick(r);
 }
 
 // 카드 하나 또는 Group(카드 표)
@@ -953,7 +976,10 @@ int request_cards(lua_State* L, PlayerId sel, uint32_t hint, const std::vector<C
   r.min = std::min<uint32_t>(mn, static_cast<uint32_t>(cands.size()));
   r.max = std::max(r.min, std::min<uint32_t>(mx, static_cast<uint32_t>(cands.size())));
   r.cancelable = !d.chain.empty() && d.chain.back().cancelable;
-  attach_select_check(d, r);
+  if (!attach_select_check(d, r)) {
+    push_group(L, {});
+    return 1;
+  }
   d.lua_request = std::move(r);
   d.lua_reply = [](lua_State* T, const Response& res) {
     push_group(T, std::vector<CardIdx>(res.picks.begin(), res.picks.end()));
@@ -1235,7 +1261,10 @@ int select_target(lua_State* L, PlayerId sel, std::vector<CardIdx> cands, uint32
   r.min = mn;
   r.max = std::max(mn, mx);
   r.cancelable = d.chain.back().cancelable;
-  attach_select_check(d, r);
+  if (!attach_select_check(d, r)) {
+    push_group(L, {});
+    return 1;
+  }
   // 「可能ならばこのシグニを対象とする」(EFFECT_MUST_TARGET): 시그니의 능력·효과로 상대가 고를 때 그 시그니 중 하나는 넣는다.
   // 「…まで」면 고르지 않아도 된다(WXDi-P03-053 FAQ 1)
   if (d.effects.seen(EFFECT_MUST_TARGET) && (d.type_of(d.chain.back().card) & TYPE_SIGNI)) {

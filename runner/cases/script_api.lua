@@ -444,3 +444,48 @@ case("keyword: 【ランサー】+【アサシン】은 배틀이 없어 ラン�
   t:expect(after_attack(t))
   t:expect(t:is_in(d, 1, "signi_center") and t:count(1, "life_cloth") == 4, "데미지 1장만")
 end)
+
+-- ── 고를 수 없는 조합 ──
+
+local PICK_TWO_SAME_POWER = [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetCode(EVENT_ON_PLAY)
+  e1:SetOperation(function(e,tp)
+    local g=Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_TRASH,0,nil)
+    Duel.SetSelectCheck(function(sg) local p for x in sg:Iter() do if p and x:GetPower()~=p then return false end p=x:GetPower() end return true end)
+    PICKED=Duel.SelectCards(tp,g,2,2):GetCount()
+  end)
+  c:RegisterEffect(e1)
+end
+]]
+
+case("select: 검증을 통과하는 조합이 없으면 묻지 않고 빈 선택", "WXK11-023 FAQ 4(2장을 대상으로 할 수 없으면 1장도 아니다), AI 대전 seed 5889·933", function(t)
+  base(t)
+  t:signi(300, 1000)
+  t:script(300, PICK_TWO_SAME_POWER)
+  t:signi(101, 2000)
+  t:put(100, 0, "trash")
+  t:put(101, 0, "trash")
+  local h = t:put(300, 0, "hand")
+  t:begin(0, PHASE_MAIN)
+  play(t, h)
+  t:expect(t:wait(HINT_MAIN), "선택 요청 없이 메인으로")
+  t:expect(t:global("PICKED") == 0, "빈 선택")
+end)
+
+case("select: 맞는 조합이 있으면 그대로 묻는다", "WXK11-023 FAQ 4", function(t)
+  base(t)
+  t:signi(300, 1000)
+  t:script(300, PICK_TWO_SAME_POWER)
+  t:put(100, 0, "trash")
+  t:put(100, 0, "trash")
+  local h = t:put(300, 0, "hand")
+  t:begin(0, PHASE_MAIN)
+  play(t, h)
+  t:step()
+  local r = t:request()
+  t:expect(r and r.hint == HINT_SELECT and r.min == 2, "2장 선택 요청")
+end)
