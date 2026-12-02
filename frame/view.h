@@ -237,7 +237,7 @@ class App {
     std::string key, name, message;
     bool manual = false;  // 메뉴의 「토큰」 버튼으로 열었다(토큰 지우기도 보인다)
     bool open = false;
-    bool same_owner = true;  // 같은 주인의 다른 저장소(토큰이 없는 것)에도 쓴다(카드 DB·그림 저장소를 한 번에)
+    bool same_owner = true;  // 같은 주인의 다른 저장소(토큰이 없음·예전 토큰이 같음·거절됨)에도 쓴다(카드 DB·그림 저장소를 한 번에)
     char token[256] = "";
   } auth_;
   int fresh_confirm_ = -1;  // 지우고 새로 받을지 묻는 저장소

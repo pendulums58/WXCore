@@ -131,15 +131,26 @@ void App::draw_auth_popup() {
   }
   ImGui::BeginDisabled(token.empty());
   if (ImGui::Button("저장하고 받기") || (enter && !token.empty())) {
+    std::string previous;  // 이 저장소의 예전 토큰(같이 넣었던 저장소를 찾는다)
+    token_get(auth_.key, previous);
     if (token_set(auth_.key, token)) {
-      // 이 저장소 + (체크했으면) 같은 주인의 저장소·그림 출처 중 토큰이 아직 없는 것
+      // 이 저장소 + (체크했으면) 같은 주인의 저장소·그림 출처 중 토큰이 없거나, 예전 토큰이 같았거나, 지금 거절된 것
       std::set<std::string> keys{auth_.key};
       if (!owner.empty() && auth_.same_owner) {
+        std::set<std::string> failing;
+        const auto status = repos_.status();
+        for (size_t i = 0; i < status.size() && i < repo_cfgs_.size(); ++i)
+          if (status[i].state == RepoStatus::NeedsAuth) failing.insert(auth_key(repo_cfgs_[i].url));
+        for (const auto& a : pics_.auth_needed()) failing.insert(a.key);
         std::vector<std::string> all;
         for (const auto& r : repo_cfgs_) all.push_back(auth_key(r.url));
         for (const auto& p : pics_.states()) all.push_back(p.key);
-        for (const auto& k : all)
-          if (std::string old; auth_owner(k) == owner && !token_get(k, old) && token_set(k, token)) keys.insert(k);
+        for (const auto& k : all) {
+          if (auth_owner(k) != owner || keys.count(k)) continue;
+          std::string old;
+          const bool replace = !token_get(k, old) || (!previous.empty() && old == previous) || failing.count(k);
+          if (replace && token_set(k, token)) keys.insert(k);
+        }
       }
       for (const auto& k : keys) {
         auth_skip_.erase(k);
