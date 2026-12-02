@@ -136,6 +136,104 @@ int Brain::center_limit() {
   return limit;
 }
 
+const ArtsProfile& Brain::profile(uint32_t cid) {
+  auto it = profiles_.find(cid);
+  if (it != profiles_.end()) return it->second;
+  return profiles_[cid] = parse_arts(text(cid));
+}
+
+int Brain::arts_left() {
+  int n = 0;
+  for (const auto* c : cards_in(me_, "lrig_deck"))
+    if (card_static(c->cid).type & kArts) ++n;
+  return n;
+}
+
+int Brain::faces_needed(std::vector<uint32_t>& blockers) {
+  blockers.clear();
+  const uint8_t opp = 1 - me_;
+  // 내 어택: 업 상태 시그니(정면이 비면 대미지) + 센터 루리그(상대 패가 있으면 가드될 수 있다)
+  int hits = 0;
+  for (const auto& z : f_->zones()) {
+    if (z.owner != me_ || z.front == kNoZone) continue;
+    const auto& mine = f_->zone(z.id);
+    if (mine.empty()) continue;
+    const wx_card_info* c = f_->card(mine.back());
+    if (!c || (c->flags & 1) || (c->keywords & WX_KW_CANNOT_ATTACK)) continue;
+    const auto& front = f_->zone(z.front);
+    if (front.empty()) ++hits;
+    else blockers.push_back(front.back());
+  }
+  const bool guard_risk = !cards_in(opp, "hand").empty() && w_["lethal_guard"] >= 0.5;
+  if (!guard_risk) ++hits;
+  const int need = life(opp) + 1 - hits;  // 라이프가 0일 때 한 번 더 맞으면 진다
+  if (need <= 0) return 0;
+  return need <= static_cast<int>(blockers.size()) ? need : -1;
+}
+
+int Brain::stops_needed(std::vector<uint32_t>& attackers) {
+  attackers.clear();
+  const uint8_t opp = 1 - me_;
+  int hits = 0;
+  for (const auto& z : f_->zones()) {
+    if (z.owner != opp || z.front == kNoZone) continue;
+    const auto& theirs = f_->zone(z.id);
+    if (theirs.empty()) continue;
+    const wx_card_info* c = f_->card(theirs.back());
+    if (!c || (c->flags & 1) || (c->keywords & WX_KW_CANNOT_ATTACK)) continue;
+    if (f_->zone(z.front).empty()) {
+      ++hits;
+      attackers.push_back(theirs.back());
+    }
+  }
+  bool guard = false;  // 내 패에 가드가 있으면 루리그 어택은 막는다
+  for (const auto* c : cards_in(me_, "hand"))
+    if (card_static(c->cid).guard) guard = true;
+  if (!guard) ++hits;
+  return std::max(0, hits - life(me_));
+}
+
+double Brain::arts_score(const CardStatic& s, uint32_t cid, uint32_t hint) {
+  const ArtsProfile& p = profile(cid);
+  if (!p.interacts()) return hint == WX_HINT_MAIN ? w_["arts_utility"] : -1;  // 드로·서치 등
+  // 평소에는 아낀다. 남은 아츠가 적을수록 더
+  const double keep = w_["arts_idle"] - w_["arts_scarce"] / std::max(1, arts_left());
+  std::vector<uint32_t> targets;
+  std::vector<int> powers;
+  auto powers_of = [&](const std::vector<uint32_t>& hs) {
+    powers.clear();
+    for (uint32_t h : hs)
+      if (const wx_card_info* c = f_->card(h)) powers.push_back(c->power);
+  };
+  if (hint == WX_HINT_MAIN || hint == WX_HINT_PRE_ATTACK) {
+    // 킬각: 면을 비워야 이긴다. 모드 아츠는 모드를 맞춰 고르지 못해 계획에서 뺀다
+    const int need = faces_needed(targets);
+    if (need > 0 && !p.modal) {
+      powers_of(targets);
+      const int cap = p.clear_capacity(powers);
+      if (cap >= need) {
+        plan_targets_ = targets;
+        return w_["arts_lethal"] - w_["arts_waste"] * (cap - need) - 0.1 * s.cost.size();
+      }
+    }
+    return keep;
+  }
+  if (hint == WX_HINT_DEFENSE) {
+    // 위기: 이번 어택으로 진다. 막는 효과(다운·동결·어택 금지도)
+    const int need = stops_needed(targets);
+    if (need > 0) {
+      powers_of(targets);
+      const int cap = p.stop_capacity(powers);
+      if (cap > 0) {
+        plan_targets_ = targets;
+        return w_["arts_defend"] * std::min(cap, need) / need - w_["arts_waste"] * std::max(0, cap - need);
+      }
+    }
+    return keep;
+  }
+  return -1;
+}
+
 const CardStatic& Brain::card_static(uint32_t cid) {
   auto it = cards_.find(cid);
   if (it != cards_.end()) return it->second;
@@ -286,6 +384,8 @@ void Brain::pick_targets(const Request& r, std::vector<uint32_t>& out) {
     const wx_card_info* c = f_->card(o.handle);
     double s = rng_->below(1000) / 1e6;  // 모르는 카드끼리는 무작위
     if (c && c->cid) s += c->controller != me_ ? 100 + threat(o.handle) : value(o.handle);
+    if (plan_turn_ == turn_ && std::find(plan_targets_.begin(), plan_targets_.end(), o.handle) != plan_targets_.end())
+      s += 1000;  // 킬각·위기 계획으로 노린 시그니
     v.emplace_back(s, o.handle);
   }
   std::stable_sort(v.begin(), v.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
@@ -311,9 +411,6 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
   const bool danger = life(me_) <= 1;
   const int ena = static_cast<int>(cards_in(me_, "ena").size());
   const int reserve = main ? grow_reserve() : 0;
-  bool opp_signi = false;
-  for (const char* z : {"signi_left", "signi_center", "signi_right"})
-    if (!cards_in(1 - me_, z).empty()) opp_signi = true;
   double best = -1e9;
   size_t pick = 0;
   ActKey pick_key{};
@@ -342,15 +439,17 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
         sc = main ? w_["act_resona"] : -1;
         break;
       case WX_ACT_USE:
-        if (main && ena - static_cast<int>(s.cost.size()) < reserve)
+        if (s.type & kArts) {
+          sc = arts_score(s, cid, r.hint);
+          // 킬각이 아니면 다음 턴 그로우할 에나를 남긴다
+          if (sc > 0 && main && sc < w_["arts_lethal"] / 2 && ena - static_cast<int>(s.cost.size()) < reserve) sc = -2;
+        } else if (main && ena - static_cast<int>(s.cost.size()) < reserve) {
           sc = -2;  // 다음 턴 그로우할 에나를 남긴다
-        else if (main)
-          sc = (s.type & kSpell)   ? w_["act_spell"]
-               : (s.type & kPiece) ? w_["act_piece"]
-               : (s.type & kArts)  ? (opp_signi ? w_["act_arts"] : w_["act_arts_empty"])
-                                   : w_["act_ability"];
-        else
+        } else if (main) {
+          sc = (s.type & kSpell) ? w_["act_spell"] : (s.type & kPiece) ? w_["act_piece"] : w_["act_ability"];
+        } else {
           sc = r.hint == WX_HINT_DEFENSE && danger ? 6 : -1;
+        }
         break;
       case WX_ACT_ABILITY:
         sc = main ? w_["act_ability"] : -1;
@@ -374,6 +473,12 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
     }
   }
   out.push_back(static_cast<uint32_t>(pick));
+  // 아츠를 킬각·위기 계획으로 골랐으면 이 턴의 대상 고르기에서 그 시그니를 먼저
+  if (r.options[pick].kind == WX_ACT_USE) {
+    const wx_card_info* c = f_->card(r.options[pick].handle);
+    if (c && (card_static(c->cid).type & kArts) && !plan_targets_.empty() && best >= w_["arts_defend"] / 2)
+      plan_turn_ = turn_;
+  }
   last_valid_ = r.options[pick].kind != WX_ACT_END;
   if (last_valid_) {
     last_ = pick_key;

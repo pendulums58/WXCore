@@ -31,4 +31,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
 
 Summary run(const Options& opt);
 
+// 덱 풀(구축덱)의 아츠마다 AI가 읽은 효과 프로필을 markdown 표로 쓴다(사람이 해석을 확인한다). 아츠 수
+int arts_report(const std::string& path);
+
 }  // namespace wxaimatch

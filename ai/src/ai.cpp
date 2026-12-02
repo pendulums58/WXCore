@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <set>
+#include <string>
 #include <vector>
 
 #include "ai_brain.h"
@@ -191,5 +192,14 @@ uint64_t wxai_rejections(const wxai* ai) { return ai ? ai->rejections : 0; }
 double wxai_debug_threat(wxai* ai, uint32_t handle) { return ai ? ai->brain.debug_threat(ai->field, handle) : 0; }
 
 int wxai_debug_limit(wxai* ai) { return ai ? ai->brain.effective_limit(ai->field) : 0; }
+
+size_t wxai_debug_arts(wxai* ai, uint32_t cid, char* out, size_t cap) {
+  if (!ai || !out || !cap) return 0;
+  const std::string s = ai->brain.profile(cid).describe();
+  const size_t n = std::min(s.size(), cap - 1);
+  std::copy(s.begin(), s.begin() + static_cast<std::ptrdiff_t>(n), out);
+  out[n] = 0;
+  return n;
+}
 
 }  // extern "C"

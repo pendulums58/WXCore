@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <map>
 #include <fstream>
 #include <iterator>
 
@@ -274,6 +275,47 @@ Summary run(const Options& opt) {
     }
   }
   return sum;
+}
+
+int arts_report(const std::string& path) {
+  auto& db = wxfuzz::real_db();
+  std::map<uint32_t, std::vector<std::string>> arts;  // cid → 든 덱
+  for (const auto& f : std::filesystem::directory_iterator(wxtest::data_dir() + "/decks")) {
+    if (f.path().extension() != ".json") continue;
+    wxtest::DeckFile d;
+    std::string why;
+    if (!load(f.path().stem().string(), d, why) || d.name.find("시험") != std::string::npos) continue;
+    for (uint32_t cid : d.lrig) {
+      wx_card_data c{};
+      if (wxfuzz::read_real_card(nullptr, cid, &c) && (c.type & (1u << 2))) {
+        auto& decks = arts[cid];
+        if (decks.empty() || decks.back() != f.path().stem().string()) decks.push_back(f.path().stem().string());
+      }
+    }
+  }
+  wxai_options o{};
+  o.card_reader = wxfuzz::read_real_card;
+  o.text_reader = read_ja;
+  wxai* ai = wxai_create(&o);
+  std::ofstream out(path, std::ios::binary);
+  out << "# 아츠 효과 프로필(AI가 읽은 것)\n\n"
+      << "`wx_runner --arts-report`로 만든다. 구축덱(시험 덱 제외)에 든 아츠 " << arts.size() << "장.\n"
+      << "비움 = 면을 비운다(바니시·패·트래시·에나·덱), 다운·동결·어택금지 = 면은 남는다, 파워-N = 그 파워 이하면 비움. "
+      << "[모드] = 킬각 계획에서 뺀다, [가변] = 조건부로 바뀌는 부분은 안 믿는다(기본 면 수만).\n\n"
+      << "| cid | 이름 | AI 해석 | 원문 | 덱 |\n| --- | --- | --- | --- | --- |\n";
+  for (const auto& [cid, decks] : arts) {
+    char desc[256];
+    wxai_debug_arts(ai, cid, desc, sizeof desc);
+    std::string text = db.ability_ja(cid);
+    for (char& ch : text)
+      if (ch == '\n') ch = ' ';
+    std::string where;
+    for (size_t k = 0; k < decks.size() && k < 3; ++k) where += (k ? ", " : "") + decks[k];
+    if (decks.size() > 3) where += " 외 " + std::to_string(decks.size() - 3);
+    out << "| " << cid << " | " << db.name_of(cid) << " | " << desc << " | " << text << " | " << where << " |\n";
+  }
+  wxai_destroy(ai);
+  return static_cast<int>(arts.size());
 }
 
 }  // namespace wxaimatch

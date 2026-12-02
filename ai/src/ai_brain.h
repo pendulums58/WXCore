@@ -6,6 +6,7 @@
 #include <tuple>
 #include <vector>
 
+#include "ai_arts.h"
 #include "ai_request.h"
 #include "ai_rng.h"
 #include "ai_weights.h"
@@ -38,6 +39,7 @@ class Brain {
     f_ = &f;
     return threat(handle);
   }
+  const ArtsProfile& profile(uint32_t cid);
   int effective_limit(const wxframe::FieldModel& f) {
     f_ = &f;
     return center_limit();
@@ -54,6 +56,12 @@ class Brain {
   double threat(uint32_t handle);  // 상대 카드의 위협(배니시 등 대상으로 높은 것부터)
   int grow_reserve();              // 다음 그로우에 남길 에나 수
   int center_limit();              // 내 센터 루리그의 지금 리미트(UPDATE로 받은 효과 반영 값)
+  // 킬각: 이번 턴에 상대를 이기려면 더 비워야 할 면 수(0 = 이미 킬각, -1 = 비워도 안 됨). blockers에 막고 있는 상대 시그니
+  int faces_needed(std::vector<uint32_t>& blockers);
+  // 위기: 이번 상대 어택으로 지려면 막아야 할 어택 수(0 = 안전). attackers에 정면이 빈 상대 시그니
+  int stops_needed(std::vector<uint32_t>& attackers);
+  double arts_score(const CardStatic& s, uint32_t cid, uint32_t hint);  // 아츠 사용 점수(킬각·위기·아낌)
+  int arts_left();
   const std::string& text(uint32_t cid);
   uint32_t restrictions(uint32_t cid);  // 그 카드가 거는 제약 종류(비트)
   double demand(uint8_t color) const;   // 그 색(비트들)에 대한 내 덱의 에나 수요 비율
@@ -79,6 +87,10 @@ class Brain {
   double relevance_[8]{};  // 제약 종류마다 내 덱과의 관련도(0~1)
   std::map<uint32_t, std::string> texts_;
   std::map<uint32_t, uint32_t> restrict_;
+  std::map<uint32_t, ArtsProfile> profiles_;
+  // 킬각·위기로 아츠를 고른 턴과 그때 노린 상대 시그니(대상 고르기에서 먼저)
+  uint32_t plan_turn_ = 0xFFFFFFFF;
+  std::vector<uint32_t> plan_targets_;
   const wxframe::FieldModel* f_ = nullptr;
   Rng* rng_ = nullptr;
   std::map<uint32_t, CardStatic> cards_;

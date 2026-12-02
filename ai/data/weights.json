@@ -4,7 +4,8 @@
   "weights": {
     "act_grow": 40, "act_key": 30, "act_resona": 25,
     "act_signi": 20, "act_signi_level": 3,
-    "act_spell": 12, "act_piece": 10, "act_arts": 8, "act_arts_empty": 3, "act_ability": 5,
+    "act_spell": 12, "act_piece": 10, "act_ability": 5,
+    "arts_lethal": 40, "arts_defend": 30, "arts_waste": 5, "arts_idle": -3, "arts_scarce": 4, "arts_utility": 6, "lethal_guard": 1,
     "act_repeat": 15,
     "guard_life": 6, "guard_life_low": 6, "guard_card": 3, "guard_scarce": 4,
     "grow_reserve": 1, "ena_demand": 4, "ena_multicolor": 2, "charge_demand": 2,

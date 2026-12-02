@@ -1,12 +1,15 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <string>
 
 #ifdef _WIN32
 #include <windows.h>
 #endif
 
 #include "ai_match.h"
+#include "card_db.h"
 #include "fuzz.h"
 #include "lua_cases.h"
 #include "test.h"
@@ -14,6 +17,7 @@
 // 사용법: wx_runner [이름 일부]  — 인자가 있으면 이름(또는 Lua 파일 이름)에 그 문자열이 든 케이스만
 //         wx_runner --fuzz [판 수] [시작 시드] [--no-undo] [-v] [-t] [--deck 이름] [--deck2 이름]  — 랜덤 AI 대전
 //         wx_runner --ai [판 수] [시작 시드] [--vs-ai] [--built] [-v] [-t] [--deck 이름] [--deck2 이름]  — AI 대 랜덤(AI 대 AI). 덱을 안 주면 모든 덱(--built면 구축덱만)에서
+//         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 int main(int argc, char** argv) {
 #ifdef _WIN32
   SetConsoleOutputCP(CP_UTF8);
@@ -42,6 +46,12 @@ int main(int argc, char** argv) {
                 s.wins[0], s.wins[1], s.games - s.failed ? double(s.turns) / (s.games - s.failed) : 0.0,
                 static_cast<unsigned long long>(s.responses), static_cast<unsigned long long>(s.undos));
     return s.failed == 0 ? 0 : 1;
+  }
+  if (argc > 1 && std::strcmp(argv[1], "--arts-report") == 0) {
+    const std::string path = argc > 2 ? argv[2] : wxtest::data_dir() + "/ai/reports/arts_profiles.md";
+    std::filesystem::create_directories(std::filesystem::path(path).parent_path());
+    std::printf("아츠 %d장: %s\n", wxaimatch::arts_report(path), path.c_str());
+    return 0;
   }
   if (argc > 1 && std::strcmp(argv[1], "--ai") == 0) {
     wxaimatch::Options o;

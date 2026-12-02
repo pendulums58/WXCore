@@ -210,10 +210,39 @@ struct AiBoard {
     return h;
   }
   // 메인 페이즈 요청까지 진행하고 AI에게 넘긴다
-  void begin(uint8_t turn_player) {
-    wx_test_begin(duel, turn_player, WX_PHASE_MAIN, 0);
+  void begin(uint8_t turn_player, uint32_t phase = WX_PHASE_MAIN) {
+    wx_test_begin(duel, turn_player, phase, 0);
+    process();
+    feed();
+  }
+  void process() {
     for (int i = 0; i < 50 && wx_process(duel) == WX_CONTINUE; ++i) {
     }
+  }
+  // P1의 행동 창(어택 전 창 등)은 끝내기(늘 마지막 선택지)로 넘긴다
+  void pass_p1() {
+    for (int k = 0; k < 10; ++k) {
+      std::vector<uint8_t> buf(wx_get_messages(duel, 1, nullptr, 0));
+      wx_get_messages(duel, 1, buf.data(), buf.size());
+      uint32_t n = 0;
+      bool p1_action = false;
+      for (size_t pos = 0; pos + 6 <= buf.size();) {
+        const uint8_t* m = buf.data() + pos;
+        const size_t size = m[0] | m[1] << 8 | m[2] << 16 | static_cast<size_t>(m[3]) << 24;
+        if ((m[4] | m[5] << 8) == WX_MSG_REQUEST) {
+          p1_action = m[6] == WX_REQ_SELECT_ACTION && m[7] == 1;
+          n = m[20] | m[21] << 8;
+        }
+        pos += 4 + size;
+      }
+      if (!p1_action || n == 0) return;
+      const uint32_t end = n - 1;
+      wx_set_response(duel, &end, 1);
+      process();
+    }
+  }
+  // P0 뷰 메시지와 UPDATE를 AI에게
+  void feed() {
     std::vector<uint8_t> buf(wx_get_messages(duel, 0, nullptr, 0));
     wx_get_messages(duel, 0, buf.data(), buf.size());
     wxai_on_messages(ai, buf.data(), buf.size());
@@ -224,18 +253,46 @@ struct AiBoard {
     }
     const auto upd = mirror.make_update(duel, 0);
     if (!upd.empty()) wxai_on_message(ai, upd.data(), upd.size());
+    // 마지막 행동 요청의 선택지(종류·카드)
+    for (size_t pos = 0; pos + 6 <= buf.size();) {
+      const uint8_t* m = buf.data() + pos;
+      const size_t size = m[0] | m[1] << 8 | m[2] << 16 | static_cast<size_t>(m[3]) << 24;
+      if ((m[4] | m[5] << 8) == WX_MSG_REQUEST && m[6] == WX_REQ_SELECT_ACTION) {
+        act_kinds.clear();
+        act_handles.clear();
+        const size_t n = m[20] | m[21] << 8;
+        for (size_t i = 0; i < n; ++i) {
+          const uint8_t* o = m + 22 + i * 15;  // u8 kind + u32 handle + u16 zone + u32 effect + u32 desc
+          act_kinds.push_back(o[0]);
+          act_handles.push_back(o[1] | o[2] << 8 | o[3] << 16 | static_cast<uint32_t>(o[4]) << 24);
+        }
+      }
+      pos += 4 + size;
+    }
+  }
+  std::vector<uint8_t> act_kinds;
+  std::vector<uint32_t> act_handles;
+  // AI가 고른 행동의 카드(카드 없는 행동이면 0)와 종류
+  std::pair<uint8_t, uint32_t> ai_action() {
+    uint32_t picks[8];
+    size_t n = 0;
+    if (wxai_respond(ai, picks, 8, &n) != WXAI_ANSWER || n != 1 || picks[0] >= act_kinds.size()) return {0xFF, 0};
+    return {act_kinds[picks[0]], act_handles[picks[0]]};
+  }
+  bool offers(uint32_t handle) const {
+    return std::find(act_handles.begin(), act_handles.end(), handle) != act_handles.end();
   }
 };
 
 }  // namespace
 
 TEST_CASE("ai: 위협 점수 — 트래시를 쓰는 덱에게만 ヘルボロス가 더 위협", "ai-design 3-5, 8: 트래시 덱과 아닌 덱이 같은 ヘルボロス(WX12-023)에 다른 점수") {
-  constexpr uint32_t kHellboros = 2549, kVanilla = 1860, kLrig3 = 255;  // 2549: 対戦相手のトラッシュ…能力を失い
+  constexpr uint32_t kHellboros = 2549, kVanilla = 1860, kLrig3 = 255, kLrig5 = 3228;  // 2549: 対戦相手のトラッシュ…能力を失い
   double diff[2] = {};
   for (int trash_deck = 0; trash_deck < 2; ++trash_deck) {
     AiBoard b(std::vector<uint32_t>(40, trash_deck ? kHellboros : kVanilla));  // 2549는 「あなたのトラッシュから」를 쓴다
     b.put(kLrig3, 0, "lrig_center");
-    b.put(kLrig3, 1, "lrig_center");
+    b.put(kLrig5, 1, "lrig_center");  // 상대 시그니(레벨 4·5)가 룰로 트래시되지 않게
     const uint32_t hell = b.put(kHellboros, 1, "signi_left");
     const uint32_t big = b.put(kVanilla, 1, "signi_center");
     wx_test_set_power(b.duel, big, 17000);  // 몸값: ヘルボロス 15000·Lv5, 이쪽 17000·Lv4 → 이쪽이 1 높다
@@ -264,10 +321,94 @@ TEST_CASE("ai: 가중치 파일이 기본값을 덮는다", "ai-design 9: weight
   // 제약값 가중치를 0으로 하면 트래시 덱에게도 ヘルボロス는 그냥 몸값
   AiBoard b(std::vector<uint32_t>(40, 2549), R"({"generation": 3, "weights": {"threat_restrict": 0}})");
   b.put(255, 0, "lrig_center");
-  b.put(255, 1, "lrig_center");
+  b.put(3228, 1, "lrig_center");
   const uint32_t hell = b.put(2549, 1, "signi_left");
   const uint32_t big = b.put(1860, 1, "signi_center");
   wx_test_set_power(b.duel, big, 17000);
   b.begin(0);
   CHECK(wxai_debug_threat(b.ai, hell) < wxai_debug_threat(b.ai, big));
+}
+
+namespace {
+
+// 킬각 판: 내 업 시그니 2체가 모두 막혀 있다. 상대 패 1장(루리그 어택은 가드될 수 있다), 상대 라이프 opp_life장.
+// 내 루리그 덱에 레이즈・オブ・エッジ(1면 비움)와 ロココ・バウンダリー(2면 비움). AI가 고르는 행동
+struct LethalBoard : AiBoard {
+  uint32_t one = 0, two = 0;
+  explicit LethalBoard(int opp_life) : AiBoard(std::vector<uint32_t>(40, 414)) {
+    constexpr uint32_t kLrig3 = 255, kWhite = 414, kVanilla = 411;  // 411: 레벨 3(상대 루리그 레벨 이하)
+    put(kLrig3, 0, "lrig_center");
+    put(kLrig3, 1, "lrig_center");
+    put(kWhite, 0, "signi_left");
+    put(kWhite, 0, "signi_center");
+    put(kVanilla, 1, "signi_right");   // 내 시그니 좌의 정면
+    put(kVanilla, 1, "signi_center");
+    put(kVanilla, 1, "hand");
+    for (int i = 0; i < opp_life; ++i) put(kVanilla, 1, "life_cloth");
+    for (int i = 0; i < 5; ++i) put(kWhite, 0, "life_cloth");
+    for (int i = 0; i < 8; ++i) put(kWhite, 0, "ena");
+    one = put(1065, 0, "lrig_deck");  // レイズ・オブ・エッジ: 상대 시그니 1체를 트래시에
+    two = put(408, 0, "lrig_deck");   // ロココ・バウンダリー: 상대 시그니 2체까지 패로
+    begin(0);
+  }
+};
+
+}  // namespace
+
+TEST_CASE("ai: 킬각에 1면이 모자라면 1면짜리 아츠를 쓴다(2면짜리는 아낀다)", "ai-design 3-1: 킬각, 사용자 피드백 2026-12-03") {
+  LethalBoard b(0);  // 라이프 0: 한 번 더 맞으면 진다. 루리그 어택은 가드될 수 있어 시그니 1체가 뚫려야 한다
+  CHECK(b.offers(b.one) && b.offers(b.two));
+  const auto [kind, h] = b.ai_action();
+  CHECK(kind == WX_ACT_USE && h == b.one);
+}
+
+TEST_CASE("ai: 킬각에 2면이 모자라면 2면짜리 아츠를 쓴다", "ai-design 3-1: 킬각") {
+  LethalBoard b(1);  // 라이프 1: 두 번 맞아야 한다
+  const auto [kind, h] = b.ai_action();
+  CHECK(kind == WX_ACT_USE && h == b.two);
+}
+
+TEST_CASE("ai: 킬각이 아니면 상대 시그니를 치우는 아츠도 아낀다", "사용자 피드백 2026-12-03: 아츠를 쓸 수 있으면 거의 늘 쓴다") {
+  LethalBoard b(5);
+  CHECK(b.offers(b.one));
+  const auto [kind, h] = b.ai_action();
+  CHECK(kind != WX_ACT_USE);
+}
+
+TEST_CASE("ai: 아츠 효과 프로필 — 비움·다운·파워 감소·조건", "ai-design 3-1: 아츠 효과 프로필") {
+  AiBoard b(std::vector<uint32_t>(40, 414));
+  auto desc = [&](uint32_t cid) {
+    char buf[256];
+    wxai_debug_arts(b.ai, cid, buf, sizeof buf);
+    return std::string(buf);
+  };
+  CHECK(desc(1065) == "비움×1");                 // レイズ・オブ・エッジ
+  CHECK(desc(408) == "비움×2");                  // ロココ・バウンダリー
+  CHECK(desc(448) == "다운×2");                  // ドント・ムーブ: 면은 남는다
+  CHECK(desc(510) == "비움(전체)");              // 孤立無炎
+  CHECK(desc(26) == "상대 시그니에 안 걸림");    // ドロー・ツー
+}
+
+TEST_CASE("ai: 상대 어택으로 지게 되면 방어 창에서 막는 아츠를 쓴다", "ai-design 3-1: 위기") {
+  // 상대 턴 어택 페이즈. 상대 업 시그니 2체의 정면(내 시그니 존)이 비었고 내 라이프는 0, 가드 없음
+  for (int danger = 0; danger < 2; ++danger) {
+    AiBoard b(std::vector<uint32_t>(40, 414));
+    b.put(451, 0, "lrig_center");  // 파랑 레벨 3(아츠는 센터 루리그와 같은 색)
+    b.put(255, 1, "lrig_center");
+    b.put(411, 1, "signi_left");  // 레벨 3(상대 루리그 레벨 이하)
+    b.put(411, 1, "signi_center");
+    if (!danger)
+      for (int i = 0; i < 5; ++i) b.put(414, 0, "life_cloth");
+    for (int i = 0; i < 8; ++i) b.put(459, 0, "ena");  // 파랑(ドント・ムーブ의 《青》×3)
+    const uint32_t stop = b.put(448, 0, "lrig_deck");  // ドント・ムーブ: 상대 시그니 2체까지 다운
+    // 상대(P1)의 어택 전 창(있으면)을 넘기면 내 방어 창
+    wx_test_begin(b.duel, 1, WX_PHASE_ATTACK, 0);
+    b.process();
+    b.pass_p1();
+    b.feed();
+    CHECK(b.offers(stop));
+    const auto [kind, h] = b.ai_action();
+    if (danger) CHECK(kind == WX_ACT_USE && h == stop);
+    else CHECK(kind != WX_ACT_USE);
+  }
 }

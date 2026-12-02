@@ -66,6 +66,8 @@ uint64_t wxai_rejections(const wxai* ai);
 /* 케이스용: 지금 판에서 그 카드(상대 카드)의 위협 점수, 내 센터 루리그의 유효 리미트 */
 double wxai_debug_threat(wxai* ai, uint32_t handle);
 int wxai_debug_limit(wxai* ai);
+/* 확인 표용: 그 카드(아츠)의 효과 프로필 설명(「비움×1, 다운×2 [가변]」 등). 쓴 바이트 수 */
+size_t wxai_debug_arts(wxai* ai, uint32_t cid, char* out, size_t cap);
 
 #ifdef __cplusplus
 }
