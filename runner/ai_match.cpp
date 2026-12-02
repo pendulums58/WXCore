@@ -41,9 +41,11 @@ bool load(const std::string& name, wxtest::DeckFile& out, std::string& why) {
 const char* read_ja(void*, uint32_t cid) { return wxfuzz::real_db().ability_ja(cid).c_str(); }
 
 // ai/data/weights.json(없으면 빈 문자열 → 기본값)
+std::string g_weights_path;  // --weights(비우면 ai/data/weights.json)
+
 const std::string& weights_json() {
   static std::string text = [] {
-    std::ifstream f(wxtest::data_dir() + "/ai/data/weights.json", std::ios::binary);
+    std::ifstream f(g_weights_path.empty() ? wxtest::data_dir() + "/ai/data/weights.json" : g_weights_path, std::ios::binary);
     return std::string(std::istreambuf_iterator<char>(f), {});
   }();
   return text;
@@ -247,6 +249,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
 
 Summary run(const Options& opt) {
   g_trace = opt.trace;
+  g_weights_path = opt.weights;
   Summary sum;
   std::vector<std::string> pool;
   if (opt.deck.empty()) {

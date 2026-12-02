@@ -114,7 +114,7 @@ void App::click_pick(uint32_t handle) {
 std::vector<ReqOption> App::card_actions(uint32_t handle) const {
   std::vector<ReqOption> out;
   const auto& r = game_.request();
-  if (!r || r->player != viewer_ || r->type != WX_REQ_SELECT_ACTION || !handle) return out;
+  if (!r || !mine(*r) || r->type != WX_REQ_SELECT_ACTION || !handle) return out;
   for (const auto& o : r->options)
     if (o.handle == handle) out.push_back(o);
   return out;
@@ -122,7 +122,7 @@ std::vector<ReqOption> App::card_actions(uint32_t handle) const {
 
 int App::zone_choice(int zone) const {
   const auto& r = game_.request();
-  if (!r || r->player != viewer_ || r->type != WX_REQ_SELECT_OPTION || r->hint != WX_HINT_ZONE) return -1;
+  if (!r || !mine(*r) || r->type != WX_REQ_SELECT_OPTION || r->hint != WX_HINT_ZONE) return -1;
   for (const auto& o : r->options)
     if (static_cast<int>(o.value) == zone) return zone;
   return -1;
@@ -254,7 +254,7 @@ void App::draw_bar_request(ImVec2 a, ImVec2 b) {
   ImGui::SetCursorScreenPos(ImVec2(a.x, a.y + 4));
   ImGui::PushClipRect(a, b, true);
   ImGui::AlignTextToFramePadding();
-  if (r.player != viewer_) {
+  if (!mine(r)) {
     ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.5f, 1), "P%d 고르는 중: %s", r.player + 1, hint_name(r.hint));
     ImGui::PopClipRect();
     return;

@@ -118,6 +118,7 @@ int main(int argc, char** argv) {
         i += 2;
       }
       if (a == "--vs-ai") app.set_ai_opponent(true);
+      if (a == "--ai-vs-ai") app.set_ai_spectate(true);
       if (a == "--start") app.quick_start();
       if (a == "--shot" && i + 1 < argc) shot = argv[++i];
       if (a == "--auto" && i + 1 < argc) app.auto_play(std::stoi(argv[++i]), 1, until_hint);

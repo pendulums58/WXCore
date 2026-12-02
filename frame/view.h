@@ -30,6 +30,7 @@ class App {
   void quick_start();
   // 혼자 하기에서 P2를 AI가 맡는다(wx_frame --vs-ai, --start보다 먼저)
   void set_ai_opponent(bool on) { ai_opponent_ = on; }
+  void set_ai_spectate(bool on) { ai_opponent_ = ai_spectate_ = on; }  // P1도 AI(wx_frame --ai-vs-ai)
   // 확인용: 무작위 응답을 n번 넣는다(wx_frame --auto n)
   void auto_play(int n, uint64_t seed, uint32_t until_hint = 0);
   // 확인용: 127.0.0.1에만 방을 열고 게스트가 준비되면 바로 시작 / 바로 접속(wx_frame --host-local, --join)
@@ -87,8 +88,12 @@ class App {
   void ed_validate();
   void draw_pass(ImVec2 size);
   // AI와 대전(혼자 하기에서 P2를 AI가 맡는다, 설계 docs/ai-design.md 4절)
-  bool ai_active() const { return ai_ != nullptr && !online(); }
-  void ai_start(const wxtest::DeckFile& deck, const std::string& deck_name);
+  bool ai_active() const { return (ai_[0].ai || ai_[1].ai) && !online(); }
+  bool ai_spectating() const { return ai_[0].ai && ai_[1].ai && !online(); }  // 양쪽 AI(관전)
+  // 지금 시점에서 사람이 답할 요청인가(AI 자리의 요청은 AI가 답한다)
+  bool mine(const Request& r) const { return r.player == viewer_ && !(ai_active() && r.player <= 1 && ai_[r.player].ai); }
+  void ai_start(int seat, const wxtest::DeckFile& deck, const std::string& deck_name);
+  void ai_stop(int seat);
   void ai_stop();
   void ai_step();    // AI 차례면 잠깐 쉰 뒤 답한다
   void ai_answer();  // 지금 AI 요청에 바로 답한다
@@ -168,10 +173,15 @@ class App {
   bool pass_screen_ = true;
   bool ai_opponent_ = false;  // 혼자 하기: P2를 AI가 맡는다
   float ai_delay_ = 0.6f;     // AI가 답하기 전에 쉬는 시간(초). 행동이 보이게
+  bool ai_spectate_ = false;  // P1도 AI(AI끼리 두는 걸 본다)
+  bool ai_paused_ = false;    // 관전 중 일시정지
   static constexpr int kAiSeat = 1;
-  wxai* ai_ = nullptr;
-  std::vector<uint32_t> ai_deck_;
-  std::string ai_weights_, ai_executor_, ai_deck_name_;
+  struct AiSeat {
+    wxai* ai = nullptr;
+    std::vector<uint32_t> deck;
+    std::string weights, executor, name;
+  };
+  AiSeat ai_[2];
   uint32_t ai_serial_ = 0;
   double ai_t0_ = 0;
   bool follow_ = true;

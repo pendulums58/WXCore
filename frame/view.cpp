@@ -252,7 +252,7 @@ void App::draw() {
 
 bool App::picks_ok() const {
   const auto& r = game_.request();
-  return r && r->player == viewer_ && r->type == WX_REQ_SELECT_CARDS && picks_.size() >= r->min && picks_.size() <= r->max;
+  return r && mine(*r) && r->type == WX_REQ_SELECT_CARDS && picks_.size() >= r->min && picks_.size() <= r->max;
 }
 
 void App::confirm_picks() {
@@ -289,7 +289,7 @@ void App::back_out() {
 
 void App::draw_skip_confirm() {
   const auto& r = game_.request();
-  if (!r || r->player != viewer_ || r->hint != WX_HINT_GROW) skip_confirm_ = false;
+  if (!r || !mine(*r) || r->hint != WX_HINT_GROW) skip_confirm_ = false;
   const char* id = "넘어가기 확인";
   if (skip_confirm_ && !ImGui::IsPopupOpen(id)) ImGui::OpenPopup(id);
   const ImVec2 ds = ImGui::GetIO().DisplaySize;
@@ -324,7 +324,8 @@ void App::draw_setup(ImVec2 size) {
   for (int p = 0; p < 2; ++p) {
     ImGui::PushID(p);
     const char* cur = deck_[p] < static_cast<int>(decks_.size()) ? decks_[deck_[p]].c_str() : "";
-    if (ImGui::BeginCombo(p == 0 ? "P1 덱" : ai_opponent_ ? "AI 덱" : "P2 덱", cur)) {
+    const char* label = p == 0 ? (ai_spectate_ ? "P1 AI 덱" : "P1 덱") : ai_opponent_ ? "P2 AI 덱" : "P2 덱";
+    if (ImGui::BeginCombo(label, cur)) {
       for (int i = 0; i < static_cast<int>(decks_.size()); ++i)
         if (ImGui::Selectable(decks_[i].c_str(), i == deck_[p])) deck_[p] = i;
       ImGui::EndCombo();
@@ -334,7 +335,9 @@ void App::draw_setup(ImVec2 size) {
   ImGui::InputScalar("시드", ImGuiDataType_U64, &seed_);
   ImGui::Checkbox("연습 모드(되돌리기)", &practice_);
   ImGui::Checkbox("AI와 대전(P2를 AI가 맡는다)", &ai_opponent_);
+  if (!ai_opponent_) ai_spectate_ = false;
   if (ai_opponent_) {
+    ImGui::Checkbox("관전: P1도 AI(AI끼리 두는 걸 본다)", &ai_spectate_);
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8);
     ImGui::SliderFloat("AI가 답하기 전 쉬는 시간(초)", &ai_delay_, 0.0f, 3.0f, "%.1f");
   } else {
@@ -362,9 +365,11 @@ void App::quick_start() {
   for (int p = 0; p < 2 && error_.empty(); ++p)
     wxtest::load_deck(wxtest::data_dir() + "/decks/" + decks_[deck_[p]] + ".json", db_, d[p], error_);
   ai_stop();
-  if (error_.empty() && ai_opponent_) ai_start(d[kAiSeat], decks_[deck_[kAiSeat]]);
+  if (error_.empty() && ai_opponent_) ai_start(kAiSeat, d[kAiSeat], decks_[deck_[kAiSeat]]);
+  if (error_.empty() && ai_opponent_ && ai_spectate_) ai_start(0, d[0], decks_[deck_[0]]);
+  ai_paused_ = false;
   if (error_.empty() && game_.start(d[0], d[1], seed_, practice_, error_)) {
-    viewer_ = ai_active() ? 1 - kAiSeat : game_.request() ? game_.request()->player : 0;
+    viewer_ = ai_spectating() ? 0 : ai_active() ? 1 - kAiSeat : game_.request() ? game_.request()->player : 0;
     picks_.clear();
     open_zone_ = -1;
     open_host_ = 0;
@@ -376,7 +381,7 @@ void App::auto_play(int n, uint64_t seed, uint32_t until_hint) {
   auto pick = [&](size_t k) { return static_cast<size_t>(rng() % k); };
   int ai_moves = 0;
   for (int i = 0, fails = 0; i < n && game_.request() && fails < 50; ++i) {
-    if (ai_active() && game_.request()->player == kAiSeat) {  // AI 차례는 AI가 답한다(n에 세지 않는다)
+    if (ai_active() && game_.request()->player <= 1 && ai_[game_.request()->player].ai) {  // AI 차례는 AI가 답한다(n에 세지 않는다)
       ai_answer();
       --i;
       if (++ai_moves > 100000) break;
@@ -423,7 +428,7 @@ void App::draw_pass(ImVec2 size) {
 
 bool App::selectable(uint32_t handle) const {
   const auto& r = game_.request();
-  if (!r || r->player != viewer_ || r->type != WX_REQ_SELECT_CARDS) return false;
+  if (!r || !mine(*r) || r->type != WX_REQ_SELECT_CARDS) return false;
   return std::any_of(r->options.begin(), r->options.end(), [&](const ReqOption& o) { return o.handle == handle; });
 }
 
@@ -523,7 +528,7 @@ std::string App::action_label(const ReqOption& o) {
 void App::draw_prompt() {
   const auto& req = game_.request();
   prompt_needed_ = false;
-  if (!req || req->player != viewer_) return;
+  if (!req || !mine(*req)) return;
   if (prompt_serial_ != game_.request_serial()) {
     prompt_serial_ = game_.request_serial();
     prompt_collapsed_ = false;
@@ -961,8 +966,9 @@ void App::draw_settings() {
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8);
     ImGui::SliderFloat("AI가 답하기 전 쉬는 시간(초)", &ai_delay_, 0.0f, 3.0f, "%.1f");
   }
-  // AI와 대전 중에는 AI 시점(패)을 보지 않는다
-  if ((!online() || game_.watching()) && !ai_active() && ImGui::Button("시점 바꾸기")) {
+  if (ai_spectating()) ImGui::Checkbox("일시정지", &ai_paused_);
+  // AI와 대전 중에는 AI 시점(패)을 보지 않는다. 관전(양쪽 AI)이면 바꿔 볼 수 있다
+  if ((!online() || game_.watching()) && (!ai_active() || ai_spectating()) && ImGui::Button("시점 바꾸기")) {
     viewer_ = 1 - viewer_;
     picks_.clear();
     open_zone_ = -1;

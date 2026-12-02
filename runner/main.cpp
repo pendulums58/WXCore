@@ -16,7 +16,7 @@
 
 // 사용법: wx_runner [이름 일부]  — 인자가 있으면 이름(또는 Lua 파일 이름)에 그 문자열이 든 케이스만
 //         wx_runner --fuzz [판 수] [시작 시드] [--no-undo] [-v] [-t] [--deck 이름] [--deck2 이름]  — 랜덤 AI 대전
-//         wx_runner --ai [판 수] [시작 시드] [--vs-ai] [--built] [--pool 접두어] [--no-exec|--exec-ab] [-v] [-t] [--deck 이름] [--deck2 이름]  — AI 대 랜덤(AI 대 AI). 덱을 안 주면 모든 덱(--built면 구축덱만)에서
+//         wx_runner --ai [판 수] [시작 시드] [--vs-ai] [--built] [--pool 접두어] [--no-exec|--exec-ab] [--weights 파일] [-v] [-t] [--deck 이름] [--deck2 이름]  — AI 대 랜덤(AI 대 AI). 덱을 안 주면 모든 덱(--built면 구축덱만)에서
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 int main(int argc, char** argv) {
 #ifdef _WIN32
@@ -63,6 +63,8 @@ int main(int argc, char** argv) {
         o.built_only = true;
       else if (std::strcmp(argv[i], "--pool") == 0 && i + 1 < argc)
         o.pool = argv[++i];
+      else if (std::strcmp(argv[i], "--weights") == 0 && i + 1 < argc)
+        o.weights = argv[++i];
       else if (std::strcmp(argv[i], "--no-exec") == 0)
         o.exec = wxaimatch::Exec::Off;
       else if (std::strcmp(argv[i], "--exec-ab") == 0)
