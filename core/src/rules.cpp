@@ -135,6 +135,10 @@ Task<bool> Duel::rule_processing() {
     for (CardIdx c : left) {
       const bool lrig = data(state.cards.get(c).cid).type & (TYPE_LRIG | TYPE_ASSIST_LRIG);
       move_card(c, zone_of(c, lrig ? ZoneKind::LrigTrash : ZoneKind::Trash), REASON_RULE, kNoPlayer);
+      // 카드가 기록한 존과 이 목록의 존이 어긋나 있으면 이동해도 이 목록에서 안 빠져 끝없이 반복됐다(AI 학습 검증 판
+      // WDK17_alfou 대 WDK14_tawil, 【アクセ】가 붙은 グラシュ를 에나로 보냈을 때). 치운 카드는 여기서 뺀다
+      auto& still = state.zones.get(z).leftovers;
+      still.erase(std::remove(still.begin(), still.end(), c), still.end());
       any = true;
     }
   }

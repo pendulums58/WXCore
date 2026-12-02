@@ -136,6 +136,10 @@ struct Progress {
     bool adopted;
   };
   std::vector<Gen> history;
+  // 지금 두는 판(멈춘 판을 찾을 때)
+  uint64_t game_seed = 0;
+  std::string deck0, deck1;
+  int a_seat = 0;
 
   void write() const {
     if (path.empty()) return;
@@ -148,7 +152,8 @@ struct Progress {
     for (size_t i = 0; i < history.size(); ++i)
       s << (i ? ", " : "") << "{\"gen\": " << history[i].gen << ", \"validate\": " << history[i].rv << ", \"built\": " << history[i].rb
         << ", \"adopted\": " << (history[i].adopted ? "true" : "false") << "}";
-    s << "]}\n";
+    s << "], \"game\": {\"seed\": " << game_seed << ", \"deck0\": \"" << deck0 << "\", \"deck1\": \"" << deck1
+      << "\", \"a_seat\": " << a_seat << "}}\n";
     const std::string tmp = path + ".tmp";
     {
       std::ofstream f(tmp, std::ios::binary);
@@ -176,13 +181,19 @@ double match(const Weights& a, const Weights& b, int games, uint64_t seed0, cons
     sw[1 - a_seat] = jb;
     wxaimatch::Summary sum;
     std::string why;
+    // 판마다 지금 두는 판을 남긴다(판 하나가 끝나지 않으면 어느 판인지 알 수 있게)
+    g_progress.game_seed = seed;
+    g_progress.deck0 = d0;
+    g_progress.deck1 = d1;
+    g_progress.a_seat = a_seat;
+    g_progress.write();
     if (wxaimatch::play(seed, d0, d1, true, a_seat, why, sum, nullptr, wxaimatch::Exec::On, sw)) {
       ++played;
       wins += sum.ai_wins;
     } else if (failed) {
       ++*failed;
     }
-    if (++g_progress.done % 20 == 0) g_progress.write();
+    ++g_progress.done;
   }
   return played ? static_cast<double>(wins) / played : 0.5;
 }
@@ -255,6 +266,10 @@ int run(const Options& opt) {
     // 검증: 처음 보는 시드로 새 챔피언 대 옛 챔피언(학습 덱 풀), 구축덱 풀은 참고
     g_progress.stage = "검증";
     g_progress.write();
+    {  // 검증하는 새 챔피언(멈춘 판을 다시 돌릴 때 쓴다)
+      std::ofstream cand(rdir + "/gen-" + std::to_string(gen) + "-next.json", std::ios::binary);
+      cand << to_json(next, gen, "세대 " + std::to_string(gen) + " 검증 후보");
+    }
     const uint64_t vseed = gseed * 13 + 5000000;
     const double rv = match(next, champ, opt.validate, vseed, pool, &failed);
     const double rb = built.empty() ? 0.5 : match(next, champ, opt.validate / 2, vseed + 7777777, built, &failed);

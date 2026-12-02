@@ -556,6 +556,7 @@ class Duel {
   void msg_trigger(const Pending& t);
   void msg_request();
   std::vector<uint8_t> outbox_[4];
+  static constexpr size_t kMaxOutbox = 16u << 20;  // 꺼내 가지 않은 메시지 상한(바이트, 뷰마다)
 
   // script.cpp
   void init_lua();

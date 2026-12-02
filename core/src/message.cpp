@@ -1,5 +1,6 @@
 // 메시지 생성. 같은 사건도 뷰(P1/P2/관전/전부)마다 따로 만든다(설계: 정보 공개).
 // 형식은 wx_api.h 머리말 참고.
+#include <stdexcept>
 #include "duel.h"
 #include "wx_api.h"
 
@@ -45,6 +46,8 @@ void Duel::emit(uint16_t type, F&& body) {
 template <class F>
 void Duel::emit_to(int view, uint16_t type, F&& body) {
   auto& b = outbox_[view];
+  // 요청 없이 메시지만 끝없이 쌓이면(효과·룰 처리의 무한 반복) 대전을 오류로 끝낸다. 프레임·러너는 진행마다 메시지를 꺼내 간다
+  if (b.size() > kMaxOutbox) throw std::runtime_error("메시지가 너무 많이 쌓였다(요청 없이 끝없이 반복되는 처리)");
   const size_t start = b.size();
   Writer w{b};
   w.u32(0);

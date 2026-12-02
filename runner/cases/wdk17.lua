@@ -166,6 +166,25 @@ case("舞踏の童話　グラシュ: 내 시그니가 나오면 그것의 【�
   t:expect(t:power(s) == 3000 and not t:is_in(g, 0, "signi_left"))
 end)
 
+case("舞踏の童話　グラシュ: 【アクセ】가 붙은 グラシュ가 다른 시그니의 【アクセ】가 되면 붙어 있던 것은 트래시로", "용어집: アクセ·ルール処理(장을 떠난 시그니의 붙은 카드), AI 학습 검증 판에서 끝없이 반복된 것", function(t)
+  wd(t)
+  local a = t:put(N[15], 0, "signi_left")   -- グラシュ A
+  local b = t:put(N[15], 0, "hand")         -- グラシュ B
+  local c = t:put(BK, 0, "hand")
+  main(t)
+  -- B를 내면 A가 B의 【アクセ】(A의 능력). B의 능력은 B 자신이 나온 것이라 발동하지 않는다
+  t:expect(t:answer(t:action(ACT_PLAY, b, "signi_right")))
+  pick(t, HINT_SCRIPT, 1)
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(not t:is_in(a, 0, "signi_left"), "A가 B의 【アクセ】")
+  -- C를 내면 B가 C의 【アクセ】가 된다: B는 장을 떠난 것이라 B에 붙어 있던 A는 트래시로
+  t:expect(t:answer(t:action(ACT_PLAY, c, "signi_center")))
+  pick(t, HINT_SCRIPT, 1)
+  t:expect(t:wait(HINT_MAIN), "끝없이 반복되지 않고 메인으로")
+  t:expect(t:is_in(a, 0, "trash"), "A는 트래시")
+  t:expect(not t:is_in(b, 0, "signi_right") and t:power(c) == 3000, "B는 C의 【アクセ】(＋2000)")
+end)
+
 case("アクター・ワードローブ: ①은 ＜美巧＞을 트래시에 두면 트래시의 ＜美巧＞을 패에", "WDK17-022 FAQ 1·2", function(t)
   wd(t)
   local sp = t:put(N[22], 0, "hand")

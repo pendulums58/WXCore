@@ -144,6 +144,21 @@ void State::move(CardIdx c, ZoneId to, Pos pos) {
 
 void State::host_card(CardIdx c, CardIdx host, bool under, bool face_down) {
   MoveRecord rec = begin_record(c, under ? MoveKind::Under : MoveKind::Attach);
+  {
+    // 장의 시그니가 다른 카드의 아래·붙은 카드가 되면 장을 떠난 것: 그 시그니에 붙어 있던 카드·아래 카드는 남아 룰 처리 3이 치운다
+    // (예: 【アクセ】가 붙은 グラシュ가 다른 시그니의 【アクセ】가 됨. 전에는 붙은 카드가 옛 호스트에 남아 존 기록이 어긋났다)
+    Card& self = cards.get(c);
+    if (self.host == kNoCard && self.zone != kNoZone && zones.has_group(self.zone, ZG_FIELD)) {
+      auto& left = zones.get(self.zone).leftovers;
+      for (auto* list : {&self.under, &self.attached}) {
+        for (CardIdx u : *list) {
+          cards.get(u).host = kNoCard;
+          left.push_back(u);
+        }
+        list->clear();
+      }
+    }
+  }
   detach_from_source(c);
   Card& card = cards.get(c);
   card.acce = card.charm = false;

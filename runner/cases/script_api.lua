@@ -489,3 +489,33 @@ case("select: 맞는 조합이 있으면 그대로 묻는다", "WXK11-023 FAQ 4"
   local r = t:request()
   t:expect(r and r.hint == HINT_SELECT and r.min == 2, "2장 선택 요청")
 end)
+
+case("core: 요청 없이 메시지만 끝없이 쌓이면 대전을 오류로 끝낸다(멈추지 않는다)", "AI 학습 검증 중 무한 반복으로 러너가 멈춘 것(2026-12-03)", function(t)
+  base(t)
+  t:allow_logs()
+  t:signi(300, 1000)
+  t:script(300, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetCode(EVENT_ON_PLAY)
+  e1:SetOperation(function(e,tp)
+    for i=1,10000000 do
+      local x=Duel.GetMatchingGroup(nil,tp,LOCATION_HAND,0,nil):GetFirst()
+      if not x then break end
+      Duel.SendToDeckBottom(x,false)
+      Duel.Draw(tp,1)
+    end
+  end)
+  c:RegisterEffect(e1)
+end
+]])
+  t:put(100, 0, "hand")
+  local h = t:put(300, 0, "hand")
+  t:begin(0, PHASE_MAIN)
+  play(t, h)
+  t:step()
+  t:expect(t:ended(), "대전이 끝났다")
+  t:expect(t:logs() > 0, "오류 로그가 남았다")
+end)
