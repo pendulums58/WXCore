@@ -31,6 +31,9 @@ int on_transfer(const git_indexer_progress* p, void* payload) {
   return pr->stop && pr->stop->load() ? -1 : 0;  // 0이 아니면 받기를 멈춘다
 }
 
+// 네트워크 저장소만 이력 없이(depth 1) 받는다. libgit2의 로컬 전송은 얕은 받기를 못 한다(검사용 로컬 저장소)
+int fetch_depth(const std::string& url) { return url.find("://") != std::string::npos && url.rfind("file://", 0) != 0 ? 1 : 0; }
+
 // 원격의 기본 가지가 가리키는 커밋
 bool remote_head(git_repository* repo, git_oid& out) {
   for (const char* ref : {"refs/remotes/origin/HEAD", "refs/remotes/origin/main", "refs/remotes/origin/master"})
@@ -119,13 +122,14 @@ RepoStatus RepoManager::update_one(const RepoConfig& cfg, const std::atomic<bool
     git_clone_options opts = GIT_CLONE_OPTIONS_INIT;
     opts.fetch_opts.callbacks.transfer_progress = on_transfer;
     opts.fetch_opts.callbacks.payload = &pr;
+    opts.fetch_opts.depth = fetch_depth(cfg.url);  // 이력은 받지 않는다(DB·그림 같은 큰 파일이 바뀔 때마다 쌓이므로)
     if (git_clone(&repo, cfg.url.c_str(), dir.string().c_str(), &opts) != 0) {
       st.state = RepoStatus::Failed;
       st.message = git_message("받기 실패");
     } else {
       st.state = RepoStatus::Done;
-      st.changed = true;
-      st.message = "새로 받음";
+      st.changed = !git_repository_is_empty(repo);
+      st.message = st.changed ? "새로 받음" : "비어 있음";
     }
   } else if (git_repository_open(&repo, dir.string().c_str()) != 0) {
     st.state = RepoStatus::Failed;
@@ -136,13 +140,17 @@ RepoStatus RepoManager::update_one(const RepoConfig& cfg, const std::atomic<bool
     git_fetch_options fo = GIT_FETCH_OPTIONS_INIT;
     fo.callbacks.transfer_progress = on_transfer;
     fo.callbacks.payload = &pr;
+    fo.depth = fetch_depth(cfg.url);
     if (git_remote_lookup(&remote, repo, "origin") != 0 || git_remote_fetch(remote, nullptr, &fo, nullptr) != 0) {
       st.state = RepoStatus::Failed;
       st.message = git_message("확인 실패");
     } else {
       git_oid target{}, head{};
       const bool has_head = git_reference_name_to_id(&head, repo, "HEAD") == 0;
-      if (!remote_head(repo, target)) {
+      if (!remote_head(repo, target) && !has_head) {
+        st.state = RepoStatus::Done;  // 아직 아무것도 올리지 않은 저장소
+        st.message = "비어 있음";
+      } else if (!remote_head(repo, target)) {
         st.state = RepoStatus::Failed;
         st.message = "원격 기본 가지를 못 찾음";
       } else if (has_head && git_oid_equal(&target, &head)) {

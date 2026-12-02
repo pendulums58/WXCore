@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 
@@ -66,9 +67,20 @@ CardDb::~CardDb() {
 }
 
 bool CardDb::open(const std::string& path) {
+  // 파일을 메모리로 읽어 연다. 파일을 열어 두면 Windows에서 잠겨 저장소 갱신(git)이 DB를 못 바꾼다
+  std::ifstream f(path, std::ios::binary);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  const std::string bytes = ss.str();
   sqlite3* db = nullptr;
-  if (sqlite3_open_v2(path.c_str(), &db, SQLITE_OPEN_READONLY, nullptr) != SQLITE_OK) {
+  unsigned char* buf = bytes.empty() ? nullptr : static_cast<unsigned char*>(sqlite3_malloc64(bytes.size()));
+  if (buf) std::memcpy(buf, bytes.data(), bytes.size());
+  if (!f || !buf || sqlite3_open_v2(":memory:", &db, SQLITE_OPEN_READWRITE, nullptr) != SQLITE_OK ||
+      sqlite3_deserialize(db, "main", buf, bytes.size(), bytes.size(),
+                          SQLITE_DESERIALIZE_FREEONCLOSE | SQLITE_DESERIALIZE_READONLY) != SQLITE_OK ||
+      sqlite3_exec(db, "SELECT count(*) FROM sqlite_master", nullptr, nullptr, nullptr) != SQLITE_OK) {
     error_ = path + ": " + (db ? sqlite3_errmsg(db) : "열 수 없음");
+    if (!db) sqlite3_free(buf);  // deserialize에 넘긴 뒤에는 닫을 때 풀린다(실패해도)
     if (db) sqlite3_close(db);
     return false;
   }

@@ -5,6 +5,8 @@
 #include <fstream>
 #include <sstream>
 
+#include <sqlite3.h>
+
 #include "card_db.h"
 #include "repo_manager.h"
 #include "test.h"
@@ -146,5 +148,82 @@ TEST_CASE("repos: 코어 DLL은 has_core 저장소에서만, configs.json 순서
   CHECK(paths.size() == 2 && fs::path(paths[0]) == (root / "core2" / "bin" / "wxcore.dll").lexically_normal());
   CHECK(paths.size() == 2 && fs::path(paths[1]) == (root / "core1" / "bin" / "wxcore.dll").lexically_normal());
   CHECK(wxframe::repo_core_paths({repo("a_orica", false), repo("z_orica", false)}, "wxcore.dll").empty());
+  fs::remove_all(root, ec);
+}
+
+TEST_CASE("repos: 프레임이 카드 DB를 연 채로도 저장소 DB를 갱신한다, 다시 열면 새 DB", "점검 2026-12-02: Windows 파일 잠금") {
+  git_libgit2_init();
+  const fs::path root = fs::temp_directory_path() / "wx_repo_db_case";
+  std::error_code ec;
+  fs::remove_all(root, ec);
+  const fs::path src = root / "src", dst = root / "dst";
+  fs::create_directories(src, ec);
+  git_repository* repo = nullptr;
+  CHECK(git_repository_init(&repo, src.string().c_str(), 0) == 0);
+  auto commit_db = [&](int power) {
+    const fs::path tmp = root / "tmp.db";
+    fs::remove(tmp, ec);
+    sqlite3* w = nullptr;
+    sqlite3_open(tmp.string().c_str(), &w);
+    const std::string sql = "CREATE TABLE cards(cid INTEGER PRIMARY KEY, type INT, class TEXT, color INT, level INT, lim INT, "
+                            "power INT, cost_ena TEXT, limit_cond TEXT, guard INT, life_burst INT, timing INT, alias INT, "
+                            "team TEXT, coin INT, cost_other TEXT, lrig_type TEXT, limit_cost INT);"
+                            "INSERT INTO cards(cid, type, power) VALUES (7, 1, " + std::to_string(power) + ");";
+    sqlite3_exec(w, sql.c_str(), nullptr, nullptr, nullptr);
+    sqlite3_close(w);
+    std::ifstream in(tmp, std::ios::binary);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    return commit_file(repo, src, "cards.db", ss.str());
+  };
+  CHECK(commit_db(1000));
+  wxframe::RepoConfig cfg;
+  cfg.url = src.string();
+  cfg.name = "검사 저장소";
+  cfg.path = dst.string();
+  CHECK(wxframe::RepoManager::update_one(cfg).state == wxframe::RepoStatus::Done);
+
+  wxtest::CardDb db;
+  CHECK(db.open((dst / "cards.db").string()));
+  wx::CardData d;
+  CHECK(db.read(7, d) && d.power == 1000);
+  CHECK(commit_db(2000));
+  auto r = wxframe::RepoManager::update_one(cfg);
+  if (r.state != wxframe::RepoStatus::Done) std::printf("    %s\n", r.message.c_str());
+  CHECK(r.state == wxframe::RepoStatus::Done && r.changed);
+  db.close_all();
+  CHECK(db.open((dst / "cards.db").string()));
+  CHECK(db.read(7, d) && d.power == 2000);
+
+  git_repository_free(repo);
+  git_libgit2_shutdown();
+  db.close_all();
+  fs::remove_all(root, ec);
+}
+
+TEST_CASE("repos: 아직 비어 있는 저장소는 실패가 아니라 「비어 있음」", "점검 2026-12-02: WXCore_CardDB는 1.0.0 전까지 비어 있다") {
+  git_libgit2_init();
+  const fs::path root = fs::temp_directory_path() / "wx_repo_empty_case";
+  std::error_code ec;
+  fs::remove_all(root, ec);
+  fs::create_directories(root / "src", ec);
+  git_repository* repo = nullptr;
+  CHECK(git_repository_init(&repo, (root / "src").string().c_str(), 0) == 0);
+  wxframe::RepoConfig cfg;
+  cfg.url = (root / "src").string();
+  cfg.name = "빈 저장소";
+  cfg.path = (root / "dst").string();
+  for (int i = 0; i < 2; ++i) {  // 처음 받을 때와 다시 확인할 때
+    auto r = wxframe::RepoManager::update_one(cfg);
+    if (r.state != wxframe::RepoStatus::Done) std::printf("    %s\n", r.message.c_str());
+    CHECK(r.state == wxframe::RepoStatus::Done && !r.changed && r.message == "비어 있음");
+  }
+  // 나중에 올리면 받는다
+  CHECK(commit_file(repo, root / "src", "cards.txt", "v1"));
+  auto r = wxframe::RepoManager::update_one(cfg);
+  CHECK(r.state == wxframe::RepoStatus::Done && r.changed);
+  CHECK(read_all(root / "dst" / "cards.txt") == "v1");
+  git_repository_free(repo);
+  git_libgit2_shutdown();
   fs::remove_all(root, ec);
 }
