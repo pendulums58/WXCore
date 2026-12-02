@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <ctime>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -121,6 +122,45 @@ uint64_t mix(uint64_t z) {
 }
 
 // a 가중치가 b 가중치를 이긴 비율. 판마다 덱 둘을 풀에서 고르고 a 자리는 번갈아(같은 시드면 같은 판)
+// 진행 상황(ai/reports/progress.json). tools/train_monitor.py가 읽는다. 학습 결과와는 상관없다
+struct Progress {
+  std::string path;
+  int first = 0, last = 0, generation = 0;
+  std::string stage;
+  long long done = 0, total = 0;  // 이번 세대 판 수
+  long long started = 0;          // 학습을 시작한 시각(초)
+  std::vector<std::pair<double, double>> pairs;
+  struct Gen {
+    int gen;
+    double rv, rb;
+    bool adopted;
+  };
+  std::vector<Gen> history;
+
+  void write() const {
+    if (path.empty()) return;
+    std::ostringstream s;
+    s << "{\"first\": " << first << ", \"last\": " << last << ", \"generation\": " << generation << ", \"stage\": \"" << stage
+      << "\", \"done\": " << done << ", \"total\": " << total << ", \"started\": " << started
+      << ", \"now\": " << static_cast<long long>(std::time(nullptr)) << ", \"pairs\": [";
+    for (size_t i = 0; i < pairs.size(); ++i) s << (i ? ", " : "") << "[" << pairs[i].first << ", " << pairs[i].second << "]";
+    s << "], \"history\": [";
+    for (size_t i = 0; i < history.size(); ++i)
+      s << (i ? ", " : "") << "{\"gen\": " << history[i].gen << ", \"validate\": " << history[i].rv << ", \"built\": " << history[i].rb
+        << ", \"adopted\": " << (history[i].adopted ? "true" : "false") << "}";
+    s << "]}\n";
+    const std::string tmp = path + ".tmp";
+    {
+      std::ofstream f(tmp, std::ios::binary);
+      f << s.str();
+    }
+    std::error_code ec;
+    std::filesystem::rename(tmp, path, ec);  // 읽는 쪽이 반쯤 쓴 파일을 보지 않게
+  }
+};
+
+Progress g_progress;
+
 double match(const Weights& a, const Weights& b, int games, uint64_t seed0, const std::vector<std::string>& pool,
              int* failed) {
   const std::string ja = to_json(a, 0, ""), jb = to_json(b, 0, "");
@@ -142,6 +182,7 @@ double match(const Weights& a, const Weights& b, int games, uint64_t seed0, cons
     } else if (failed) {
       ++*failed;
     }
+    if (++g_progress.done % 20 == 0) g_progress.write();
   }
   return played ? static_cast<double>(wins) / played : 0.5;
 }
@@ -167,8 +208,17 @@ int run(const Options& opt) {
   add_executor_params(champ);
 
   int adopted = 0;
+  g_progress = Progress{};
+  g_progress.path = rdir + "/progress.json";
+  g_progress.first = generation + 1;
+  g_progress.last = generation + opt.generations;
+  g_progress.started = static_cast<long long>(std::time(nullptr));
   for (int g = 0; g < opt.generations; ++g) {
     const int gen = generation + 1;
+    g_progress.generation = gen;
+    g_progress.done = 0;
+    g_progress.total = 2LL * opt.pairs * opt.games + opt.validate + (built.empty() ? 0 : opt.validate / 2);
+    g_progress.pairs.clear();
     const uint64_t gseed = mix(opt.seed * 1000003 + static_cast<uint64_t>(gen)) % 1000000000;
     Gauss rng{gseed};
     std::vector<std::string> keys;
@@ -178,6 +228,8 @@ int run(const Options& opt) {
     std::vector<std::pair<double, double>> rates;
     int failed = 0;
     for (int p = 0; p < opt.pairs; ++p) {
+      g_progress.stage = "후보 쌍 " + std::to_string(p + 1) + "/" + std::to_string(opt.pairs);
+      g_progress.write();
       Weights plus = champ, minus = champ;
       for (const auto& k : keys) {
         const double e = rng();
@@ -189,6 +241,7 @@ int run(const Options& opt) {
       const double rp = match(plus, champ, opt.games, s0, pool, &failed);
       const double rm = match(minus, champ, opt.games, s0, pool, &failed);
       rates.emplace_back(rp, rm);
+      g_progress.pairs.emplace_back(rp, rm);
       if (!opt.quiet) std::printf("  세대 %d 후보 쌍 %d: + %.1f%%  - %.1f%%\n", gen, p + 1, rp * 100, rm * 100), std::fflush(stdout);
     }
     // 승률 차 방향으로 옮긴다(± 쌍의 차가 10%면 σ의 절반만큼). 한 세대에 σ보다 많이 옮기지 않는다
@@ -200,6 +253,8 @@ int run(const Options& opt) {
       next[k] += step;
     }
     // 검증: 처음 보는 시드로 새 챔피언 대 옛 챔피언(학습 덱 풀), 구축덱 풀은 참고
+    g_progress.stage = "검증";
+    g_progress.write();
     const uint64_t vseed = gseed * 13 + 5000000;
     const double rv = match(next, champ, opt.validate, vseed, pool, &failed);
     const double rb = built.empty() ? 0.5 : match(next, champ, opt.validate / 2, vseed + 7777777, built, &failed);
@@ -231,6 +286,9 @@ int run(const Options& opt) {
     std::printf("세대 %d: 검증 %.1f%% (구축덱 %.1f%%) %s\n", gen, rv * 100, rb * 100, ok ? "채택" : "채택 안 함");
     std::fflush(stdout);
     generation = gen;
+    g_progress.history.push_back({gen, rv, rb, ok});
+    g_progress.stage = gen == g_progress.last ? "끝" : "다음 세대";
+    g_progress.write();
     if (ok) {
       champ = next;
       ++adopted;
