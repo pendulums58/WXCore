@@ -16,6 +16,8 @@
 #include "updater.h"
 #include "textures.h"
 
+struct wxai;
+
 namespace wxframe {
 
 class App {
@@ -26,6 +28,8 @@ class App {
   // 시작 화면을 건너뛰고 지금 고른 덱으로 바로 시작(wx_frame --start)
   void pick_decks(const std::string& a, const std::string& b);  // --decks
   void quick_start();
+  // 혼자 하기에서 P2를 AI가 맡는다(wx_frame --vs-ai, --start보다 먼저)
+  void set_ai_opponent(bool on) { ai_opponent_ = on; }
   // 확인용: 무작위 응답을 n번 넣는다(wx_frame --auto n)
   void auto_play(int n, uint64_t seed, uint32_t until_hint = 0);
   // 확인용: 127.0.0.1에만 방을 열고 게스트가 준비되면 바로 시작 / 바로 접속(wx_frame --host-local, --join)
@@ -82,6 +86,13 @@ class App {
   void ed_fix_idx();      // 판본 목록 길이를 덱에 맞춘다
   void ed_validate();
   void draw_pass(ImVec2 size);
+  // AI와 대전(혼자 하기에서 P2를 AI가 맡는다, 설계 docs/ai-design.md 4절)
+  bool ai_active() const { return ai_ != nullptr && !online(); }
+  void ai_start(const wxtest::DeckFile& deck);
+  void ai_stop();
+  void ai_step();    // AI 차례면 잠깐 쉰 뒤 답한다
+  void ai_answer();  // 지금 AI 요청에 바로 답한다
+  void ai_undo();   // 되돌리기: 사람의 요청이 나올 때까지 되돌린다
   // 요청: 가운데 줄에 안내와 확정·끝내기 버튼, 장에서 못 고르는 것은 가운데 팝업
   void draw_bar_request(ImVec2 a, ImVec2 b);
   void draw_prompt();
@@ -155,6 +166,14 @@ class App {
   uint64_t seed_ = 1;
   bool practice_ = true;
   bool pass_screen_ = true;
+  bool ai_opponent_ = false;  // 혼자 하기: P2를 AI가 맡는다
+  float ai_delay_ = 0.6f;     // AI가 답하기 전에 쉬는 시간(초). 행동이 보이게
+  static constexpr int kAiSeat = 1;
+  wxai* ai_ = nullptr;
+  std::vector<uint32_t> ai_deck_;
+  std::string ai_weights_;
+  uint32_t ai_serial_ = 0;
+  double ai_t0_ = 0;
   bool follow_ = true;
   bool auto_confirm_ = true;  // 장 수가 정해진 선택은 다 고르면 바로 확정
   int viewer_ = 0;

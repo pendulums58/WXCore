@@ -52,7 +52,10 @@ App::App(Textures& tex) : tex_(tex), game_(db_) {
   if (decks_.size() > 1) deck_[1] = 1;
 }
 
-App::~App() { tex_.set_downloader(nullptr); }
+App::~App() {
+  ai_stop();
+  tex_.set_downloader(nullptr);
+}
 
 void App::start_repos() {
   std::vector<RepoConfig> repos;
@@ -125,8 +128,14 @@ void App::draw_menu(ImVec2 size) {
   }
   draw_repo_section();
   if (!repo_notice_.empty()) ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), "%s", repo_notice_.c_str());
+  if (ImGui::Button("AI와 대전", b)) {
+    reload_deck_list();
+    ai_opponent_ = true;
+    screen_ = Screen::Solo;
+  }
   if (ImGui::Button("혼자 하기(한 PC에서 둘이)", b)) {
     reload_deck_list();
+    ai_opponent_ = false;
     screen_ = Screen::Solo;
   }
   if (ImGui::Button("덱 편집", b)) screen_ = Screen::DeckEdit;
@@ -192,7 +201,7 @@ void App::draw() {
   }
   // 고르는 사람이 바뀌면 그 사람 시점으로. 핫시트라 넘기는 화면을 먼저 보여 준다.
   // 온라인에서는 하지 않는다(1인 연습 설정 follow_·pass_screen_은 그대로 둔다: 바꿔 두면 온라인 뒤 1인 연습에서 시점이 안 넘어갔다)
-  if (follow_ && !online() && game_.request() && game_.request()->player != viewer_ && pass_to_ < 0) {
+  if (follow_ && !online() && !ai_active() && game_.request() && game_.request()->player != viewer_ && pass_to_ < 0) {
     pass_to_ = game_.request()->player;
     picks_.clear();
   }
@@ -205,6 +214,7 @@ void App::draw() {
       return;
     }
   }
+  if (ai_active()) ai_step();
   // 왼쪽: 카드 미리보기 + 탭, 나머지: 장(요청은 장 가운데 줄과 팝업)
   // 아래 줄: 채팅(채팅과 스크립트 오류, YGOPro·CyanPro처럼 늘 떠 있다)
   const float left_w = std::clamp(size.x * 0.22f, 240.0f, 420.0f);
@@ -314,7 +324,7 @@ void App::draw_setup(ImVec2 size) {
   for (int p = 0; p < 2; ++p) {
     ImGui::PushID(p);
     const char* cur = deck_[p] < static_cast<int>(decks_.size()) ? decks_[deck_[p]].c_str() : "";
-    if (ImGui::BeginCombo(p == 0 ? "P1 덱" : "P2 덱", cur)) {
+    if (ImGui::BeginCombo(p == 0 ? "P1 덱" : ai_opponent_ ? "AI 덱" : "P2 덱", cur)) {
       for (int i = 0; i < static_cast<int>(decks_.size()); ++i)
         if (ImGui::Selectable(decks_[i].c_str(), i == deck_[p])) deck_[p] = i;
       ImGui::EndCombo();
@@ -323,7 +333,13 @@ void App::draw_setup(ImVec2 size) {
   }
   ImGui::InputScalar("시드", ImGuiDataType_U64, &seed_);
   ImGui::Checkbox("연습 모드(되돌리기)", &practice_);
-  ImGui::Checkbox("시점이 바뀔 때 넘기는 화면", &pass_screen_);
+  ImGui::Checkbox("AI와 대전(P2를 AI가 맡는다)", &ai_opponent_);
+  if (ai_opponent_) {
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8);
+    ImGui::SliderFloat("AI가 답하기 전 쉬는 시간(초)", &ai_delay_, 0.0f, 3.0f, "%.1f");
+  } else {
+    ImGui::Checkbox("시점이 바뀔 때 넘기는 화면", &pass_screen_);
+  }
   if (ImGui::Button("시작")) quick_start();
   ImGui::SameLine();
   if (ImGui::Button("메뉴로")) screen_ = Screen::Menu;
@@ -345,8 +361,10 @@ void App::quick_start() {
   error_.clear();
   for (int p = 0; p < 2 && error_.empty(); ++p)
     wxtest::load_deck(wxtest::data_dir() + "/decks/" + decks_[deck_[p]] + ".json", db_, d[p], error_);
+  ai_stop();
+  if (error_.empty() && ai_opponent_) ai_start(d[kAiSeat]);
   if (error_.empty() && game_.start(d[0], d[1], seed_, practice_, error_)) {
-    viewer_ = game_.request() ? game_.request()->player : 0;
+    viewer_ = ai_active() ? 1 - kAiSeat : game_.request() ? game_.request()->player : 0;
     picks_.clear();
     open_zone_ = -1;
     open_host_ = 0;
@@ -356,7 +374,14 @@ void App::quick_start() {
 void App::auto_play(int n, uint64_t seed, uint32_t until_hint) {
   std::mt19937_64 rng(seed);
   auto pick = [&](size_t k) { return static_cast<size_t>(rng() % k); };
+  int ai_moves = 0;
   for (int i = 0, fails = 0; i < n && game_.request() && fails < 50; ++i) {
+    if (ai_active() && game_.request()->player == kAiSeat) {  // AI 차례는 AI가 답한다(n에 세지 않는다)
+      ai_answer();
+      --i;
+      if (++ai_moves > 100000) break;
+      continue;
+    }
     const Request r = *game_.request();
     if (until_hint && r.hint == until_hint) break;
     std::vector<uint32_t> res;
@@ -932,13 +957,18 @@ void App::draw_card_info() {
 
 void App::draw_settings() {
   ImGui::Text("시점: P%d", viewer_ + 1);
-  if ((!online() || game_.watching()) && ImGui::Button("시점 바꾸기")) {
+  if (ai_active()) {
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8);
+    ImGui::SliderFloat("AI가 답하기 전 쉬는 시간(초)", &ai_delay_, 0.0f, 3.0f, "%.1f");
+  }
+  // AI와 대전 중에는 AI 시점(패)을 보지 않는다
+  if ((!online() || game_.watching()) && !ai_active() && ImGui::Button("시점 바꾸기")) {
     viewer_ = 1 - viewer_;
     picks_.clear();
     open_zone_ = -1;
     open_host_ = 0;
   }
-  if (!online()) ImGui::Checkbox("요청 따라가기", &follow_);
+  if (!online() && !ai_active()) ImGui::Checkbox("요청 따라가기", &follow_);
   ImGui::Checkbox("장 수가 정해진 선택은 다 고르면 바로 확정", &auto_confirm_);
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8);
   ImGui::Combo("발동한 카드 그림", &fx_mode_, "끔\0상대 것만\0전부\0");

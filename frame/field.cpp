@@ -237,7 +237,8 @@ void App::draw_middle_bar(ImVec2 a, ImVec2 b) {
     return ImGui::Button(label, ImVec2(w, bh));
   };
   if (game_.practice() && button("되돌리기")) {
-    game_.undo();
+    if (ai_active()) ai_undo();
+    else game_.undo();
     picks_.clear();
   }
   // 페이즈 줄과 오른쪽 버튼 사이: 지금 할 일
