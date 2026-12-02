@@ -520,6 +520,12 @@ Effect* Duel::grow_proc(CardIdx next) {
 }
 
 // faq.txt 「グロウの手順」: 공개·선언 → 그로우 코스트 → 겹치기 → (룰 처리) → 【出】
+Task<bool> Duel::grow_paying(PlayerId p, CardIdx next) {
+  const ZoneId z = state.zones.find(p, ZoneKind::LrigCenter);
+  if (!can_grow(z, next)) co_return false;  // 낼 수 없는 코스트를 묻지 않는다(PR-476 AI 덱 랜덤 대전에서 발견)
+  co_return co_await grow(p, z, next, false);
+}
+
 Task<bool> Duel::grow(PlayerId p, ZoneId z, CardIdx next, bool cancelable) {
   std::vector<CardIdx> paid;
   bool canceled = false;

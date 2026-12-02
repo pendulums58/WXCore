@@ -44,13 +44,13 @@ function s.initial_effect(c)
   e4:SetDescription(aux.Ability(id,3))
   e4:SetRange(LOCATION_SZONE)
   e4:SetCost(aux.SelfDownCost)
+  -- 아래 카드 1장을 대상으로 하므로 아래에 카드가 있어야 쓸 수 있다
   e4:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
-    if chk==0 then return true end
-    local x=Duel.SelectCards(tp,e:GetHandler():GetUnderGroup(),1,1):GetFirst()
-    e:SetLabelObject(x)
+    if chk==0 then return e:GetHandler():GetUnderGroup():GetCount()>0 end
   end)
   e4:SetOperation(function(e,tp)
-    local h,x=e:GetHandler(),e:GetLabelObject()
+    local h=e:GetHandler()
+    local x=Duel.SelectCards(tp,h:GetUnderGroup(),1,1):GetFirst()
     if x then Duel.SendToHand(x) end
     if not h:IsLocation(LOCATION_SZONE) or h:GetUnderGroup():GetCount()>0 then return end
     local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()

@@ -416,7 +416,8 @@ class Duel {
   uint32_t extra_attack_phases_ = 0;  // 「追加のアタックフェイズを加える」(이 턴. WX22-010)
   bool extra_attack_now_ = false;     // 지금 어택 페이즈가 효과로 추가된 것인가
   bool end_attack_requested_ = false;  // 「このアタックフェイズを終了する」(WX10-026)
-  Task<bool> grow_paying(PlayerId p, CardIdx next) { return grow(p, state.zones.find(p, ZoneKind::LrigCenter), next, false); }
+  // 효과로 「グロウする」(코스트를 낸다): 통상 그로우처럼 그로우할 수 있고 코스트를 낼 수 있을 때만
+  Task<bool> grow_paying(PlayerId p, CardIdx next);
   Task<bool> damage_by_effect(PlayerId p, PlayerId by, CardIdx src) {
     co_await damage(p, 1, by, src);
     co_return true;

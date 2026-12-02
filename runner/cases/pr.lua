@@ -316,3 +316,34 @@ case("ビカム・ユアセルフ: 상대 턴에 쓰면 바로 다음 내 그로
   t:expect(has, "레벨을 무시하고 레벨 5 후보")
   t:expect(#t:under(lc) == 1, "①: 이 카드를 센터 루리그 아래에")
 end)
+
+case("クロス・テンスグロウ！: 그로우 코스트를 낼 수 없으면 그로우하지 않고 뒷부분만(지불 요청 없음)", "PR-476 FAQ 1, AI 덱 랜덤 대전(후보 없는 에나 지불 요청)", function(t)
+  t:start{db = true, seed = 1}
+  t:signi(WS, 1000, COLOR_WHITE, 1)
+  t:signi(OPP, 3000, COLOR_RED, 1)
+  t:lrig(LV4, 4, 11, {"タマ"}, COLOR_WHITE)
+  t:card{cid = 300220, type = TYPE_LRIG, level = 2, limit = 5, color = COLOR_WHITE, lrig_types = {"タマ"}}
+  t:card{cid = 300221, type = TYPE_LRIG, level = 3, limit = 8, color = COLOR_WHITE, lrig_types = {"タマ"}, grow = "{W}{W}"}
+  t:fill(WS, 0, "main_deck", 15)
+  t:fill(OPP, 1, "main_deck", 15)
+  t:fill(WS, 0, "life_cloth", 5)
+  t:fill(OPP, 1, "life_cloth", 5)
+  t:put(LV4, 1, "lrig_center")
+  local lc = t:put(300220, 0, "lrig_center")
+  local three = t:put(300221, 0, "lrig_deck")
+  local a = t:put(t:no("PR-476"), 0, "lrig_deck")
+  t:begin(0, PHASE_ATTACK)  -- 사용 타이밍: 어택 페이즈
+  t:expect(t:wait(HINT_PRE_ATTACK))
+  t:expect(t:answer(t:action(ACT_USE, a)), "사용(에나 없음)")
+  t:step()
+  local asked_pay = false
+  for _ = 1, 10 do
+    local r = t:request()
+    if not r or r.hint == HINT_PRE_ATTACK or r.hint == HINT_ATTACK_SIGNI or r.hint == HINT_ATTACK_LRIG then break end
+    if r.hint == HINT_PAY_ENA then asked_pay = true break end
+    if r.type == 0 then t:answer(1) elseif r.min == 0 then t:answer() else t:answer(table.unpack(r.options, 1, r.min)) end
+    t:step()
+  end
+  t:expect(not asked_pay, "낼 수 없는 그로우 코스트를 묻지 않는다")
+  t:expect(t:is_in(lc, 0, "lrig_center") and t:is_in(three, 0, "lrig_deck"), "그로우하지 않음")
+end)
