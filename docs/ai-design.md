@@ -32,10 +32,10 @@ aibot/                   Windbot식 접속 프로그램 (네트워크 껍데기,
 ```
 
 - **뷰 상태 추적:** 프레임의 `field_model`(뷰 메시지로 장을 재구성)을 AI 코어와 같이 쓸 수 있게 공용 라이브러리로 뺀다. AI가 따로 만들지 않는다.
-- **API(초안):**
-  - `wxai_create(seed, deck, weights, card_values)`
-  - `wxai_on_message(msg)`: 뷰 메시지를 하나씩 넘긴다
-  - `wxai_respond(request) -> response`: 요청에 대한 응답
+- **API(`ai/include/wx_ai.h`):**
+  - `wxai_create(options)`: 시드·플레이어. 덱·가중치·카드 점수표는 A2에서 옵션에 덧붙인다
+  - `wxai_on_message(msg)`·`wxai_on_messages(buf)`: 그 플레이어 뷰의 메시지를 넘긴다
+  - `wxai_respond(picks) -> 응답/취소/포기`: 마지막으로 받은 요청에 대한 응답. 새 요청 없이 다시 부르면 거부된 것으로 보고 다른 후보를 낸다
   - `wxai_destroy`
 - 껍데기는 메시지를 넘기고 요청이 오면 `wxai_respond`를 부르기만 한다.
 

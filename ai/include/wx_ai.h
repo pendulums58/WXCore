@@ -1,0 +1,52 @@
+/* 대전 AI 공개 API(설계: docs/ai-design.md). 껍데기(러너·프레임·aibot)는 이것만 쓴다.
+ *
+ * 루프
+ *   wxai_create → 반복 { 그 플레이어 뷰의 메시지를 wxai_on_messages로 넘김;
+ *                        요청이 왔으면 wxai_respond → wx_set_response(또는 wx_cancel) }
+ *
+ * AI는 넘겨받은 뷰 메시지만 본다(코어 조회 API를 부르지 않는다).
+ * 응답이 거부되면(wx_set_response가 WX_ERR_INVALID, 또는 MSG_RETRY) 새 요청 메시지 없이 wxai_respond를 다시 부른다.
+ * AI는 그걸 거부로 보고 다른 후보를 낸다.
+ */
+#ifndef WX_AI_H
+#define WX_AI_H
+
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct wxai wxai;
+
+typedef struct wxai_options {
+  uint64_t seed;   /* AI 전용 PRNG 시드. 같은 시드 + 같은 메시지면 같은 응답 */
+  uint8_t player;  /* AI가 맡은 플레이어(0 또는 1). 이 뷰의 메시지를 넘긴다 */
+} wxai_options;
+
+/* wxai_respond 결과 */
+#define WXAI_ANSWER 0      /* picks를 wx_set_response로 */
+#define WXAI_CANCEL 1      /* wx_cancel(모든 후보가 거부된 cancelable 요청) */
+#define WXAI_NO_REQUEST 2  /* 응답할 요청이 없다 */
+#define WXAI_GIVE_UP 3     /* 더 낼 후보가 없다(코어 쪽 문제) */
+
+wxai* wxai_create(const wxai_options* opt);
+void wxai_destroy(wxai* ai);
+
+/* 메시지 하나(u32 size부터) */
+void wxai_on_message(wxai* ai, const uint8_t* msg, size_t len);
+/* wx_get_messages로 꺼낸 묶음을 하나씩 나눠 넘긴다 */
+void wxai_on_messages(wxai* ai, const uint8_t* buf, size_t len);
+
+/* 마지막 요청에 대한 응답. WXAI_ANSWER면 picks[0..*n)을 채운다(cap보다 많으면 WXAI_GIVE_UP) */
+int wxai_respond(wxai* ai, uint32_t* picks, size_t cap, size_t* n);
+
+/* 통계: 이 AI가 낸 응답 중 거부된 수 */
+uint64_t wxai_rejections(const wxai* ai);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
