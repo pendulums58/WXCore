@@ -36,3 +36,4 @@ tools/card_nos.json
 # AI 학습 진행 파일(tools/train_monitor.py가 읽는다)
 ai/reports/progress.json
 ai/reports/progress.json.tmp
+ai/reports/gen-*-next.json
