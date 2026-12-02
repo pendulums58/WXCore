@@ -48,6 +48,10 @@ class Weights {
     v_["keep_playable"] = 3;      // 지금 레벨로 낼 수 있다
     v_["keep_next_level"] = 1.5;  // 다음 그로우 뒤에 낼 수 있다
     v_["keep_far_level"] = 2;     // 그보다 높은 레벨 하나당 깎는다
+    v_["charge_stop_margin"] = 2;  // 에나가 「덱이 쓸 에나(다음 그로우·가장 비싼 아츠) + 이 값」 이상이면 차지하지 않는다
+    v_["encore"] = 0;             // 1이면 앙코르를 한다
+    v_["arts_level_sum"] = 1;     // 1이면 「レベルの合計がN以下になるように好きな数」를 레벨로 계산(0이면 1체)
+    v_["mode_by_plan"] = 1;       // 1이면 킬각·위기 계획 중 모드 아츠의 모드를 문장으로 고른다
     // 위협 = 몸값 + 제약값 × 내 덱과의 관련도(설계 3-5)
     v_["threat_body"] = 1;
     v_["threat_restrict"] = 6;

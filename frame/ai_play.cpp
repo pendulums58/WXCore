@@ -16,6 +16,7 @@ int read_card(void* user, uint32_t cid, wx_card_data* out) {
 }
 
 const char* read_ja(void* user, uint32_t cid) { return static_cast<wxtest::CardDb*>(user)->ability_ja(cid).c_str(); }
+const char* read_desc_ja(void* user, uint32_t desc) { return static_cast<wxtest::CardDb*>(user)->desc_ja(desc).c_str(); }
 
 std::string read_file(const std::string& path) {
   std::ifstream f(path, std::ios::binary);
@@ -39,6 +40,7 @@ void App::ai_start(int seat, const wxtest::DeckFile& deck, const std::string& de
   o.player = static_cast<uint8_t>(seat);
   o.card_reader = read_card;
   o.text_reader = read_ja;
+  o.desc_reader = read_desc_ja;
   o.card_user = &db_;
   o.deck = a.deck.data();
   o.n_deck = a.deck.size();

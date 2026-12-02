@@ -9,6 +9,7 @@ local WORLD_END = 6980   -- 劫末の唄鍵 ワールド・エンド(키)
 local SHUKURIN = 6114    -- 祝輪の巫女 タマヨリヒメ(레벨 4)
 local WALL = {[1408] = true, [1407] = true, [1410] = true}  -- 아크이기스·아이아스·치타이쿠
 local ATTACKERS = {[1245] = true, [126] = true}             -- 레벨 1 공격용: ハニエル·ミカムネ
+local HANIEL = 1245  -- 探求の思想 ハニエル(【起】 다운·패 1장 버림: 레벨 2 이하 흰 시그니 서치)
 
 local SIGNI = 2  -- 카드 종류 비트
 
@@ -39,6 +40,14 @@ local function guard_level(s)
 end
 
 local function main_window(r, s)
+  -- 하니엘 서치는 초반 장 채우기용: 센터 3레벨 이상이고 장이 꽉 찼으면 쓰지 않는다
+  -- (사용자 관전 2026-12-03: 3레벨에서 Lv4를 버리고 Lv1을 서치했다. 다음 턴이 4레벨이라 Lv4를 잡고 있는 게 낫다)
+  local full = s:count(ME, "signi_left") + s:count(ME, "signi_center") + s:count(ME, "signi_right") >= 3
+  if full and s:level(ME) >= param("tama.haniel_stop_level", 3) then
+    for i, o in ipairs(r.options) do
+      if o.kind == ACT_ABILITY and o.cid == HANIEL then s:prefer(i, "tama.haniel_full_field", -20) end
+    end
+  end
   -- 월건이 장에 없을 때만 월드엔드(키는 한 장)
   local gekken_on = s:has(ME, "key", GEKKEN)
   local gk = s:option(ACT_KEY, GEKKEN)

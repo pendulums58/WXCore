@@ -33,6 +33,8 @@ typedef struct wxai_options {
   /* 카드의 일본어 능력 줄 + 라이프 버스트(줄바꿈으로 이음). 능력 종류(트래시 참조·제약 등)를 읽는다.
      돌려준 문자열은 다음 호출 전까지 유효하면 된다. 없으면 텍스트 특징을 쓰지 않는다 */
   const char* (*text_reader)(void* user, uint32_t cid);
+  /* 효과 설명 번호(cid×32+slot)의 일본어 문장(모드 선택지 문장 등). 없으면 모드를 읽지 않는다 */
+  const char* (*desc_reader)(void* user, uint32_t desc);
   /* 내 덱(메인 + 루리그 덱 cid). 색 수요·위협 관련도를 계산한다 */
   const uint32_t* deck;
   size_t n_deck;

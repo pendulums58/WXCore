@@ -190,6 +190,7 @@ struct AiBoard {
     ao.player = 0;
     ao.card_reader = wxfuzz::read_real_card;
     ao.text_reader = [](void*, uint32_t cid) { return wxfuzz::real_db().ability_ja(cid).c_str(); };
+    ao.desc_reader = [](void*, uint32_t desc) { return wxfuzz::real_db().desc_ja(desc).c_str(); };
     ao.deck = deck.data();
     ao.n_deck = deck.size();
     ao.weights_json = weights;

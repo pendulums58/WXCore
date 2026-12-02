@@ -333,6 +333,30 @@ const std::string& CardDb::ability_ja(wx::Cid cid) {
   return ja_cache_[cid] = out;
 }
 
+const std::string& CardDb::desc_ja(uint32_t desc) {
+  if (auto it = desc_ja_cache_.find(desc); it != desc_ja_cache_.end()) return it->second;
+  const wx::Cid cid = desc / 32;
+  const uint32_t slot = desc % 32;
+  const int kind = slot < 16 ? 1 : slot < 31 ? 0 : 2;
+  const int idx = slot < 16 ? static_cast<int>(slot) : slot < 31 ? static_cast<int>(slot - 16) : 0;
+  std::string out;
+  for (auto db = dbs_.rbegin(); db != dbs_.rend() && out.empty(); ++db) {
+    sqlite3_stmt* st = nullptr;
+    if (sqlite3_prepare_v2(*db, "SELECT text FROM strings WHERE cid=? AND kind=? AND idx=? AND lang='ja' LIMIT 1", -1, &st,
+                           nullptr) != SQLITE_OK) {
+      sqlite3_finalize(st);
+      continue;
+    }
+    sqlite3_bind_int64(st, 1, cid);
+    sqlite3_bind_int(st, 2, kind);
+    sqlite3_bind_int(st, 3, idx);
+    if (sqlite3_step(st) == SQLITE_ROW)
+      if (auto* s = text_col(st, 0)) out = s;
+    sqlite3_finalize(st);
+  }
+  return desc_ja_cache_[desc] = out;
+}
+
 std::string CardDb::desc_text(uint32_t desc) {
   if (!desc) return {};
   if (auto it = desc_cache_.find(desc); it != desc_cache_.end()) return it->second;

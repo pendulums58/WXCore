@@ -136,6 +136,7 @@ wxai* wxai_create(const wxai_options* opt) {
   ai->rng.seed(opt->seed);
   std::vector<uint32_t> deck(opt->deck, opt->deck + (opt->deck ? opt->n_deck : 0));
   ai->brain.setup(opt->player, opt->card_reader, opt->text_reader, opt->card_user, deck, opt->weights_json);
+  ai->brain.set_desc_reader(opt->desc_reader);
   if (opt->executor_lua)
     ai->brain.set_executor(opt->executor_lua, opt->executor_name ? opt->executor_name : "executor", ai->load_error);
   return ai;

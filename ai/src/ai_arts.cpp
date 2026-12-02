@@ -124,6 +124,14 @@ ArtsProfile parse_arts(const std::string& ja) {
     ArtsClause c;
     c.count = count_of(s);
     power_range(s, c);
+    // 「レベルの合計がN以下になるように好きな数」(ナンバー・バインド 등)
+    if (size_t lv = s.find("レベルの合計が"); lv != std::string::npos && has(s, "好きな数")) {
+      const int n = number_at(s, lv + std::string("レベルの合計が").size());
+      if (n > 0) {
+        c.level_sum = n;
+        c.count = ArtsClause::kAll;
+      }
+    }
     // 같은 문장에 여럿이면 센 것 하나: 비움 > 마이너스 > 어택 금지 > 다운 > 동결
     if (has(s, "バニッシュ") || has(s, "手札に戻") || has(s, "トラッシュに置") || has(s, "エナゾーンに置") ||
         (has(s, "デッキ") && has(s, "に置")) || has(s, "除外") || has(s, "ライフクロスに加え")) {
@@ -149,15 +157,29 @@ ArtsProfile parse_arts(const std::string& ja) {
 
 namespace {
 
-int capacity(const ArtsProfile& p, const std::vector<int>& powers, bool stop) {
-  const int n = static_cast<int>(powers.size());
+// targets: (파워, 레벨)
+int capacity(const ArtsProfile& p, const std::vector<std::pair<int, int>>& targets, bool stop) {
+  const int n = static_cast<int>(targets.size());
   int fixed = 0, minus_best = 0;
   for (const ArtsClause& c : p.clauses) {
     if (c.kind == ArtsClause::Clear || (stop && c.kind != ArtsClause::Minus)) {
-      const int ok = static_cast<int>(std::count_if(powers.begin(), powers.end(), [&](int pw) { return c.fits(pw); }));
+      std::vector<int> levels;
+      for (const auto& [pw, lv] : targets)
+        if (c.fits(pw)) levels.push_back(lv);
+      int ok = static_cast<int>(levels.size());
+      if (c.level_sum > 0) {  // 레벨 낮은 것부터 합이 N 이하가 되는 만큼
+        std::sort(levels.begin(), levels.end());
+        int sum = 0;
+        ok = 0;
+        for (int lv : levels) {
+          if (sum + lv > c.level_sum) break;
+          sum += lv;
+          ++ok;
+        }
+      }
       fixed += std::min(c.count, ok);
     } else if (c.kind == ArtsClause::Minus) {
-      const int weak = static_cast<int>(std::count_if(powers.begin(), powers.end(), [&](int pw) { return pw <= c.minus; }));
+      const int weak = static_cast<int>(std::count_if(targets.begin(), targets.end(), [&](const auto& t) { return t.first <= c.minus; }));
       minus_best = std::max(minus_best, std::min(c.count, weak));
     }
   }
@@ -166,8 +188,8 @@ int capacity(const ArtsProfile& p, const std::vector<int>& powers, bool stop) {
 
 }  // namespace
 
-int ArtsProfile::clear_capacity(const std::vector<int>& powers) const { return capacity(*this, powers, false); }
-int ArtsProfile::stop_capacity(const std::vector<int>& powers) const { return capacity(*this, powers, true); }
+int ArtsProfile::clear_capacity(const std::vector<std::pair<int, int>>& t) const { return capacity(*this, t, false); }
+int ArtsProfile::stop_capacity(const std::vector<std::pair<int, int>>& t) const { return capacity(*this, t, true); }
 
 std::string ArtsProfile::describe() const {
   static const char* kNames[] = {"비움", "다운", "동결", "어택금지", "파워-"};
@@ -177,6 +199,7 @@ std::string ArtsProfile::describe() const {
     out += kNames[c.kind];
     if (c.kind == ArtsClause::Minus) out += std::to_string(c.minus);
     out += c.count == ArtsClause::kAll ? "(전체)" : "×" + std::to_string(c.count);
+    if (c.level_sum) out += "(레벨 합" + std::to_string(c.level_sum) + "이하)";
     if (c.max_power) out += "(파워" + std::to_string(c.max_power) + "이하)";
     if (c.min_power) out += "(파워" + std::to_string(c.min_power) + "이상)";
   }

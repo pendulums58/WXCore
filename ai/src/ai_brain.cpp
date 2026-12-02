@@ -177,6 +177,39 @@ int Brain::arts_left() {
   return n;
 }
 
+int Brain::ena_need() {
+  int need = 0;
+  int level = -1;
+  for (const auto* c : cards_in(me_, "lrig_center")) level = std::max(level, c->level);
+  for (const auto* c : cards_in(me_, "lrig_deck")) {
+    const CardStatic& s = card_static(c->cid);
+    if ((s.type & kArts) || ((s.type & kLrig) && s.level == level + 1)) need = std::max(need, static_cast<int>(s.cost.size()));
+  }
+  return need;
+}
+
+bool Brain::choose_mode(const Request& r, std::vector<uint32_t>& out) {
+  // 이 턴에 킬각·위기로 고른 아츠의 모드: 문장을 읽어 상대 시그니를 비우거나 막는 모드부터
+  if (!desc_reader_ || plan_turn_ != turn_ || w_["mode_by_plan"] < 0.5) return false;
+  std::vector<std::pair<double, uint32_t>> v;
+  for (const auto& o : r.options) {
+    const char* t = o.desc ? desc_reader_(user_, o.desc) : nullptr;
+    double sc = 0;
+    if (t) {
+      const ArtsProfile p = parse_arts(t);
+      for (const ArtsClause& c : p.clauses) sc += c.kind == ArtsClause::Clear ? 3 : c.kind == ArtsClause::Minus ? 2 : 1;
+    }
+    v.emplace_back(sc, o.value);
+  }
+  std::stable_sort(v.begin(), v.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+  if (v.empty() || v[0].first <= 0) return false;
+  const uint32_t n = static_cast<uint32_t>(r.options.size());
+  const uint32_t hi = std::min(r.max, n), lo = std::min(r.min, hi);
+  for (uint32_t i = 0; i < hi && i < v.size(); ++i)
+    if (i < lo || v[i].first > 0) out.push_back(v[i].second);
+  return out.size() >= lo;
+}
+
 int Brain::faces_needed(std::vector<uint32_t>& blockers) {
   blockers.clear();
   const uint8_t opp = 1 - me_;
@@ -227,11 +260,12 @@ double Brain::arts_score(const CardStatic& s, uint32_t cid, uint32_t hint) {
   // 평소에는 아낀다. 남은 아츠가 적을수록 더
   const double keep = w_["arts_idle"] - w_["arts_scarce"] / std::max(1, arts_left());
   std::vector<uint32_t> targets;
-  std::vector<int> powers;
+  std::vector<std::pair<int, int>> powers;  // (파워, 레벨)
+  const bool level_sum = w_["arts_level_sum"] >= 0.5;
   auto powers_of = [&](const std::vector<uint32_t>& hs) {
     powers.clear();
     for (uint32_t h : hs)
-      if (const wx_card_info* c = f_->card(h)) powers.push_back(c->power);
+      if (const wx_card_info* c = f_->card(h)) powers.emplace_back(c->power, level_sum ? c->level : 99);
   };
   if (hint == WX_HINT_MAIN || hint == WX_HINT_PRE_ATTACK) {
     // 킬각: 면을 비워야 이긴다. 모드 아츠는 모드를 맞춰 고르지 못해 계획에서 뺀다
@@ -387,10 +421,16 @@ bool Brain::choose_base(const Request& r, std::vector<uint32_t>& out) {
   const wxframe::FieldModel& f = *f_;
   out.clear();
   if (r.type == WX_REQ_YES_NO) {
-    out.push_back(1);  // 「〜してもよい」·라이프 버스트·앙코르 등은 한다
+    // 앙코르(키·카드를 코스트로 아츠를 루리그 덱에 돌림)는 기본으로 안 한다(사용자 관전: 셀렉트 해피 5로 월드엔드 키를 버렸다)
+    if (r.hint == WX_HINT_ENCORE) {
+      out.push_back(w_["encore"] >= 0.5 ? 1 : 0);
+      return true;
+    }
+    out.push_back(1);  // 「〜してもよい」·라이프 버스트 등은 한다
     return true;
   }
   if (r.type == WX_REQ_SELECT_OPTION) {
+    if (r.hint == WX_HINT_MODE) return choose_mode(r, out);
     if (r.hint != WX_HINT_ZONE) return false;
     // 내 존은 빈 칸, 상대 존(치어 어택 등)은 시그니가 있는 칸
     for (const auto& o : r.options) {
@@ -409,6 +449,8 @@ bool Brain::choose_base(const Request& r, std::vector<uint32_t>& out) {
     case WX_HINT_MULLIGAN:
       return true;  // 引き直さない
     case WX_HINT_ENA_CHARGE:
+      // 덱이 쓸 에나보다 이미 넉넉하면 차지하지 않는다(사용자 관전: 에나가 넘친다)
+      if (lo == 0 && static_cast<double>(cards_in(me_, "ena").size()) >= ena_need() + w_["charge_stop_margin"]) return true;
       pick_by(r, false, &Brain::charge_score, std::max(lo, std::min(hi, 1u)), out);
       return true;
     case WX_HINT_GROW: {
@@ -460,7 +502,14 @@ void Brain::pick_by(const Request& r, bool high, double (Brain::*score)(uint32_t
 void Brain::pick_targets(const Request& r, std::vector<uint32_t>& out) {
   const uint32_t n = static_cast<uint32_t>(r.options.size());
   const uint32_t lo = std::min(r.min, n), hi = std::min(r.max, n);
-  const uint32_t k = std::max(lo, std::min(hi, 1u));
+  uint32_t k = std::max(lo, std::min(hi, 1u));
+  // 킬각·위기 계획 중이면 노린 시그니를 「…まで」·「好きな数」 한도까지 다 고른다(ナンバー・バインド로 여러 체를 막는다)
+  if (plan_turn_ == turn_) {
+    uint32_t planned = 0;
+    for (const auto& o : r.options)
+      if (std::find(plan_targets_.begin(), plan_targets_.end(), o.handle) != plan_targets_.end()) ++planned;
+    k = std::clamp(std::max(k, planned), lo, hi);
+  }
   // 상대 카드는 위협이 큰 것, 내 카드는 가치가 큰 것(서치·회수). 섞여 있으면 상대 쪽 먼저
   std::vector<std::pair<double, uint32_t>> v;
   for (const auto& o : r.options) {

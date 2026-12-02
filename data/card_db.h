@@ -66,6 +66,8 @@ class CardDb {
   Text text_of(wx::Cid cid);
   // 효과 설명 번호(desc = cid × 32 + slot) → 문장. 한국어가 있으면 한국어. 없으면 빈 문자열(설계: 효과 설명 문자열)
   std::string desc_text(uint32_t desc);
+  // 같은 번호의 일본어 문장(AI가 모드 문장을 읽는다). 없으면 빈 문자열
+  const std::string& desc_ja(uint32_t desc);
   // 일본어 능력 줄 + 라이프 버스트(줄바꿈으로 잇는다). AI가 능력 종류를 읽는다. 없으면 빈 문자열
   const std::string& ability_ja(wx::Cid cid);
   // C API 콜백용. 문자열 포인터는 다음 호출 전까지 유효하다
@@ -112,6 +114,7 @@ class CardDb {
   std::map<wx::Cid, wx::CardData> cache_;
   std::map<wx::Cid, Text> text_cache_;
   std::map<wx::Cid, std::string> ja_cache_;
+  std::map<uint32_t, std::string> desc_ja_cache_;
   std::map<uint32_t, std::string> desc_cache_;
   std::string fill_buf_[3];
   std::vector<CardEntry> all_;

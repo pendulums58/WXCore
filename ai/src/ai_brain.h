@@ -32,6 +32,7 @@ class Brain {
   void setup(uint8_t me, wx_card_reader reader, TextReader text_fn, void* user, const std::vector<uint32_t>& deck,
              const char* weights_json);
   bool enabled() const { return reader_ != nullptr; }
+  void set_desc_reader(TextReader f) { desc_reader_ = f; }
   // 덱 전용 로직. 오류면 false(error)
   bool set_executor(const std::string& code, const std::string& name, std::string& error) {
     exec_.set_card_lookup([this](uint32_t cid) {
@@ -84,6 +85,8 @@ class Brain {
   int stops_needed(std::vector<uint32_t>& attackers);
   double arts_score(const CardStatic& s, uint32_t cid, uint32_t hint);  // 아츠 사용 점수(킬각·위기·아낌)
   int arts_left();
+  int ena_need();  // 덱이 쓸 에나: 다음 그로우 코스트와 루리그 덱 아츠 코스트 중 큰 것
+  bool choose_mode(const Request& r, std::vector<uint32_t>& out);  // 킬각·위기 계획 중 모드 아츠: 비우거나 막는 모드
   const std::string& text(uint32_t cid);
   std::string ability_line(uint32_t cid, uint32_t desc);  // 효과 설명 번호(cid×32+16+줄)의 능력 문장
   double place_score(uint16_t zone, int power);           // 시그니를 그 칸에 낼 때(정면 상황)
@@ -108,6 +111,7 @@ class Brain {
   uint8_t me_ = 0;
   wx_card_reader reader_ = nullptr;
   TextReader text_reader_ = nullptr;
+  TextReader desc_reader_ = nullptr;  // 효과 설명 번호 → 일본어 문장(모드)
   void* user_ = nullptr;
   Weights w_;
   double demand_[5]{};    // 색 비트 0~4(白赤青緑黒)마다 수요 비율

@@ -13,6 +13,7 @@ struct ArtsClause {
   Kind kind = Clear;
   int count = 1;    // 몇 체(「すべて」는 kAll)
   int minus = 0;    // Minus: 파워 감소량
+  int level_sum = 0;  // 「レベルの合計がN以下になるように好きな数」(0 = 없음): 레벨 낮은 것부터 합이 N까지
   int max_power = 0;  // 「パワーN以下の」(0 = 제한 없음)
   int min_power = 0;  // 「パワーN以上の」
   bool fits(int power) const { return (!max_power || power <= max_power) && (!min_power || power >= min_power); }
@@ -24,10 +25,10 @@ struct ArtsProfile {
   bool modal = false;               // 「以下の…から…選ぶ」
   bool variable = false;            // 「代わりに」 등으로 면 수가 바뀐다(기본 면 수만 담았다)
   bool interacts() const { return !clauses.empty(); }
-  // 상대 시그니 중 파워가 powers인 것들 가운데 몇 체의 면을 비울 수 있나(Minus는 파워 이하만)
-  int clear_capacity(const std::vector<int>& powers) const;
+  // 상대 시그니(파워, 레벨) 가운데 몇 체의 면을 비울 수 있나(Minus는 파워 이하만)
+  int clear_capacity(const std::vector<std::pair<int, int>>& targets) const;
   // 몇 체의 어택을 막을 수 있나(비움·다운·동결·어택 금지, Minus는 파워 이하만)
-  int stop_capacity(const std::vector<int>& powers) const;
+  int stop_capacity(const std::vector<std::pair<int, int>>& targets) const;
   std::string describe() const;  // 케이스·확인 표용
 };
 

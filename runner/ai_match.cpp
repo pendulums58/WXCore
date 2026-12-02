@@ -39,6 +39,7 @@ bool load(const std::string& name, wxtest::DeckFile& out, std::string& why) {
 }
 
 const char* read_ja(void*, uint32_t cid) { return wxfuzz::real_db().ability_ja(cid).c_str(); }
+const char* read_desc_ja(void*, uint32_t desc) { return wxfuzz::real_db().desc_ja(desc).c_str(); }
 
 // ai/data/weights.json(없으면 빈 문자열 → 기본값)
 std::string g_weights_path;  // --weights(비우면 ai/data/weights.json)
@@ -108,6 +109,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     ao.flags = judged[p] ? 0 : WXAI_FLAG_RANDOM;
     ao.card_reader = wxfuzz::read_real_card;
     ao.text_reader = read_ja;
+    ao.desc_reader = read_desc_ja;
     lists[p].assign(deck[p].main.begin(), deck[p].main.end());
     lists[p].insert(lists[p].end(), deck[p].lrig.begin(), deck[p].lrig.end());
     ao.deck = lists[p].data();
