@@ -227,7 +227,7 @@ void Updater::remove_old_files(const std::string& dir) {
 }
 
 bool Updater::download(const std::string& url, std::vector<uint8_t>& out, std::string& err, std::atomic<int>* percent,
-                       const std::atomic<bool>* stop) {
+                       const std::atomic<bool>* stop, const std::string& header, long* status) {
   static bool inited = (curl_global_init(CURL_GLOBAL_DEFAULT), true);
   (void)inited;
   CURL* c = curl_easy_init();
@@ -252,8 +252,16 @@ bool Updater::download(const std::string& url, std::vector<uint8_t>& out, std::s
   curl_easy_setopt(c, CURLOPT_NOPROGRESS, 0L);
   curl_easy_setopt(c, CURLOPT_XFERINFOFUNCTION, on_progress);
   curl_easy_setopt(c, CURLOPT_XFERINFODATA, &t);
+  // 토큰 헤더는 다른 호스트로 넘어가면 curl이 떼어 낸다(CURLOPT_UNRESTRICTED_AUTH를 켜지 않음)
+  curl_slist* headers = header.empty() ? nullptr : curl_slist_append(nullptr, header.c_str());
+  if (headers) curl_easy_setopt(c, CURLOPT_HTTPHEADER, headers);
   const CURLcode r = curl_easy_perform(c);
   if (r != CURLE_OK) err = std::string("받기 실패: ") + curl_easy_strerror(r) + " (" + url + ")";
+  if (status) {
+    *status = 0;
+    curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, status);
+  }
+  curl_slist_free_all(headers);
   curl_easy_cleanup(c);
   return r == CURLE_OK;
 }

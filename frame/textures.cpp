@@ -3,9 +3,11 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 
 #include "card_db.h"
+#include "pic_downloader.h"
 
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_JPEG
@@ -48,6 +50,18 @@ void Textures::begin_frame() {
     find_dirs();
     return;
   }
+  // 새로 받은 그림: 「없음」으로 기억한 것을 지워 다시 찾게 한다
+  if (downloader_)
+    for (const auto& stem : downloader_->take_done()) {
+      const size_t us = stem.find('_');
+      const auto cid = static_cast<uint32_t>(std::strtoul(stem.c_str(), nullptr, 10));
+      const int idx = us == std::string::npos ? 1 : std::atoi(stem.c_str() + us + 1);
+      if (auto it = cache_.find({cid, idx}); it != cache_.end()) {
+        destroy(it->second.tex);
+        cache_.erase(it);
+      }
+      if (dirs_.empty() || fs::path(dirs_.back()) != fs::path(wxtest::data_dir()) / "pics") find_dirs();  // 최상단 pics/가 새로 생겼다
+    }
   if (cache_.size() <= kMaxCards) return;
   // 지난 프레임에 쓴 것은 남긴다. 3/4로 줄인다
   std::vector<std::pair<uint64_t, std::pair<uint32_t, int>>> order;
@@ -81,6 +95,7 @@ const Texture& Textures::card(uint32_t cid, int idx) {
     if (t.id) break;
   }
   cache_[{cid, idx}] = {t, frame_};
+  if (!t.id && downloader_) downloader_->request(stem);
   if (!t.id && idx > 1) return card(cid, 1);
   return cache_[{cid, idx}].tex;
 }

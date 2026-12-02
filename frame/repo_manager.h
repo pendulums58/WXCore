@@ -15,10 +15,12 @@ struct RepoConfig {
   std::string url, name, path;  // path: 데이터 폴더 기준(./repositories/○○)
   bool has_core = false;        // bin/에 코어 DLL이 들어 있다(다시 시작해야 적용)
   bool should_update = true;
+  std::string token;            // 비공개 저장소의 토큰(자격 증명 관리자에서 채운다). 비면 인증 없이
 };
 
 struct RepoStatus {
-  enum State { Waiting, Working, Done, Failed } state = Waiting;
+  // NeedsAuth: 비공개 저장소라 토큰이 필요하다(토큰이 없거나 맞지 않음). 화면이 토큰 입력 창을 띄운다
+  enum State { Waiting, Working, Done, Failed, NeedsAuth } state = Waiting;
   std::string name, message;
   int percent = 0;
   bool changed = false;  // 이번에 새로 받았거나 바뀌었다
@@ -36,16 +38,18 @@ std::vector<std::string> repo_core_paths(const std::vector<RepoConfig>& repos, c
 class RepoManager {
  public:
   ~RepoManager();
-  void start(std::vector<RepoConfig> repos);  // 작업 스레드에서 차례로 받는다
+  // 작업 스레드에서 차례로 받는다. only >= 0이면 그 저장소 하나만(나머지 상태는 그대로),
+  // fresh면 그 폴더를 지우고 새로 받는다(지우고 새로 받기)
+  void start(std::vector<RepoConfig> repos, int only = -1, bool fresh = false);
   // 검사용: 지금 스레드에서 하나를 받는다
   static RepoStatus update_one(const RepoConfig& repo, const std::atomic<bool>* stop = nullptr,
-                               std::atomic<int>* percent = nullptr);
+                               std::atomic<int>* percent = nullptr, bool fresh = false);
   std::vector<RepoStatus> status() const;
   bool running() const { return running_; }
   bool finished() const { return started_ && !running_; }
 
  private:
-  void run(std::vector<RepoConfig> repos);
+  void run(std::vector<RepoConfig> repos, int only, bool fresh);
 
   mutable std::mutex mu_;
   std::vector<RepoStatus> status_;

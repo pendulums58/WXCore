@@ -1,6 +1,8 @@
 // 화면. 한 PC에서 두 사람이 번갈아 하는 핫시트. 요청을 받은 플레이어의 시점으로 그린다.
 #include "view.h"
 
+#include "auth.h"
+
 #include "core_loader.h"
 
 #include <imgui.h>
@@ -50,14 +52,32 @@ App::App(Textures& tex) : tex_(tex), game_(db_) {
   if (decks_.size() > 1) deck_[1] = 1;
 }
 
+App::~App() { tex_.set_downloader(nullptr); }
+
 void App::start_repos() {
   std::vector<RepoConfig> repos;
   std::string err;
-  if (!load_repo_config(wxtest::data_dir() + "/config/configs.json", repos, update_url_, err)) {
+  const std::string config = wxtest::data_dir() + "/config/configs.json";
+  if (!load_repo_config(config, repos, update_url_, err)) {
     repo_notice_ = err;
     return;
   }
+  if (!err.empty()) repo_notice_ = err;
+  // 비공개 저장소의 토큰(저장소마다, 자격 증명 관리자)
+  auth_skip_ = load_auth_skip(auth_skip_path());
+  std::map<std::string, std::string> tokens;
+  for (auto& r : repos) token_get(auth_key(r.url), r.token);
+  repo_cfgs_ = repos;
   repos_.start(std::move(repos));
+  // 카드 그림 받기(urls의 type "pic")
+  std::vector<PicSource> pics;
+  err.clear();
+  load_pic_sources(config, pics, err);
+  if (!err.empty() && repo_notice_.empty()) repo_notice_ = err;
+  for (const auto& p : pics)
+    if (std::string t; token_get(p.key, t)) tokens[p.key] = t;
+  pics_.start(std::move(pics), wxtest::data_dir() + "/pics", std::move(tokens), auth_skip_);
+  tex_.set_downloader(&pics_);
   if (!update_url_.empty()) updater_.check(update_url_, WX_CLIENT_VERSION);
 }
 
@@ -103,19 +123,7 @@ void App::draw_menu(ImVec2 size) {
     }
     if (!ci.skipped.empty()) ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), "저장소 코어 대신 동봉 코어를 쓴다: %s", ci.skipped.c_str());
   }
-  // 저장소(자동 업데이트)
-  if (ImGui::CollapsingHeader("저장소", repos_.running() ? ImGuiTreeNodeFlags_DefaultOpen : 0)) {
-    for (const auto& s : repos_.status()) {
-      const ImVec4 col = s.state == RepoStatus::Failed ? ImVec4(1, 0.5f, 0.4f, 1)
-                         : s.state == RepoStatus::Done ? ImVec4(0.5f, 0.9f, 0.5f, 1)
-                                                       : ImVec4(0.8f, 0.8f, 0.8f, 1);
-      if (s.state == RepoStatus::Working)
-        ImGui::TextColored(col, "%s: %s %d%%", s.name.c_str(), s.message.c_str(), s.percent);
-      else
-        ImGui::TextColored(col, "%s: %s", s.name.c_str(), s.message.c_str());
-    }
-    if (repos_.status().empty()) ImGui::TextDisabled("받을 저장소가 없다(config/configs.json)");
-  }
+  draw_repo_section();
   if (!repo_notice_.empty()) ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), "%s", repo_notice_.c_str());
   if (ImGui::Button("혼자 하기(한 PC에서 둘이)", b)) {
     reload_deck_list();
@@ -158,6 +166,14 @@ void App::draw() {
     }
     if (core) repo_notice_ = "코어가 갱신됐다. 다시 시작하면 새 코어를 쓴다";
   }
+  // 토큰을 넣었거나 메뉴에서 고른 저장소를 다시 받는다(한 번에 하나)
+  if (!repos_.running() && !repo_queue_.empty()) {
+    const auto [i, fresh] = repo_queue_.front();
+    repo_queue_.erase(repo_queue_.begin());
+    repos_.start(repo_cfgs_, i, fresh);
+    repos_applied_ = false;
+  }
+  if (!game_.running()) draw_auth_popup();
   if (!game_.running()) {
     switch (screen_) {
       case Screen::Menu: draw_menu(size); break;

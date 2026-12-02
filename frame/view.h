@@ -6,10 +6,12 @@
 #include <vector>
 
 #include <memory>
+#include <set>
 
 #include "game.h"
 #include "icon_text.h"
 #include "online.h"
+#include "pic_downloader.h"
 #include "repo_manager.h"
 #include "updater.h"
 #include "textures.h"
@@ -19,6 +21,7 @@ namespace wxframe {
 class App {
  public:
   explicit App(Textures& tex);
+  ~App();
   void draw();
   // 시작 화면을 건너뛰고 지금 고른 덱으로 바로 시작(wx_frame --start)
   void pick_decks(const std::string& a, const std::string& b);  // --decks
@@ -40,6 +43,11 @@ class App {
   // 대전 밖 화면: 메인 메뉴 → 혼자 하기 설정 / 덱 편집(deck_editor.cpp)
   enum class Screen { Menu, Solo, DeckEdit, Host, Join };
   void draw_menu(ImVec2 size);
+  // 저장소·그림 받기(repos_view.cpp): 메뉴의 저장소 칸, 토큰 입력 창
+  void draw_repo_section();
+  void draw_auth_popup();
+  void open_auth(const std::string& key, const std::string& name, const std::string& message, bool manual);
+  void apply_token(const std::string& key, const std::string& token);
   void draw_setup(ImVec2 size);
   void draw_deck_editor(ImVec2 size);
   // 온라인(lobby.cpp): 방 만들기·참가. 대전 중에도 프레임마다 poll
@@ -220,6 +228,18 @@ class App {
   bool quit_ = false;
   bool repos_applied_ = false;
   std::string update_url_, repo_notice_;
+  std::vector<RepoConfig> repo_cfgs_;
+  std::vector<std::pair<int, bool>> repo_queue_;  // 다시 받을 저장소(번호, 지우고 새로)
+  PicDownloader pics_;
+  std::set<std::string> auth_skip_;       // 다시 묻지 않기(config/auth_skip.json)
+  std::set<std::string> auth_dismissed_;  // 이번 실행 동안 건너뛰기
+  struct AuthPrompt {
+    std::string key, name, message;
+    bool manual = false;  // 메뉴의 「토큰」 버튼으로 열었다(토큰 지우기도 보인다)
+    bool open = false;
+    char token[256] = "";
+  } auth_;
+  int fresh_confirm_ = -1;  // 지우고 새로 받을지 묻는 저장소
   // 방장 덱 검사 결과(덱을 바꿀 때만 다시 검사)
   int my_deck_cached_ = -1;
   wxtest::DeckFile my_deck_;

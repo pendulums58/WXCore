@@ -23,12 +23,29 @@ std::string git_message(const char* what) {
 struct Progress {
   const std::atomic<bool>* stop;
   std::atomic<int>* percent;
+  const std::string* token;
+  int auth_tries = 0;  // 서버가 인증을 요구한 횟수. 한 번 준 토큰이 거절되면 다시 부른다
 };
 
 int on_transfer(const git_indexer_progress* p, void* payload) {
   auto* pr = static_cast<Progress*>(payload);
   if (pr->percent && p->total_objects) pr->percent->store(static_cast<int>(p->received_objects * 100 / p->total_objects));
   return pr->stop && pr->stop->load() ? -1 : 0;  // 0이 아니면 받기를 멈춘다
+}
+
+// 비공개 저장소: 서버가 인증을 요구하면 불린다. 토큰이 없거나 이미 한 번 거절됐으면 멈춘다(→ NeedsAuth)
+int on_credentials(git_credential** out, const char*, const char*, unsigned int allowed, void* payload) {
+  auto* pr = static_cast<Progress*>(payload);
+  if (pr->auth_tries++ > 0 || !pr->token || pr->token->empty() || !(allowed & GIT_CREDENTIAL_USERPASS_PLAINTEXT)) return -1;
+  return git_credential_userpass_plaintext_new(out, "x-access-token", pr->token->c_str());
+}
+
+// 받기가 인증 때문에 실패했으면 NeedsAuth로 바꾼다
+void auth_failed(RepoStatus& st, const Progress& pr) {
+  if (!pr.auth_tries) return;
+  st.state = RepoStatus::NeedsAuth;
+  st.message = pr.token && !pr.token->empty() && pr.auth_tries > 1 ? "토큰이 맞지 않거나 이 저장소 권한이 없다"
+                                                                    : "비공개 저장소: 토큰이 필요하다";
 }
 
 // 네트워크 저장소만 이력 없이(depth 1) 받는다. libgit2의 로컬 전송은 얕은 받기를 못 한다(검사용 로컬 저장소)
@@ -105,15 +122,20 @@ std::vector<std::string> repo_core_paths(const std::vector<RepoConfig>& repos, c
   return out;
 }
 
-RepoStatus RepoManager::update_one(const RepoConfig& cfg, const std::atomic<bool>* stop, std::atomic<int>* percent) {
+RepoStatus RepoManager::update_one(const RepoConfig& cfg, const std::atomic<bool>* stop, std::atomic<int>* percent,
+                                   bool fresh) {
   RepoStatus st;
   st.name = cfg.name;
   st.has_core = cfg.has_core;
   git_libgit2_init();
   fs::path dir = cfg.path;
   if (dir.is_relative()) dir = fs::path(wxtest::data_dir()) / dir;
-  Progress pr{stop, percent};
+  Progress pr{stop, percent, &cfg.token};
   git_repository* repo = nullptr;
+  if (fresh) {
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+  }
   if (!fs::exists(dir / ".git")) {
     // 처음: clone
     std::error_code ec;
@@ -122,10 +144,12 @@ RepoStatus RepoManager::update_one(const RepoConfig& cfg, const std::atomic<bool
     git_clone_options opts = GIT_CLONE_OPTIONS_INIT;
     opts.fetch_opts.callbacks.transfer_progress = on_transfer;
     opts.fetch_opts.callbacks.payload = &pr;
+    opts.fetch_opts.callbacks.credentials = on_credentials;
     opts.fetch_opts.depth = fetch_depth(cfg.url);  // 이력은 받지 않는다(DB·그림 같은 큰 파일이 바뀔 때마다 쌓이므로)
     if (git_clone(&repo, cfg.url.c_str(), dir.string().c_str(), &opts) != 0) {
       st.state = RepoStatus::Failed;
       st.message = git_message("받기 실패");
+      auth_failed(st, pr);
     } else {
       st.state = RepoStatus::Done;
       st.changed = !git_repository_is_empty(repo);
@@ -140,10 +164,12 @@ RepoStatus RepoManager::update_one(const RepoConfig& cfg, const std::atomic<bool
     git_fetch_options fo = GIT_FETCH_OPTIONS_INIT;
     fo.callbacks.transfer_progress = on_transfer;
     fo.callbacks.payload = &pr;
+    fo.callbacks.credentials = on_credentials;
     fo.depth = fetch_depth(cfg.url);
     if (git_remote_lookup(&remote, repo, "origin") != 0 || git_remote_fetch(remote, nullptr, &fo, nullptr) != 0) {
       st.state = RepoStatus::Failed;
       st.message = git_message("확인 실패");
+      auth_failed(st, pr);
     } else {
       git_oid target{}, head{};
       const bool has_head = git_reference_name_to_id(&head, repo, "HEAD") == 0;
@@ -190,11 +216,22 @@ RepoManager::~RepoManager() {
   if (worker_.joinable()) worker_.join();
 }
 
-void RepoManager::start(std::vector<RepoConfig> repos) {
+void RepoManager::start(std::vector<RepoConfig> repos, int only, bool fresh) {
   if (running_) return;
   if (worker_.joinable()) worker_.join();
   {
     std::lock_guard<std::mutex> lock(mu_);
+    if (only >= 0 && status_.size() == repos.size() && static_cast<size_t>(only) < repos.size()) {
+      status_[only].state = RepoStatus::Waiting;
+      status_[only].message = "기다리는 중";
+      status_[only].changed = false;
+      started_ = true;
+      running_ = true;
+      stop_ = false;
+      worker_ = std::thread(&RepoManager::run, this, std::move(repos), only, fresh);
+      return;
+    }
+    only = -1;
     status_.clear();
     for (const auto& r : repos) {
       RepoStatus s;
@@ -208,12 +245,12 @@ void RepoManager::start(std::vector<RepoConfig> repos) {
   started_ = true;
   running_ = true;
   stop_ = false;
-  worker_ = std::thread(&RepoManager::run, this, std::move(repos));
+  worker_ = std::thread(&RepoManager::run, this, std::move(repos), only, fresh);
 }
 
-void RepoManager::run(std::vector<RepoConfig> repos) {
+void RepoManager::run(std::vector<RepoConfig> repos, int only, bool fresh) {
   for (size_t i = 0; i < repos.size() && !stop_; ++i) {
-    if (!repos[i].should_update) continue;
+    if (only >= 0 ? static_cast<int>(i) != only : !repos[i].should_update) continue;
     {
       std::lock_guard<std::mutex> lock(mu_);
       current_ = i;
@@ -221,7 +258,7 @@ void RepoManager::run(std::vector<RepoConfig> repos) {
       status_[i].message = "받는 중";
     }
     percent_ = 0;
-    RepoStatus r = update_one(repos[i], &stop_, &percent_);
+    RepoStatus r = update_one(repos[i], &stop_, &percent_, fresh);
     std::lock_guard<std::mutex> lock(mu_);
     status_[i] = std::move(r);
   }

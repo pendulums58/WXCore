@@ -40,8 +40,10 @@ class Updater {
   // zip을 dir에 푼다. 이미 있는 파일은 지우고, 지울 수 없으면(실행 중) .old로 바꾼 뒤 쓴다. 폴더 밖을 가리키는 항목은 거부
   static bool extract_zip(const std::string& zip_path, const std::string& dir, std::string& err);
   static void remove_old_files(const std::string& dir);  // 지난 업데이트가 남긴 .old
+  // header: 붙일 HTTP 헤더 한 줄(토큰), status: HTTP 상태 코드(실패해도 채운다)
   static bool download(const std::string& url, std::vector<uint8_t>& out, std::string& err,
-                       std::atomic<int>* percent = nullptr, const std::atomic<bool>* stop = nullptr);
+                       std::atomic<int>* percent = nullptr, const std::atomic<bool>* stop = nullptr,
+                       const std::string& header = {}, long* status = nullptr);
   // 업데이트 파일로 받아들일 수 있는가: 폴더 없는 파일 이름, https 주소, md5 32자리
   static bool valid_file(const UpdateFile& f);
   static bool restart_self();  // 지금 exe를 다시 띄운다(부른 쪽은 곧 끝낸다)
