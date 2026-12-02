@@ -4,7 +4,8 @@
  *   wxai_create → 반복 { 그 플레이어 뷰의 메시지를 wxai_on_messages로 넘김;
  *                        요청이 왔으면 wxai_respond → wx_set_response(또는 wx_cancel) }
  *
- * AI는 넘겨받은 뷰 메시지만 본다(코어 조회 API를 부르지 않는다).
+ * AI는 넘겨받은 뷰 메시지만 본다(코어 조회 API를 부르지 않는다). 효과가 반영된 파워 등은 껍데기가
+ * 그 뷰로 만든 UPDATE 메시지(FieldModel::make_update, 온라인 게스트가 받는 것과 같다)로 넘긴다.
  * 응답이 거부되면(wx_set_response가 WX_ERR_INVALID, 또는 MSG_RETRY) 새 요청 메시지 없이 wxai_respond를 다시 부른다.
  * AI는 그걸 거부로 보고 다른 후보를 낸다.
  */
@@ -13,6 +14,8 @@
 
 #include <stddef.h>
 #include <stdint.h>
+
+#include "wx_api.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -24,6 +27,9 @@ typedef struct wxai_options {
   uint64_t seed;   /* AI 전용 PRNG 시드. 같은 시드 + 같은 메시지면 같은 응답 */
   uint8_t player;  /* AI가 맡은 플레이어(0 또는 1). 이 뷰의 메시지를 넘긴다 */
   uint32_t flags;  /* WXAI_FLAG_* */
+  /* 카드 데이터(종류·색·레벨·코스트 등 인쇄 값). 코어와 같은 콜백. 없으면 판단 없이 무작위 */
+  wx_card_reader card_reader;
+  void* card_user;
 } wxai_options;
 
 /* 판단 없이 후보 모양에 맞춘 무작위로 답한다(러너의 랜덤 상대, 학습 리그의 랜덤 상대) */

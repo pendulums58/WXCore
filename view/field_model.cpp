@@ -165,12 +165,12 @@ void FieldModel::apply(const uint8_t* m, size_t len) {
         ZoneMeta z;
         z.id = static_cast<uint16_t>(r.get(2));
         z.owner = static_cast<uint8_t>(r.get(1));
-        r.get(1);  // kind
+        z.kind = static_cast<uint8_t>(r.get(1));
         r.get(1);  // absent
         z.name = r.str(r.get(1));
         const uint32_t adj = r.get(1);
         for (uint32_t k = 0; k < adj; ++k) r.get(2);
-        r.get(2);  // front
+        z.front = static_cast<uint16_t>(r.get(2));
         zones_.push_back(std::move(z));
       }
       zone_cards_.assign(zones_.size(), {});

@@ -2,11 +2,11 @@
 
 local WS, OPP, LV4 = 200000, 101000, 300100
 
-local function base(t)
+local function base(t, types)
   t:start{db = true, seed = 1}
   t:signi(WS, 1000, COLOR_WHITE, 1)
   t:signi(OPP, 3000, COLOR_RED, 1)
-  t:lrig(LV4, 4, 11, {"タマ"}, COLOR_WHITE)
+  t:lrig(LV4, 4, 11, types or {"タマ"}, COLOR_WHITE)
   t:fill(WS, 0, "main_deck", 15)
   t:fill(OPP, 1, "main_deck", 15)
   t:fill(WS, 0, "life_cloth", 5)
@@ -35,4 +35,17 @@ case("壁面の芸当 グラフィ: 라이프 버스트의 에나 차지로 ＜�
   t:step()
   t:expect(t:is_in(top, 0, "ena"), "덱 위 グラフィ가 에나로")
   t:expect(t:is_in(o, 1, "hand"), "상대 시그니가 패로")
+end)
+
+case("コードアンチ ナイトゴン: 레벨이 다른 ＜古代兵器＞ 4장을 고를 수 없으면 묻지 않고 뽑지도 않는다", "WXEX1-47 【出】, AI 대전 seed 933", function(t)
+  base(t, {"ウムル"})  -- 한정 조건 ウムル
+  for _ = 1, 4 do t:put(t:no("WXEX1-47"), 0, "trash") end
+  local h = t:put(t:no("WXEX1-47"), 0, "hand")
+  local hand = t:count(0, "hand")
+  t:begin(0, PHASE_MAIN)
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:answer(t:action(ACT_PLAY, h, "signi_left")))
+  t:expect(t:wait(HINT_MAIN), "고를 수 없는 선택 요청 없이 메인으로")
+  t:expect(t:count(0, "hand") == hand - 1, "뽑지 않는다")
+  t:expect(t:count(0, "trash") == 4, "트래시 그대로")
 end)

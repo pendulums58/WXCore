@@ -27,6 +27,11 @@ function s.initial_effect(c)
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetOperation(function(e,tp)
     local pool=Duel.GetMatchingGroup(aux.ClassFilter(0,RACE_KODAIHEIKI),tp,LOCATION_TRASH,0,nil)
+    -- 레벨이 4가지 이상 없으면 고를 수 없다(아무것도 하지 않는다)
+    local lv={}
+    local kinds=0
+    for x in pool:Iter() do if not lv[x:GetLevel()] then lv[x:GetLevel()]=true kinds=kinds+1 end end
+    if kinds<4 then return end
     Duel.SetSelectCheck(aux.DistinctLevels)
     local pick=Duel.SelectCards(tp,pool,4,4)
     if pick:GetCount()==4 then

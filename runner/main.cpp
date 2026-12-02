@@ -13,7 +13,7 @@
 
 // 사용법: wx_runner [이름 일부]  — 인자가 있으면 이름(또는 Lua 파일 이름)에 그 문자열이 든 케이스만
 //         wx_runner --fuzz [판 수] [시작 시드] [--no-undo] [-v] [-t] [--deck 이름] [--deck2 이름]  — 랜덤 AI 대전
-//         wx_runner --ai [판 수] [시작 시드] [--vs-ai] [-v] [-t] [--deck 이름] [--deck2 이름]  — AI 대 랜덤(AI 대 AI). 덱을 안 주면 모든 덱에서
+//         wx_runner --ai [판 수] [시작 시드] [--vs-ai] [--built] [-v] [-t] [--deck 이름] [--deck2 이름]  — AI 대 랜덤(AI 대 AI). 덱을 안 주면 모든 덱(--built면 구축덱만)에서
 int main(int argc, char** argv) {
 #ifdef _WIN32
   SetConsoleOutputCP(CP_UTF8);
@@ -49,6 +49,8 @@ int main(int argc, char** argv) {
     for (int i = 2; i < argc; ++i) {
       if (std::strcmp(argv[i], "--vs-ai") == 0)
         o.ai_vs_ai = true;
+      else if (std::strcmp(argv[i], "--built") == 0)
+        o.built_only = true;
       else if (std::strcmp(argv[i], "-v") == 0)
         o.verbose = true;
       else if (std::strcmp(argv[i], "-t") == 0)

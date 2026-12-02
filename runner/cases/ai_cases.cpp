@@ -149,3 +149,13 @@ TEST_CASE("ai: 같은 시드면 같은 판", "ai-design 8: 같은 시드·같은
   }
   CHECK(!view[0].empty() && view[0] == view[1]);
 }
+
+TEST_CASE("ai: 점수 함수 v0이 구축덱으로 랜덤 상대를 이긴다", "ai-design 6: A2 (구축덱 풀 1000판 94.9%의 회귀 확인)") {
+  wxaimatch::Options o;
+  o.games = 30;
+  o.seed = 300;
+  o.built_only = true;
+  const auto s = wxaimatch::run(o);
+  CHECK(s.failed == 0);
+  CHECK(s.ai_wins >= 25);
+}

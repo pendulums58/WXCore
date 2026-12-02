@@ -1,11 +1,12 @@
-// AI 코어(A1 골격). 뷰 메시지로 장을 따라가고(FieldModel), 요청마다 합법 응답을 낸다.
-// 판단(점수 함수·executor)은 A2부터 choose()에 붙는다. 지금은 후보 모양에 맞춘 무작위다.
+// AI 코어. 뷰 메시지로 장을 따라가고(FieldModel), 요청마다 합법 응답을 낸다.
+// 첫 응답은 판단(Brain, 점수 함수)으로 고르고, 거부되면 기본값 → 무작위 → 조합 차례로 다시 낸다.
 #include "wx_ai.h"
 
 #include <algorithm>
 #include <set>
 #include <vector>
 
+#include "ai_brain.h"
 #include "ai_request.h"
 #include "ai_rng.h"
 #include "field_model.h"
@@ -22,6 +23,7 @@ struct wxai {
   wxai_options opt{};
   wxai_impl::Rng rng;
   wxframe::FieldModel field;
+  wxai_impl::Brain brain;
   wxai_impl::Request req;
   bool has_req = false;
   bool answered = false;  // 이 요청에 응답을 냈다(새 요청 없이 다시 불리면 거부된 것)
@@ -74,10 +76,15 @@ struct wxai {
     return out;
   }
 
-  // 첫 응답. A2에서 점수 함수로 바뀐다
+  // 첫 응답. 판단이 못 고르거나 모양이 안 맞으면 무작위
   std::vector<uint32_t> choose() {
-    if (opt.flags & WXAI_FLAG_RANDOM) return random_picks();
-    return random_picks();
+    if (opt.flags & WXAI_FLAG_RANDOM || !brain.enabled()) return random_picks();
+    std::vector<uint32_t> out;
+    if (!brain.choose(field, req, rng, out) || out.size() < lo() || out.size() > hi()) return random_picks();
+    std::vector<uint32_t> sorted = out;
+    std::sort(sorted.begin(), sorted.end());
+    if (std::adjacent_find(sorted.begin(), sorted.end()) != sorted.end()) return random_picks();
+    return out;
   }
 
   bool next_combo(std::vector<uint32_t>& out) {
@@ -123,6 +130,7 @@ wxai* wxai_create(const wxai_options* opt) {
   auto* ai = new wxai;
   ai->opt = *opt;
   ai->rng.seed(opt->seed);
+  ai->brain.setup(opt->player, opt->card_reader, opt->card_user);
   return ai;
 }
 
@@ -158,11 +166,13 @@ int wxai_respond(wxai* ai, uint32_t* picks, size_t cap, size_t* n) {
   if (ai->answered) {
     ++ai->rejections;
     ai->answered = false;
+    if (ai->req.type == WX_REQ_SELECT_ACTION) ai->brain.on_failed(ai->req);
   }
   std::vector<uint32_t> out;
   if (!ai->next_candidate(out)) {
     if (ai->req.cancelable && !ai->cancel_sent) {
       ai->cancel_sent = true;
+      ai->brain.on_failed(ai->req);  // 그 행동은 이 턴에 다시 고르지 않는다
       return WXAI_CANCEL;
     }
     return WXAI_GIVE_UP;

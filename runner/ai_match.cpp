@@ -1,5 +1,6 @@
 // AI 대전. 코어는 공개 C API로, AI는 wx_ai.h로만 쓴다(프레임·aibot과 같은 길).
-// AI에게는 그 자리 뷰의 메시지만 넘긴다. 전체 뷰는 턴 수·승패·요청한 플레이어를 읽는 데만 쓴다
+// AI에게는 그 자리 뷰의 메시지와, 그 뷰로 만든 UPDATE(효과가 반영된 파워 등. 온라인 게스트가 받는 것)만 넘긴다.
+// 전체 뷰는 턴 수·승패·요청한 플레이어를 읽는 데만 쓴다
 #include "ai_match.h"
 
 #include <algorithm>
@@ -8,6 +9,7 @@
 #include <filesystem>
 
 #include "card_db.h"
+#include "field_model.h"
 #include "fuzz.h"
 #include "wx_ai.h"
 #include "wx_api.h"
@@ -78,6 +80,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     ao.seed = mix(seed * 2 + p);
     ao.player = p;
     ao.flags = judged[p] ? 0 : WXAI_FLAG_RANDOM;
+    ao.card_reader = wxfuzz::read_real_card;
     ai[p] = wxai_create(&ao);
     wx_add_deck(duel, p, deck[p].main.data(), deck[p].main.size(), deck[p].lrig.data(), deck[p].lrig.size());
   }
@@ -89,13 +92,19 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
   uint32_t req_hint = 0, req_min = 0, req_max = 0, req_n = 0;
   bool has_req = false;
   std::vector<uint32_t> picks(4096);
+  wxframe::FieldModel mirror[2];  // UPDATE를 만들 껍데기 쪽 장 모델(온라인 방장과 같은 길)
   for (int step = 0; step < kMaxSteps; ++step) {
     const int r = wx_process(duel);
     for (uint8_t v = 0; v < 4; ++v) {
       std::vector<uint8_t> buf(wx_get_messages(duel, v, nullptr, 0));
       if (buf.empty()) continue;
       wx_get_messages(duel, v, buf.data(), buf.size());
-      if (v <= WX_VIEW_P2) wxai_on_messages(ai[v], buf.data(), buf.size());
+      if (v <= WX_VIEW_P2) {
+        wxai_on_messages(ai[v], buf.data(), buf.size());
+        if (judged[v])
+          for (size_t pos = 0; pos + 6 <= buf.size(); pos += 4 + u32(buf.data() + pos))
+            mirror[v].apply(buf.data() + pos, 4 + u32(buf.data() + pos));
+      }
       if (v != WX_VIEW_ALL) continue;
       if (all_view) all_view->insert(all_view->end(), buf.begin(), buf.end());
       for (size_t pos = 0; pos + 6 <= buf.size();) {
@@ -148,6 +157,13 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
       return false;
     }
     const uint8_t p = req_player;
+    if (judged[p]) {
+      const std::vector<uint8_t> upd = mirror[p].make_update(duel, p);
+      if (!upd.empty()) {
+        mirror[p].apply(upd.data(), upd.size());
+        wxai_on_message(ai[p], upd.data(), upd.size());
+      }
+    }
     double ms = 0;
     bool done = false;
     for (int a = 0; a < kMaxAnswers && !done; ++a) {
@@ -198,9 +214,9 @@ Summary run(const Options& opt) {
       if (f.path().extension() != ".json") continue;
       wxtest::DeckFile d;
       std::string why;
-      if (load(f.path().stem().string(), d, why))
-        pool.push_back(f.path().stem().string());
-      else
+      if (load(f.path().stem().string(), d, why)) {
+        if (!opt.built_only || d.name.find("시험") == std::string::npos) pool.push_back(f.path().stem().string());
+      } else
         ++sum.skipped_decks;
     }
     std::sort(pool.begin(), pool.end());  // 디렉터리 순서와 상관없이 같은 판
@@ -225,7 +241,13 @@ Summary run(const Options& opt) {
     }
     std::string why;
     ++sum.games;
-    if (!play(seed, d0, d1, opt.ai_vs_ai, ai_seat, why, sum)) {
+    const int wins_before = sum.ai_wins;
+    const uint64_t turns_before = sum.turns;
+    const bool ok = play(seed, d0, d1, opt.ai_vs_ai, ai_seat, why, sum);
+    if (ok && opt.verbose)
+      std::printf("  -> %s (AI 자리 %d, %llu턴)\n", sum.ai_wins > wins_before ? "AI 승" : "AI 패", ai_seat,
+                  static_cast<unsigned long long>(sum.turns - turns_before));
+    if (!ok) {
       ++sum.failed;
       std::printf("FAIL ai seed %llu (%s vs %s): %s\n", static_cast<unsigned long long>(seed), d0.c_str(), d1.c_str(),
                   why.c_str());

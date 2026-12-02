@@ -17,6 +17,8 @@ constexpr uint16_t kMsgUpdate = 0x8001;
 struct ZoneMeta {
   uint16_t id = 0;
   uint8_t owner = 0;
+  uint8_t kind = 0;         // 존 종류(코어 ZoneKind)
+  uint16_t front = 0xFFFF;  // 정면 존. 없으면 0xFFFF
   std::string name;
 };
 
