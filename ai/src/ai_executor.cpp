@@ -246,11 +246,14 @@ ExecResult Executor::on_request(const wxframe::FieldModel& f, const Request& r, 
   lua_createtable(L_, static_cast<int>(opts.size()), 0);
   for (size_t i = 0; i < opts.size(); ++i) {
     const Option& o = opts[i];
-    lua_createtable(L_, 0, 4);
+    lua_createtable(L_, 0, 5);
     field("kind", o.kind);
     field("cid", cid_of(c, o.handle));
     field("value", o.value);
     field("zone", o.zone);
+    const wx_card_info* ci = o.handle ? f.card(o.handle) : nullptr;
+    lua_pushboolean(L_, ci && (ci->flags & 1));
+    lua_setfield(L_, -2, "down");  // 그 카드가 다운 상태
     lua_rawseti(L_, -2, static_cast<lua_Integer>(i + 1));
   }
   lua_setfield(L_, -2, "options");

@@ -89,7 +89,9 @@ class Brain {
   bool choose_mode(const Request& r, std::vector<uint32_t>& out);  // 킬각·위기 계획 중 모드 아츠: 비우거나 막는 모드
   const std::string& text(uint32_t cid);
   std::string ability_line(uint32_t cid, uint32_t desc);  // 효과 설명 번호(cid×32+16+줄)의 능력 문장
-  double place_score(uint16_t zone, int power);           // 시그니를 그 칸에 낼 때(정면 상황)
+  double place_score(uint16_t zone, int power, uint32_t cid);  // 시그니를 그 칸에 낼 때(정면 상황)
+  bool down_user(uint32_t cid);  // 「《ダウン》」이 코스트인 【起】가 있다(어택보다 능력이 본업)
+  bool front_open(uint16_t zone);
   uint32_t restrictions(uint32_t cid);  // 그 카드가 거는 제약 종류(비트)
   double demand(uint8_t color) const;   // 그 색(비트들)에 대한 내 덱의 에나 수요 비율
   double charge_score(uint32_t handle) { return hand_value(handle) - w_["charge_demand"] * demand(color_of(handle)); }

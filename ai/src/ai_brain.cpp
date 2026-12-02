@@ -127,11 +127,23 @@ std::string Brain::ability_line(uint32_t cid, uint32_t desc) {
   return want < lines.size() ? lines[want] : std::string();
 }
 
-double Brain::place_score(uint16_t zone, int power) {
+bool Brain::down_user(uint32_t cid) {
+  const std::string& t = text(cid);
+  return t.find("【起】《ダウン》") != std::string::npos;
+}
+
+bool Brain::front_open(uint16_t zone) {
+  const uint16_t front = zone < f_->zones().size() ? f_->zones()[zone].front : kNoZone;
+  return front == kNoZone || f_->zone(front).empty();
+}
+
+double Brain::place_score(uint16_t zone, int power, uint32_t cid) {
   // 정면이 비면 다음 턴 어택이 대미지, 정면이 나보다 약하면 바니시, 세면 막기만 한다(라이프가 적을수록 막는 값이 크다)
   const uint16_t front = zone < f_->zones().size() ? f_->zones()[zone].front : kNoZone;
   const auto& in_front = front == kNoZone ? std::vector<uint32_t>{} : f_->zone(front);
   const wx_card_info* d = in_front.empty() ? nullptr : f_->card(in_front.back());
+  // 다운이 코스트인 【起】로 일하는 시그니(ミヤコケシ 등)는 정면이 빈 칸을 어택할 시그니에게 양보한다(사용자 관전)
+  if (!d && down_user(cid)) return w_["place_open_front"] - w_["place_down_user_open"];
   if (!d) return w_["place_open_front"];
   if (power >= d->power) return w_["place_beats_front"];
   return w_["place_block"] + w_["place_block_low_life"] / (life(me_) + 1);
@@ -360,6 +372,8 @@ double Brain::threat(uint32_t handle) {
   if (!c || !c->cid) return 0;
   // 몸값: 파워·레벨·크러시 위험 키워드. 덱과 무관하다
   double body = c->power / 1000.0 + c->level;
+  // 상대 턴(라이프 버스트 등으로 치울 때): 서 있는 시그니는 이번 턴에 더 어택한다(사용자 관전: 다운된 레조나를 치웠다)
+  if (c->controller != me_ && f_->game().turn_player != me_ && !(c->flags & 1)) body += w_["threat_up_attacker"];
   if (c->keywords & (WX_KW_DOUBLE_CRUSH | WX_KW_TRIPLE_CRUSH | WX_KW_ASSASSIN | WX_KW_LANCER | WX_KW_S_LANCER)) body += 3;
   // 제약값 × 내 덱과의 관련도
   double restrict = 0;
@@ -559,7 +573,7 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
       case WX_ACT_PLAY_SIGNI:
         sc = !main ? -1
              : f_->zone(o.zone).empty()
-                 ? w_["act_signi"] + s.level * w_["act_signi_level"] + s.power / 2000.0 + place_score(o.zone, s.power)
+                 ? w_["act_signi"] + s.level * w_["act_signi_level"] + s.power / 2000.0 + place_score(o.zone, s.power, cid)
                  : -20;
         break;
       case WX_ACT_GROW:
@@ -589,6 +603,10 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
         // 「このキーを場から…置く」가 코스트인 【起】: 장의 키를 잃는다
         if (main && (s.type & kKey) && ability_line(cid, o.desc).find("このキーを場から") != std::string::npos)
           sc -= w_["key_sacrifice"];
+        // 정면이 빈 시그니가 다운이 코스트인 【起】를 쓰면 대미지를 넣을 어택을 버린다(사용자 관전: ミヤコケシ)
+        if (main && (s.type & kSigni) && c && !(c->flags & 1) && front_open(c->zone) &&
+            ability_line(cid, o.desc).find("《ダウン》") != std::string::npos)
+          sc -= w_["down_ability_open_lane"];
         break;
       case WX_ACT_REMOVE:
         sc = -30;
