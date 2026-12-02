@@ -289,3 +289,30 @@ case("ビカム・ユアセルフ: 실제 카드 — タウィル＝トレ(Lv3)�
   for _, o in ipairs(r.options) do if o == five then has = true end end
   t:expect(has, "에나 없이 레벨 5로 그로우할 수 있다")
 end)
+
+case("ビカム・ユアセルフ: 상대 턴에 쓰면 바로 다음 내 그로우 페이즈(①③, ハナレ 레벨 3 → 5)", "PR-477 FAQ 2, 사용자 보고 2026-12-03", function(t)
+  t:start{db = true, seed = 1}
+  t:signi(WS, 1000, COLOR_WHITE, 1)
+  t:signi(OPP, 3000, COLOR_RED, 1)
+  t:lrig(LV4, 4, 11, {"タマ"}, COLOR_WHITE)
+  t:fill(WS, 0, "main_deck", 15)
+  t:fill(OPP, 1, "main_deck", 15)
+  t:fill(WS, 0, "life_cloth", 5)
+  t:fill(OPP, 1, "life_cloth", 5)
+  t:put(LV4, 1, "lrig_center")
+  local lc = t:put(2600, 0, "lrig_center")   -- 懇願の冥者 ハナレ(레벨 3)
+  local five = t:put(3238, 0, "lrig_deck")   -- 真幸の冥者 ハナレ(레벨 5, 그로우 《黒×2》)
+  local a = t:put(t:no("PR-477"), 0, "lrig_deck")
+  for _ = 1, 4 do t:put(444, 0, "ena") end   -- 검정
+  t:begin(1, PHASE_ATTACK)
+  t:expect(t:wait(HINT_DEFENSE), "상대 어택 페이즈의 내 방어 창")
+  t:expect(t:answer(t:action(ACT_USE, a)), "상대 턴에 사용")
+  t:expect(t:wait(HINT_MODE) and t:answer(0, 2), "①③")
+  local r = until_my_grow(t)
+  t:expect(r ~= nil, "다음 내 그로우 페이즈")
+  if not r then return end
+  local has = false
+  for _, o in ipairs(r.options) do if o == five then has = true end end
+  t:expect(has, "레벨을 무시하고 레벨 5 후보")
+  t:expect(#t:under(lc) == 1, "①: 이 카드를 센터 루리그 아래에")
+end)

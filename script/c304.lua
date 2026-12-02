@@ -22,9 +22,10 @@ function s.initial_effect(c)
       for _,a in ipairs(types) do if not x:IsLrigType(a) then return false end end
       return true
     end
-    local now=Duel.GetTurnCount()
+    -- 다음 내 턴: 내 턴에 쓰면 2턴 뒤, 상대 턴(어택 페이즈)에 쓰면 바로 다음 턴
+    local turn=Duel.GetTurnCount()+(Duel.GetTurnPlayer()==tp and 2 or 1)
     -- [の間] 次のあなたのグロウフェイズの間
-    local grow=function() return Duel.GetTurnCount()==now+2 and Duel.GetPhase()==PHASE_GROW end
+    local grow=function() return Duel.GetTurnCount()==turn and Duel.GetPhase()==PHASE_GROW end
     for bit,code in pairs({[2]=EFFECT_GROW_COST_ZERO,[4]=EFFECT_GROW_LEVEL_FREE}) do
       if m&bit~=0 then
         local e1=Effect.CreateEffect(e:GetHandler())

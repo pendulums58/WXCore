@@ -136,3 +136,28 @@ case("並英の規則 ホウジンザン: 치어 존의 시그니가 어택하�
   t:expect(proceed(t, HINT_ATTACK_SIGNI))
   t:expect(t:keyword(a, EFFECT_LANCER), "치어 존에는 정면이 없다")
 end)
+
+case("神性なる極門 ウトゥルス: 장의 《ウムル》 키(奏楽の鍵主 ウムル)를 아래에 두고 タウィル 레벨 4에서 그로우", "WXEX2-03 【グロウ】, 사용자 보고 2026-12-03(카드군에 鍵主 ウムル가 빠져 있었다)", function(t)
+  t:start{db = true, seed = 1}
+  t:lrig(LV4, 4, 11, {"タマ"}, COLOR_WHITE)
+  t:signi(OPP, 3000, COLOR_RED, 1)
+  t:fill(OPP, 0, "main_deck", 10)
+  t:fill(OPP, 1, "main_deck", 10)
+  t:fill(OPP, 0, "life_cloth", 5)
+  t:fill(OPP, 1, "life_cloth", 5)
+  t:put(LV4, 1, "lrig_center")
+  local lc = t:put(6037, 0, "lrig_center")  -- 開きし者 タウィル＝フィーラ(레벨 4)
+  local key = t:put(1757, 0, "key")         -- 奏楽の鍵主 ウムル
+  local u = t:put(6116, 0, "lrig_deck")      -- 神性なる極門 ウトゥルス
+  t:begin(0, PHASE_GROW)
+  t:expect(t:wait(HINT_GROW), "그로우 요청")
+  t:expect(t:answer(u), "ウトゥルス로 그로우")
+  t:step()
+  local r = t:request()
+  if r and r.hint == HINT_SELECT then t:expect(t:answer(key)) t:step() end
+  t:expect(t:is_in(u, 0, "lrig_center"), "그로우함")
+  local under = t:under(u)
+  local found = false
+  for _, c in ipairs(under) do if c == key then found = true end end
+  t:expect(found, "키가 아래에")
+end)
