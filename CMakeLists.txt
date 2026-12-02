@@ -15,6 +15,7 @@ endif()
 
 add_subdirectory(core)
 add_subdirectory(data)
+add_subdirectory(view)
 add_subdirectory(runner)
 if(WX_BUILD_FRAME)
   add_subdirectory(frame)
