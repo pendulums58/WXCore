@@ -1,9 +1,12 @@
 // 대전 AI(wx_ai.h) 케이스. 만든 요청 메시지를 넘겨 응답·재시도·결정론을 본다
 #include <algorithm>
 #include <set>
+#include <string>
 #include <vector>
 
 #include "ai_match.h"
+#include "field_model.h"
+#include "fuzz.h"
 #include "test.h"
 #include "wx_ai.h"
 #include "wx_api.h"
@@ -158,4 +161,113 @@ TEST_CASE("ai: 점수 함수 v0이 구축덱으로 랜덤 상대를 이긴다", 
   const auto s = wxaimatch::run(o);
   CHECK(s.failed == 0);
   CHECK(s.ai_wins >= 25);
+}
+
+namespace {
+
+// 테스트 모드 대전에 카드를 놓고 P0 AI에게 P0 뷰 메시지 + UPDATE를 넘긴다(러너 --ai와 같은 길)
+struct AiBoard {
+  wx_duel* duel = nullptr;
+  wxai* ai = nullptr;
+  std::vector<uint32_t> deck;
+  wxframe::FieldModel mirror;
+
+  explicit AiBoard(std::vector<uint32_t> deck_list, const char* weights = nullptr) : deck(std::move(deck_list)) {
+    wx_duel_options o{};
+    o.schema_version = WX_SCHEMA_VERSION;
+    o.seed = 1;
+    o.flags = WX_FLAG_TEST_MODE;
+    o.first_player = 0;
+    o.card_reader = wxfuzz::read_real_card;
+    o.script_reader = wxfuzz::read_real_script;
+    wx_create_duel(&o, &duel);
+    wxai_options ao{};
+    ao.player = 0;
+    ao.card_reader = wxfuzz::read_real_card;
+    ao.text_reader = [](void*, uint32_t cid) { return wxfuzz::real_db().ability_ja(cid).c_str(); };
+    ao.deck = deck.data();
+    ao.n_deck = deck.size();
+    ao.weights_json = weights;
+    ai = wxai_create(&ao);
+  }
+  ~AiBoard() {
+    wxai_destroy(ai);
+    wx_destroy_duel(duel);
+  }
+  uint16_t zone(uint8_t owner, const char* name) {
+    for (size_t z = 0; z < wx_zone_count(duel); ++z) {
+      char n[64] = "";
+      uint8_t o = 0;
+      if (wx_query_zone_info(duel, static_cast<uint16_t>(z), n, sizeof n, &o, nullptr) == WX_OK && o == owner &&
+          std::string(n) == name)
+        return static_cast<uint16_t>(z);
+    }
+    return 0xFFFF;
+  }
+  uint32_t put(uint32_t cid, uint8_t owner, const char* z) {
+    uint32_t h = 0;
+    wx_test_add_card(duel, cid, owner, zone(owner, z), &h);
+    return h;
+  }
+  // 메인 페이즈 요청까지 진행하고 AI에게 넘긴다
+  void begin(uint8_t turn_player) {
+    wx_test_begin(duel, turn_player, WX_PHASE_MAIN, 0);
+    for (int i = 0; i < 50 && wx_process(duel) == WX_CONTINUE; ++i) {
+    }
+    std::vector<uint8_t> buf(wx_get_messages(duel, 0, nullptr, 0));
+    wx_get_messages(duel, 0, buf.data(), buf.size());
+    wxai_on_messages(ai, buf.data(), buf.size());
+    for (size_t pos = 0; pos + 6 <= buf.size();) {
+      const size_t size = buf[pos] | buf[pos + 1] << 8 | buf[pos + 2] << 16 | static_cast<size_t>(buf[pos + 3]) << 24;
+      mirror.apply(buf.data() + pos, 4 + size);
+      pos += 4 + size;
+    }
+    const auto upd = mirror.make_update(duel, 0);
+    if (!upd.empty()) wxai_on_message(ai, upd.data(), upd.size());
+  }
+};
+
+}  // namespace
+
+TEST_CASE("ai: 위협 점수 — 트래시를 쓰는 덱에게만 ヘルボロス가 더 위협", "ai-design 3-5, 8: 트래시 덱과 아닌 덱이 같은 ヘルボロス(WX12-023)에 다른 점수") {
+  constexpr uint32_t kHellboros = 2549, kVanilla = 1860, kLrig3 = 255;  // 2549: 対戦相手のトラッシュ…能力を失い
+  double diff[2] = {};
+  for (int trash_deck = 0; trash_deck < 2; ++trash_deck) {
+    AiBoard b(std::vector<uint32_t>(40, trash_deck ? kHellboros : kVanilla));  // 2549는 「あなたのトラッシュから」를 쓴다
+    b.put(kLrig3, 0, "lrig_center");
+    b.put(kLrig3, 1, "lrig_center");
+    const uint32_t hell = b.put(kHellboros, 1, "signi_left");
+    const uint32_t big = b.put(kVanilla, 1, "signi_center");
+    wx_test_set_power(b.duel, big, 17000);  // 몸값: ヘルボロス 15000·Lv5, 이쪽 17000·Lv4 → 이쪽이 1 높다
+    b.begin(0);
+    diff[trash_deck] = wxai_debug_threat(b.ai, hell) - wxai_debug_threat(b.ai, big);
+  }
+  CHECK(diff[0] < 0);  // 트래시를 안 쓰는 덱: 그냥 파워 낮은 시그니
+  CHECK(diff[1] > 0);  // 트래시 덱: 최우선 제거 대상
+}
+
+TEST_CASE("ai: 유효 리미트 — 상대 リワト 레벨 5가 있으면 1 줄어든다", "ai-design 8: 유효 리미트, WX22-002 【常】(対戦相手のターンの間…リミットは１減る)") {
+  constexpr uint32_t kRiwato5 = 3228, kLrig3 = 255;  // 255: 레벨 3, 리미트 8
+  int limit[2] = {};
+  for (int riwato = 0; riwato < 2; ++riwato) {
+    AiBoard b(std::vector<uint32_t>(40, 1860));
+    b.put(kLrig3, 0, "lrig_center");
+    b.put(riwato ? kRiwato5 : kLrig3, 1, "lrig_center");
+    b.begin(0);  // 내 턴 = リワト 쪽의 상대 턴
+    limit[riwato] = wxai_debug_limit(b.ai);
+  }
+  CHECK(limit[0] == 8);
+  CHECK(limit[1] == 7);
+}
+
+TEST_CASE("ai: 가중치 파일이 기본값을 덮는다", "ai-design 9: weights.json") {
+  // 제약값 가중치를 0으로 하면 트래시 덱에게도 ヘルボロス는 그냥 몸값
+  AiBoard b(std::vector<uint32_t>(40, 2549), R"({"generation": 3, "weights": {"threat_restrict": 0}})");
+  b.put(255, 0, "lrig_center");
+  b.put(255, 1, "lrig_center");
+  const uint32_t hell = b.put(2549, 1, "signi_left");
+  const uint32_t big = b.put(1860, 1, "signi_center");
+  wx_test_set_power(b.duel, big, 17000);
+  b.begin(0);
+  CHECK(wxai_debug_threat(b.ai, hell) < wxai_debug_threat(b.ai, big));
 }

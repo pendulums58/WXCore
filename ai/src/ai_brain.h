@@ -8,6 +8,7 @@
 
 #include "ai_request.h"
 #include "ai_rng.h"
+#include "ai_weights.h"
 #include "field_model.h"
 #include "wx_api.h"
 
@@ -25,15 +26,22 @@ struct CardStatic {
 
 class Brain {
  public:
-  void setup(uint8_t me, wx_card_reader reader, void* user) {
-    me_ = me;
-    reader_ = reader;
-    user_ = user;
-  }
+  using TextReader = const char* (*)(void* user, uint32_t cid);
+  void setup(uint8_t me, wx_card_reader reader, TextReader text_fn, void* user, const std::vector<uint32_t>& deck,
+             const char* weights_json);
   bool enabled() const { return reader_ != nullptr; }
   bool choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std::vector<uint32_t>& out);
   // 고른 행동이 거부되거나 취소되면 이 턴에는 다시 고르지 않는다(같은 행동을 되풀이하지 않게)
   void on_failed(const Request& r);
+  // 케이스용: 지금 판에서 상대 카드의 위협, 내 센터 루리그의 유효 리미트(효과 반영)
+  double debug_threat(const wxframe::FieldModel& f, uint32_t handle) {
+    f_ = &f;
+    return threat(handle);
+  }
+  int effective_limit(const wxframe::FieldModel& f) {
+    f_ = &f;
+    return center_limit();
+  }
 
  private:
   using ActKey = std::tuple<uint8_t, uint32_t, uint32_t>;  // 행동 종류·카드 cid·효과
@@ -45,6 +53,15 @@ class Brain {
   double value(uint32_t handle);   // 내 카드의 가치(버리거나 에나로 보낼 때 낮은 것부터)
   double threat(uint32_t handle);  // 상대 카드의 위협(배니시 등 대상으로 높은 것부터)
   int grow_reserve();              // 다음 그로우에 남길 에나 수
+  int center_limit();              // 내 센터 루리그의 지금 리미트(UPDATE로 받은 효과 반영 값)
+  const std::string& text(uint32_t cid);
+  uint32_t restrictions(uint32_t cid);  // 그 카드가 거는 제약 종류(비트)
+  double demand(uint8_t color) const;   // 그 색(비트들)에 대한 내 덱의 에나 수요 비율
+  double charge_score(uint32_t handle) { return value(handle) - w_["charge_demand"] * demand(color_of(handle)); }
+  uint8_t color_of(uint32_t handle) {
+    const wx_card_info* c = f_->card(handle);
+    return c ? c->color : 0;
+  }
 
   bool action(const Request& r, std::vector<uint32_t>& out);
   bool pay_ena(const Request& r, std::vector<uint32_t>& out);
@@ -55,7 +72,13 @@ class Brain {
 
   uint8_t me_ = 0;
   wx_card_reader reader_ = nullptr;
+  TextReader text_reader_ = nullptr;
   void* user_ = nullptr;
+  Weights w_;
+  double demand_[5]{};    // 색 비트 0~4(白赤青緑黒)마다 수요 비율
+  double relevance_[8]{};  // 제약 종류마다 내 덱과의 관련도(0~1)
+  std::map<uint32_t, std::string> texts_;
+  std::map<uint32_t, uint32_t> restrict_;
   const wxframe::FieldModel* f_ = nullptr;
   Rng* rng_ = nullptr;
   std::map<uint32_t, CardStatic> cards_;

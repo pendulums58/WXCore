@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstring>
 
 namespace wxai_impl {
@@ -46,7 +47,94 @@ std::vector<uint8_t> parse_cost(const char* s) {
   return out;
 }
 
+// 제약 종류(설계 3-5). 카드 텍스트(일본어)로 판정한다
+enum Restrict : uint32_t {
+  kTrashLock = 1u << 0,  // 상대 트래시의 카드가 능력을 잃는 등
+  kLimitDown = 1u << 1,  // 상대 리미트 감소
+  kNoEffect = 1u << 2,   // 상대 효과를 받지 않음
+  kNoAttack = 1u << 3,   // 상대가 어택할 수 없음
+  kNoGrow = 1u << 4,     // 상대가 그로우할 수 없음
+};
+constexpr int kRestrictKinds = 5;
+
+bool has(const std::string& s, const char* a) { return s.find(a) != std::string::npos; }
+
 }  // namespace
+
+void Brain::setup(uint8_t me, wx_card_reader reader, TextReader text_fn, void* user, const std::vector<uint32_t>& deck,
+                  const char* weights_json) {
+  me_ = me;
+  reader_ = reader;
+  text_reader_ = text_fn;
+  user_ = user;
+  w_.load(weights_json);
+  if (!reader_) return;
+  // 색 수요: 덱의 사용·그로우 코스트 기호. 여러 색 기호는 나눠서, 《無》는 세지 않는다
+  double total = 0;
+  for (uint32_t cid : deck)
+    for (uint8_t s : card_static(cid).cost) {
+      if (s == kAnyColor) continue;
+      const int k = std::popcount(s);
+      for (int b = 0; b < 5; ++b)
+        if (s & (1 << b)) demand_[b] += 1.0 / k;
+      total += 1;
+    }
+  if (total > 0)
+    for (double& d : demand_) d /= total;
+  // 제약 관련도: 그 제약이 내 덱에 얼마나 걸리는가(카드 수 비율)
+  if (!text_reader_ || deck.empty()) return;
+  double trash = 0, removal = 0, high = 0, signi = 0;
+  for (uint32_t cid : deck) {
+    const std::string& t = text(cid);
+    if (has(t, "あなたのトラッシュ")) trash += 1;
+    if (has(t, "対戦相手のシグニ")) removal += 1;
+    const CardStatic& s = card_static(cid);
+    if (s.type & kSigni) {
+      signi += 1;
+      if (s.level >= 3) high += 1;
+    }
+  }
+  const double n = static_cast<double>(deck.size());
+  relevance_[0] = std::min(1.0, trash / n * 2);  // 트래시를 쓰는 카드가 덱의 절반이면 1
+  relevance_[1] = signi > 0 ? high / signi : 0;
+  relevance_[2] = std::min(1.0, removal / n * 2);
+  relevance_[3] = 1;
+  relevance_[4] = 1;
+}
+
+const std::string& Brain::text(uint32_t cid) {
+  auto it = texts_.find(cid);
+  if (it != texts_.end()) return it->second;
+  const char* s = cid && text_reader_ ? text_reader_(user_, cid) : nullptr;
+  return texts_[cid] = s ? s : "";
+}
+
+uint32_t Brain::restrictions(uint32_t cid) {
+  auto it = restrict_.find(cid);
+  if (it != restrict_.end()) return it->second;
+  const std::string& t = text(cid);
+  uint32_t r = 0;
+  if (has(t, "対戦相手のトラッシュ") && (has(t, "能力を失") || has(t, "場に出せない") || has(t, "使用できない")))
+    r |= kTrashLock;
+  if (has(t, "対戦相手") && has(t, "リミット") && (has(t, "－") || has(t, "-") || has(t, "減"))) r |= kLimitDown;
+  if (has(t, "効果を受けない") && (has(t, "このシグニは") || has(t, "あなたのシグニは"))) r |= kNoEffect;
+  if (has(t, "対戦相手") && has(t, "アタックできない")) r |= kNoAttack;
+  if (has(t, "対戦相手") && has(t, "グロウできない")) r |= kNoGrow;
+  return restrict_[cid] = r;
+}
+
+double Brain::demand(uint8_t color) const {
+  double d = 0;
+  for (int b = 0; b < 5; ++b)
+    if (color & (1 << b)) d += demand_[b];
+  return d;
+}
+
+int Brain::center_limit() {
+  int limit = 0;
+  for (const auto* c : cards_in(me_, "lrig_center")) limit = std::max(limit, static_cast<int>(c->limit));
+  return limit;
+}
 
 const CardStatic& Brain::card_static(uint32_t cid) {
   auto it = cards_.find(cid);
@@ -97,9 +185,15 @@ double Brain::value(uint32_t handle) {
 double Brain::threat(uint32_t handle) {
   const wx_card_info* c = f_->card(handle);
   if (!c || !c->cid) return 0;
-  double v = c->power / 1000.0 + c->level;
-  if (c->keywords & (WX_KW_DOUBLE_CRUSH | WX_KW_TRIPLE_CRUSH | WX_KW_ASSASSIN | WX_KW_LANCER | WX_KW_S_LANCER)) v += 3;
-  return v;
+  // 몸값: 파워·레벨·크러시 위험 키워드. 덱과 무관하다
+  double body = c->power / 1000.0 + c->level;
+  if (c->keywords & (WX_KW_DOUBLE_CRUSH | WX_KW_TRIPLE_CRUSH | WX_KW_ASSASSIN | WX_KW_LANCER | WX_KW_S_LANCER)) body += 3;
+  // 제약값 × 내 덱과의 관련도
+  double restrict = 0;
+  const uint32_t r = restrictions(c->cid);
+  for (int k = 0; k < kRestrictKinds; ++k)
+    if (r & (1u << k)) restrict += relevance_[k];
+  return w_["threat_body"] * body + w_["threat_restrict"] * restrict;
 }
 
 bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std::vector<uint32_t>& out) {
@@ -136,7 +230,7 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
     case WX_HINT_MULLIGAN:
       return true;  // 引き直さない
     case WX_HINT_ENA_CHARGE:
-      pick_by(r, false, &Brain::value, std::max(lo, std::min(hi, 1u)), out);
+      pick_by(r, false, &Brain::charge_score, std::max(lo, std::min(hi, 1u)), out);
       return true;
     case WX_HINT_GROW: {
       int best = -1;
@@ -209,7 +303,7 @@ int Brain::grow_reserve() {
     const int cost = static_cast<int>(s.cost.size());
     if (best < 0 || cost < best) best = cost;
   }
-  return std::max(best, 0);
+  return static_cast<int>(std::lround(std::max(best, 0) * w_["grow_reserve"]));
 }
 
 bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
@@ -234,27 +328,32 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
         sc = 0;
         break;
       case WX_ACT_PLAY_SIGNI:
-        sc = !main ? -1 : f_->zone(o.zone).empty() ? 20 + s.level * 3 + s.power / 2000.0 : -20;
+        sc = !main ? -1
+             : f_->zone(o.zone).empty() ? w_["act_signi"] + s.level * w_["act_signi_level"] + s.power / 2000.0
+                                        : -20;
         break;
       case WX_ACT_GROW:
-        sc = main ? 40 : -1;
+        sc = main ? w_["act_grow"] : -1;
         break;
       case WX_ACT_KEY:
-        sc = main ? 30 : -1;
+        sc = main ? w_["act_key"] : -1;
         break;
       case WX_ACT_RESONA:
-        sc = main ? 25 : -1;
+        sc = main ? w_["act_resona"] : -1;
         break;
       case WX_ACT_USE:
         if (main && ena - static_cast<int>(s.cost.size()) < reserve)
           sc = -2;  // 다음 턴 그로우할 에나를 남긴다
         else if (main)
-          sc = (s.type & kSpell) ? 12 : (s.type & kPiece) ? 10 : (s.type & kArts) ? (opp_signi ? 8 : 3) : 5;
+          sc = (s.type & kSpell)   ? w_["act_spell"]
+               : (s.type & kPiece) ? w_["act_piece"]
+               : (s.type & kArts)  ? (opp_signi ? w_["act_arts"] : w_["act_arts_empty"])
+                                   : w_["act_ability"];
         else
           sc = r.hint == WX_HINT_DEFENSE && danger ? 6 : -1;
         break;
       case WX_ACT_ABILITY:
-        sc = main ? 5 : -1;
+        sc = main ? w_["act_ability"] : -1;
         break;
       case WX_ACT_REMOVE:
         sc = -30;
@@ -265,7 +364,7 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
     const ActKey key{o.kind, cid, o.kind == WX_ACT_PLAY_SIGNI ? o.zone : o.effect};
     if (o.kind != WX_ACT_END) {
       if (failed_.count(key)) sc = -1e6;
-      if (auto u = used_.find(key); u != used_.end()) sc -= 15.0 * u->second;
+      if (auto u = used_.find(key); u != used_.end()) sc -= w_["act_repeat"] * u->second;
     }
     sc += rng_->below(1000) / 1e5;  // 같은 점수는 무작위로
     if (sc > best) {
@@ -301,17 +400,17 @@ bool Brain::pay_ena(const Request& r, std::vector<uint32_t>& out) {
   while (sym.size() < n) sym.push_back(kAnyColor);
   // 한 색만 맞는 기호부터
   std::stable_sort(sym.begin(), sym.end(), [](uint8_t a, uint8_t b) { return std::popcount(a) < std::popcount(b); });
-  uint8_t keep = 0;  // 센터 루리그 색은 남긴다
-  for (const auto* c : cards_in(me_, "lrig_center")) keep |= c->color;
   std::vector<bool> used(r.options.size(), false);
   for (uint8_t s : sym) {
-    int best = -1, best_cost = 1 << 30;
+    int best = -1;
+    double best_cost = 1e18;
     for (size_t i = 0; i < r.options.size(); ++i) {
       if (used[i]) continue;
       const wx_card_info* c = f_->card(r.options[i].handle);
       const uint8_t col = c ? c->color : 0;
       if (s != kAnyColor && !(col & s)) continue;
-      const int cost = std::popcount(col) * 4 + ((col & keep) ? 2 : 0);
+      // 덱이 많이 요구하는 색·여러 색 카드는 남긴다
+      const double cost = w_["ena_demand"] * demand(col) + w_["ena_multicolor"] * std::popcount(col);
       if (cost < best_cost) {
         best_cost = cost;
         best = static_cast<int>(i);
@@ -344,10 +443,12 @@ bool Brain::attack_signi(const Request& r, std::vector<uint32_t>& out) {
 }
 
 bool Brain::guard(const Request& r, std::vector<uint32_t>& out) {
-  // 이번 대미지로 지면 반드시, 라이프가 적고 가드가 넉넉하면 막는다
+  // 라이프 1장의 값과 가드 카드 1장의 값을 비교한다. 이번 대미지로 지면 늘 막는다
   const int l = life(me_);
   if (r.options.empty() || r.max == 0) return true;
-  if (l == 0 || (l <= 2 && r.options.size() >= 2)) pick_by(r, false, &Brain::value, 1, out);
+  const double life_value = w_["guard_life"] + w_["guard_life_low"] / (l + 1);
+  const double card_value = w_["guard_card"] + w_["guard_scarce"] / static_cast<double>(r.options.size());
+  if (l == 0 || life_value > card_value) pick_by(r, false, &Brain::value, 1, out);
   return true;
 }
 

@@ -130,7 +130,8 @@ wxai* wxai_create(const wxai_options* opt) {
   auto* ai = new wxai;
   ai->opt = *opt;
   ai->rng.seed(opt->seed);
-  ai->brain.setup(opt->player, opt->card_reader, opt->card_user);
+  std::vector<uint32_t> deck(opt->deck, opt->deck + (opt->deck ? opt->n_deck : 0));
+  ai->brain.setup(opt->player, opt->card_reader, opt->text_reader, opt->card_user, deck, opt->weights_json);
   return ai;
 }
 
@@ -186,5 +187,9 @@ int wxai_respond(wxai* ai, uint32_t* picks, size_t cap, size_t* n) {
 }
 
 uint64_t wxai_rejections(const wxai* ai) { return ai ? ai->rejections : 0; }
+
+double wxai_debug_threat(wxai* ai, uint32_t handle) { return ai ? ai->brain.debug_threat(ai->field, handle) : 0; }
+
+int wxai_debug_limit(wxai* ai) { return ai ? ai->brain.effective_limit(ai->field) : 0; }
 
 }  // extern "C"

@@ -317,6 +317,22 @@ CardDb::Text CardDb::text_of(wx::Cid cid) {
   return t;
 }
 
+const std::string& CardDb::ability_ja(wx::Cid cid) {
+  if (auto it = ja_cache_.find(cid); it != ja_cache_.end()) return it->second;
+  std::string out;
+  for (auto db = dbs_.rbegin(); db != dbs_.rend(); ++db) {
+    sqlite3_stmt* st = nullptr;
+    sqlite3_prepare_v2(*db, "SELECT text FROM strings WHERE cid=? AND lang='ja' AND kind IN (0, 2) ORDER BY kind, idx", -1,
+                       &st, nullptr);
+    sqlite3_bind_int64(st, 1, cid);
+    while (sqlite3_step(st) == SQLITE_ROW)
+      if (auto* s = text_col(st, 0)) out += (out.empty() ? "" : "\n") + std::string(s);
+    sqlite3_finalize(st);
+    if (!out.empty()) break;
+  }
+  return ja_cache_[cid] = out;
+}
+
 std::string CardDb::desc_text(uint32_t desc) {
   if (!desc) return {};
   if (auto it = desc_cache_.find(desc); it != desc_cache_.end()) return it->second;

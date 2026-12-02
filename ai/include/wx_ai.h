@@ -30,6 +30,14 @@ typedef struct wxai_options {
   /* 카드 데이터(종류·색·레벨·코스트 등 인쇄 값). 코어와 같은 콜백. 없으면 판단 없이 무작위 */
   wx_card_reader card_reader;
   void* card_user;
+  /* 카드의 일본어 능력 줄 + 라이프 버스트(줄바꿈으로 이음). 능력 종류(트래시 참조·제약 등)를 읽는다.
+     돌려준 문자열은 다음 호출 전까지 유효하면 된다. 없으면 텍스트 특징을 쓰지 않는다 */
+  const char* (*text_reader)(void* user, uint32_t cid);
+  /* 내 덱(메인 + 루리그 덱 cid). 색 수요·위협 관련도를 계산한다 */
+  const uint32_t* deck;
+  size_t n_deck;
+  /* 가중치 파일(ai/data/weights.json) 내용. NULL이면 기본값 */
+  const char* weights_json;
 } wxai_options;
 
 /* 판단 없이 후보 모양에 맞춘 무작위로 답한다(러너의 랜덤 상대, 학습 리그의 랜덤 상대) */
@@ -54,6 +62,10 @@ int wxai_respond(wxai* ai, uint32_t* picks, size_t cap, size_t* n);
 
 /* 통계: 이 AI가 낸 응답 중 거부된 수 */
 uint64_t wxai_rejections(const wxai* ai);
+
+/* 케이스용: 지금 판에서 그 카드(상대 카드)의 위협 점수, 내 센터 루리그의 유효 리미트 */
+double wxai_debug_threat(wxai* ai, uint32_t handle);
+int wxai_debug_limit(wxai* ai);
 
 #ifdef __cplusplus
 }

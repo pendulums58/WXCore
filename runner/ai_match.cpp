@@ -7,6 +7,8 @@
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 
 #include "card_db.h"
 #include "field_model.h"
@@ -33,6 +35,17 @@ bool load(const std::string& name, wxtest::DeckFile& out, std::string& why) {
     return false;
   }
   return wxtest::load_deck(wxtest::data_dir() + "/decks/" + name + ".json", wxfuzz::real_db(), out, why);
+}
+
+const char* read_ja(void*, uint32_t cid) { return wxfuzz::real_db().ability_ja(cid).c_str(); }
+
+// ai/data/weights.json(없으면 빈 문자열 → 기본값)
+const std::string& weights_json() {
+  static std::string text = [] {
+    std::ifstream f(wxtest::data_dir() + "/ai/data/weights.json", std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(f), {});
+  }();
+  return text;
 }
 
 uint64_t mix(uint64_t z) {
@@ -74,6 +87,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     }
   } destroy{duel, ai};
   bool judged[2];  // 판단하는 AI 자리(랜덤이 아닌 자리). 통계는 이 자리만
+  std::vector<uint32_t> lists[2];
   for (uint8_t p = 0; p < 2; ++p) {
     judged[p] = ai_vs_ai || p == ai_seat;
     wxai_options ao{};
@@ -81,6 +95,12 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     ao.player = p;
     ao.flags = judged[p] ? 0 : WXAI_FLAG_RANDOM;
     ao.card_reader = wxfuzz::read_real_card;
+    ao.text_reader = read_ja;
+    lists[p].assign(deck[p].main.begin(), deck[p].main.end());
+    lists[p].insert(lists[p].end(), deck[p].lrig.begin(), deck[p].lrig.end());
+    ao.deck = lists[p].data();
+    ao.n_deck = lists[p].size();
+    ao.weights_json = weights_json().empty() ? nullptr : weights_json().c_str();
     ai[p] = wxai_create(&ao);
     wx_add_deck(duel, p, deck[p].main.data(), deck[p].main.size(), deck[p].lrig.data(), deck[p].lrig.size());
   }
