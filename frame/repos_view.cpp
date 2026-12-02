@@ -16,10 +16,13 @@ void App::open_auth(const std::string& key, const std::string& name, const std::
 }
 
 void App::apply_token(const std::string& key, const std::string& token) {
+  // 토큰을 기다리던 저장소만 다시 받는다(이미 받은 공개 저장소는 그대로)
+  const auto status = repos_.status();
   for (size_t i = 0; i < repo_cfgs_.size(); ++i)
     if (auth_key(repo_cfgs_[i].url) == key) {
       repo_cfgs_[i].token = token;
-      repo_queue_.push_back({static_cast<int>(i), false});
+      if (i < status.size() && (status[i].state == RepoStatus::NeedsAuth || status[i].state == RepoStatus::Failed))
+        repo_queue_.push_back({static_cast<int>(i), false});
     }
   pics_.set_token(key, token);
 }
@@ -121,13 +124,29 @@ void App::draw_auth_popup() {
   const bool enter = ImGui::InputText("##token", auth_.token, sizeof auth_.token,
                                       ImGuiInputTextFlags_Password | ImGuiInputTextFlags_EnterReturnsTrue);
   const std::string token = auth_.token;
+  const std::string owner = auth_owner(auth_.key);
+  if (!owner.empty()) {
+    const std::string label = "같은 주인(" + owner + ")의 다른 저장소에도 이 토큰 쓰기";
+    ImGui::Checkbox(label.c_str(), &auth_.same_owner);
+  }
   ImGui::BeginDisabled(token.empty());
   if (ImGui::Button("저장하고 받기") || (enter && !token.empty())) {
     if (token_set(auth_.key, token)) {
-      auth_skip_.erase(auth_.key);
+      // 이 저장소 + (체크했으면) 같은 주인의 저장소·그림 출처 중 토큰이 아직 없는 것
+      std::set<std::string> keys{auth_.key};
+      if (!owner.empty() && auth_.same_owner) {
+        std::vector<std::string> all;
+        for (const auto& r : repo_cfgs_) all.push_back(auth_key(r.url));
+        for (const auto& p : pics_.states()) all.push_back(p.key);
+        for (const auto& k : all)
+          if (std::string old; auth_owner(k) == owner && !token_get(k, old) && token_set(k, token)) keys.insert(k);
+      }
+      for (const auto& k : keys) {
+        auth_skip_.erase(k);
+        auth_dismissed_.erase(k);
+        apply_token(k, token);
+      }
       save_auth_skip(auth_skip_path(), auth_skip_);
-      auth_dismissed_.erase(auth_.key);
-      apply_token(auth_.key, token);
       close();
     } else {
       auth_.message = "토큰을 저장하지 못했다(자격 증명 관리자)";

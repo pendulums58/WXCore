@@ -16,6 +16,11 @@ TEST_CASE("auth: 토큰 키는 저장소마다(git 주소와 raw 그림 주소�
   CHECK(wxframe::auth_key("https://github.com/a/b") != wxframe::auth_key("https://github.com/a/c"));
   CHECK(wxframe::auth_key("https://pics.example.com:8443/x/{cid}.jpg") == "pics.example.com");
   CHECK(wxframe::auth_key("http://github.com/a/b").empty());
+  // 같은 주인: 카드 DB 저장소와 그림 저장소에 토큰 하나를 같이 쓴다(토큰 창의 체크박스)
+  CHECK(wxframe::auth_owner(wxframe::auth_key("https://github.com/Pendulums58/WXCore_CardDB")) == "pendulums58");
+  CHECK(wxframe::auth_owner(wxframe::auth_key("https://raw.githubusercontent.com/pendulums58/WXCore_Pics/main/pics/{cid}.jpg")) ==
+        "pendulums58");
+  CHECK(wxframe::auth_owner("pics.example.com").empty());
   CHECK(wxframe::auth_header("https://raw.githubusercontent.com/a/b/main/1.jpg", "T") == "Authorization: token T");
   CHECK(wxframe::auth_header("https://pics.example.com/1.jpg", "T") == "Authorization: Bearer T");
 }
@@ -56,6 +61,10 @@ TEST_CASE("pics: configs.json의 urls에서 그림 주소를 읽는다(https·{c
   CHECK(out.size() == 2 && !err.empty());
   CHECK(out.size() == 2 && out[0].name == "공식 그림" && out[0].key == "github.com/a/pics");
   CHECK(out.size() == 2 && out[1].name == out[1].url && out[1].key == "example.com");
+  // 메모장으로 저장해 UTF-8 BOM이 붙어도 읽는다
+  std::ofstream(file, std::ios::binary) << "\xEF\xBB\xBF" R"({"urls": [{"url": "https://example.com/{cid}.jpg", "type": "pic"}]})";
+  out.clear();
+  CHECK(wxframe::load_pic_sources(file.string(), out, err) && out.size() == 1);
   fs::remove(file);
   CHECK(wxframe::pic_url("https://x/pics/{cid}.jpg", "123") == "https://x/pics/123.jpg");
   CHECK(wxframe::pic_url("https://x/pics/{cid}.jpg", "123_2") == "https://x/pics/123_2.jpg");

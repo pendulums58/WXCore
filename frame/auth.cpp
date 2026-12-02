@@ -74,6 +74,12 @@ std::string auth_key(const std::string& url) {
   return host;
 }
 
+std::string auth_owner(const std::string& key) {
+  if (key.rfind("github.com/", 0) != 0) return {};
+  const size_t slash = key.find('/', 11);
+  return slash == std::string::npos ? std::string() : key.substr(11, slash - 11);
+}
+
 std::string auth_header(const std::string& url, const std::string& token) {
   std::string host;
   std::vector<std::string> parts;

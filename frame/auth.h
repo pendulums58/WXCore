@@ -10,6 +10,8 @@ namespace wxframe {
 
 // https 주소 → 토큰 키. https가 아니면 빈 문자열
 std::string auth_key(const std::string& url);
+// GitHub 키의 주인(github.com/<주인>/<저장소> → <주인>). GitHub 밖이면 빈 문자열
+std::string auth_owner(const std::string& key);
 // 그 주소에 토큰을 붙일 때의 HTTP 헤더(GitHub는 「token」, 그 밖은 「Bearer」)
 std::string auth_header(const std::string& url, const std::string& token);
 

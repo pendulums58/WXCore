@@ -151,6 +151,7 @@ struct Parser {
 
 inline bool parse_json(const std::string& text, Json& out) {
   Parser p{text};
+  if (text.rfind("\xEF\xBB\xBF", 0) == 0) p.i = 3;  // 메모장 등이 붙이는 UTF-8 BOM
   out = p.value();
   return p.ok;
 }
