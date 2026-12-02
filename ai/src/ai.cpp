@@ -3,6 +3,7 @@
 #include "wx_ai.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <set>
 #include <string>
 #include <vector>
@@ -10,6 +11,7 @@
 #include "ai_brain.h"
 #include "ai_request.h"
 #include "ai_rng.h"
+#include "ai_weights.h"
 #include "field_model.h"
 #include "wx_api.h"
 
@@ -191,6 +193,21 @@ int wxai_respond(wxai* ai, uint32_t* picks, size_t cap, size_t* n) {
 }
 
 uint64_t wxai_rejections(const wxai* ai) { return ai ? ai->rejections : 0; }
+
+size_t wxai_default_weights(char* out, size_t cap) {
+  std::string s = "{\"weights\": {";
+  bool first = true;
+  const wxai_impl::Weights defaults;  // 범위 for에 임시 객체의 멤버를 바로 쓰면 C++20에서는 그 객체가 먼저 사라진다
+  for (const auto& [k, v] : defaults.all()) {
+    char num[64];
+    std::snprintf(num, sizeof num, "%.17g", v);
+    s += std::string(first ? "" : ", ") + "\"" + k + "\": " + num;
+    first = false;
+  }
+  s += "}}";
+  if (out && cap > s.size()) std::copy(s.c_str(), s.c_str() + s.size() + 1, out);
+  return s.size();
+}
 
 const char* wxai_error(const wxai* ai) {
   if (!ai) return "";

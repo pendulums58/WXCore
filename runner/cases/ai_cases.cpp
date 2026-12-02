@@ -1,10 +1,14 @@
 // 대전 AI(wx_ai.h) 케이스. 만든 요청 메시지를 넘겨 응답·재시도·결정론을 본다
 #include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "ai_match.h"
+#include "train.h"
 #include "field_model.h"
 #include "fuzz.h"
 #include "test.h"
@@ -449,4 +453,35 @@ TEST_CASE("ai: executor 오류는 알리고 그 요청은 점수 함수가 답�
   CHECK(std::string(wxai_error(bad.ai)).find("boom") != std::string::npos);
   AiBoard broken(std::vector<uint32_t>(40, 414), nullptr, "this is not lua");
   CHECK(!std::string(wxai_error(broken.ai)).empty());     // 로드 오류
+}
+
+TEST_CASE("ai: 학습 1세대(작은 설정) — 가중치 파일·세대 번호·보고서를 쓰고 이어서 돈다", "ai-design 8: 1세대짜리 작은 설정으로 저장·이어 하기·보고서") {
+  const auto dir = std::filesystem::temp_directory_path() / "wx_train_case";
+  std::error_code ec0;
+  std::filesystem::remove_all(dir, ec0);
+  std::filesystem::create_directories(dir);
+  wxtrain::Options o;
+  o.generations = 1;
+  o.pairs = 1;
+  o.games = 4;
+  o.validate = 4;
+  o.adopt = 0.0;  // 무조건 채택
+  o.pool = "WXDi-D01";
+  o.weights = (dir / "w.json").string();
+  o.reports = (dir / "reports").string();
+  auto read = [&] {
+    std::ifstream f(o.weights);
+    return std::string((std::istreambuf_iterator<char>(f)), {});
+  };
+  CHECK(wxtrain::run(o) == 1);
+  const std::string w = read();
+  CHECK(w.find("\"generation\": 1") != std::string::npos);
+  CHECK(w.find("\"act_signi\"") != std::string::npos);
+  CHECK(std::filesystem::exists(dir / "reports" / "gen-1.md"));
+  // 이어 하기: 다음 세대는 2
+  CHECK(wxtrain::run(o) == 1);
+  CHECK(read().find("\"generation\": 2") != std::string::npos);
+  CHECK(std::filesystem::exists(dir / "reports" / "gen-2.md"));
+  std::error_code ec;
+  std::filesystem::remove_all(dir, ec);
 }

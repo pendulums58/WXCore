@@ -69,6 +69,9 @@ const char* wxai_error(const wxai* ai);
 /* 통계: 이 AI가 낸 응답 중 거부된 수 */
 uint64_t wxai_rejections(const wxai* ai);
 
+/* 기본 가중치(ai/src/ai_weights.h의 v0)를 {"weights": {...}} JSON으로. 학습(--train)이 흔들 이름 목록. 쓴 바이트 수(cap이 모자라면 필요한 크기) */
+size_t wxai_default_weights(char* out, size_t cap);
+
 /* 케이스용: 지금 판에서 그 카드(상대 카드)의 위협 점수, 내 센터 루리그의 유효 리미트 */
 double wxai_debug_threat(wxai* ai, uint32_t handle);
 int wxai_debug_limit(wxai* ai);

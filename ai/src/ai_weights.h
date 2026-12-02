@@ -59,6 +59,7 @@ class Weights {
     return it == v_.end() ? def : it->second;
   }
   int generation() const { return generation_; }
+  const std::map<std::string, double>& all() const { return v_; }
 
   // {"generation": N, "weights": {"이름": 값, ...}}. 모르는 이름도 담아 둔다(다음 버전 호환)
   void load(const char* json) {

@@ -33,8 +33,13 @@ struct Summary {
 };
 
 // 한 판. all_view가 있으면 전체 뷰 메시지를 모은다(결정론 확인). ai_seat은 AI 대 랜덤에서 AI 자리
+// seat_weights가 있으면 자리마다 그 가중치 JSON(AI 대 AI, ai_wins는 ai_seat의 승수. 학습이 쓴다)
 bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
-          std::string& why, Summary& sum, std::vector<uint8_t>* all_view = nullptr, Exec exec = Exec::On);
+          std::string& why, Summary& sum, std::vector<uint8_t>* all_view = nullptr, Exec exec = Exec::On,
+          const std::string* seat_weights = nullptr);
+
+// 덱 풀(덱 파일 이름): prefix로 시작하는 것, built_only면 시험 덱 제외. 못 읽은 덱 수를 skipped에
+std::vector<std::string> deck_pool(const std::string& prefix, bool built_only, int* skipped = nullptr);
 
 Summary run(const Options& opt);
 

@@ -68,7 +68,7 @@ uint64_t mix(uint64_t z) {
 }  // namespace
 
 bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
-          std::string& why, Summary& sum, std::vector<uint8_t>* all_view, Exec exec) {
+          std::string& why, Summary& sum, std::vector<uint8_t>* all_view, Exec exec, const std::string* seat_weights) {
   wxtest::DeckFile deck[2];
   if (!load(deck0, deck[0], why) || !load(deck1, deck[1], why)) return false;
 
@@ -114,6 +114,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     ao.n_deck = lists[p].size();
     ao.weights_json = weights_json().empty() ? nullptr : weights_json().c_str();
     if (!g_weights_ab.empty() && p == ai_seat) ao.weights_json = g_weights_ab.c_str();
+    if (seat_weights) ao.weights_json = seat_weights[p].c_str();
     if (judged[p] && (exec == Exec::On || (exec == Exec::AB && p == ai_seat))) exec_code[p] = executor_of(names[p]);
     ao.executor_lua = exec_code[p].empty() ? nullptr : exec_code[p].c_str();
     ao.executor_name = names[p].c_str();
@@ -185,7 +186,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
         why = "WIN 없이 끝남";
         return false;
       }
-      if (ai_vs_ai && exec != Exec::AB && g_weights_ab.empty() ? winner == 0 : winner == ai_seat) ++sum.ai_wins;
+      if (ai_vs_ai && exec != Exec::AB && g_weights_ab.empty() && !seat_weights ? winner == 0 : winner == ai_seat) ++sum.ai_wins;
       sum.turns += turns;
       for (int p = 0; p < 2; ++p)
         if (judged[p]) sum.rejections += wxai_rejections(ai[p]);
@@ -249,6 +250,23 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
   return false;
 }
 
+std::vector<std::string> deck_pool(const std::string& prefix, bool built_only, int* skipped) {
+  std::vector<std::string> pool;
+  for (const auto& f : std::filesystem::directory_iterator(wxtest::data_dir() + "/decks")) {
+    if (f.path().extension() != ".json") continue;
+    if (!prefix.empty() && f.path().stem().string().rfind(prefix, 0) != 0) continue;
+    wxtest::DeckFile d;
+    std::string why;
+    if (load(f.path().stem().string(), d, why)) {
+      if (!built_only || d.name.find("시험") == std::string::npos) pool.push_back(f.path().stem().string());
+    } else if (skipped) {
+      ++*skipped;
+    }
+  }
+  std::sort(pool.begin(), pool.end());  // 디렉터리 순서와 상관없이 같은 판
+  return pool;
+}
+
 Summary run(const Options& opt) {
   g_trace = opt.trace;
   g_weights_path = opt.weights;
@@ -260,17 +278,7 @@ Summary run(const Options& opt) {
   Summary sum;
   std::vector<std::string> pool;
   if (opt.deck.empty()) {
-    for (const auto& f : std::filesystem::directory_iterator(wxtest::data_dir() + "/decks")) {
-      if (f.path().extension() != ".json") continue;
-      if (!opt.pool.empty() && f.path().stem().string().rfind(opt.pool, 0) != 0) continue;
-      wxtest::DeckFile d;
-      std::string why;
-      if (load(f.path().stem().string(), d, why)) {
-        if (!opt.built_only || d.name.find("시험") == std::string::npos) pool.push_back(f.path().stem().string());
-      } else
-        ++sum.skipped_decks;
-    }
-    std::sort(pool.begin(), pool.end());  // 디렉터리 순서와 상관없이 같은 판
+    pool = deck_pool(opt.pool, opt.built_only, &sum.skipped_decks);
     if (pool.empty()) {
       std::printf("FAIL ai: 덱 풀이 비었음\n");
       sum.failed = sum.games = opt.games;

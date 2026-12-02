@@ -11,12 +11,14 @@
 #include "ai_match.h"
 #include "card_db.h"
 #include "fuzz.h"
+#include "train.h"
 #include "lua_cases.h"
 #include "test.h"
 
 // 사용법: wx_runner [이름 일부]  — 인자가 있으면 이름(또는 Lua 파일 이름)에 그 문자열이 든 케이스만
 //         wx_runner --fuzz [판 수] [시작 시드] [--no-undo] [-v] [-t] [--deck 이름] [--deck2 이름]  — 랜덤 AI 대전
 //         wx_runner --ai [판 수] [시작 시드] [--vs-ai] [--built] [--pool 접두어] [--no-exec|--exec-ab] [--weights 파일] [--weights-ab 파일] [-v] [-t] [--deck 이름] [--deck2 이름]  — AI 대 랜덤(AI 대 AI). 덱을 안 주면 모든 덱(--built면 구축덱만)에서
+//         wx_runner --train [세대 수] [--pairs 4] [--games 400] [--validate 2000] [--adopt 0.52] [--pool AI_] [--weights 파일] [--reports 폴더] [--seed N]  — 학습(ES)
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 int main(int argc, char** argv) {
 #ifdef _WIN32
@@ -46,6 +48,25 @@ int main(int argc, char** argv) {
                 s.wins[0], s.wins[1], s.games - s.failed ? double(s.turns) / (s.games - s.failed) : 0.0,
                 static_cast<unsigned long long>(s.responses), static_cast<unsigned long long>(s.undos));
     return s.failed == 0 ? 0 : 1;
+  }
+  if (argc > 1 && std::strcmp(argv[1], "--train") == 0) {
+    wxtrain::Options o;
+    int pos = 0;
+    for (int i = 2; i < argc; ++i) {
+      const std::string a = argv[i];
+      if (a == "--pairs" && i + 1 < argc) o.pairs = std::atoi(argv[++i]);
+      else if (a == "--games" && i + 1 < argc) o.games = std::atoi(argv[++i]);
+      else if (a == "--validate" && i + 1 < argc) o.validate = std::atoi(argv[++i]);
+      else if (a == "--adopt" && i + 1 < argc) o.adopt = std::atof(argv[++i]);
+      else if (a == "--pool" && i + 1 < argc) o.pool = argv[++i];
+      else if (a == "--weights" && i + 1 < argc) o.weights = argv[++i];
+      else if (a == "--reports" && i + 1 < argc) o.reports = argv[++i];
+      else if (a == "--seed" && i + 1 < argc) o.seed = std::strtoull(argv[++i], nullptr, 10);
+      else if (pos++ == 0) o.generations = std::atoi(argv[i]);
+    }
+    const int adopted = wxtrain::run(o);
+    std::printf("학습 %d세대: 채택 %d\n", o.generations, adopted);
+    return 0;
   }
   if (argc > 1 && std::strcmp(argv[1], "--arts-report") == 0) {
     const std::string path = argc > 2 ? argv[2] : wxtest::data_dir() + "/ai/reports/arts_profiles.md";
