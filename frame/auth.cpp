@@ -7,6 +7,7 @@
 
 #include "card_db.h"
 #include "json.h"
+#include "updater.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -85,6 +86,29 @@ std::string auth_header(const std::string& url, const std::string& token) {
   std::vector<std::string> parts;
   split_url(url, host, parts);
   return std::string("Authorization: ") + (is_github(host) ? "token " : "Bearer ") + token;
+}
+
+std::string token_message(long user_status, long repo_status, const std::string& key) {
+  const std::string repo = key.rfind("github.com/", 0) == 0 ? key.substr(11) : key;
+  if (user_status == 401) return "토큰이 맞지 않거나 만료됐다(새 토큰을 넣는다)";
+  if (user_status != 200) return "토큰을 확인하지 못했다(네트워크). 잠시 뒤 다시 받기";
+  if (repo_status == 404 || repo_status == 403)
+    return "토큰은 맞는데 " + repo + " 권한이 없다(토큰 설정 → Repository access에 이 저장소 추가, Contents: Read-only)";
+  if (repo_status == 200) return "저장소는 보이는데 내용을 읽을 권한이 없다(토큰 설정 → Permissions → Contents: Read-only)";
+  return "토큰을 확인하지 못했다(네트워크). 잠시 뒤 다시 받기";
+}
+
+std::string token_problem(const std::string& key, const std::string& token) {
+  if (key.rfind("github.com/", 0) != 0) return "토큰이 맞지 않거나 이 저장소 권한이 없다";
+  auto status = [&](const std::string& url) {
+    std::vector<uint8_t> body;
+    std::string err;
+    long st = 0;
+    Updater::download(url, body, err, nullptr, nullptr, auth_header(url, token), &st);
+    return st;
+  };
+  const long user = status("https://api.github.com/user");
+  return token_message(user, user == 200 ? status("https://api.github.com/repos/" + key.substr(11)) : 0, key);
 }
 
 bool token_get(const std::string& key, std::string& out) {

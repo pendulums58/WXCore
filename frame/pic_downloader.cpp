@@ -209,9 +209,11 @@ bool PicDownloader::fetch(const std::string& stem, bool& waiting) {
       return true;
     }
     Access a = s.access;
+    std::string why;
     if (status == 401 || status == 403 || status == 404) {
       if (a == Access::Unknown) a = probe(s);
       if (a == Access::Unknown && s.cfg.key.rfind("github.com/", 0) != 0) a = status == 404 ? Access::Open : Access::NeedsAuth;
+      if (a == Access::NeedsAuth && !s.token.empty()) why = token_problem(s.cfg.key, s.token);
     }
     std::lock_guard<std::mutex> lock(mu_);
     Source& live = sources_[i];
@@ -221,7 +223,7 @@ bool PicDownloader::fetch(const std::string& stem, bool& waiting) {
     }
     if (a == Access::NeedsAuth) {
       live.access = Access::NeedsAuth;
-      live.message = s.token.empty() ? "비공개 저장소: 토큰이 필요하다" : "토큰이 맞지 않거나 이 저장소 권한이 없다";
+      live.message = s.token.empty() ? "비공개 저장소: 토큰이 필요하다" : why;
       waiting = true;
       continue;
     }

@@ -6,6 +6,7 @@
 #include <fstream>
 #include <sstream>
 
+#include "auth.h"
 #include "card_db.h"
 #include "json.h"
 
@@ -40,12 +41,12 @@ int on_credentials(git_credential** out, const char*, const char*, unsigned int 
   return git_credential_userpass_plaintext_new(out, "x-access-token", pr->token->c_str());
 }
 
-// 받기가 인증 때문에 실패했으면 NeedsAuth로 바꾼다
-void auth_failed(RepoStatus& st, const Progress& pr) {
+// 받기가 인증 때문에 실패했으면 NeedsAuth로 바꾼다. 토큰을 줬는데 거절됐으면 이유를 GitHub에 물어본다
+void auth_failed(RepoStatus& st, const Progress& pr, const std::string& url) {
   if (!pr.auth_tries) return;
   st.state = RepoStatus::NeedsAuth;
-  st.message = pr.token && !pr.token->empty() && pr.auth_tries > 1 ? "토큰이 맞지 않거나 이 저장소 권한이 없다"
-                                                                    : "비공개 저장소: 토큰이 필요하다";
+  // 토큰을 줬는데 실패: 틀린 토큰은 401로 다시 묻고(auth_tries 2), 권한이 없으면 403으로 끝난다(auth_tries 1)
+  st.message = pr.token && !pr.token->empty() ? token_problem(auth_key(url), *pr.token) : "비공개 저장소: 토큰이 필요하다";
 }
 
 // 네트워크 저장소만 이력 없이(depth 1) 받는다. libgit2의 로컬 전송은 얕은 받기를 못 한다(검사용 로컬 저장소)
@@ -149,7 +150,7 @@ RepoStatus RepoManager::update_one(const RepoConfig& cfg, const std::atomic<bool
     if (git_clone(&repo, cfg.url.c_str(), dir.string().c_str(), &opts) != 0) {
       st.state = RepoStatus::Failed;
       st.message = git_message("받기 실패");
-      auth_failed(st, pr);
+      auth_failed(st, pr, cfg.url);
     } else {
       st.state = RepoStatus::Done;
       st.changed = !git_repository_is_empty(repo);
@@ -169,7 +170,7 @@ RepoStatus RepoManager::update_one(const RepoConfig& cfg, const std::atomic<bool
     if (git_remote_lookup(&remote, repo, "origin") != 0 || git_remote_fetch(remote, nullptr, &fo, nullptr) != 0) {
       st.state = RepoStatus::Failed;
       st.message = git_message("확인 실패");
-      auth_failed(st, pr);
+      auth_failed(st, pr, cfg.url);
     } else {
       git_oid target{}, head{};
       const bool has_head = git_reference_name_to_id(&head, repo, "HEAD") == 0;

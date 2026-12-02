@@ -46,6 +46,18 @@ TEST_CASE("auth: 토큰은 자격 증명 관리자에 저장·읽기·지우기,
   CHECK(wxframe::load_auth_skip(file.string()).empty());
 }
 
+TEST_CASE("auth: 토큰이 거절되면 이유를 구분해 보여 준다(틀린 토큰 / 저장소 권한 없음 / 내용 읽기 권한 없음 / 네트워크)", "사용자 지시 2026-12-02: 오류 이유는 보여 준다") {
+  const std::string key = "github.com/pendulums58/wxcore_carddb";
+  CHECK(wxframe::token_message(401, 0, key).find("맞지 않거나 만료") != std::string::npos);
+  // fine-grained 토큰의 기본값(공개 저장소만)이면 비공개 저장소가 404로 보인다
+  const std::string no_repo = wxframe::token_message(200, 404, key);
+  CHECK(no_repo.find("pendulums58/wxcore_carddb 권한이 없다") != std::string::npos && no_repo.find("Repository access") != std::string::npos);
+  CHECK(wxframe::token_message(200, 403, key) == no_repo);
+  CHECK(wxframe::token_message(200, 200, key).find("Contents") != std::string::npos);
+  CHECK(wxframe::token_message(0, 0, key).find("네트워크") != std::string::npos);
+  CHECK(wxframe::token_message(200, 0, key).find("네트워크") != std::string::npos);
+}
+
 TEST_CASE("pics: configs.json의 urls에서 그림 주소를 읽는다(https·{cid}·.jpg/.png만), {cid}는 판본 stem", "설계: 카드 그림 받기") {
   const fs::path file = fs::temp_directory_path() / "wx_pic_config.json";
   std::ofstream(file, std::ios::binary) << R"({"repos": [], "urls": [

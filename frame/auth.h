@@ -15,6 +15,12 @@ std::string auth_owner(const std::string& key);
 // 그 주소에 토큰을 붙일 때의 HTTP 헤더(GitHub는 「token」, 그 밖은 「Bearer」)
 std::string auth_header(const std::string& url, const std::string& token);
 
+// 토큰이 거절됐을 때 이유(화면에 보여 준다). GitHub에 물어 토큰이 맞는지·저장소가 보이는지 확인한다(네트워크, 작업 스레드에서).
+// GitHub 밖이면 일반 문구
+std::string token_problem(const std::string& key, const std::string& token);
+// 위의 판정만: /user 상태, /repos/<주인>/<저장소> 상태(0 = 네트워크 오류)
+std::string token_message(long user_status, long repo_status, const std::string& key);
+
 bool token_get(const std::string& key, std::string& out);
 bool token_set(const std::string& key, const std::string& token);
 void token_erase(const std::string& key);
