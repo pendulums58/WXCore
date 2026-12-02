@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-테스트용 카드 데이터 묶음 만들기 (내부 테스트 배포용. 1.0.0 정식 릴리즈 전까지 WXCore_CardDB에는 올리지 않는다)
+테스트용 카드 데이터 묶음 만들기 (내부 테스트 배포용. DB·스크립트·formats·아이콘은 비공개 WXCore_CardDB에도
+올린다(tools/push_carddb.py). 그림 저장소가 생기기 전까지 그림은 이 묶음으로 준다)
 
   python tools/test_bundle.py
 
