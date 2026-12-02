@@ -459,6 +459,14 @@ def main():
     for s in sets:
         for c in s["cids"]:
             setcode_of[c].append(int(s["code"], 16))
+    # 「カード名に《X》を含む」는 글자 포함이다(사용자 결정 2026-12-03): 이름에 X가 들어 있으면 목록에 없어도 넣는다.
+    # cids 목록은 이름만으로는 안 잡히는 카드(동명 취급 등)를 더하는 데 쓴다
+    for key in groups:
+        cid = cid_map[map_key(key)]
+        for s in sets:
+            code = int(s["code"], 16)
+            if s["ja"] in key[0] and code not in setcode_of[cid]:
+                setcode_of[cid].append(code)
     same_name = defaultdict(list)
     extra_strings = json.loads(EXTRA_STRINGS.read_text(encoding="utf-8")) if EXTRA_STRINGS.exists() else {}
     for key, cs in groups.items():

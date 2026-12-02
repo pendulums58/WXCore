@@ -233,6 +233,7 @@ Summary run(const Options& opt) {
   if (opt.deck.empty()) {
     for (const auto& f : std::filesystem::directory_iterator(wxtest::data_dir() + "/decks")) {
       if (f.path().extension() != ".json") continue;
+      if (!opt.pool.empty() && f.path().stem().string().rfind(opt.pool, 0) != 0) continue;
       wxtest::DeckFile d;
       std::string why;
       if (load(f.path().stem().string(), d, why)) {

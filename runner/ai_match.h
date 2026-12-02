@@ -12,6 +12,7 @@ struct Options {
   std::string deck, deck2;  // 비우면 decks/의 모든 덱에서 판마다 고른다. deck만 주면 미러전
   bool ai_vs_ai = false;    // 끄면 AI 대 랜덤(AI 자리는 판마다 번갈아)
   bool built_only = false;  // 덱 풀에서 시험 덱(이름에 「시험」)을 뺀다. 구축덱만
+  std::string pool;         // 덱 파일 이름이 이것으로 시작하는 덱만(학습 덱 풀 「AI_」 등)
   bool verbose = false;     // 판마다 시드·덱·결과
   bool trace = false;       // 전체 뷰 메시지·응답을 전부 찍는다
 };
