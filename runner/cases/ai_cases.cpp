@@ -465,7 +465,6 @@ TEST_CASE("ai: 학습 1세대(작은 설정) — 가중치 파일·세대 번호
   o.pairs = 1;
   o.games = 4;
   o.validate = 4;
-  o.adopt = 0.0;  // 무조건 채택
   o.pool = "WXDi-D01";
   o.weights = (dir / "w.json").string();
   o.reports = (dir / "reports").string();
@@ -473,13 +472,13 @@ TEST_CASE("ai: 학습 1세대(작은 설정) — 가중치 파일·세대 번호
     std::ifstream f(o.weights);
     return std::string((std::istreambuf_iterator<char>(f)), {});
   };
-  CHECK(wxtrain::run(o) == 1);
+  wxtrain::run(o);  // 채택 여부는 판 결과에 달렸다. 저장·세대 번호·보고서만 본다
   const std::string w = read();
   CHECK(w.find("\"generation\": 1") != std::string::npos);
   CHECK(w.find("\"act_signi\"") != std::string::npos);
   CHECK(std::filesystem::exists(dir / "reports" / "gen-1.md"));
   // 이어 하기: 다음 세대는 2
-  CHECK(wxtrain::run(o) == 1);
+  wxtrain::run(o);  // 채택 여부는 판 결과에 달렸다. 저장·세대 번호·보고서만 본다
   CHECK(read().find("\"generation\": 2") != std::string::npos);
   CHECK(std::filesystem::exists(dir / "reports" / "gen-2.md"));
   std::error_code ec;

@@ -134,6 +134,7 @@ struct Progress {
     int gen;
     double rv, rb;
     bool adopted;
+    double lower;
   };
   std::vector<Gen> history;
   // 지금 두는 판(멈춘 판을 찾을 때)
@@ -151,7 +152,7 @@ struct Progress {
     s << "], \"history\": [";
     for (size_t i = 0; i < history.size(); ++i)
       s << (i ? ", " : "") << "{\"gen\": " << history[i].gen << ", \"validate\": " << history[i].rv << ", \"built\": " << history[i].rb
-        << ", \"adopted\": " << (history[i].adopted ? "true" : "false") << "}";
+        << ", \"adopted\": " << (history[i].adopted ? "true" : "false") << ", \"lower\": " << history[i].lower << "}";
     s << "], \"game\": {\"seed\": " << game_seed << ", \"deck0\": \"" << deck0 << "\", \"deck1\": \"" << deck1
       << "\", \"a_seat\": " << a_seat << "}}\n";
     const std::string tmp = path + ".tmp";
@@ -166,16 +167,26 @@ struct Progress {
 
 Progress g_progress;
 
-double match(const Weights& a, const Weights& b, int games, uint64_t seed0, const std::vector<std::string>& pool,
-             int* failed) {
+// 승률과 표준오차(자리 바꾼 쌍 단위)
+struct Rate {
+  double rate = 0.5, se = 0.5;
+  double lower(double z) const { return rate - z * se; }
+};
+
+// a 가중치가 b 가중치를 이긴 비율. 자리 바꿔 두 번 두기: 같은 시드(같은 덱 조합·셔플·선공)로 a가 P1인 판과 P2인 판을 둔다.
+// 덱 유불리·선후공·뽑기 운이 쌍 안에서 상쇄되고, 가중치 차이가 결과를 바꾼 쌍만 남는다(사용자 지적 2026-12-03)
+Rate match(const Weights& a, const Weights& b, int games, uint64_t seed0, const std::vector<std::string>& pool, int* failed) {
   const std::string ja = to_json(a, 0, ""), jb = to_json(b, 0, "");
   int wins = 0, played = 0;
+  std::vector<double> pair_scores;  // 쌍마다 a의 승수 / 2
+  int pair_wins = 0, pair_played = 0;
   for (int i = 0; i < games; ++i) {
-    const uint64_t seed = seed0 + static_cast<uint64_t>(i);
+    const uint64_t seed = seed0 + static_cast<uint64_t>(i / 2);
     const uint64_t h = mix(seed);
     const std::string& d0 = pool[h % pool.size()];
     const std::string& d1 = pool[(h >> 32) % pool.size()];
     const int a_seat = i % 2;
+    if (a_seat == 0) pair_wins = pair_played = 0;
     std::string sw[2];
     sw[a_seat] = ja;
     sw[1 - a_seat] = jb;
@@ -190,12 +201,25 @@ double match(const Weights& a, const Weights& b, int games, uint64_t seed0, cons
     if (wxaimatch::play(seed, d0, d1, true, a_seat, why, sum, nullptr, wxaimatch::Exec::On, sw)) {
       ++played;
       wins += sum.ai_wins;
+      ++pair_played;
+      pair_wins += sum.ai_wins;
     } else if (failed) {
       ++*failed;
     }
+    if (a_seat == 1 && pair_played == 2) pair_scores.push_back(pair_wins / 2.0);  // 두 판 다 끝난 쌍만
     ++g_progress.done;
   }
-  return played ? static_cast<double>(wins) / played : 0.5;
+  Rate r;
+  r.rate = played ? static_cast<double>(wins) / played : 0.5;
+  if (pair_scores.size() >= 2) {
+    double mean = 0, var = 0;
+    for (double x : pair_scores) mean += x;
+    mean /= pair_scores.size();
+    for (double x : pair_scores) var += (x - mean) * (x - mean);
+    var /= pair_scores.size() - 1;
+    r.se = std::sqrt(var / pair_scores.size());
+  }
+  return r;
 }
 
 }  // namespace
@@ -249,8 +273,8 @@ int run(const Options& opt) {
         minus[k] -= sigma_of(champ[k]) * e;
       }
       const uint64_t s0 = gseed * 7 + 1000000;  // 후보끼리 같은 시드(운의 차이를 줄인다)
-      const double rp = match(plus, champ, opt.games, s0, pool, &failed);
-      const double rm = match(minus, champ, opt.games, s0, pool, &failed);
+      const double rp = match(plus, champ, opt.games, s0, pool, &failed).rate;
+      const double rm = match(minus, champ, opt.games, s0, pool, &failed).rate;
       rates.emplace_back(rp, rm);
       g_progress.pairs.emplace_back(rp, rm);
       if (!opt.quiet) std::printf("  세대 %d 후보 쌍 %d: + %.1f%%  - %.1f%%\n", gen, p + 1, rp * 100, rm * 100), std::fflush(stdout);
@@ -271,9 +295,11 @@ int run(const Options& opt) {
       cand << to_json(next, gen, "세대 " + std::to_string(gen) + " 검증 후보");
     }
     const uint64_t vseed = gseed * 13 + 5000000;
-    const double rv = match(next, champ, opt.validate, vseed, pool, &failed);
-    const double rb = built.empty() ? 0.5 : match(next, champ, opt.validate / 2, vseed + 7777777, built, &failed);
-    const bool ok = rv >= opt.adopt;
+    const Rate v = match(next, champ, opt.validate, vseed, pool, &failed);
+    const double rv = v.rate;
+    const double rb = built.empty() ? 0.5 : match(next, champ, opt.validate / 2, vseed + 7777777, built, &failed).rate;
+    // 채택: 승률의 신뢰 하한(rate − z·표준오차)이 50%를 넘을 때. 고정 52%보다 판수·잡음 크기를 반영한다
+    const bool ok = v.lower(opt.adopt_z) > 0.5;
     // 보고서
     std::vector<std::pair<double, std::string>> moved;
     for (const auto& k : keys)
@@ -285,7 +311,9 @@ int run(const Options& opt) {
         << "판, 실패 " << failed << "판\n";
     rep << "- 검증(새 대 옛, 처음 보는 시드): 학습 덱 풀 " << opt.validate << "판 **" << std::lround(rv * 1000) / 10.0
         << "%**, 구축덱 풀 " << opt.validate / 2 << "판 " << std::lround(rb * 1000) / 10.0 << "%\n";
-    rep << "- 결과: " << (ok ? "**채택**" : "채택 안 함(기준 " + std::to_string(std::lround(opt.adopt * 100)) + "% 미만)") << "\n\n";
+    rep << "- 신뢰 하한(승률 − " << opt.adopt_z << "×표준오차, 자리 바꾼 쌍 단위): " << std::lround(v.lower(opt.adopt_z) * 1000) / 10.0
+        << "%\n";
+    rep << "- 결과: " << (ok ? "**채택**" : "채택 안 함(신뢰 하한이 50% 이하)") << "\n\n";
     rep << "## 후보 쌍 승률(챔피언 상대)\n\n| 쌍 | + | − |\n| --- | --- | --- |\n";
     for (int p = 0; p < opt.pairs; ++p)
       rep << "| " << p + 1 << " | " << std::lround(rates[p].first * 1000) / 10.0 << "% | " << std::lround(rates[p].second * 1000) / 10.0
@@ -298,10 +326,11 @@ int run(const Options& opt) {
       std::snprintf(b, sizeof b, "%.3g", next[k]);
       rep << "| " << k << " | " << a << " | " << b << " |\n";
     }
-    std::printf("세대 %d: 검증 %.1f%% (구축덱 %.1f%%) %s\n", gen, rv * 100, rb * 100, ok ? "채택" : "채택 안 함");
+    std::printf("세대 %d: 검증 %.1f%% ±%.1f (하한 %.1f%%, 구축덱 %.1f%%) %s\n", gen, rv * 100, v.se * 100,
+                v.lower(opt.adopt_z) * 100, rb * 100, ok ? "채택" : "채택 안 함");
     std::fflush(stdout);
     generation = gen;
-    g_progress.history.push_back({gen, rv, rb, ok});
+    g_progress.history.push_back({gen, rv, rb, ok, v.lower(opt.adopt_z)});
     g_progress.stage = gen == g_progress.last ? "끝" : "다음 세대";
     g_progress.write();
     if (ok) {

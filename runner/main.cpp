@@ -18,7 +18,7 @@
 // 사용법: wx_runner [이름 일부]  — 인자가 있으면 이름(또는 Lua 파일 이름)에 그 문자열이 든 케이스만
 //         wx_runner --fuzz [판 수] [시작 시드] [--no-undo] [-v] [-t] [--deck 이름] [--deck2 이름]  — 랜덤 AI 대전
 //         wx_runner --ai [판 수] [시작 시드] [--vs-ai] [--built] [--pool 접두어] [--no-exec|--exec-ab] [--weights 파일] [--weights-ab 파일] [-v] [-t] [--deck 이름] [--deck2 이름]  — AI 대 랜덤(AI 대 AI). 덱을 안 주면 모든 덱(--built면 구축덱만)에서
-//         wx_runner --train [세대 수] [--pairs 4] [--games 400] [--validate 2000] [--adopt 0.52] [--pool AI_] [--weights 파일] [--reports 폴더] [--seed N]  — 학습(ES)
+//         wx_runner --train [세대 수] [--pairs 4] [--games 400] [--validate 2000] [--adopt-z 1.64] [--pool AI_] [--weights 파일] [--reports 폴더] [--seed N]  — 학습(ES)
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 int main(int argc, char** argv) {
 #ifdef _WIN32
@@ -57,7 +57,7 @@ int main(int argc, char** argv) {
       if (a == "--pairs" && i + 1 < argc) o.pairs = std::atoi(argv[++i]);
       else if (a == "--games" && i + 1 < argc) o.games = std::atoi(argv[++i]);
       else if (a == "--validate" && i + 1 < argc) o.validate = std::atoi(argv[++i]);
-      else if (a == "--adopt" && i + 1 < argc) o.adopt = std::atof(argv[++i]);
+      else if (a == "--adopt-z" && i + 1 < argc) o.adopt_z = std::atof(argv[++i]);
       else if (a == "--pool" && i + 1 < argc) o.pool = argv[++i];
       else if (a == "--weights" && i + 1 < argc) o.weights = argv[++i];
       else if (a == "--reports" && i + 1 < argc) o.reports = argv[++i];
