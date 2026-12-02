@@ -604,11 +604,12 @@ bool load_deck_text(const std::string& text, CardDb& db, DeckFile& out, std::str
   };
   counts("lrig", out.lrig, out.lrig_idx);
   counts("main", out.main, out.main_idx);
+  // 시작 루리그 0 = 아직 안 정함(루리그를 넣지 않고 저장한 덱)
   if (const Json* s = j.get("start_lrig")) {
-    if (auto* c = s->get("center"); c && c->num()) out.start_center = cid(*c);
+    if (auto* c = s->get("center"); c && c->num() && *c->num() != 0) out.start_center = cid(*c);
     if (auto* a = s->get("assist"); a && a->arr())
       for (const Json& x : *a->arr())
-        if (out.start_assists.size() < 10) out.start_assists.push_back(cid(x));
+        if (out.start_assists.size() < 10 && x.num() && *x.num() != 0) out.start_assists.push_back(cid(x));
   }
   return error.empty();
 }

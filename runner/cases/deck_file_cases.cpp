@@ -186,3 +186,18 @@ TEST_CASE("덱: 말이 안 되는 장수와 포맷 이름은 거부한다", "점
   d.format = "../formats/allstar";
   CHECK(!wxtest::check_deck(db, d).error.empty());
 }
+
+TEST_CASE("deck file: 빈 덱(시작 루리그 없음)도 저장하고 다시 읽는다", "버그: 아무것도 안 넣고 저장한 덱을 못 읽음(center 0)") {
+  wxtest::CardDb db;
+  CHECK(db.open(wxtest::data_dir() + "/wixoss.db"));
+  wxtest::DeckFile a, b;
+  a.name = "빈 덱";
+  a.format = "key";
+  std::string err;
+  const std::string path = (std::filesystem::temp_directory_path() / "wx_deck_empty.json").string();
+  CHECK(wxtest::save_deck(path, a, err));
+  CHECK(wxtest::load_deck(path, db, b, err));
+  CHECK(err.empty());
+  CHECK(b.name == "빈 덱" && b.main.empty() && b.lrig.empty() && b.start_center == 0 && b.start_assists.empty());
+  std::filesystem::remove(path);
+}
