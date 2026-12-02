@@ -196,3 +196,96 @@ case("祝福の五光: ②를 고르면 5장 뽑고 상대가 2장 고른다(코
   t:expect(t:wait(HINT_MAIN))
   t:expect(t:count(0, "hand") == 3 and t:count(1, "signi_left") == 1, "①은 안 했다")
 end)
+
+-- 다음 플레이어 0의 그로우 요청까지 진행한다(행동 창은 끝내기, 그 밖에는 첫 선택지·안 고름)
+local function until_my_grow(t)
+  t:step()
+  for _ = 1, 200 do
+    local r = t:request()
+    if not r then return nil end
+    if r.player == 0 and r.hint == HINT_GROW then return r end
+    local stop = (r.hint == HINT_MAIN or r.hint == HINT_PRE_ATTACK or r.hint == HINT_DEFENSE or r.hint == HINT_CUTIN) and t:action(ACT_END)
+    if stop then t:expect(t:answer(stop))
+    elseif r.min == 0 then t:expect(t:answer())
+    else t:expect(t:answer(table.unpack(r.options, 1, r.min))) end
+    t:step()
+  end
+end
+
+local function become_base(t)
+  t:start{db = true, seed = 1}
+  t:signi(WS, 1000, COLOR_WHITE, 1)
+  t:signi(OPP, 3000, COLOR_RED, 1)
+  t:lrig(LV4, 4, 11, {"タマ"}, COLOR_WHITE)
+  t:fill(WS, 0, "main_deck", 15)
+  t:fill(OPP, 1, "main_deck", 15)
+  t:fill(WS, 0, "life_cloth", 5)
+  t:fill(OPP, 1, "life_cloth", 5)
+  t:put(LV4, 1, "lrig_center")
+  t:card{cid = 300210, type = TYPE_LRIG, level = 3, limit = 8, color = COLOR_WHITE, lrig_types = {"タマ"}}
+  t:card{cid = 300211, type = TYPE_LRIG, level = 5, limit = 12, color = COLOR_WHITE, lrig_types = {"タマ"}, grow = "{W}{W}{W}{W}{W}"}
+  t:card{cid = 300212, type = TYPE_LRIG, level = 5, limit = 12, color = COLOR_WHITE, lrig_types = {"タマ", "イオナ"}, grow = "{W}"}
+  local lc = t:put(300210, 0, "lrig_center")
+  local five = t:put(300211, 0, "lrig_deck")
+  local mixed = t:put(300212, 0, "lrig_deck")
+  local a = t:put(t:no("PR-477"), 0, "lrig_deck")
+  return lc, five, mixed, a
+end
+
+case("ビカム・ユアセルフ: ②③ — 다음 그로우 페이즈에 같은 루리그 타입의 레벨 5로 코스트 없이 그로우", "PR-477 FAQ 1·2", function(t)
+  local lc, five, mixed, a = become_base(t)
+  main(t)
+  t:expect(t:answer(t:action(ACT_USE, a)), "사용")
+  t:expect(t:wait(HINT_MODE) and t:answer(1, 2), "②③")
+  local r = until_my_grow(t)
+  t:expect(r ~= nil, "다음 내 그로우 페이즈")
+  if not r then return end
+  local has = {}
+  for _, o in ipairs(r.options) do has[o] = true end
+  t:expect(has[five], "레벨을 무시하고 ＜タマ＞ 레벨 5로(에나 없이)")
+  t:expect(not has[mixed], "＜タマ/イオナ＞는 완전히 같지 않다(FAQ 1)")
+  t:expect(t:answer(five))
+  t:step()
+  t:expect(t:is_in(five, 0, "lrig_center"), "그로우함")
+end)
+
+case("ビカム・ユアセルフ: ① — 이 카드를 센터 루리그 아래에 둔다", "PR-477", function(t)
+  local lc, five, mixed, a = become_base(t)
+  main(t)
+  t:expect(t:answer(t:action(ACT_USE, a)), "사용")
+  t:expect(t:wait(HINT_MODE) and t:answer(0), "①")
+  t:expect(t:wait(HINT_MAIN))
+  local under = t:under(lc)
+  local found = false
+  for _, c in ipairs(under) do if t:cid(c) == t:no("PR-477") then found = true end end
+  local where = ""
+  local cid = t:no("PR-477")
+  for _, z in ipairs{"lrig_deck", "lrig_trash", "check", "exclude", "trash", "lrig_center", "hand"} do
+    for _, c in ipairs(t:cards(0, z)) do if t:cid(c) == cid then where = where .. z .. " " end end
+  end
+  t:expect(found, "센터 루리그 아래(아래 " .. #under .. ", 카드 위치 " .. where .. ", 센터 " .. tostring(t:is_in(lc, 0, "lrig_center")) .. ")")
+end)
+
+case("ビカム・ユアセルフ: 실제 카드 — タウィル＝トレ(Lv3)에서 タウィル＝フェム(Lv5)로", "PR-477 FAQ 2", function(t)
+  t:start{db = true, seed = 1}
+  t:signi(WS, 1000, COLOR_WHITE, 1)
+  t:signi(OPP, 3000, COLOR_RED, 1)
+  t:lrig(LV4, 4, 11, {"タマ"}, COLOR_WHITE)
+  t:fill(WS, 0, "main_deck", 15)
+  t:fill(OPP, 1, "main_deck", 15)
+  t:fill(WS, 0, "life_cloth", 5)
+  t:fill(OPP, 1, "life_cloth", 5)
+  t:put(LV4, 1, "lrig_center")
+  t:put(2135, 0, "lrig_center")               -- 永らえし者 タウィル＝トレ
+  local five = t:put(301, 0, "lrig_deck")     -- 永らえし者 タウィル＝フェム(그로우 《白×3》)
+  local a = t:put(t:no("PR-477"), 0, "lrig_deck")
+  main(t)
+  t:expect(t:answer(t:action(ACT_USE, a)), "사용")
+  t:expect(t:wait(HINT_MODE) and t:answer(1, 2), "②③")
+  local r = until_my_grow(t)
+  t:expect(r ~= nil, "다음 내 그로우 페이즈")
+  if not r then return end
+  local has = false
+  for _, o in ipairs(r.options) do if o == five then has = true end end
+  t:expect(has, "에나 없이 레벨 5로 그로우할 수 있다")
+end)
