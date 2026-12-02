@@ -66,7 +66,7 @@ docs/core-design.md   설계 문서
 - 한국어 텍스트는 `texts_ko.json`(cid 키)에 넣으면 빌드할 때 병합된다. DB·덱 파일에는 카드 번호가 없다(카드 번호 → cid는 `tools/card_nos.json`).
   - 용어: 手札=패, 場=장, 引く=뽑는다. 아이콘 코드(【出】《青》 등)는 원문 그대로 둔다.
   - **카드를 넣을 때는 항상 번역도 같이 넣는다.** 스크립트를 쓴 카드, 덱에 넣은 카드(능력 없는 카드·양면 카드의 양면 포함)는 모두 `texts_ko.json`에 이름·능력·라이프 버스트를 채운 뒤 커밋한다. 구축덱·부스터·번외 모두 같다. 커밋 전에 스크립트·덱의 cid 중 번역이 없는 것이 0인지 확인한다.
-- 카드 DB 저장소 WXCore_CardDB는 **비공개**다(테스터는 토큰으로 받는다). 덱을 넣을 때마다 `tools/push_carddb.py`로 DB·스크립트·formats·아이콘을 올린다. 그림은 그림 저장소가 생기기 전까지 테스트 묶음(`carddb_test/`·`carddb_test.zip`, `tools/test_bundle.py`)으로 준다. 묶음은 git에 넣지 않는다.
+- 카드 DB 저장소 WXCore_CardDB는 **비공개**다(테스터는 토큰으로 받는다). 덱을 넣을 때마다 `tools/push_carddb.py`로 DB·스크립트·formats·아이콘을, `tools/push_pics.py`로 그림을 비공개 WXCore_Pics에 올린다(클라이언트는 그림을 raw 주소로 한 장씩 받는다). 테스트 묶음(`carddb_test/`·`carddb_test.zip`, `tools/test_bundle.py`)은 토큰 없이 주고 싶을 때만 만든다. 묶음은 git에 넣지 않는다.
 
 ## 테스트
 

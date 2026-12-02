@@ -14,5 +14,12 @@
       "repo_path": "./repositories/WXCore_CardDB",
       "should_update": true
     }
+  ],
+  "urls": [
+    {
+      "url": "https://raw.githubusercontent.com/pendulums58/WXCore_Pics/main/pics/{cid}.jpg",
+      "type": "pic",
+      "name": "공식 카드 그림"
+    }
   ]
 }
