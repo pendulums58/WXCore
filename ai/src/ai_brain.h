@@ -89,7 +89,10 @@ class Brain {
   double place_score(uint16_t zone, int power);           // 시그니를 그 칸에 낼 때(정면 상황)
   uint32_t restrictions(uint32_t cid);  // 그 카드가 거는 제약 종류(비트)
   double demand(uint8_t color) const;   // 그 색(비트들)에 대한 내 덱의 에나 수요 비율
-  double charge_score(uint32_t handle) { return value(handle) - w_["charge_demand"] * demand(color_of(handle)); }
+  double charge_score(uint32_t handle) { return hand_value(handle) - w_["charge_demand"] * demand(color_of(handle)); }
+  // 패에 남길 가치: value에 「낼 수 있는 시점」을 더한다(지금 낼 수 있음 > 다음 그로우 뒤 > 그보다 높은 레벨은 깎음).
+  // 에나 차지·패 버리기에 쓴다(사용자 관전: 초반에 Lv4를 남기고 Lv1을 차지해 장을 못 채웠다)
+  double hand_value(uint32_t handle);
   uint8_t color_of(uint32_t handle) {
     const wx_card_info* c = f_->card(handle);
     return c ? c->color : 0;

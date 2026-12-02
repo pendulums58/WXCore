@@ -484,3 +484,19 @@ TEST_CASE("ai: 학습 1세대(작은 설정) — 가중치 파일·세대 번호
   std::error_code ec;
   std::filesystem::remove_all(dir, ec);
 }
+
+TEST_CASE("ai: 초반 에나 차지는 지금 못 내는 고레벨 시그니부터(장을 채울 레벨 1은 남긴다)", "사용자 관전 2026-12-03: Lv4를 남기고 Lv1을 차지해 장을 못 채웠다") {
+  for (int center_lv3 = 0; center_lv3 < 2; ++center_lv3) {
+    AiBoard b(std::vector<uint32_t>(40, 414));
+    b.put(center_lv3 ? 255 : 1402, 0, "lrig_center");  // 255: 레벨 3 タマ, 1402: 레벨 1 タマ
+    b.put(255, 1, "lrig_center");
+    const uint32_t lv1 = b.put(414, 0, "hand");   // 레벨 1
+    const uint32_t lv4 = b.put(1860, 0, "hand");  // 레벨 4
+    b.begin(0, WX_PHASE_ENA);
+    uint32_t picks[8];
+    size_t n = 0;
+    CHECK(wxai_respond(b.ai, picks, 8, &n) == WXAI_ANSWER && n == 1);
+    if (center_lv3) CHECK(picks[0] == lv1);  // 센터 레벨 3: 레벨 4는 다음에 낼 카드라 남긴다
+    else CHECK(picks[0] == lv4);             // 센터 레벨 1: 레벨 4는 당장 못 낸다
+  }
+}

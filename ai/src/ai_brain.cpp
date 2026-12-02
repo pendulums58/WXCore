@@ -308,6 +308,19 @@ double Brain::value(uint32_t handle) {
   return v;
 }
 
+double Brain::hand_value(uint32_t handle) {
+  double v = value(handle);
+  const wx_card_info* c = f_->card(handle);
+  if (!c || !c->cid) return v;
+  const CardStatic& s = card_static(c->cid);
+  if (!(s.type & kSigni)) return v;
+  int center = 0;
+  for (const auto* l : cards_in(me_, "lrig_center")) center = std::max(center, static_cast<int>(l->level));
+  if (s.level <= center) return v + w_["keep_playable"];
+  if (s.level == center + 1) return v + w_["keep_next_level"];
+  return v - w_["keep_far_level"] * (s.level - center - 1);
+}
+
 double Brain::threat(uint32_t handle) {
   const wx_card_info* c = f_->card(handle);
   if (!c || !c->cid) return 0;
@@ -420,6 +433,8 @@ bool Brain::choose_base(const Request& r, std::vector<uint32_t>& out) {
     case WX_HINT_GUARD:
       return guard(r, out);
     case WX_HINT_DISCARD:
+      pick_by(r, false, &Brain::hand_value, std::max(lo, std::min(hi, 1u)), out);
+      return true;
     case WX_HINT_RULE_TRASH:
     case WX_HINT_EXCEED:
       pick_by(r, false, &Brain::value, std::max(lo, std::min(hi, 1u)), out);

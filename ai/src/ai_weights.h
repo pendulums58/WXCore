@@ -44,6 +44,10 @@ class Weights {
     v_["ena_demand"] = 4;         // 지불할 때 덱이 많이 요구하는 색을 남긴다(수요 비율 × 이 값)
     v_["ena_multicolor"] = 2;     // 여러 색 카드를 남긴다(색 수당)
     v_["charge_demand"] = 2;      // 에나 차지는 수요가 큰 색을 먼저
+    // 패에 남길 시그니(에나 차지·버리기): 낼 수 있는 시점
+    v_["keep_playable"] = 3;      // 지금 레벨로 낼 수 있다
+    v_["keep_next_level"] = 1.5;  // 다음 그로우 뒤에 낼 수 있다
+    v_["keep_far_level"] = 2;     // 그보다 높은 레벨 하나당 깎는다
     // 위협 = 몸값 + 제약값 × 내 덱과의 관련도(설계 3-5)
     v_["threat_body"] = 1;
     v_["threat_restrict"] = 6;

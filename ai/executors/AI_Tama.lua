@@ -84,8 +84,9 @@ function on_request(r, s)
     end
     return
   end
-  -- 면을 잡는 시그니는 에나·트래시로 보내지 않는다
-  if r.hint == HINT_ENA_CHARGE or r.hint == HINT_DISCARD then
+  -- 면을 잡는 시그니(레벨 4)는 곧 낼 수 있을 때(센터 3레벨 이상)부터 에나·트래시로 보내지 않는다.
+  -- 초반에는 당장 못 내니 에나로 보내도 된다(사용자 관전 2026-12-03: Lv4를 패에 남겨 장을 못 채웠다)
+  if (r.hint == HINT_ENA_CHARGE or r.hint == HINT_DISCARD) and s:level(ME) >= param("tama.keep_wall_level", 3) then
     for i, o in ipairs(r.options) do
       if WALL[o.cid] then s:prefer(i, "tama.keep_wall", -40) end
     end
