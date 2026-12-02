@@ -172,7 +172,8 @@ struct AiBoard {
   std::vector<uint32_t> deck;
   wxframe::FieldModel mirror;
 
-  explicit AiBoard(std::vector<uint32_t> deck_list, const char* weights = nullptr) : deck(std::move(deck_list)) {
+  explicit AiBoard(std::vector<uint32_t> deck_list, const char* weights = nullptr, const char* executor = nullptr)
+      : deck(std::move(deck_list)) {
     wx_duel_options o{};
     o.schema_version = WX_SCHEMA_VERSION;
     o.seed = 1;
@@ -188,6 +189,8 @@ struct AiBoard {
     ao.deck = deck.data();
     ao.n_deck = deck.size();
     ao.weights_json = weights;
+    ao.executor_lua = executor;
+    ao.executor_name = "case";
     ai = wxai_create(&ao);
   }
   ~AiBoard() {
@@ -411,4 +414,39 @@ TEST_CASE("ai: 상대 어택으로 지게 되면 방어 창에서 막는 아츠�
     if (danger) CHECK(kind == WX_ACT_USE && h == stop);
     else CHECK(kind != WX_ACT_USE);
   }
+}
+
+TEST_CASE("ai: executor 가산점이 행동 점수에 더해진다(학습 파일 x.<이름>이 그 크기를 바꾼다)", "ai-design 3-3: executor는 가산점(사용자와 정함 2026-12-03)") {
+  // 메인에서 「끝내기」에 가산점: 시그니를 낼 수 있어도 끝낸다. 가산점을 0으로 하면 시그니를 낸다
+  const char* exec = R"(
+function on_request(r, s)
+  if r.hint ~= HINT_MAIN then return end
+  for i, o in ipairs(r.options) do
+    if o.kind == ACT_END then s:prefer(i, "case.end_now", 100) end
+  end
+end)";
+  for (int off = 0; off < 2; ++off) {
+    AiBoard b(std::vector<uint32_t>(40, 414), off ? R"({"weights": {"x.case.end_now": 0}})" : nullptr, exec);
+    CHECK(std::string(wxai_error(b.ai)).empty());
+    b.put(255, 0, "lrig_center");
+    b.put(255, 1, "lrig_center");
+    b.put(414, 0, "hand");
+    b.begin(0);
+    const auto [kind, h] = b.ai_action();
+    if (off) CHECK(kind == WX_ACT_PLAY_SIGNI);
+    else CHECK(kind == WX_ACT_END);
+  }
+}
+
+TEST_CASE("ai: executor 오류는 알리고 그 요청은 점수 함수가 답한다", "ai-design 1: 모든 요청에 합법 응답") {
+  AiBoard bad(std::vector<uint32_t>(40, 414), nullptr, "function on_request(r, s) error('boom') end");
+  bad.put(255, 0, "lrig_center");
+  bad.put(255, 1, "lrig_center");
+  bad.put(414, 0, "hand");
+  bad.begin(0);
+  const auto [kind, h] = bad.ai_action();
+  CHECK(kind != 0xFF);                                     // 그래도 답한다
+  CHECK(std::string(wxai_error(bad.ai)).find("boom") != std::string::npos);
+  AiBoard broken(std::vector<uint32_t>(40, 414), nullptr, "this is not lua");
+  CHECK(!std::string(wxai_error(broken.ai)).empty());     // 로드 오류
 }

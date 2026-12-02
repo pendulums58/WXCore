@@ -20,12 +20,16 @@ constexpr int kMaxAnswers = 50000;  // 요청 하나에 낼 수 있는 응답 �
 
 }  // namespace
 
-void App::ai_start(const wxtest::DeckFile& deck) {
+void App::ai_start(const wxtest::DeckFile& deck, const std::string& deck_name) {
   ai_deck_.assign(deck.main.begin(), deck.main.end());
   ai_deck_.insert(ai_deck_.end(), deck.lrig.begin(), deck.lrig.end());
   // 가중치는 데이터 폴더의 ai/data/weights.json(없으면 기본값)
   std::ifstream f(wxtest::data_dir() + "/ai/data/weights.json", std::ios::binary);
   ai_weights_.assign(std::istreambuf_iterator<char>(f), {});
+  // 덱 전용 로직: 데이터 폴더의 ai/executors/<덱 파일 이름>.lua(없으면 점수 함수만)
+  std::ifstream x(wxtest::data_dir() + "/ai/executors/" + deck_name + ".lua", std::ios::binary);
+  ai_executor_.assign(std::istreambuf_iterator<char>(x), {});
+  ai_deck_name_ = deck_name;
   wxai_options o{};
   o.seed = seed_ * 2 + 1;
   o.player = kAiSeat;
@@ -35,8 +39,11 @@ void App::ai_start(const wxtest::DeckFile& deck) {
   o.deck = ai_deck_.data();
   o.n_deck = ai_deck_.size();
   o.weights_json = ai_weights_.empty() ? nullptr : ai_weights_.c_str();
+  o.executor_lua = ai_executor_.empty() ? nullptr : ai_executor_.c_str();
+  o.executor_name = ai_deck_name_.c_str();
   ai_ = wxai_create(&o);
   ai_serial_ = 0;
+  if (*wxai_error(ai_)) chat_view_.push_back({"AI", std::string("executor 오류(점수 함수만 쓴다): ") + wxai_error(ai_), true});
   game_.on_message = [this](int view, const uint8_t* m, size_t len) {
     if (ai_ && view == kAiSeat) wxai_on_message(ai_, m, len);
   };

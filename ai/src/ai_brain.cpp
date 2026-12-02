@@ -304,7 +304,47 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
     failed_.clear();
   }
   out.clear();
-  if (r.type == WX_REQ_SELECT_ACTION) return action(r, out);
+  // 선택지 번호 → 응답 값
+  auto value_of = [&](size_t i) -> uint32_t {
+    if (r.type == WX_REQ_SELECT_CARDS) return r.options[i].handle;
+    if (r.type == WX_REQ_SELECT_OPTION) return r.options[i].value;
+    return static_cast<uint32_t>(i);  // 행동 번호, 예/아니오
+  };
+  const size_t n_opts = r.type == WX_REQ_YES_NO ? 2 : r.options.size();
+  bonus_.clear();
+  if (exec_.loaded()) {
+    const ExecResult x = exec_.on_request(f, r, me_, w_);
+    if (x.has_direct) {
+      for (size_t i : x.direct)
+        if (i < n_opts) out.push_back(value_of(i));
+      if (r.type == WX_REQ_SELECT_ACTION && !out.empty()) last_valid_ = false;
+      return true;
+    }
+    bonus_ = x.bonus;
+  }
+  if (r.type == WX_REQ_SELECT_ACTION) return action(r, out);  // 가산점은 행동 점수에 더한다
+  const bool ok = choose_base(r, out);
+  if (bonus_.empty()) return ok;
+  // 가산점을 기본 판단 위에 얹는다: 기본이 고른 것 +10, 거기에 가산점. 고르는 개수는 기본과 같게(기본이 0개면 가산점이 큰 것 1개까지)
+  std::vector<std::pair<double, size_t>> v;
+  for (size_t i = 0; i < n_opts; ++i) {
+    const bool base = ok && std::find(out.begin(), out.end(), value_of(i)) != out.end();
+    v.emplace_back((base ? 10.0 : 0.0) + bonus(i) + rng.below(1000) / 1e6, i);
+  }
+  std::stable_sort(v.begin(), v.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
+  size_t k = ok ? out.size() : 0;
+  const size_t lo = r.type == WX_REQ_YES_NO ? 1 : std::min<size_t>(r.min, n_opts);
+  const size_t hi = r.type == WX_REQ_YES_NO ? 1 : std::min<size_t>(r.max, n_opts);
+  if (k == 0 && hi > 0 && !v.empty() && v[0].first > 10) k = 1;
+  k = std::clamp(k, lo, hi);
+  out.clear();
+  for (size_t j = 0; j < k && j < v.size(); ++j) out.push_back(value_of(v[j].second));
+  return true;
+}
+
+bool Brain::choose_base(const Request& r, std::vector<uint32_t>& out) {
+  const wxframe::FieldModel& f = *f_;
+  out.clear();
   if (r.type == WX_REQ_YES_NO) {
     out.push_back(1);  // 「〜してもよい」·라이프 버스트·앙코르 등은 한다
     return true;
@@ -465,6 +505,7 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
       if (failed_.count(key)) sc = -1e6;
       if (auto u = used_.find(key); u != used_.end()) sc -= w_["act_repeat"] * u->second;
     }
+    sc += bonus(i);                  // executor 규칙 가산점
     sc += rng_->below(1000) / 1e5;  // 같은 점수는 무작위로
     if (sc > best) {
       best = sc;

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "ai_arts.h"
+#include "ai_executor.h"
 #include "ai_request.h"
 #include "ai_rng.h"
 #include "ai_weights.h"
@@ -31,7 +32,28 @@ class Brain {
   void setup(uint8_t me, wx_card_reader reader, TextReader text_fn, void* user, const std::vector<uint32_t>& deck,
              const char* weights_json);
   bool enabled() const { return reader_ != nullptr; }
+  // 덱 전용 로직. 오류면 false(error)
+  bool set_executor(const std::string& code, const std::string& name, std::string& error) {
+    exec_.set_card_lookup([this](uint32_t cid) {
+      const CardStatic& s = card_static(cid);
+      ExecCard k;
+      k.known = s.known;
+      k.type = s.type;
+      k.color = s.color;
+      k.level = s.level;
+      k.power = s.power;
+      k.guard = s.guard;
+      return k;
+    });
+    return exec_.load(code, name, error);
+  }
+  const std::string& executor_error() const { return exec_.last_error(); }
   bool choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std::vector<uint32_t>& out);
+  bool choose_base(const Request& r, std::vector<uint32_t>& out);
+  double bonus(size_t i) const {
+    auto it = bonus_.find(i);
+    return it == bonus_.end() ? 0 : it->second;
+  }
   // 고른 행동이 거부되거나 취소되면 이 턴에는 다시 고르지 않는다(같은 행동을 되풀이하지 않게)
   void on_failed(const Request& r);
   // 케이스용: 지금 판에서 상대 카드의 위협, 내 센터 루리그의 유효 리미트(효과 반영)
@@ -88,6 +110,8 @@ class Brain {
   std::map<uint32_t, std::string> texts_;
   std::map<uint32_t, uint32_t> restrict_;
   std::map<uint32_t, ArtsProfile> profiles_;
+  Executor exec_;
+  std::map<size_t, double> bonus_;  // 이번 요청의 executor 가산점(선택지 번호)
   // 킬각·위기로 아츠를 고른 턴과 그때 노린 상대 시그니(대상 고르기에서 먼저)
   uint32_t plan_turn_ = 0xFFFFFFFF;
   std::vector<uint32_t> plan_targets_;

@@ -38,6 +38,9 @@ typedef struct wxai_options {
   size_t n_deck;
   /* 가중치 파일(ai/data/weights.json) 내용. NULL이면 기본값 */
   const char* weights_json;
+  /* 덱 전용 로직(ai/executors/<덱 파일 이름>.lua) 내용과 이름(오류 메시지용). NULL이면 없음 */
+  const char* executor_lua;
+  const char* executor_name;
 } wxai_options;
 
 /* 판단 없이 후보 모양에 맞춘 무작위로 답한다(러너의 랜덤 상대, 학습 리그의 랜덤 상대) */
@@ -59,6 +62,9 @@ void wxai_on_messages(wxai* ai, const uint8_t* buf, size_t len);
 
 /* 마지막 요청에 대한 응답. WXAI_ANSWER면 picks[0..*n)을 채운다(cap보다 많으면 WXAI_GIVE_UP) */
 int wxai_respond(wxai* ai, uint32_t* picks, size_t cap, size_t* n);
+
+/* executor 오류(로드 실패·실행 중 Lua 오류). 없으면 빈 문자열. 실행 중 오류가 나면 그 요청은 점수 함수로 답한다 */
+const char* wxai_error(const wxai* ai);
 
 /* 통계: 이 AI가 낸 응답 중 거부된 수 */
 uint64_t wxai_rejections(const wxai* ai);

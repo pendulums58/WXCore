@@ -47,6 +47,11 @@ class Weights {
     auto it = v_.find(k);
     return it == v_.end() ? 0 : it->second;
   }
+  // 이름이 없으면 def(executor 규칙 가산점·문턱값 x.<이름>)
+  double get(const std::string& k, double def) const {
+    auto it = v_.find(k);
+    return it == v_.end() ? def : it->second;
+  }
   int generation() const { return generation_; }
 
   // {"generation": N, "weights": {"이름": 값, ...}}. 모르는 이름도 담아 둔다(다음 버전 호환)

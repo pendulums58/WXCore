@@ -43,6 +43,9 @@ Copy-Item "$root\formats\*.lua" "$client\formats"
 # AI와 대전의 가중치(없으면 AI가 기본값을 쓴다)
 New-Item -ItemType Directory -Force "$client\ai\data" | Out-Null
 Copy-Item "$root\ai\data\weights.json" "$client\ai\data"
+# 덱 전용 로직(executor)
+New-Item -ItemType Directory -Force "$client\ai\executors" | Out-Null
+Copy-Item "$root\ai\executors\*.lua" "$client\ai\executors"
 # 업데이트 주소를 채운다(최신 릴리즈의 update.json)
 $cfg = Get-Content "$root\config\configs.json" -Raw -Encoding UTF8
 $cfg = $cfg -replace '"update_url":\s*"[^"]*"', ('"update_url": "https://github.com/' + $owner + '/WXCore/releases/latest/download/update.json"')

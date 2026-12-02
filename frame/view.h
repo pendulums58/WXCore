@@ -88,7 +88,7 @@ class App {
   void draw_pass(ImVec2 size);
   // AI와 대전(혼자 하기에서 P2를 AI가 맡는다, 설계 docs/ai-design.md 4절)
   bool ai_active() const { return ai_ != nullptr && !online(); }
-  void ai_start(const wxtest::DeckFile& deck);
+  void ai_start(const wxtest::DeckFile& deck, const std::string& deck_name);
   void ai_stop();
   void ai_step();    // AI 차례면 잠깐 쉰 뒤 답한다
   void ai_answer();  // 지금 AI 요청에 바로 답한다
@@ -171,7 +171,7 @@ class App {
   static constexpr int kAiSeat = 1;
   wxai* ai_ = nullptr;
   std::vector<uint32_t> ai_deck_;
-  std::string ai_weights_;
+  std::string ai_weights_, ai_executor_, ai_deck_name_;
   uint32_t ai_serial_ = 0;
   double ai_t0_ = 0;
   bool follow_ = true;

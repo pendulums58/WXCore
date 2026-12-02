@@ -49,6 +49,12 @@ const std::string& weights_json() {
   return text;
 }
 
+// ai/executors/<덱 파일 이름>.lua(없으면 빈 문자열)
+std::string executor_of(const std::string& deck) {
+  std::ifstream f(wxtest::data_dir() + "/ai/executors/" + deck + ".lua", std::ios::binary);
+  return std::string(std::istreambuf_iterator<char>(f), {});
+}
+
 uint64_t mix(uint64_t z) {
   z += 0x9E3779B97F4A7C15ull;
   z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
@@ -59,7 +65,7 @@ uint64_t mix(uint64_t z) {
 }  // namespace
 
 bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
-          std::string& why, Summary& sum, std::vector<uint8_t>* all_view) {
+          std::string& why, Summary& sum, std::vector<uint8_t>* all_view, Exec exec) {
   wxtest::DeckFile deck[2];
   if (!load(deck0, deck[0], why) || !load(deck1, deck[1], why)) return false;
 
@@ -89,6 +95,8 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
   } destroy{duel, ai};
   bool judged[2];  // 판단하는 AI 자리(랜덤이 아닌 자리). 통계는 이 자리만
   std::vector<uint32_t> lists[2];
+  std::string exec_code[2];
+  const std::string names[2] = {deck0, deck1};
   for (uint8_t p = 0; p < 2; ++p) {
     judged[p] = ai_vs_ai || p == ai_seat;
     wxai_options ao{};
@@ -102,7 +110,14 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     ao.deck = lists[p].data();
     ao.n_deck = lists[p].size();
     ao.weights_json = weights_json().empty() ? nullptr : weights_json().c_str();
+    if (judged[p] && (exec == Exec::On || (exec == Exec::AB && p == ai_seat))) exec_code[p] = executor_of(names[p]);
+    ao.executor_lua = exec_code[p].empty() ? nullptr : exec_code[p].c_str();
+    ao.executor_name = names[p].c_str();
     ai[p] = wxai_create(&ao);
+    if (*wxai_error(ai[p])) {
+      why = std::string("executor: ") + wxai_error(ai[p]);
+      return false;
+    }
     wx_add_deck(duel, p, deck[p].main.data(), deck[p].main.size(), deck[p].lrig.data(), deck[p].lrig.size());
   }
   wx_start(duel);
@@ -166,7 +181,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
         why = "WIN 없이 끝남";
         return false;
       }
-      if (ai_vs_ai ? winner == 0 : winner == ai_seat) ++sum.ai_wins;
+      if (ai_vs_ai && exec != Exec::AB ? winner == 0 : winner == ai_seat) ++sum.ai_wins;
       sum.turns += turns;
       for (int p = 0; p < 2; ++p)
         if (judged[p]) sum.rejections += wxai_rejections(ai[p]);
@@ -213,6 +228,10 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     if (!done) {
       why = "AI가 답하지 못한 요청(플레이어 " + std::to_string(p) + ", hint " + std::to_string(req_hint) + ", 후보 " +
             std::to_string(req_n) + ", " + std::to_string(req_min) + ".." + std::to_string(req_max) + ")";
+      return false;
+    }
+    if (*wxai_error(ai[p])) {
+      why = std::string("executor: ") + wxai_error(ai[p]);
       return false;
     }
     if (judged[p]) {
@@ -265,7 +284,7 @@ Summary run(const Options& opt) {
     ++sum.games;
     const int wins_before = sum.ai_wins;
     const uint64_t turns_before = sum.turns;
-    const bool ok = play(seed, d0, d1, opt.ai_vs_ai, ai_seat, why, sum);
+    const bool ok = play(seed, d0, d1, opt.ai_vs_ai, ai_seat, why, sum, nullptr, opt.exec);
     if (ok && opt.verbose)
       std::printf("  -> %s (AI 자리 %d, %llu턴)\n", sum.ai_wins > wins_before ? "AI 승" : "AI 패", ai_seat,
                   static_cast<unsigned long long>(sum.turns - turns_before));

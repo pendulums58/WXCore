@@ -362,7 +362,7 @@ void App::quick_start() {
   for (int p = 0; p < 2 && error_.empty(); ++p)
     wxtest::load_deck(wxtest::data_dir() + "/decks/" + decks_[deck_[p]] + ".json", db_, d[p], error_);
   ai_stop();
-  if (error_.empty() && ai_opponent_) ai_start(d[kAiSeat]);
+  if (error_.empty() && ai_opponent_) ai_start(d[kAiSeat], decks_[deck_[kAiSeat]]);
   if (error_.empty() && game_.start(d[0], d[1], seed_, practice_, error_)) {
     viewer_ = ai_active() ? 1 - kAiSeat : game_.request() ? game_.request()->player : 0;
     picks_.clear();

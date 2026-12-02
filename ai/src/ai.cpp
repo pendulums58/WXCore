@@ -36,6 +36,7 @@ struct wxai {
   bool combo_started = false, combo_done = false, cancel_sent = false;
   int combo_tries = 0;
   uint64_t rejections = 0;
+  std::string load_error;
 
   // 선택지 하나를 응답 값으로(SELECT_CARDS는 handle, SELECT_ACTION은 번호, 그 외 값)
   uint32_t pick_value(size_t i) const {
@@ -133,6 +134,8 @@ wxai* wxai_create(const wxai_options* opt) {
   ai->rng.seed(opt->seed);
   std::vector<uint32_t> deck(opt->deck, opt->deck + (opt->deck ? opt->n_deck : 0));
   ai->brain.setup(opt->player, opt->card_reader, opt->text_reader, opt->card_user, deck, opt->weights_json);
+  if (opt->executor_lua)
+    ai->brain.set_executor(opt->executor_lua, opt->executor_name ? opt->executor_name : "executor", ai->load_error);
   return ai;
 }
 
@@ -188,6 +191,11 @@ int wxai_respond(wxai* ai, uint32_t* picks, size_t cap, size_t* n) {
 }
 
 uint64_t wxai_rejections(const wxai* ai) { return ai ? ai->rejections : 0; }
+
+const char* wxai_error(const wxai* ai) {
+  if (!ai) return "";
+  return !ai->load_error.empty() ? ai->load_error.c_str() : ai->brain.executor_error().c_str();
+}
 
 double wxai_debug_threat(wxai* ai, uint32_t handle) { return ai ? ai->brain.debug_threat(ai->field, handle) : 0; }
 

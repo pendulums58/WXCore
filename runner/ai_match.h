@@ -6,6 +6,9 @@
 
 namespace wxaimatch {
 
+// executor(ai/executors/<덱>.lua): On 있으면 쓴다, Off 안 쓴다, AB AI 자리(판마다 번갈아)만 쓴다(같은 덱끼리 executor 효과 재기)
+enum class Exec { On, Off, AB };
+
 struct Options {
   int games = 100;
   uint64_t seed = 1;
@@ -13,13 +16,14 @@ struct Options {
   bool ai_vs_ai = false;    // 끄면 AI 대 랜덤(AI 자리는 판마다 번갈아)
   bool built_only = false;  // 덱 풀에서 시험 덱(이름에 「시험」)을 뺀다. 구축덱만
   std::string pool;         // 덱 파일 이름이 이것으로 시작하는 덱만(학습 덱 풀 「AI_」 등)
+  Exec exec = Exec::On;
   bool verbose = false;     // 판마다 시드·덱·결과
   bool trace = false;       // 전체 뷰 메시지·응답을 전부 찍는다
 };
 
 struct Summary {
   int games = 0, failed = 0;
-  int ai_wins = 0;  // AI 대 랜덤: AI가 이긴 판. AI 대 AI: 0번 자리가 이긴 판
+  int ai_wins = 0;  // AI 대 랜덤: AI가 이긴 판. AI 대 AI: 0번 자리가 이긴 판(Exec::AB면 executor를 쓴 자리)
   uint64_t turns = 0;
   uint64_t requests = 0, rejections = 0;  // AI 자리의 요청 수, 그중 거부된 응답 수(끝내 답한 것 포함)
   double total_ms = 0, max_ms = 0;        // AI 자리의 결정 시간(요청 하나에 대한 wxai_respond 합)
@@ -28,7 +32,7 @@ struct Summary {
 
 // 한 판. all_view가 있으면 전체 뷰 메시지를 모은다(결정론 확인). ai_seat은 AI 대 랜덤에서 AI 자리
 bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
-          std::string& why, Summary& sum, std::vector<uint8_t>* all_view = nullptr);
+          std::string& why, Summary& sum, std::vector<uint8_t>* all_view = nullptr, Exec exec = Exec::On);
 
 Summary run(const Options& opt);
 
