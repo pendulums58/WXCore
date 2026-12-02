@@ -16,7 +16,7 @@
 
 // 사용법: wx_runner [이름 일부]  — 인자가 있으면 이름(또는 Lua 파일 이름)에 그 문자열이 든 케이스만
 //         wx_runner --fuzz [판 수] [시작 시드] [--no-undo] [-v] [-t] [--deck 이름] [--deck2 이름]  — 랜덤 AI 대전
-//         wx_runner --ai [판 수] [시작 시드] [--vs-ai] [--built] [--pool 접두어] [--no-exec|--exec-ab] [--weights 파일] [-v] [-t] [--deck 이름] [--deck2 이름]  — AI 대 랜덤(AI 대 AI). 덱을 안 주면 모든 덱(--built면 구축덱만)에서
+//         wx_runner --ai [판 수] [시작 시드] [--vs-ai] [--built] [--pool 접두어] [--no-exec|--exec-ab] [--weights 파일] [--weights-ab 파일] [-v] [-t] [--deck 이름] [--deck2 이름]  — AI 대 랜덤(AI 대 AI). 덱을 안 주면 모든 덱(--built면 구축덱만)에서
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 int main(int argc, char** argv) {
 #ifdef _WIN32
@@ -65,6 +65,8 @@ int main(int argc, char** argv) {
         o.pool = argv[++i];
       else if (std::strcmp(argv[i], "--weights") == 0 && i + 1 < argc)
         o.weights = argv[++i];
+      else if (std::strcmp(argv[i], "--weights-ab") == 0 && i + 1 < argc)
+        o.weights_ab = argv[++i];
       else if (std::strcmp(argv[i], "--no-exec") == 0)
         o.exec = wxaimatch::Exec::Off;
       else if (std::strcmp(argv[i], "--exec-ab") == 0)
@@ -87,7 +89,7 @@ int main(int argc, char** argv) {
     if (s.skipped_decks) std::printf("못 읽은 덱 %d개(덱 풀에서 뺌)\n", s.skipped_decks);
     std::printf("ai %d판(%s): 실패 %d, %s %d승(%.1f%%), 평균 %.1f턴, 결정 평균 %.3fms·최대 %.1fms, 요청 %llu·거부 %llu\n",
                 s.games, o.ai_vs_ai ? "AI 대 AI" : "AI 대 랜덤", s.failed,
-                o.exec == wxaimatch::Exec::AB ? "executor 쪽" : o.ai_vs_ai ? "0번 자리" : "AI", s.ai_wins,
+                o.exec == wxaimatch::Exec::AB ? "executor 쪽" : !o.weights_ab.empty() ? "--weights-ab 쪽" : o.ai_vs_ai ? "0번 자리" : "AI", s.ai_wins,
                 ok ? 100.0 * s.ai_wins / ok : 0.0, ok ? double(s.turns) / ok : 0.0,
                 s.requests ? s.total_ms / s.requests : 0.0, s.max_ms, static_cast<unsigned long long>(s.requests),
                 static_cast<unsigned long long>(s.rejections));

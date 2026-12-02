@@ -45,8 +45,13 @@ local function main_window(r, s)
   if gk then s:prefer(gk, "tama.gekken_key", 60) end
   local we = s:option(ACT_KEY, WORLD_END)
   if we and not gekken_on and not s:has(ME, "lrig_deck", GEKKEN) then s:prefer(we, "tama.world_end_key", 50) end
-  -- 월건 【起】(키를 트래시에, 같은 레벨 2장 서치)은 「유연하게」: 점수 함수에 맡긴다.
+  -- 월건 【起】(키를 트래시에, 같은 레벨 2장 서치)은 「유연하게」 일찍 쓴다. 키를 아끼는 범용 감점(key_sacrifice)을 덮는다.
   -- 3레벨까지 아끼는 규칙(tama.gekken_keep)은 미러 A/B 2000판에서 손해였다(켬 47.1%, 끔 57.5%, 2026-12-03)
+  if gekken_on then
+    for i, o in ipairs(r.options) do
+      if o.kind == ACT_ABILITY and o.cid == GEKKEN then s:prefer(i, "tama.gekken_search_early", 8) end
+    end
+  end
 end
 
 function on_request(r, s)

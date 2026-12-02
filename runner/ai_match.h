@@ -18,6 +18,7 @@ struct Options {
   std::string pool;         // 덱 파일 이름이 이것으로 시작하는 덱만(학습 덱 풀 「AI_」 등)
   Exec exec = Exec::On;
   std::string weights;      // 가중치 파일(비우면 ai/data/weights.json). 규칙 하나씩 끄며 효과 재기 등
+  std::string weights_ab;   // AI 자리(판마다 번갈아)만 이 가중치. ai_wins는 그 자리의 승수
   bool verbose = false;     // 판마다 시드·덱·결과
   bool trace = false;       // 전체 뷰 메시지·응답을 전부 찍는다
 };

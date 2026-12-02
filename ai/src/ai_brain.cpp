@@ -11,7 +11,7 @@ namespace wxai_impl {
 
 namespace {
 
-constexpr uint32_t kLrig = 1u << 0, kSigni = 1u << 1, kArts = 1u << 2, kSpell = 1u << 3, kPiece = 1u << 6;
+constexpr uint32_t kLrig = 1u << 0, kSigni = 1u << 1, kArts = 1u << 2, kSpell = 1u << 3, kPiece = 1u << 6, kKey = 1u << 7;
 constexpr uint8_t kAnyColor = 0x3F;
 constexpr uint16_t kNoZone = 0xFFFF;
 
@@ -107,6 +107,34 @@ const std::string& Brain::text(uint32_t cid) {
   if (it != texts_.end()) return it->second;
   const char* s = cid && text_reader_ ? text_reader_(user_, cid) : nullptr;
   return texts_[cid] = s ? s : "";
+}
+
+std::string Brain::ability_line(uint32_t cid, uint32_t desc) {
+  if (desc / 32 != cid || desc % 32 < 16 || desc % 32 >= 31) return {};
+  const size_t want = desc % 32 - 16;
+  // 능력 줄은 「【」로 시작한다. 한 줄 안의 줄바꿈은 이어 붙인다
+  std::vector<std::string> lines;
+  const std::string& t = text(cid);
+  size_t pos = 0;
+  while (pos <= t.size()) {
+    const size_t nl = t.find('\n', pos);
+    const std::string line = t.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
+    if (lines.empty() || line.rfind("【", 0) == 0) lines.push_back(line);
+    else lines.back() += line;
+    if (nl == std::string::npos) break;
+    pos = nl + 1;
+  }
+  return want < lines.size() ? lines[want] : std::string();
+}
+
+double Brain::place_score(uint16_t zone, int power) {
+  // 정면이 비면 다음 턴 어택이 대미지, 정면이 나보다 약하면 바니시, 세면 막기만 한다(라이프가 적을수록 막는 값이 크다)
+  const uint16_t front = zone < f_->zones().size() ? f_->zones()[zone].front : kNoZone;
+  const auto& in_front = front == kNoZone ? std::vector<uint32_t>{} : f_->zone(front);
+  const wx_card_info* d = in_front.empty() ? nullptr : f_->card(in_front.back());
+  if (!d) return w_["place_open_front"];
+  if (power >= d->power) return w_["place_beats_front"];
+  return w_["place_block"] + w_["place_block_low_life"] / (life(me_) + 1);
 }
 
 uint32_t Brain::restrictions(uint32_t cid) {
@@ -466,8 +494,9 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
         break;
       case WX_ACT_PLAY_SIGNI:
         sc = !main ? -1
-             : f_->zone(o.zone).empty() ? w_["act_signi"] + s.level * w_["act_signi_level"] + s.power / 2000.0
-                                        : -20;
+             : f_->zone(o.zone).empty()
+                 ? w_["act_signi"] + s.level * w_["act_signi_level"] + s.power / 2000.0 + place_score(o.zone, s.power)
+                 : -20;
         break;
       case WX_ACT_GROW:
         sc = main ? w_["act_grow"] : -1;
@@ -493,6 +522,9 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
         break;
       case WX_ACT_ABILITY:
         sc = main ? w_["act_ability"] : -1;
+        // 「このキーを場から…置く」가 코스트인 【起】: 장의 키를 잃는다
+        if (main && (s.type & kKey) && ability_line(cid, o.desc).find("このキーを場から") != std::string::npos)
+          sc -= w_["key_sacrifice"];
         break;
       case WX_ACT_REMOVE:
         sc = -30;
