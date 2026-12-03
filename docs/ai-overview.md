@@ -14,7 +14,7 @@
 ```
 
 - **AI는 비공개 정보를 보지 않는다.** 상대 패·덱 순서는 모른다. 효과가 반영된 파워 등은 껍데기가 그 뷰로 만든 UPDATE로 받는다(온라인 게스트와 같은 정보).
-- **① executor**: `ai/executors/<덱 파일 이름>.lua`의 `on_request(r, s)`. 규칙은 정답이 아니라 이름 붙은 가산점(`s:prefer(i, "규칙", 기본값)`)이고, 학습 키 `x.<규칙>`으로 크기를 바꾼다. 있는 것: AI_Tama·AI_Aiyai·AI_Umr·AI_Hanayo.
+- **① executor**: `ai/executors/<덱 파일 이름>.lua`의 `on_request(r, s)`. 규칙은 정답이 아니라 이름 붙은 가산점(`s:prefer(i, "규칙", 기본값)`)이고, 학습 키 `x.<규칙>`으로 크기를 바꾼다. 있는 것: AI_Tama·AI_Aiyai·AI_Umr(AI_Hanayo는 카드 점수표가 규칙을 모두 대신해 지움, A5h).
 - **② 점수 함수**(`ai/src/ai_brain.cpp`, 모든 덱 공통, 사람이 정한 특징 × 가중치 `ai/data/weights.json`)
 
 | 영역 | 하는 일 |

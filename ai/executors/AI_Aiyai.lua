@@ -3,6 +3,7 @@
 --   ハッカドール１号·２号와 カルタ로 어드밴티지를 얻어 스윙라이드를 계속 꺼낸다.
 --   5레벨이 되면 루리그 본체 능력과 フラコスタ의 완전 내성 부여로 킬각을 잡는다.
 -- 규칙은 가산점(s:prefer). 이름 붙은 가산점(x.<이름>)은 학습이 고친다
+-- 카드 점수표가 켜진 뒤 효과가 없거나 손해인 규칙(hold_for_hacker·furacosta_shield·swingride)은 뺐다(A5h, 2026-12-03)
 
 local SWINGRIDE = 2599    -- 緑弐ノ遊 スイングライド(레조나)
 local FURACOSTA = 6061    -- 緑伍ノ遊 フラコスタ(레조나)
@@ -40,25 +41,16 @@ function on_request(r, s)
     end
     for i, o in ipairs(r.options) do
       if o.kind == ACT_PLAY and (o.cid == HACKER1 or o.cid == HACKER2) and next(doll_target) then s:prefer(i, "aiyai.hacker_first", 15) end
-      if o.kind == ACT_PLAY and doll_target[o.cid] then s:prefer(i, "aiyai.hold_for_hacker", -10) end
-      -- 미야코케시 능력(다운)을 먼저 쓰고 레조나 재료로(업 상태로 먹지 않게). 레조나(기본 25 + 60)보다 크게
+      -- 미야코케시 능력(다운)을 먼저 쓰고 레조나 재료로(업 상태로 먹지 않게). 레조나보다 크게
       if o.kind == ACT_ABILITY and o.cid == MIYAKOKESHI and s:option(ACT_RESONA, SWINGRIDE) then s:prefer(i, "aiyai.miyakokeshi_before_resona", 90) end
       -- 미야코케시는 정면이 비어도 어택보다 능력(유구를 패에)이 낫다: 범용 감점(down_ability_open_lane)을 덮는다.
       -- 범용 감점만 켜면 아이야이 미러 46.1%(2026-12-03)
       if o.kind == ACT_ABILITY and o.cid == MIYAKOKESHI then s:prefer(i, "aiyai.miyakokeshi_dig", 6) end
-      if o.kind == ACT_RESONA and o.cid == SWINGRIDE then s:prefer(i, "aiyai.swingride", 60) end
       if o.kind == ACT_ABILITY and o.cid == FURACOSTA then s:prefer(i, "aiyai.furacosta_remove", 30) end
       -- 추가 어택 페이즈: 상대 라이프가 적으면 킬각
       if o.kind == ACT_ABILITY and o.cid == ROYAL and s:life(OPP) <= param("aiyai.royal_life", 3) then
         s:prefer(i, "aiyai.royal_extra_attack", 40)
       end
-    end
-    return
-  end
-  if r.hint == HINT_PRE_ATTACK then
-    -- フラコスタ: 유구 시그니 1체에 「対戦相手の効果を受けない」
-    for i, o in ipairs(r.options) do
-      if o.kind == ACT_ABILITY and o.cid == FURACOSTA then s:prefer(i, "aiyai.furacosta_shield", 25) end
     end
     return
   end
