@@ -201,3 +201,16 @@ TEST_CASE("deck file: 빈 덱(시작 루리그 없음)도 저장하고 다시 �
   CHECK(b.name == "빈 덱" && b.main.empty() && b.lrig.empty() && b.start_center == 0 && b.start_assists.empty());
   std::filesystem::remove(path);
 }
+
+TEST_CASE("deck file: 덱 폴더가 없으면 저장할 때 만든다", "배포판에 decks/를 넣지 않음(사용자 결정 2026-12-03)") {
+  wxtest::DeckFile a;
+  a.name = "새 덱";
+  a.format = "key";
+  std::string err;
+  const auto dir = std::filesystem::temp_directory_path() / "wx_no_decks_dir";
+  std::error_code ec;
+  std::filesystem::remove_all(dir, ec);
+  CHECK(wxtest::save_deck((dir / "decks" / "a.json").string(), a, err));
+  CHECK(std::filesystem::exists(dir / "decks" / "a.json"));
+  std::filesystem::remove_all(dir, ec);
+}

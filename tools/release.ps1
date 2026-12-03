@@ -4,8 +4,8 @@
 #
 # 만드는 것(dist/):
 #   WXCore/                 클라이언트 폴더(Release exe·DLL·동봉 코어, config/, formats/)
-#   WXCore-<버전>.zip        업데이트용(사용자 덱 폴더 없음). update.json이 가리킨다
-#   WXCore-<버전>-full.zip   처음 설치용(예시 덱 포함)
+#   WXCore-<버전>.zip        설치·업데이트 같이 씀. update.json이 가리킨다. 덱은 AI 덱(decks/AI_*.json, executor와 짝)만 넣는다
+#                           (나머지 decks/는 스크립트 시험 덱이라 배포에 의미 없음, 사용자 결정 2026-12-03)
 #   update.json             {"version", "files":[{name,url,md5}]}  → 릴리즈 자산으로 올린다
 #   repo_core/bin/          코어 저장소(WXCore_Core)에 올릴 wxcore.dll
 #   repo_carddb/            카드 DB 저장소(WXCore_CardDB, 비공개)에 올릴 wixoss.db·script/·formats/·icons/(있으면).
@@ -48,6 +48,9 @@ Copy-Item "$root\ai\data\card_values.json" "$client\ai\data"
 # 덱 전용 로직(executor)
 New-Item -ItemType Directory -Force "$client\ai\executors" | Out-Null
 Copy-Item "$root\ai\executors\*.lua" "$client\ai\executors"
+# AI 덱(「AI와 대전」의 상대 덱, 같은 이름의 executor가 붙는다). 업데이트 때마다 덮어쓴다
+New-Item -ItemType Directory -Force "$client\decks" | Out-Null
+Copy-Item "$root\decks\AI_*.json" "$client\decks"
 # 업데이트 주소를 채운다(최신 릴리즈의 update.json)
 $cfg = Get-Content "$root\config\configs.json" -Raw -Encoding UTF8
 $cfg = $cfg -replace '"update_url":\s*"[^"]*"', ('"update_url": "https://github.com/' + $owner + '/WXCore/releases/latest/download/update.json"')
@@ -55,10 +58,6 @@ $cfg = $cfg -replace '"update_url":\s*"[^"]*"', ('"update_url": "https://github.
 
 $zip = "WXCore-$ver.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($client, "$dist\$zip")
-# 처음 설치용: 예시 덱 포함
-New-Item -ItemType Directory -Force "$client\decks" | Out-Null
-Copy-Item "$root\decks\*.json" "$client\decks"
-[IO.Compression.ZipFile]::CreateFromDirectory($client, "$dist\WXCore-$ver-full.zip")
 
 $md5 = (Get-FileHash -Algorithm MD5 "$dist\$zip").Hash.ToLower()
 $update = @{
@@ -82,4 +81,4 @@ if (Test-Path "$root\icons\icons.json") { Copy-Item -Recurse "$root\icons" "$db\
 
 Write-Host "완료: $dist"
 Write-Host "  $zip (md5 $md5)"
-Write-Host "  WXCore-$ver-full.zip, update.json, repo_core\, repo_carddb\"
+Write-Host "  update.json, repo_core\, repo_carddb\"

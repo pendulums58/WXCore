@@ -687,6 +687,9 @@ bool save_deck(const std::string& path, const DeckFile& deck, std::string& error
   for (size_t i = 0; i < deck.start_assists.size(); ++i)
     text += (i ? ", " : "") + std::to_string(deck.start_assists[i]);
   text += "]}\n}\n";
+  // 덱 폴더가 없으면 만든다(배포판에는 decks/를 넣지 않는다)
+  std::error_code ec;
+  if (const auto dir = std::filesystem::path(path).parent_path(); !dir.empty()) std::filesystem::create_directories(dir, ec);
   std::ofstream f(path, std::ios::binary);
   if (!f) {
     error = path + ": 쓸 수 없음";
