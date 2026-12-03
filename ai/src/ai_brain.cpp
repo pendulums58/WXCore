@@ -321,6 +321,29 @@ void Brain::override_pick(uint8_t kind, uint32_t cid) {
   if (kind != WX_ACT_END && cid) prev_ = {true, kind, cid};
 }
 
+uint8_t Brain::pick_kind(const wxframe::FieldModel& f, const Request& r, size_t i) const {
+  if (r.type != WX_REQ_SELECT_CARDS || i >= r.options.size()) return 0;
+  switch (r.hint) {
+    case WX_HINT_MULLIGAN:
+    case WX_HINT_START_LRIG:
+    case WX_HINT_CENTER_LRIG:
+    case WX_HINT_GROW:
+    case WX_HINT_PAY_ENA:
+    case WX_HINT_ATTACK_SIGNI:
+    case WX_HINT_ATTACK_LRIG:
+    case WX_HINT_GUARD:
+    case WX_HINT_TRIGGER_ORDER:
+    case WX_HINT_ORDER:
+      return 0;
+    default:
+      break;
+  }
+  if (r.hint >= 32) return 0;
+  const wx_card_info* c = f.card(r.options[i].handle);
+  if (!c || !c->cid) return 0;
+  return static_cast<uint8_t>((c->controller == me_ ? 32 : 96) + r.hint);
+}
+
 double Brain::card_value(uint32_t cid, uint8_t kind) {
   if (card_values_.empty()) return 0;
   const auto it = card_values_.find(cv_key(cid, kind, situation(f_->game().turn_count, f_->game().turn_player == me_)));
@@ -565,12 +588,21 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
   }
   if (r.type == WX_REQ_SELECT_ACTION) return action(r, out);  // 가산점은 행동 점수에 더한다
   const bool ok = choose_base(r, out);
-  if (bonus_.empty()) return ok;
+  // 카드 고르기(A5i): 카드 점수표의 고르기 칸 × card_pick을 가산점처럼 얹는다. 기본이 고른 개수는 그대로
+  std::vector<double> pv;
+  const double wp = r.type == WX_REQ_SELECT_CARDS && !card_values_.empty() ? w_["card_pick"] : 0;
+  if (wp != 0 && ok && !out.empty())
+    for (size_t i = 0; i < n_opts; ++i) {
+      const uint8_t k = pick_kind(f, r, i);
+      const wx_card_info* c = k ? f.card(r.options[i].handle) : nullptr;
+      pv.push_back(c ? wp * card_value(c->cid, k) : 0);
+    }
+  if (bonus_.empty() && pv.empty()) return ok;
   // 가산점을 기본 판단 위에 얹는다: 기본이 고른 것 +10, 거기에 가산점. 고르는 개수는 기본과 같게(기본이 0개면 가산점이 큰 것 1개까지)
   std::vector<std::pair<double, size_t>> v;
   for (size_t i = 0; i < n_opts; ++i) {
     const bool base = ok && std::find(out.begin(), out.end(), value_of(i)) != out.end();
-    v.emplace_back((base ? 10.0 : 0.0) + bonus(i) + rng.below(1000) / 1e6, i);
+    v.emplace_back((base ? 10.0 : 0.0) + bonus(i) + (pv.empty() ? 0.0 : pv[i]) + rng.below(1000) / 1e6, i);
   }
   std::stable_sort(v.begin(), v.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
   size_t k = ok ? out.size() : 0;

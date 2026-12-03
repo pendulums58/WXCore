@@ -177,7 +177,8 @@ struct AiBoard {
   std::vector<uint32_t> deck;
   wxframe::FieldModel mirror;
 
-  explicit AiBoard(std::vector<uint32_t> deck_list, const char* weights = nullptr, const char* executor = nullptr)
+  explicit AiBoard(std::vector<uint32_t> deck_list, const char* weights = nullptr, const char* executor = nullptr,
+                   const char* card_values = nullptr)
       : deck(std::move(deck_list)) {
     wx_duel_options o{};
     o.schema_version = WX_SCHEMA_VERSION;
@@ -197,6 +198,7 @@ struct AiBoard {
     ao.weights_json = weights;
     ao.executor_lua = executor;
     ao.executor_name = "case";
+    ao.card_values_json = card_values;
     ai = wxai_create(&ao);
   }
   ~AiBoard() {
@@ -628,4 +630,53 @@ TEST_CASE("ai: 연계 칸 — 갈라 보기가 같은 턴 직전 행동 → 다�
   CHECK(ai != nullptr);
   if (ai) wxai_destroy(ai);
   std::filesystem::remove_all(dir, ec);
+}
+
+TEST_CASE("ai: 카드 고르기 칸 — card_pick이 켜지면 카드 점수표의 고르기 칸이 기본 판단을 뒤집는다(에나 차지)", "ai-design 3-4b: 카드 고르기 학습(A5i)") {
+  // 고르기 칸 종류 = 32 + 힌트(내 카드). 에나 차지(힌트 4)에서 레벨 1을 보내는 게 낫다고 배운 표(상황 6개 모두)
+  std::string cv = "{\"shrink\": 30, \"cells\": {";
+  for (int sit = 0; sit < 6; ++sit)
+    cv += (sit ? ", " : "") + std::string("\"414.36.") + std::to_string(sit) + "\": [100, 50], \"1860.36." + std::to_string(sit) + "\": [100, -50]";
+  cv += "}}";
+  for (int on = 0; on < 2; ++on) {
+    AiBoard b(std::vector<uint32_t>(40, 414), on ? "{\"weights\": {\"card_pick\": 100}}" : nullptr, nullptr, cv.c_str());
+    b.put(1402, 0, "lrig_center");  // 레벨 1 タマ
+    b.put(255, 1, "lrig_center");
+    const uint32_t lv1 = b.put(414, 0, "hand");
+    const uint32_t lv4 = b.put(1860, 0, "hand");
+    b.begin(0, WX_PHASE_ENA);
+    uint32_t picks[8];
+    size_t n = 0;
+    CHECK(wxai_respond(b.ai, picks, 8, &n) == WXAI_ANSWER && n == 1);
+    CHECK(picks[0] == (on ? lv1 : lv4));  // 끄면 기본 판단(당장 못 내는 레벨 4), 켜면 표대로 레벨 1
+    CHECK(wxai_option_pick(b.ai, 0, nullptr) == 32 + WX_HINT_ENA_CHARGE);
+  }
+}
+
+TEST_CASE("ai: 카드 고르기 갈라 보기 — 고르기 지점을 기록하고, 고른 카드를 다른 카드로 바꾼 답으로 갈라 둔다", "ai-design 3-4b: 카드 고르기 학습(A5i)") {
+  std::vector<wxaimatch::Branch::Point> pts;
+  wxaimatch::Branch base;
+  base.points = &pts;
+  base.picks = true;
+  wxaimatch::Summary sum;
+  std::string why;
+  CHECK(wxaimatch::play(42, "AI_Tama", "AI_Aiyai", true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &base));
+  size_t k = 0;
+  while (k < pts.size() && !(pts[k].type == WX_REQ_SELECT_CARDS && !pts[k].answer.empty() && pts[k].answer.size() < pts[k].handles.size())) ++k;
+  CHECK(k < pts.size());
+  if (k >= pts.size()) return;
+  const auto& pt = pts[k];
+  CHECK(pt.kinds.size() == pt.handles.size());
+  size_t other = 0;
+  while (other < pt.handles.size() && std::find(pt.answer.begin(), pt.answer.end(), pt.handles[other]) != pt.answer.end()) ++other;
+  CHECK(other < pt.handles.size());
+  wxaimatch::Branch a;
+  a.picks = true;
+  a.at = pt.index;
+  a.pick_answer = pt.answer;
+  a.pick_answer[0] = pt.handles[other];
+  wxaimatch::play(42, "AI_Tama", "AI_Aiyai", true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &a);
+  CHECK(a.applied);
+  CHECK(a.seat == pt.seat);
+  CHECK((a.stopped || a.ended || a.rejected));
 }

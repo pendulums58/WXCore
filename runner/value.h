@@ -18,6 +18,7 @@ struct Options {
   std::string report;    // 보고서. 비우면 ai/reports/value.md
   std::string value;     // run_cards·run_branch가 쓰는 V 파일. 비우면 ai/data/value.json
   int horizon = 2;       // run_branch: 갈라진 뒤 이 턴 수가 지나면 V로 비교
+  bool picks = false;    // run_branch: 행동 선택 대신 카드 고르기 지점만 갈라 본다(A5i)
 };
 
 // 학습한 판 수

@@ -250,14 +250,18 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
       wxai_features(ai[bs], branch->x.data(), branch->x.size());
       return true;
     }
-    // 갈라 보기: 행동 선택만 센다
-    const bool branch_point = branch && judged[p] && req_type == WX_REQ_SELECT_ACTION;
+    // 갈라 보기: 행동 선택, picks면 배우는 카드 고르기도 센다
+    bool branch_point = branch && judged[p] && req_type == WX_REQ_SELECT_ACTION;
+    if (branch && judged[p] && branch->picks && req_type == WX_REQ_SELECT_CARDS)
+      for (size_t i = 0, n = wxai_option_info(ai[p], 0, nullptr, nullptr); i < n && !branch_point; ++i)
+        branch_point = wxai_option_pick(ai[p], i, nullptr) != 0;
     const int dec_index = branch_point ? decisions++ : -1;
     if (branch_point && branch->points) {
       Branch::Point pt;
       pt.index = dec_index;
       pt.seat = p;
       pt.turn = static_cast<int>(turns);
+      pt.type = req_type;
       pt.hint = req_hint;
       pt.x.resize(wxai_features(nullptr, nullptr, 0));
       wxai_features(ai[p], pt.x.data(), pt.x.size());
@@ -266,8 +270,11 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
         uint8_t k = 0;
         uint32_t c = 0;
         wxai_option_info(ai[p], i, &k, &c);
+        uint32_t hd = 0;
+        if (req_type == WX_REQ_SELECT_CARDS) k = wxai_option_pick(ai[p], i, &hd);
         pt.kinds.push_back(k);
         pt.cids.push_back(c);
+        pt.handles.push_back(hd);
       }
       branch->points->push_back(std::move(pt));
     }
@@ -276,6 +283,19 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
       size_t n = 0;
       wxai_respond(ai[p], picks.data(), picks.size(), &n);
       wxai_take_action(ai[p], nullptr, nullptr);
+      if (req_type == WX_REQ_SELECT_CARDS) {
+        const int s = wx_set_response(duel, branch->pick_answer.data(), branch->pick_answer.size());
+        branch->applied = true;
+        branch->seat = p;
+        branch_turn = turns;
+        if (s != WX_OK) {
+          branch->rejected = true;
+          why = "갈라 본 선택이 거부됨";
+          return false;
+        }
+        has_req = false;
+        continue;
+      }
       const uint32_t alt = branch->pick;
       {
         uint8_t k = 0;
@@ -303,7 +323,10 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
       const int res = wxai_respond(ai[p], picks.data(), picks.size(), &n);
       ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
       if (res == WXAI_ANSWER) {
-        if (branch_point && branch->points && n > 0) branch->points->back().chosen = picks[0];
+        if (branch_point && branch->points && n > 0) {
+          branch->points->back().chosen = picks[0];
+          if (req_type == WX_REQ_SELECT_CARDS) branch->points->back().answer.assign(picks.begin(), picks.begin() + n);
+        }
         if (g_trace) {
           std::printf("  -> answer");
           for (size_t i = 0; i < n; ++i) std::printf(" %u", picks[i]);

@@ -37,18 +37,22 @@ struct Summary {
 
 // 갈라 보기(설계 3-4b, A5g). 코어·AI가 결정론이라 같은 시드로 다시 두면 같은 판이 된다.
 // points가 있으면 판단 자리의 행동 선택(SELECT_ACTION)마다 기록하고, at >= 0이면 at번째 결정만 pick으로 바꿔 두다가
-// horizon 턴이 지나 그 자리가 다음 결정을 할 때(또는 판이 끝나면) 멈추고 그 자리의 판 특징을 x에 남긴다
+// horizon 턴이 지나 그 자리가 다음 결정을 할 때(또는 판이 끝나면) 멈추고 그 자리의 판 특징을 x에 남긴다.
+// picks면 카드 고르기(SELECT_CARDS 중 AI가 배우는 요청, A5i)도 결정으로 센다: kinds는 고르기 칸 종류, answer는 AI가 고른 핸들
 struct Branch {
   struct Point {
     int index = 0, seat = 0, turn = 0;
+    uint8_t type = 0;  // WX_REQ_SELECT_ACTION 또는 WX_REQ_SELECT_CARDS
     uint32_t hint = 0, chosen = 0;
     std::vector<float> x;  // 그 결정 때 그 자리의 판 특징
     std::vector<uint8_t> kinds;
-    std::vector<uint32_t> cids;
+    std::vector<uint32_t> cids, handles, answer;
   };
   std::vector<Point>* points = nullptr;
+  bool picks = false;
   int at = -1;
   uint32_t pick = 0;
+  std::vector<uint32_t> pick_answer;  // 카드 고르기 지점이면 pick 대신 이 응답(핸들)
   int horizon = 2;
   // 결과
   bool applied = false, rejected = false, stopped = false, ended = false;

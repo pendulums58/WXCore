@@ -46,7 +46,7 @@ static void print_stack() {
 //         wx_runner --train [세대 수] [--pairs 4] [--games 400] [--validate 2000] [--adopt-z 1.64] [--pool AI_] [--weights 파일] [--reports 폴더] [--seed N]  — 학습(ES)
 //         wx_runner --learn-value [판 수] [--holdout 400] [--lambda 0.7] [--alpha 0.05] [--pool AI_] [--out 파일] [--report 파일] [--seed N]  — 판 평가 함수 V(TD)
 //         wx_runner --learn-cards [판 수] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 카드 점수표(V 고정)
-//         wx_runner --branch [판 수] [--horizon 2] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 갈라 보기(판마다 결정 하나를 후보별로 다시 둔다)
+//         wx_runner --branch [판 수] [--horizon 2] [--picks] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 갈라 보기(판마다 결정 하나를 후보별로 다시 둔다)
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 int main(int argc, char** argv) {
 #ifdef _WIN32
@@ -104,6 +104,7 @@ int main(int argc, char** argv) {
       else if (a == "--pool" && i + 1 < argc) o.pool = argv[++i];
       else if (a == "--built") o.pool.clear();
       else if (a == "--horizon" && i + 1 < argc) o.horizon = std::atoi(argv[++i]);
+      else if (a == "--picks") o.picks = true;
       else if (a == "--value" && i + 1 < argc) o.value = argv[++i];
       else if (a == "--out" && i + 1 < argc) o.out = argv[++i];
       else if (a == "--report" && i + 1 < argc) o.report = argv[++i];

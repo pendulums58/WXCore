@@ -216,6 +216,12 @@ size_t wxai_option_info(wxai* ai, size_t i, uint8_t* kind, uint32_t* cid) {
   return opts.size();
 }
 
+uint8_t wxai_option_pick(wxai* ai, size_t i, uint32_t* handle) {
+  if (!ai || !ai->has_req || i >= ai->req.options.size()) return 0;
+  if (handle) *handle = ai->req.options[i].handle;
+  return ai->brain.pick_kind(ai->field, ai->req, i);
+}
+
 void wxai_override_action(wxai* ai, uint8_t kind, uint32_t cid) {
   if (ai) ai->brain.override_pick(kind, cid);
 }

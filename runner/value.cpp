@@ -336,9 +336,18 @@ void save_cells(const Cells& cells, long long games, double shrink, const std::s
   f << s.str();
 }
 
-const char* kind_name(uint32_t k) {
+const char* hint_name(uint32_t h);
+
+// 행동 종류(0~7) 또는 카드 고르기 칸 종류(32 + 힌트 = 내 카드, 96 + 힌트 = 상대 카드, A5i)
+std::string kind_name(uint32_t k) {
   static const char* kKinds[] = {"끝", "시그니", "치움", "사용", "【起】", "그로우", "키", "레조나"};
-  return k < 8 ? kKinds[k] : "?";
+  if (k < 8) return kKinds[k];
+  if (k >= 32 && k < 128) {
+    const uint32_t h = k >= 96 ? k - 96 : k - 32;
+    const char* hn = hint_name(h);
+    return std::string(k >= 96 ? "상대 카드 고르기(" : "내 카드 고르기(") + (hn ? hn : "힌트 " + std::to_string(h)) + ")";
+  }
+  return "?";
 }
 
 const char* hint_name(uint32_t h) {
@@ -346,6 +355,16 @@ const char* hint_name(uint32_t h) {
     case WX_HINT_MAIN: return "메인";
     case WX_HINT_ATTACK_SIGNI: return "시그니 어택";
     case WX_HINT_ATTACK_LRIG: return "루리그 어택";
+    case WX_HINT_ENA_CHARGE: return "에나 차지";
+    case WX_HINT_DISCARD: return "버리기";
+    case WX_HINT_RULE_TRASH: return "룰 트래시";
+    case WX_HINT_TARGET: return "대상";
+    case WX_HINT_SELECT: return "고르기";
+    case WX_HINT_EXCEED: return "엑시드";
+    case WX_HINT_RESONA: return "레조나 재료";
+    case WX_HINT_REMOVE: return "리무브";
+    case WX_HINT_LIFEBURST: return "라이프 버스트";
+    case WX_HINT_NONE: return "힌트 없음";
     default: return nullptr;
   }
 }
@@ -355,7 +374,8 @@ const char* hint_name(uint32_t h) {
 int run_branch(const Options& opt) {
   const std::string vpath = opt.value.empty() ? wxtest::data_dir() + "/ai/data/value.json" : opt.value;
   const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/card_values.json" : opt.out;
-  const std::string rep = opt.report.empty() ? wxtest::data_dir() + "/ai/reports/branch.md" : opt.report;
+  const std::string rep =
+      opt.report.empty() ? wxtest::data_dir() + (opt.picks ? "/ai/reports/branch_picks.md" : "/ai/reports/branch.md") : opt.report;
   const std::vector<std::string> pool = wxaimatch::deck_pool(opt.pool, opt.pool.empty());
   if (pool.empty()) {
     std::printf("FAIL branch: 덱 풀(%s)이 비었음\n", opt.pool.c_str());
@@ -404,6 +424,7 @@ int run_branch(const Options& opt) {
     std::vector<wxaimatch::Branch::Point> pts;
     wxaimatch::Branch base;
     base.points = &pts;
+    base.picks = opt.picks;
     wxaimatch::Summary sum;
     std::string why;
     if (!wxaimatch::play(seed, d0, d1, true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &base)) {
@@ -411,37 +432,58 @@ int run_branch(const Options& opt) {
       continue;
     }
     std::vector<size_t> cand;
-    for (size_t i = 0; i < pts.size(); ++i)
-      if (pts[i].kinds.size() >= 2) cand.push_back(i);
+    for (size_t i = 0; i < pts.size(); ++i) {
+      const auto& p = pts[i];
+      // --picks: AI가 고르지 않은 배우는 카드가 있는 카드 고르기만. 아니면 후보 2개 이상의 행동 선택만
+      if (!opt.picks ? p.type == WX_REQ_SELECT_ACTION && p.kinds.size() >= 2
+                     : p.type == WX_REQ_SELECT_CARDS && !p.answer.empty() && p.answer.size() < p.handles.size())
+        cand.push_back(i);
+    }
     if (cand.empty()) continue;
     uint64_t r = mix(h ^ 0x5bd1e995);
     const size_t pi = cand[r % cand.size()];
     const auto& pt = pts[pi];
     // 같은 턴에 같은 자리가 마지막으로 고른 행동(끝 제외). Brain의 「직전 행동」과 같다
     uint32_t prev_cid = 0, prev_kind = 0;
-    for (size_t j = pi; j-- > 0 && pts[j].turn == pt.turn;) {
+    for (size_t j = pi; !opt.picks && j-- > 0 && pts[j].turn == pt.turn;) {
       const auto& pj = pts[j];
-      if (pj.seat != pt.seat || pj.chosen >= pj.kinds.size() || pj.kinds[pj.chosen] == WX_ACT_END || !pj.cids[pj.chosen]) continue;
+      if (pj.type != WX_REQ_SELECT_ACTION || pj.seat != pt.seat || pj.chosen >= pj.kinds.size() || pj.kinds[pj.chosen] == WX_ACT_END || !pj.cids[pj.chosen]) continue;
       prev_cid = pj.cids[pj.chosen];
       prev_kind = pj.kinds[pj.chosen];
       break;
     }
     ++points_seen;
-    // 갈라 볼 후보: 고른 것 + 나머지(많으면 무작위로)
+    // 갈라 볼 후보: 고른 것 + 나머지(많으면 무작위로). 카드 고르기는 AI가 고른 카드 중 하나(swap_out)를 고르지 않은 카드로 바꾼 답
     std::vector<uint32_t> alts;
-    for (uint32_t i = 0; i < pt.kinds.size(); ++i)
-      if (i != pt.chosen) alts.push_back(i);
+    size_t swap_out = 0;
+    if (opt.picks) {
+      r = mix(r);
+      swap_out = r % pt.answer.size();
+    }
+    const uint32_t chosen_opt = !opt.picks ? pt.chosen
+                                           : static_cast<uint32_t>(std::find(pt.handles.begin(), pt.handles.end(), pt.answer[swap_out]) -
+                                                                   pt.handles.begin());
+    for (uint32_t i = 0; i < pt.kinds.size(); ++i) {
+      if (i == chosen_opt) continue;
+      if (opt.picks && (!pt.kinds[i] || std::find(pt.answer.begin(), pt.answer.end(), pt.handles[i]) != pt.answer.end())) continue;
+      alts.push_back(i);
+    }
     for (size_t i = alts.size(); i > 1; --i) {
       r = mix(r);
       std::swap(alts[i - 1], alts[r % i]);
     }
     if (alts.size() > kMaxAlts - 1) alts.resize(kMaxAlts - 1);
-    alts.insert(alts.begin(), pt.chosen);
+    alts.insert(alts.begin(), chosen_opt);
     std::vector<std::pair<uint32_t, double>> q;
     for (uint32_t a : alts) {
       wxaimatch::Branch br;
       br.at = pt.index;
       br.pick = a;
+      br.picks = opt.picks;
+      if (opt.picks) {
+        br.pick_answer = pt.answer;
+        br.pick_answer[swap_out] = pt.handles[a];
+      }
       br.horizon = opt.horizon;
       wxaimatch::Summary s2;
       std::string w2;
@@ -482,7 +524,7 @@ int run_branch(const Options& opt) {
     for (const auto& [a, v] : q) {
       mean += v;
       best = std::max(best, v);
-      if (a == pt.chosen) chosen_q = v;
+      if (a == chosen_opt) chosen_q = v;
     }
     mean /= q.size();
     const uint32_t sit = situation(pt.turn, pt.x.size() > 22 && pt.x[22] > 0.5f);
@@ -505,7 +547,7 @@ int run_branch(const Options& opt) {
       }
     }
     if (chosen_q >= 0) {
-      auto& rg = regret[{pt.hint, pt.kinds[pt.chosen]}];
+      auto& rg = regret[{pt.hint, pt.kinds[chosen_opt]}];
       rg.first += best - chosen_q;
       rg.second += 1;
     }
@@ -529,7 +571,7 @@ int run_branch(const Options& opt) {
   for (const auto& [avg, k] : rows) {
     char line[256];
     const char* hn = hint_name(k.first);
-    std::snprintf(line, sizeof line, "| %s | %s | %d | %.4f |\n", hn ? hn : ("힌트 " + std::to_string(k.first)).c_str(), kind_name(k.second),
+    std::snprintf(line, sizeof line, "| %s | %s | %d | %.4f |\n", hn ? hn : ("힌트 " + std::to_string(k.first)).c_str(), kind_name(k.second).c_str(),
                   regret[k].second, avg);
     rp << line;
   }
@@ -540,7 +582,9 @@ int run_branch(const Options& opt) {
     double n;
   };
   std::vector<Row> cr;
-  for (const auto& [k, v] : cells) cr.push_back({v.second / (v.first + kShrink), std::get<0>(k), std::get<1>(k), std::get<2>(k), v.first});
+  for (const auto& [k, v] : cells)
+    if ((std::get<1>(k) >= 32) == opt.picks)  // 이번에 갈라 본 쪽(행동 또는 카드 고르기)만
+      cr.push_back({v.second / (v.first + kShrink), std::get<0>(k), std::get<1>(k), std::get<2>(k), v.first});
   std::sort(cr.begin(), cr.end(), [](const Row& a, const Row& b) { return a.rel > b.rel; });
   static const char* kSits[] = {"초반·상대 턴", "초반·내 턴", "중반·상대 턴", "중반·내 턴", "후반·상대 턴", "후반·내 턴"};
   auto table = [&](const char* title, auto begin, auto end) {
@@ -548,7 +592,7 @@ int run_branch(const Options& opt) {
     int k = 0;
     for (auto it = begin; it != end && k < 30; ++it, ++k) {
       char line[512];
-      std::snprintf(line, sizeof line, "| %s | %s | %s | %.0f | %+.4f |\n", wxfuzz::real_db().name_of(it->cid).c_str(), kind_name(it->kind),
+      std::snprintf(line, sizeof line, "| %s | %s | %s | %.0f | %+.4f |\n", wxfuzz::real_db().name_of(it->cid).c_str(), kind_name(it->kind).c_str(),
                     it->sit < 6 ? kSits[it->sit] : "?", it->n, it->rel);
       rp << line;
     }
@@ -570,8 +614,8 @@ int run_branch(const Options& opt) {
     int k = 0;
     for (auto it = begin; it != end && k < 30; ++it, ++k) {
       char line[640];
-      std::snprintf(line, sizeof line, "| %s(%s) | %s(%s) | %.0f | %+.4f |\n", wxfuzz::real_db().name_of(it->pcid).c_str(), kind_name(it->pkind),
-                    wxfuzz::real_db().name_of(it->cid).c_str(), kind_name(it->kind), it->n, it->rel);
+      std::snprintf(line, sizeof line, "| %s(%s) | %s(%s) | %.0f | %+.4f |\n", wxfuzz::real_db().name_of(it->pcid).c_str(), kind_name(it->pkind).c_str(),
+                    wxfuzz::real_db().name_of(it->cid).c_str(), kind_name(it->kind).c_str(), it->n, it->rel);
       rp << line;
     }
   };

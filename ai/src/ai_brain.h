@@ -84,6 +84,9 @@ class Brain {
   // 갈라 보기: AI가 고른 행동 대신 다른 행동을 냈을 때 「이 턴의 직전 행동」을 그것으로 바꾼다
   void override_pick(uint8_t kind, uint32_t cid);
   // 상황 = 턴 구간(1~4, 5~8, 9~) × 내 턴인가
+  // 카드 고르기 칸의 종류(A5i): SELECT_CARDS에서 그 선택지 카드를 고르는 것. 32 + 힌트(내 카드), 96 + 힌트(상대 카드).
+  // 배우지 않는 요청(그로우·에나 지불·어택·가드·순서 등)이나 모르는 카드면 0
+  uint8_t pick_kind(const wxframe::FieldModel& f, const Request& r, size_t i) const;
   static int situation(uint32_t turn, bool my_turn) { return (turn <= 4 ? 0 : turn <= 8 ? 1 : 2) * 2 + (my_turn ? 1 : 0); }
   int effective_limit(const wxframe::FieldModel& f) {
     f_ = &f;
