@@ -410,6 +410,8 @@ void Duel::move_to_deck_position(CardIdx c, uint32_t n, uint32_t reason, PlayerI
   move_card(c, deck, reason, rp, Pos::Top, re);
   // 맨 위(back)에 놓인 것을 위에서 n번째로. 다른 카드는 아무도 보지 못하고 순서도 바뀌지 않는다(WDK09-011 FAQ 3)
   auto& cards = state.zones.get(deck).cards;
+  // 덱에 놓이지 않았으면(레조나는 루리그 덱으로, 이동 금지·대체 등) 끝. 용어집: レゾナ 2
+  if (cards.empty() || cards.back() != c) return;
   cards.pop_back();
   cards.insert(cards.end() - static_cast<std::ptrdiff_t>(n - 1), c);
 }

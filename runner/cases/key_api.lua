@@ -59,6 +59,22 @@ case("deck: 덱이 1장이면 맨 아래에", "WDK09-011 FAQ 1, WDK09-012 FAQ 1"
   t:expect(#deck == 2 and deck[1] == target)
 end)
 
+case("deck: 레조나를 덱 위에서 세 번째에 — 루리그 덱으로 가고 메인 덱은 그대로", "용어집: レゾナ 2, WDK09-011 【出】(AI 셀프 플레이 크래시)", function(t)
+  base(t)
+  arts(t, 60, TO_THIRD)
+  t:card{cid = 120, type = TYPE_SIGNI | TYPE_RESONA, power = 10000}
+  local a = t:put(60, 0, "lrig_deck")
+  t:fill(100, 0, "main_deck", 5)
+  t:fill(100, 1, "main_deck", 2)
+  local before = t:cards(1, "main_deck")
+  local target = t:put(120, 1, "signi_center")
+  use(t, a)
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:is_in(target, 1, "lrig_deck"))
+  local deck = t:cards(1, "main_deck")
+  t:expect(#deck == 2 and deck[1] == before[1] and deck[2] == before[2])
+end)
+
 -- ── 숫자 선언·공개 ──
 
 case("declare: 숫자 하나를 선언한다", "WDK09-011 【自】", function(t)
