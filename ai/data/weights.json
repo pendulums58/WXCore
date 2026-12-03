@@ -52,7 +52,7 @@
     "x.aiyai.resona_keep": -19.7494,
     "x.aiyai.royal_extra_attack": 39.837,
     "x.aiyai.royal_life": 3.00826,
-    "x.aiyai.swingride": 60.2789,
+    "x.aiyai.swingride": 0,
     "x.hanayo.declare_guard_level": 49.0605,
     "x.hanayo.enjin": 59.5064,
     "x.hanayo.guard_level_default": 0.971794,
@@ -71,6 +71,7 @@
     "x.umr.hellboros_revive": 19.9339,
     "x.umr.keep_trash_user": -39.9896,
     "x.umr.key_high_level": 4.91783,
-    "x.umr.key_keep_trash_user": -41.0376
+    "x.umr.key_keep_trash_user": -41.0376,
+    "x.umr.mage_block": 0
   }
 }
