@@ -378,6 +378,133 @@ const char* hint_name(uint32_t h) {
   }
 }
 
+// 고르기 모델 회귀 합계(A5k): 종류(32 + 힌트 등)마다 [지점 안에서 가운데로 맞춘] 특징 x와 이득 y의 XᵀX·Xᵀy·yᵀy·횟수
+struct PickStat {
+  double n = 0, yy = 0;
+  std::vector<double> xx, xy;
+};
+using PickStats = std::map<uint32_t, PickStat>;
+
+size_t pick_dim() { return wxai_pick_features(nullptr, 0, nullptr, 0); }
+
+void pick_add(PickStats& ps, uint32_t kind, const std::vector<double>& x, double y) {
+  const size_t F = x.size();
+  PickStat& s = ps[kind];
+  if (s.xx.empty()) {
+    s.xx.assign(F * F, 0);
+    s.xy.assign(F, 0);
+  }
+  s.n += 1;
+  s.yy += y * y;
+  for (size_t i = 0; i < F; ++i) {
+    s.xy[i] += x[i] * y;
+    for (size_t j = 0; j < F; ++j) s.xx[i * F + j] += x[i] * x[j];
+  }
+}
+
+// {"features": F, "kinds": {"종류": {"n": n, "yy": s, "xy": [...], "xx": [...]}, ...}}. 특징 수가 다르면 읽지 않는다
+bool load_pick_stats(PickStats& ps, const std::string& json) {
+  const size_t F = pick_dim();
+  const size_t fk = json.find("\"features\"");
+  if (fk == std::string::npos || std::strtoul(json.c_str() + json.find(':', fk) + 1, nullptr, 10) != F) return false;
+  auto read_arr = [&](size_t from, const char* key, std::vector<double>& v, size_t count) {
+    size_t p = json.find(key, from);
+    p = json.find('[', p);
+    const char* c = json.c_str() + p + 1;
+    char* end = nullptr;
+    v.assign(count, 0);
+    for (size_t i = 0; i < count; ++i) {
+      v[i] = std::strtod(c, &end);
+      c = end;
+      while (*c == ',' || *c == ' ' || *c == '\n') ++c;
+    }
+  };
+  for (size_t q = json.find("\"k", json.find("\"kinds\"") + 7); q != std::string::npos; q = json.find("\"k", q + 1)) {
+    const uint32_t kind = static_cast<uint32_t>(std::strtoul(json.c_str() + q + 2, nullptr, 10));
+    PickStat add;
+    const size_t nk = json.find("\"n\"", q);
+    add.n = std::strtod(json.c_str() + json.find(':', nk) + 1, nullptr);
+    const size_t yk = json.find("\"yy\"", q);
+    add.yy = std::strtod(json.c_str() + json.find(':', yk) + 1, nullptr);
+    read_arr(q, "\"xy\"", add.xy, F);
+    read_arr(q, "\"xx\"", add.xx, F * F);
+    PickStat& s = ps[kind];
+    if (s.xx.empty()) {
+      s.xx.assign(F * F, 0);
+      s.xy.assign(F, 0);
+    }
+    s.n += add.n;
+    s.yy += add.yy;
+    for (size_t i = 0; i < F; ++i) s.xy[i] += add.xy[i];
+    for (size_t i = 0; i < F * F; ++i) s.xx[i] += add.xx[i];
+  }
+  return true;
+}
+
+void save_pick_stats(const PickStats& ps, const std::string& path) {
+  std::ofstream f(path, std::ios::binary);
+  f << "{\n  \"note\": \"고르기 모델 회귀 합계(종류마다 지점 안에서 가운데로 맞춘 특징 x와 이득 y). wx_runner --branch --picks --pick-stats, 풀기는 --fit-picks\",\n";
+  f << "  \"features\": " << pick_dim() << ",\n  \"kinds\": {";
+  bool first = true;
+  char buf[64];
+  for (const auto& [k, s] : ps) {
+    std::snprintf(buf, sizeof buf, "%.10g", s.n);
+    f << (first ? "" : ",") << "\n    \"k" << k << "\": {\"n\": " << buf;
+    std::snprintf(buf, sizeof buf, "%.10g", s.yy);
+    f << ", \"yy\": " << buf << ", \"xy\": [";
+    for (size_t i = 0; i < s.xy.size(); ++i) {
+      std::snprintf(buf, sizeof buf, "%s%.10g", i ? ", " : "", s.xy[i]);
+      f << buf;
+    }
+    f << "], \"xx\": [";
+    for (size_t i = 0; i < s.xx.size(); ++i) {
+      std::snprintf(buf, sizeof buf, "%s%.10g", i ? ", " : "", s.xx[i]);
+      f << buf;
+    }
+    f << "]}";
+    first = false;
+  }
+  f << "\n  }\n}\n";
+}
+
+// (A + λI) w = b. 가우스 소거(부분 피벗)
+std::vector<double> ridge_solve(std::vector<double> a, std::vector<double> b, double lambda) {
+  const size_t F = b.size();
+  for (size_t i = 0; i < F; ++i) a[i * F + i] += lambda;
+  for (size_t c = 0; c < F; ++c) {
+    size_t piv = c;
+    for (size_t r = c + 1; r < F; ++r)
+      if (std::fabs(a[r * F + c]) > std::fabs(a[piv * F + c])) piv = r;
+    if (std::fabs(a[piv * F + c]) < 1e-12) continue;
+    if (piv != c) {
+      for (size_t j = 0; j < F; ++j) std::swap(a[c * F + j], a[piv * F + j]);
+      std::swap(b[c], b[piv]);
+    }
+    for (size_t r = 0; r < F; ++r) {
+      if (r == c) continue;
+      const double m = a[r * F + c] / a[c * F + c];
+      if (m == 0) continue;
+      for (size_t j = c; j < F; ++j) a[r * F + j] -= m * a[c * F + j];
+      b[r] -= m * b[c];
+    }
+  }
+  std::vector<double> w(F, 0);
+  for (size_t i = 0; i < F; ++i)
+    if (std::fabs(a[i * F + i]) >= 1e-12) w[i] = b[i] / a[i * F + i];
+  return w;
+}
+
+// 합계로 본 잔차 제곱합: yy − 2wᵀXᵀy + wᵀXᵀXw
+double pick_sse(const PickStat& s, const std::vector<double>& w) {
+  const size_t F = w.size();
+  double e = s.yy;
+  for (size_t i = 0; i < F; ++i) {
+    e -= 2 * w[i] * s.xy[i];
+    for (size_t j = 0; j < F; ++j) e += w[i] * s.xx[i * F + j] * w[j];
+  }
+  return e;
+}
+
 }  // namespace
 
 int run_branch(const Options& opt) {
@@ -402,6 +529,16 @@ int run_branch(const Options& opt) {
   long long games = 0;
   const std::string old = read_file(out);
   load_cells(cells, games, old, &combos);
+  // 고르기 모델 합계(A5k)
+  PickStats pstats;
+  const bool want_pstats = opt.picks && !opt.pick_stats.empty();
+  if (want_pstats) {
+    const std::string ps_old = read_file(opt.pick_stats);
+    if (!ps_old.empty() && !load_pick_stats(pstats, ps_old)) {
+      std::printf("FAIL branch: %s의 고르기 특징 수가 지금(%zu)과 다름\n", opt.pick_stats.c_str(), pick_dim());
+      return 0;
+    }
+  }
   // 끝내기 기준 표: --vs-end로 시작했거나 이미 그런 표에 이어 모은다(카드 고르기는 늘 후보 평균 기준이라 섞여도 된다)
   const bool end_table = opt.vs_end || old.find("\"baseline\": \"end\"") != std::string::npos;
   const bool use_end = opt.vs_end && !opt.picks;
@@ -561,6 +698,18 @@ int run_branch(const Options& opt) {
     };
     for (const auto& e : q) mean_cv += cv_of(e.first);
     mean_cv /= q.size();
+    if (want_pstats && pt.pf.size() == pt.kinds.size() * pick_dim()) {
+      // 특징·이득을 지점 안에서 가운데로(같은 답에서 카드 하나만 바꿨으므로 차이가 그 카드 몫)
+      const size_t F = pick_dim();
+      std::vector<double> mx(F, 0), x(F);
+      for (const auto& e : q)
+        for (size_t j = 0; j < F; ++j) mx[j] += pt.pf[e.first * F + j] / q.size();
+      for (const auto& [a, v] : q) {
+        if (pt.kinds[a] == 0) continue;
+        for (size_t j = 0; j < F; ++j) x[j] = pt.pf[a * F + j] - mx[j];
+        pick_add(pstats, pt.kinds[a], x, v - mean);
+      }
+    }
     for (const auto& [a, v] : q) {
       if (!pt.cids[a] || pt.kinds[a] == 0) continue;
       auto& c = cells[{pt.cids[a], pt.kinds[a], sit}];
@@ -582,10 +731,14 @@ int run_branch(const Options& opt) {
       std::printf("  %d판: 갈래 %d개(거부 %d), 칸 %zu개\n", g + 1, branches, rejected, cells.size());
       std::fflush(stdout);
     }
-    if ((g + 1) % 1000 == 0) save_cells(cells, games + trained, kShrink, out, kNote, &combos, end_table);  // 중간 저장(오래 돌다 죽어도 남게)
+    if ((g + 1) % 1000 == 0) {  // 중간 저장(오래 돌다 죽어도 남게)
+      save_cells(cells, games + trained, kShrink, out, kNote, &combos, end_table);
+      if (want_pstats) save_pick_stats(pstats, opt.pick_stats);
+    }
   }
   games += trained;
   save_cells(cells, games, kShrink, out, kNote, &combos, end_table);
+  if (want_pstats) save_pick_stats(pstats, opt.pick_stats);
   std::ofstream rp(rep, std::ios::binary);
   rp << "# 갈라 보기\n\n- 셀프 플레이(덱 풀 `" << (opt.pool.empty() ? "구축덱" : opt.pool + "*") << "` " << pool.size() << "개) 이번 " << trained
      << "판(누적 " << games << "판), 갈래 " << branches << "개(거부 " << rejected << "), 갈래가 모두 같아 버린 지점 " << flat << "개, 실패 " << failed << "판, 비교 시점 " << opt.horizon
@@ -780,5 +933,104 @@ int run_stats(const Options& opt) {
     std::printf("  %s 아츠 %d장: %.1f%% (%d)\n", kStage[k.first], k.second, 100.0 * v.second / v.first, v.first);
   return played;
 }
+
+bool run_fit_picks(const std::string& table, const std::vector<std::string>& stats, const std::string& report) {
+  const size_t F = pick_dim();
+  PickStats ps;
+  for (const auto& path : stats)
+    if (!load_pick_stats(ps, read_file(path))) {
+      std::printf("FAIL fit-picks: %s를 읽지 못함(특징 수 %zu)\n", path.c_str(), F);
+      return false;
+    }
+  // 모든 종류 공통(리지 kLambdaG) → 종류마다 그 나머지(리지 kLambdaK, 횟수가 적은 종류는 공통에 가깝게)
+  constexpr double kLambdaG = 20, kLambdaK = 100, kMinKind = 200;
+  PickStat all;
+  all.xx.assign(F * F, 0);
+  all.xy.assign(F, 0);
+  for (const auto& [k, s] : ps) {
+    all.n += s.n;
+    all.yy += s.yy;
+    for (size_t i = 0; i < F; ++i) all.xy[i] += s.xy[i];
+    for (size_t i = 0; i < F * F; ++i) all.xx[i] += s.xx[i];
+  }
+  if (all.n < 1) {
+    std::printf("FAIL fit-picks: 합계가 비었음\n");
+    return false;
+  }
+  const std::vector<double> wg = ridge_solve(all.xx, all.xy, kLambdaG);
+  std::map<uint32_t, std::vector<double>> wk;
+  for (const auto& [k, s] : ps) {
+    if (s.n < kMinKind) continue;
+    std::vector<double> rb(F);
+    for (size_t i = 0; i < F; ++i) {
+      rb[i] = s.xy[i];
+      for (size_t j = 0; j < F; ++j) rb[i] -= s.xx[i * F + j] * wg[j];
+    }
+    wk[k] = ridge_solve(s.xx, rb, kLambdaK);
+  }
+  // 표에 쓰기: "pick_model" 한 줄(cells 앞). 있던 줄은 바꾼다
+  std::string t = read_file(table);
+  const size_t cells_at = t.find("  \"cells\"");
+  if (cells_at == std::string::npos) {
+    std::printf("FAIL fit-picks: %s에 cells가 없음\n", table.c_str());
+    return false;
+  }
+  char buf[64];
+  auto vec = [&](const std::vector<double>& w) {
+    std::string o = "[";
+    for (size_t i = 0; i < w.size(); ++i) {
+      std::snprintf(buf, sizeof buf, "%s%.6g", i ? ", " : "", w[i]);
+      o += buf;
+    }
+    return o + "]";
+  };
+  std::string line = "  \"pick_model\": {\"n\": " + std::to_string(static_cast<long long>(all.n)) + ", \"global\": " + vec(wg) + ", \"kinds\": {";
+  bool first = true;
+  for (const auto& [k, w] : wk) {
+    line += (first ? "\"" : ", \"") + std::to_string(k) + "\": " + vec(w);
+    first = false;
+  }
+  line += "}},\n";
+  if (const size_t old = t.find("  \"pick_model\""); old != std::string::npos && old < cells_at) t.erase(old, t.find('\n', old) + 1 - old);
+  t.insert(t.find("  \"cells\""), line);
+  {
+    std::ofstream f(table, std::ios::binary);
+    f << t;
+  }
+  // 보고서: 공통 가중치, 종류마다 횟수·설명력(R², 합계 안에서)
+  const std::string rep = report.empty() ? wxtest::data_dir() + "/ai/reports/pick_model.md" : report;
+  std::ofstream rp(rep, std::ios::binary);
+  rp << "# 고르기 모델(A5k)\n\n- 갈라 본 후보 " << static_cast<long long>(all.n) << "개(카드 고르기 지점에서 카드 하나를 바꾼 답), 종류 " << ps.size()
+     << "개 중 " << wk.size() << "개는 종류 가중치(" << kMinKind << "개 이상)\n- 이득 y = 그 답의 2턴 뒤 V − 지점 후보 평균, 특징도 지점 안에서 가운데로. 리지 공통 "
+     << kLambdaG << ", 종류 " << kLambdaK << "\n\n## 공통 가중치\n\n| 특징 | 가중치 |\n| --- | --- |\n";
+  for (size_t i = 0; i < F; ++i) {
+    std::snprintf(buf, sizeof buf, "%+.5f", wg[i]);
+    rp << "| " << wxai_pick_feature_name(i) << " | " << buf << " |\n";
+  }
+  rp << "\n## 종류별\n\n| 종류 | 후보 수 | R²(공통) | R²(공통+종류) | 크게 바뀐 특징 |\n| --- | --- | --- | --- | --- |\n";
+  for (const auto& [k, s] : ps) {
+    const double r2g = s.yy > 0 ? 1 - pick_sse(s, wg) / s.yy : 0;
+    double r2k = r2g;
+    std::string top;
+    if (auto it = wk.find(k); it != wk.end()) {
+      std::vector<double> w(F);
+      for (size_t i = 0; i < F; ++i) w[i] = wg[i] + it->second[i];
+      r2k = s.yy > 0 ? 1 - pick_sse(s, w) / s.yy : 0;
+      std::vector<std::pair<double, size_t>> d;
+      for (size_t i = 0; i < F; ++i) d.emplace_back(std::fabs(it->second[i]), i);
+      std::sort(d.rbegin(), d.rend());
+      for (size_t j = 0; j < 3 && j < d.size(); ++j) {
+        std::snprintf(buf, sizeof buf, " %+.4f", it->second[d[j].second]);
+        top += (j ? ", " : "") + std::string(wxai_pick_feature_name(d[j].second)) + buf;
+      }
+    }
+    char line2[512];
+    std::snprintf(line2, sizeof line2, "| %s | %.0f | %.3f | %.3f | %s |\n", kind_name(k).c_str(), s.n, r2g, r2k, top.c_str());
+    rp << line2;
+  }
+  std::printf("고르기 모델: 후보 %.0f개, 종류 %zu개(종류 가중치 %zu개) → %s, 보고서 %s\n", all.n, ps.size(), wk.size(), table.c_str(), rep.c_str());
+  return true;
+}
+
 
 }  // namespace wxvalue

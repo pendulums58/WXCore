@@ -277,6 +277,11 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
         pt.kinds.push_back(k);
         pt.cids.push_back(c);
         pt.handles.push_back(hd);
+        if (req_type == WX_REQ_SELECT_CARDS) {
+          const size_t nf = wxai_pick_features(nullptr, 0, nullptr, 0);
+          pt.pf.resize(pt.pf.size() + nf);
+          wxai_pick_features(ai[p], i, pt.pf.data() + pt.pf.size() - nf, nf);
+        }
       }
       branch->points->push_back(std::move(pt));
     }

@@ -764,3 +764,89 @@ TEST_CASE("ai: 끝내기 기준 표(\"baseline\": \"end\")는 같은 종류 평�
     CHECK(picks[0] == (end ? lv1 : lv4));
   }
 }
+
+TEST_CASE("ai: 고르기 모델 — pick_model이 켜지면 카드 특징 × 배운 가중치(공통 + 종류)가 기본 판단을 뒤집는다(에나 차지)", "ai-design 3-4b: 고르기 모델(A5k)") {
+  // 특징 7 = lv_now(지금 루리그 레벨로 낼 수 있는 시그니). 공통 +1이면 레벨 1을 보내고, 에나 차지 종류(36)가 −2를 더하면 기본대로 레벨 4
+  const std::string zeros = "0, 0, 0, 0, 0, 0, 0, ";
+  const std::string g = "[" + zeros + "1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]";
+  const std::string k = "[" + zeros + "-2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]";
+  const std::string plain = "{\"shrink\": 30,\n  \"pick_model\": {\"n\": 10, \"global\": " + g + ", \"kinds\": {}},\n  \"cells\": {}}";
+  const std::string kinded = "{\"shrink\": 30,\n  \"pick_model\": {\"n\": 10, \"global\": " + g + ", \"kinds\": {\"36\": " + k + "}},\n  \"cells\": {}}";
+  struct Run {
+    const char* weights;
+    const std::string* table;
+    bool lv1;
+  } runs[] = {{nullptr, &plain, false}, {"{\"weights\": {\"pick_model\": 100}}", &plain, true}, {"{\"weights\": {\"pick_model\": 100}}", &kinded, false}};
+  for (const Run& r : runs) {
+    AiBoard b(std::vector<uint32_t>(40, 414), r.weights, nullptr, r.table->c_str());
+    b.put(1402, 0, "lrig_center");  // 레벨 1 タマ
+    b.put(255, 1, "lrig_center");
+    const uint32_t lv1 = b.put(414, 0, "hand");
+    const uint32_t lv4 = b.put(1860, 0, "hand");
+    b.begin(0, WX_PHASE_ENA);
+    uint32_t picks[8];
+    size_t n = 0;
+    CHECK(wxai_respond(b.ai, picks, 8, &n) == WXAI_ANSWER && n == 1);
+    CHECK(picks[0] == (r.lv1 ? lv1 : lv4));
+    // 특징: 선택지마다 레벨 1이면 lv_now, 레벨 4(루리그 레벨 1)면 lv_far
+    float x[64];
+    CHECK(wxai_pick_features(b.ai, 0, x, 64) == 28);
+    CHECK(std::string(wxai_pick_feature_name(7)) == "lv_now");
+    for (size_t i = 0; i < 2; ++i) {
+      uint32_t h = 0;
+      wxai_option_pick(b.ai, i, &h);
+      wxai_pick_features(b.ai, i, x, 64);
+      CHECK(x[7] == (h == lv1 ? 1.0f : 0.0f));
+      CHECK(x[9] == (h == lv4 ? 1.0f : 0.0f));
+      CHECK(x[19] == 1.0f);  // 패에 있다
+    }
+  }
+}
+
+TEST_CASE("ai: 고르기 모델 — 갈라 보기가 회귀 합계를 모으고, --fit-picks가 풀어 표의 \"pick_model\"에 쓴다", "ai-design 3-4b: 고르기 모델(A5k)") {
+  const auto dir = std::filesystem::temp_directory_path() / "wx_pick_model_case";
+  std::error_code ec;
+  std::filesystem::remove_all(dir, ec);
+  std::filesystem::create_directories(dir);
+  auto read = [&](const std::filesystem::path& p) {
+    std::ifstream f(p, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(f)), {});
+  };
+  wxvalue::Options o;
+  o.games = 12;
+  o.pool = "AI_";
+  o.seed = 5;
+  o.picks = true;
+  o.out = (dir / "cells.json").string();
+  o.report = (dir / "r.md").string();
+  o.pick_stats = (dir / "ps.json").string();
+  wxvalue::run_branch(o);
+  const std::string ps = read(o.pick_stats);
+  CHECK(ps.find("\"features\": 28") != std::string::npos);
+  CHECK(ps.find("\"k3") != std::string::npos || ps.find("\"k1") != std::string::npos);  // 내 카드(32~) 또는 상대 카드(96~) 종류
+  // 이어서 모으면 횟수가 늘기만 한다(0판이면 그대로)
+  o.games = 0;
+  wxvalue::run_branch(o);
+  CHECK(read(o.pick_stats) == ps);
+  // 합성 합계: 종류 36, 후보 1000개, 특징마다 분산 1, lv_now(7)만 y와 상관(기울기 0.5) → 공통 가중치 ≈ 0.5·1000/1020
+  std::string syn = "{\"features\": 28, \"kinds\": {\n\"k36\": {\"n\": 1000, \"yy\": 300, \"xy\": [";
+  for (int i = 0; i < 28; ++i) syn += (i ? ", " : "") + std::string(i == 7 ? "500" : "0");
+  syn += "], \"xx\": [";
+  for (int i = 0; i < 28 * 28; ++i) syn += (i ? ", " : "") + std::string(i % 29 == 0 ? "1000" : "0");
+  syn += "]}}}\n";
+  std::ofstream(dir / "syn.json", std::ios::binary) << syn;
+  std::ofstream(dir / "t.json", std::ios::binary) << "{\n  \"shrink\": 30,\n  \"cells\": {\n    \"414.36.1\": [10, 1]\n  }\n}\n";
+  CHECK(wxvalue::run_fit_picks((dir / "t.json").string(), {(dir / "syn.json").string()}, (dir / "fit.md").string()));
+  const std::string t = read(dir / "t.json");
+  const size_t pm = t.find("\"pick_model\"");
+  CHECK(pm != std::string::npos && pm < t.find("\"cells\""));
+  CHECK(t.find("\"414.36.1\": [10, 1]") != std::string::npos);  // 칸은 그대로
+  CHECK(t.find("0.49") != std::string::npos);
+  CHECK(read(dir / "fit.md").find("lv_now") != std::string::npos);
+  // 다시 풀면 줄을 바꾼다(두 줄이 되지 않는다)
+  CHECK(wxvalue::run_fit_picks((dir / "t.json").string(), {(dir / "syn.json").string()}, (dir / "fit.md").string()));
+  const std::string t2 = read(dir / "t.json");
+  CHECK(t2.find("\"pick_model\"", t2.find("\"pick_model\"") + 1) == std::string::npos);
+  CHECK(t2 == t);
+  std::filesystem::remove_all(dir, ec);
+}

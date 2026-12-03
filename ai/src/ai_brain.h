@@ -88,6 +88,10 @@ class Brain {
   // 카드 고르기 칸의 종류(A5i): SELECT_CARDS에서 그 선택지 카드를 고르는 것. 32 + 힌트(내 카드), 96 + 힌트(상대 카드).
   // 배우지 않는 요청(그로우·에나 지불·어택·가드·순서 등)이나 모르는 카드면 0
   uint8_t pick_kind(const wxframe::FieldModel& f, const Request& r, size_t i) const;
+  // 고르기 특징(A5k): 카드 고르기 선택지 i의 카드를 지금 판과 견준 특징. 고르기 모델은 종류마다 이 특징의 가중치(V 단위)
+  static constexpr size_t kPickFeatures = 28;
+  static const char* pick_feature_name(size_t i);
+  void pick_features(const wxframe::FieldModel& f, const Request& r, size_t i, float* out);
   static int situation(uint32_t turn, bool my_turn) { return (turn <= 4 ? 0 : turn <= 8 ? 1 : 2) * 2 + (my_turn ? 1 : 0); }
   int effective_limit(const wxframe::FieldModel& f) {
     f_ = &f;
@@ -168,6 +172,10 @@ class Brain {
   double combo_value(uint32_t cid, uint8_t kind);
   std::map<uint64_t, double> card_values_;  // (cid, 종류, 상황) → 같은 종류·상황 평균 대비 V 상승(축소 보정)
   double card_value(uint32_t cid, uint8_t kind);
+  // 고르기 모델(카드 점수표의 "pick_model"): 모든 종류 공통 가중치 + 종류마다 더하는 가중치
+  std::vector<double> pick_global_;
+  std::map<uint8_t, std::vector<double>> pick_kinds_;
+  double pick_model_value(const Request& r, size_t i, uint8_t kind);
 };
 
 }  // namespace wxai_impl

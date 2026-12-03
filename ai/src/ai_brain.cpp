@@ -305,6 +305,35 @@ void Brain::set_card_values(const std::string& json) {
   }
   combos_.clear();
   for (const auto& [k, v] : combo_cells) combos_[k] = v.second / (v.first + shrink);  // 지점마다 이미 가운데로 맞춘 값
+  // 고르기 모델(A5k, cells보다 앞): "pick_model": {"global": [w...], "kinds": {"종류": [w...], ...}}
+  pick_global_.clear();
+  pick_kinds_.clear();
+  const size_t pm = json.find("\"pick_model\"");
+  const size_t pm_end = json.find("\"cells\"");
+  if (pm == std::string::npos || (pm_end != std::string::npos && pm > pm_end)) return;
+  auto read_vec = [&](size_t br, std::vector<double>& v) {
+    const char* p = json.c_str() + br + 1;
+    char* end = nullptr;
+    for (size_t j = 0; j < kPickFeatures; ++j) {
+      v.push_back(std::strtod(p, &end));
+      if (end == p) break;
+      p = end;
+      while (*p == ',' || *p == ' ' || *p == '\n') ++p;
+    }
+    if (v.size() != kPickFeatures) v.clear();
+  };
+  const size_t g = json.find("\"global\"", pm);
+  if (g == std::string::npos) return;
+  read_vec(json.find('[', g), pick_global_);
+  size_t k = json.find("\"kinds\"", pm);
+  if (k == std::string::npos) return;
+  const size_t close = json.find('}', k);
+  for (size_t q = json.find('"', json.find('{', k)); q != std::string::npos && q < close; q = json.find('"', json.find(']', q))) {
+    const uint32_t kind = static_cast<uint32_t>(std::strtoul(json.c_str() + q + 1, nullptr, 10));
+    std::vector<double> v;
+    read_vec(json.find('[', q), v);
+    if (kind && kind < 256 && !v.empty()) pick_kinds_[static_cast<uint8_t>(kind)] = std::move(v);
+  }
 }
 
 double Brain::combo_value(uint32_t cid, uint8_t kind) {
@@ -354,6 +383,86 @@ double Brain::card_value(uint32_t cid, uint8_t kind) {
   if (card_values_.empty()) return 0;
   const auto it = card_values_.find(cv_key(cid, kind, situation(f_->game().turn_count, f_->game().turn_player == me_)));
   return it == card_values_.end() ? 0 : it->second;
+}
+
+const char* Brain::pick_feature_name(size_t i) {
+  static const char* kNames[kPickFeatures] = {
+      "card_value", "mine",       "signi",      "spell",      "lrig_deck",  "guard",       "life_burst",
+      "lv_now",     "lv_next",    "lv_far",     "level",      "power",      "dup_hand",    "dup_field",
+      "payable",    "cost",       "color_demand", "guard_low_life", "signi_room", "in_hand", "on_field",
+      "in_trash",   "in_deck",    "in_ena",     "opp_threat", "opp_down",   "opp_open_front", "keep_value"};
+  return i < kPickFeatures ? kNames[i] : "";
+}
+
+void Brain::pick_features(const wxframe::FieldModel& f, const Request& r, size_t i, float* out) {
+  f_ = &f;
+  std::fill(out, out + kPickFeatures, 0.0f);
+  const uint8_t kind = pick_kind(f, r, i);
+  const wx_card_info* c = kind ? f.card(r.options[i].handle) : nullptr;
+  if (!c) return;
+  const CardStatic& s = card_static(c->cid);
+  const bool mine = c->controller == me_;
+  const std::string& zn = c->zone < f.zones().size() ? f.zones()[c->zone].name : std::string();
+  const bool field = c->zone < f.zones().size() && f.zones()[c->zone].front != kNoZone;
+  int center = 0;
+  for (const auto* l : cards_in(me_, "lrig_center")) center = std::max(center, static_cast<int>(l->level));
+  const bool signi = (s.type & kSigni) != 0;
+  int dup_hand = 0, dup_field = 0, room = 0;
+  for (const auto* h : cards_in(me_, "hand"))
+    if (h->cid == c->cid && h->handle != c->handle) ++dup_hand;
+  for (const auto& z : f.zones()) {
+    if (z.owner != me_ || z.front == kNoZone) continue;
+    const auto& cs = f.zone(z.id);
+    if (cs.empty()) ++room;
+    else if (const wx_card_info* o = f.card(cs.back()); o && o->cid == c->cid && o->handle != c->handle) ++dup_field;
+  }
+  const int ena = static_cast<int>(cards_in(me_, "ena").size());
+  const int level = field ? c->level : s.level;
+  const int power = field ? c->power : s.power;
+  float* x = out;
+  x[0] = static_cast<float>(card_value(c->cid, kind) * 10);  // 카드 점수표 값(V 단위 ×10)
+  x[1] = mine ? 1.0f : 0.0f;
+  x[2] = signi ? 1.0f : 0.0f;
+  x[3] = (s.type & kSpell) ? 1.0f : 0.0f;
+  x[4] = (s.type & (kLrig | kArts | kPiece | kKey)) ? 1.0f : 0.0f;
+  x[5] = s.guard ? 1.0f : 0.0f;
+  x[6] = s.life_burst ? 1.0f : 0.0f;
+  if (mine && signi) {
+    x[7] = level <= center ? 1.0f : 0.0f;
+    x[8] = level == center + 1 ? 1.0f : 0.0f;
+    x[9] = level > center + 1 ? 1.0f : 0.0f;
+  }
+  x[10] = static_cast<float>(level) / 5;
+  x[11] = static_cast<float>(power) / 15000;
+  x[12] = static_cast<float>(std::min(dup_hand, 2)) / 2;
+  x[13] = static_cast<float>(std::min(dup_field, 2)) / 2;
+  x[14] = !s.cost.empty() && static_cast<int>(s.cost.size()) <= ena ? 1.0f : 0.0f;
+  x[15] = static_cast<float>(s.cost.size()) / 5;
+  x[16] = static_cast<float>(demand(c->color));
+  x[17] = s.guard && life(me_) <= 2 ? 1.0f : 0.0f;
+  x[18] = signi ? static_cast<float>(room) / 3 : 0.0f;
+  x[19] = zn == "hand" ? 1.0f : 0.0f;
+  x[20] = field ? 1.0f : 0.0f;
+  x[21] = zn == "trash" ? 1.0f : 0.0f;
+  x[22] = zn == "main_deck" ? 1.0f : 0.0f;
+  x[23] = zn == "ena" ? 1.0f : 0.0f;
+  if (!mine) {
+    x[24] = static_cast<float>(std::min(threat(c->handle), 40.0)) / 20;
+    x[25] = field && (c->flags & 1) ? 1.0f : 0.0f;
+    x[26] = field && front_open(c->zone) ? 1.0f : 0.0f;  // 정면(내 칸)이 비었다: 어택이 대미지
+  } else {
+    x[27] = static_cast<float>(std::clamp(hand_value(c->handle), -10.0, 20.0)) / 10;
+  }
+}
+
+double Brain::pick_model_value(const Request& r, size_t i, uint8_t kind) {
+  if (pick_global_.size() != kPickFeatures) return 0;
+  float x[kPickFeatures];
+  pick_features(*f_, r, i, x);
+  const auto it = pick_kinds_.find(kind);
+  double v = 0;
+  for (size_t j = 0; j < kPickFeatures; ++j) v += (pick_global_[j] + (it == pick_kinds_.end() ? 0.0 : it->second[j])) * x[j];
+  return v;
 }
 
 int Brain::arts_left() {
@@ -596,13 +705,15 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
   if (r.type == WX_REQ_SELECT_ACTION) return action(r, out);  // 가산점은 행동 점수에 더한다
   const bool ok = choose_base(r, out);
   // 카드 고르기(A5i): 카드 점수표의 고르기 칸 × card_pick을 가산점처럼 얹는다. 기본이 고른 개수는 그대로
+  // 고르기 모델(A5k): 판과 견준 카드 특징 × 배운 가중치 × pick_model
   std::vector<double> pv;
   const double wp = r.type == WX_REQ_SELECT_CARDS && !card_values_.empty() ? w_["card_pick"] : 0;
-  if (wp != 0 && ok && !out.empty())
+  const double wm = r.type == WX_REQ_SELECT_CARDS && !pick_global_.empty() ? w_["pick_model"] : 0;
+  if ((wp != 0 || wm != 0) && ok && !out.empty())
     for (size_t i = 0; i < n_opts; ++i) {
       const uint8_t k = pick_kind(f, r, i);
       const wx_card_info* c = k ? f.card(r.options[i].handle) : nullptr;
-      pv.push_back(c ? wp * card_value(c->cid, k) : 0);
+      pv.push_back(c ? wp * card_value(c->cid, k) + (wm != 0 ? wm * pick_model_value(r, i, k) : 0.0) : 0);
     }
   if (bonus_.empty() && pv.empty()) return ok;
   // 가산점을 기본 판단 위에 얹는다: 기본이 고른 것 +10, 거기에 가산점. 고르는 개수는 기본과 같게(기본이 0개면 가산점이 큰 것 1개까지)

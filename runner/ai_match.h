@@ -48,6 +48,7 @@ struct Branch {
     std::vector<float> x;  // 그 결정 때 그 자리의 판 특징
     std::vector<uint8_t> kinds;
     std::vector<uint32_t> cids, handles, answer;
+    std::vector<float> pf;  // 카드 고르기 지점: 선택지마다 고르기 특징(wxai_pick_features) 이어 붙임
   };
   std::vector<Point>* points = nullptr;
   bool picks = false;

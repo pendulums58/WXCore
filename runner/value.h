@@ -4,6 +4,7 @@
 // 학습에 쓰지 않은 판(검증 판)으로 학습 전후 승패 예측(로그 손실·정확도)을 잰다
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace wxvalue {
 
@@ -22,6 +23,8 @@ struct Options {
   bool vs_end = false;   // run_branch: 후보 평균 대신 「끝내기(안 하기)」 갈래 대비 이득을 모은다(끝내기가 있는 지점만)
   // run: 특징 이름(쉼표로). drop은 가중치 0으로 고정(빼기), nonneg·nonpos는 그 부호로 묶는다(자원 특징 실험)
   std::string drop, nonneg, nonpos;
+  // run_branch --picks: 고르기 특징 회귀 합계(종류마다 XᵀX·Xᵀy) 파일(있으면 이어서). 비우면 안 모은다(A5k)
+  std::string pick_stats;
 };
 
 // 학습한 판 수
@@ -38,5 +41,9 @@ int run_cards(const Options& opt);
 // 후보의 이득(그 후보 V − 후보 평균)을 카드 점수표 칸(같은 형식)에 모은다: 쓴 경우만 보는 run_cards와 달리 선택 편향이 없다.
 // out 기본 ai/data/card_values.json(AI가 읽는 표)(있으면 이어서), report 기본 ai/reports/branch.md(결정 종류별 후회: 가장 좋은 후보 − 고른 후보)
 int run_branch(const Options& opt);
+
+// 고르기 모델(A5k): --pick-stats 합계 파일들을 더해 리지 회귀(모든 종류 공통 + 종류마다 나머지)를 풀고,
+// 카드 점수표 table의 "pick_model"(cells 앞)에 쓴다. report 기본 ai/reports/pick_model.md
+bool run_fit_picks(const std::string& table, const std::vector<std::string>& stats, const std::string& report);
 
 }  // namespace wxvalue

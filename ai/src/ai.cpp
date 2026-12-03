@@ -222,6 +222,19 @@ uint8_t wxai_option_pick(wxai* ai, size_t i, uint32_t* handle) {
   return ai->brain.pick_kind(ai->field, ai->req, i);
 }
 
+size_t wxai_pick_features(wxai* ai, size_t i, float* out, size_t cap) {
+  const size_t n = wxai_impl::Brain::kPickFeatures;
+  if (!ai || !out || cap < n) return n;
+  if (!ai->has_req || i >= ai->req.options.size()) {
+    std::fill(out, out + n, 0.0f);
+    return n;
+  }
+  ai->brain.pick_features(ai->field, ai->req, i, out);
+  return n;
+}
+
+const char* wxai_pick_feature_name(size_t i) { return wxai_impl::Brain::pick_feature_name(i); }
+
 void wxai_override_action(wxai* ai, uint8_t kind, uint32_t cid) {
   if (ai) ai->brain.override_pick(kind, cid);
 }

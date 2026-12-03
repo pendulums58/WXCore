@@ -46,7 +46,8 @@ static void print_stack() {
 //         wx_runner --train [세대 수] [--pairs 4] [--games 400] [--validate 2000] [--adopt-z 1.64] [--pool AI_] [--weights 파일] [--reports 폴더] [--seed N]  — 학습(ES)
 //         wx_runner --learn-value [판 수] [--holdout 400] [--lambda 0.7] [--alpha 0.05] [--pool AI_] [--out 파일] [--report 파일] [--seed N]  — 판 평가 함수 V(TD)
 //         wx_runner --learn-cards [판 수] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 카드 점수표(V 고정)
-//         wx_runner --branch [판 수] [--horizon 2] [--picks] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 갈라 보기(판마다 결정 하나를 후보별로 다시 둔다)
+//         wx_runner --branch [판 수] [--horizon 2] [--picks] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N] [--pick-stats 파일]  — 갈라 보기(판마다 결정 하나를 후보별로 다시 둔다)
+//         wx_runner --fit-picks 표.json 통계.json... [--report 파일]  — 고르기 모델(A5k): --pick-stats 합계를 더해 회귀하고 표의 "pick_model"에 쓴다
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 int main(int argc, char** argv) {
 #ifdef _WIN32
@@ -107,6 +108,7 @@ int main(int argc, char** argv) {
       else if (a == "--horizon" && i + 1 < argc) o.horizon = std::atoi(argv[++i]);
       else if (a == "--picks") o.picks = true;
       else if (a == "--vs-end") o.vs_end = true;
+      else if (a == "--pick-stats" && i + 1 < argc) o.pick_stats = argv[++i];
       else if (a == "--drop" && i + 1 < argc) o.drop = argv[++i];
       else if (a == "--nonneg" && i + 1 < argc) o.nonneg = argv[++i];
       else if (a == "--nonpos" && i + 1 < argc) o.nonpos = argv[++i];
@@ -121,6 +123,15 @@ int main(int argc, char** argv) {
     else if (cards) wxvalue::run_cards(o);
     else wxvalue::run(o);
     return 0;
+  }
+  if (argc > 2 && std::strcmp(argv[1], "--fit-picks") == 0) {
+    std::vector<std::string> ins;
+    std::string report;
+    for (int i = 3; i < argc; ++i) {
+      if (std::strcmp(argv[i], "--report") == 0 && i + 1 < argc) report = argv[++i];
+      else ins.push_back(argv[i]);
+    }
+    return wxvalue::run_fit_picks(argv[2], ins, report) ? 0 : 1;
   }
   if (argc > 1 && std::strcmp(argv[1], "--train") == 0) {
     wxtrain::Options o;

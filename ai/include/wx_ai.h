@@ -84,6 +84,9 @@ size_t wxai_option_info(wxai* ai, size_t i, uint8_t* kind, uint32_t* cid);
 void wxai_override_action(wxai* ai, uint8_t kind, uint32_t cid);
 /* 갈라 보기(카드 고르기): 지금 요청의 i번 선택지 카드 핸들과 고르기 칸 종류(32 + 힌트 = 내 카드, 96 + 힌트 = 상대 카드, 배우지 않으면 0) */
 uint8_t wxai_option_pick(wxai* ai, size_t i, uint32_t* handle);
+/* 고르기 특징(A5k): 지금 요청의 i번 선택지 카드를 판과 견준 특징을 out에 쓴다. 특징 수(cap이 모자라면 쓰지 않는다). 배우지 않는 선택지면 모두 0 */
+size_t wxai_pick_features(wxai* ai, size_t i, float* out, size_t cap);
+const char* wxai_pick_feature_name(size_t i);
 
 /* 기본 가중치(ai/src/ai_weights.h의 v0)를 {"weights": {...}} JSON으로. 학습(--train)이 흔들 이름 목록. 쓴 바이트 수(cap이 모자라면 필요한 크기) */
 size_t wxai_default_weights(char* out, size_t cap);
