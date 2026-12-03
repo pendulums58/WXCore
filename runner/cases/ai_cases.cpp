@@ -707,3 +707,41 @@ TEST_CASE("ai: 카드 고르기 갈라 보기 — 고르기 지점을 기록하�
   CHECK(a.seat == pt.seat);
   CHECK((a.stopped || a.ended || a.rejected));
 }
+
+TEST_CASE("ai: 같은 카드의 선택 발동에는 한 턴에 8번까지만 「예」(스스로 다시 발동하는 고리를 끊는다)", "A/B 중 무한 루프: 에나의 카드를 코스트로 → 그 카드를 장에 → 에나로 → 다시 발동(시드 30698)") {
+  AiBoard b(std::vector<uint32_t>(40, 414));
+  b.put(1402, 0, "lrig_center");
+  b.put(255, 1, "lrig_center");
+  const uint32_t src = b.put(414, 0, "ena");
+  b.begin(0);
+  // USE_TRIGGER 예/아니오 요청 메시지(코어와 같은 모양): 선택지 0(아니오)·1(예), 출처 src·능력 문장 7
+  std::vector<uint8_t> m;
+  auto put = [&](uint32_t v, int bytes) {
+    for (int i = 0; i < bytes; ++i) m.push_back(static_cast<uint8_t>(v >> (8 * i)));
+  };
+  put(0, 4);
+  put(WX_MSG_REQUEST, 2);
+  put(WX_REQ_YES_NO, 1);
+  put(0, 1);
+  put(WX_HINT_USE_TRIGGER, 4);
+  put(1, 4);
+  put(1, 4);
+  put(2, 2);
+  for (uint32_t v = 0; v < 2; ++v) {
+    put(v, 4);
+    put(0, 4);
+    put(0, 4);
+  }
+  put(0, 1);
+  put(src, 4);
+  put(7, 4);
+  const uint32_t size = static_cast<uint32_t>(m.size() - 4);
+  for (int i = 0; i < 4; ++i) m[i] = static_cast<uint8_t>(size >> (8 * i));
+  for (int k = 0; k < 10; ++k) {
+    wxai_on_message(b.ai, m.data(), m.size());
+    uint32_t picks[4];
+    size_t n = 0;
+    CHECK(wxai_respond(b.ai, picks, 4, &n) == WXAI_ANSWER && n == 1);
+    CHECK(picks[0] == (k < 8 ? 1u : 0u));
+  }
+}

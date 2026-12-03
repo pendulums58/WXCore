@@ -156,6 +156,7 @@ class Brain {
   std::map<uint32_t, CardStatic> cards_;
   uint32_t turn_ = 0xFFFFFFFF;
   std::map<ActKey, int> used_;     // 이 턴에 고른 행동 횟수
+  std::map<uint64_t, int> trigger_yes_;  // 이 턴에 선택 발동(USE_TRIGGER)에 「예」라고 한 횟수: (cid, 능력 문장)
   std::map<ActKey, bool> failed_;  // 이 턴에 거부·취소된 행동
   ActKey last_{};
   bool last_valid_ = false;

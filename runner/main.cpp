@@ -90,10 +90,11 @@ int main(int argc, char** argv) {
                 static_cast<unsigned long long>(s.responses), static_cast<unsigned long long>(s.undos));
     return s.failed == 0 ? 0 : 1;
   }
-  if (argc > 1 && (std::strcmp(argv[1], "--learn-value") == 0 || std::strcmp(argv[1], "--learn-cards") == 0 ||
+  if (argc > 1 && (std::strcmp(argv[1], "--learn-value") == 0 || std::strcmp(argv[1], "--value-stats") == 0 || std::strcmp(argv[1], "--learn-cards") == 0 ||
                    std::strcmp(argv[1], "--branch") == 0)) {
     const bool cards = std::strcmp(argv[1], "--learn-cards") == 0;
     const bool branch = std::strcmp(argv[1], "--branch") == 0;
+    const bool stats = std::strcmp(argv[1], "--value-stats") == 0;
     wxvalue::Options o;
     int pos = 0;
     for (int i = 2; i < argc; ++i) {
@@ -105,13 +106,18 @@ int main(int argc, char** argv) {
       else if (a == "--built") o.pool.clear();
       else if (a == "--horizon" && i + 1 < argc) o.horizon = std::atoi(argv[++i]);
       else if (a == "--picks") o.picks = true;
+      else if (a == "--vs-end") o.vs_end = true;
+      else if (a == "--drop" && i + 1 < argc) o.drop = argv[++i];
+      else if (a == "--nonneg" && i + 1 < argc) o.nonneg = argv[++i];
+      else if (a == "--nonpos" && i + 1 < argc) o.nonpos = argv[++i];
       else if (a == "--value" && i + 1 < argc) o.value = argv[++i];
       else if (a == "--out" && i + 1 < argc) o.out = argv[++i];
       else if (a == "--report" && i + 1 < argc) o.report = argv[++i];
       else if (a == "--seed" && i + 1 < argc) o.seed = std::strtoull(argv[++i], nullptr, 10);
       else if (pos++ == 0) o.games = std::atoi(argv[i]);
     }
-    if (branch) wxvalue::run_branch(o);
+    if (stats) wxvalue::run_stats(o);
+    else if (branch) wxvalue::run_branch(o);
     else if (cards) wxvalue::run_cards(o);
     else wxvalue::run(o);
     return 0;

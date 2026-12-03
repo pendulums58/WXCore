@@ -39,8 +39,13 @@ struct Sample {
 
 struct Model {
   std::vector<double> w;
+  std::vector<int> fix;  // 특징마다 0 = 자유, 2 = 0으로 고정, 1 = 0 이상, -1 = 0 이하(--drop·--nonneg·--nonpos)
   double b = 0;
   long long games = 0;
+  void clamp() {
+    for (size_t i = 0; i < w.size() && i < fix.size(); ++i)
+      if (fix[i] == 2 || (fix[i] == 1 && w[i] < 0) || (fix[i] == -1 && w[i] > 0)) w[i] = 0;
+  }
   double v(const std::vector<float>& x) const {
     double s = b;
     for (size_t i = 0; i < w.size() && i < x.size(); ++i) s += w[i] * x[i];
@@ -101,6 +106,7 @@ void td_update(Model& m, const std::vector<State>& seq, double z, double lambda,
     m.b += step * e;
     for (size_t i = 0; i < m.w.size(); ++i) m.w[i] += step * e * seq[t].x[i];
   }
+  m.clamp();
 }
 
 std::string read_file(const std::string& path);
@@ -437,7 +443,9 @@ int run_branch(const Options& opt) {
       // --picks: AI가 고르지 않은 배우는 카드가 있는 카드 고르기만. 아니면 후보 2개 이상의 행동 선택만
       if (!opt.picks ? p.type == WX_REQ_SELECT_ACTION && p.kinds.size() >= 2
                      : p.type == WX_REQ_SELECT_CARDS && !p.answer.empty() && p.answer.size() < p.handles.size())
-        cand.push_back(i);
+        // --vs-end: 끝내기(안 하기) 선택지가 있는 지점만
+        if (!opt.vs_end || std::find(p.kinds.begin(), p.kinds.end(), static_cast<uint8_t>(WX_ACT_END)) != p.kinds.end())
+          cand.push_back(i);
     }
     if (cand.empty()) continue;
     uint64_t r = mix(h ^ 0x5bd1e995);
@@ -474,6 +482,12 @@ int run_branch(const Options& opt) {
     }
     if (alts.size() > kMaxAlts - 1) alts.resize(kMaxAlts - 1);
     alts.insert(alts.begin(), chosen_opt);
+    // --vs-end: 끝내기 갈래는 늘 둔다(이득의 기준)
+    const uint32_t end_opt = static_cast<uint32_t>(std::find(pt.kinds.begin(), pt.kinds.end(), static_cast<uint8_t>(WX_ACT_END)) - pt.kinds.begin());
+    if (opt.vs_end && std::find(alts.begin(), alts.end(), end_opt) == alts.end()) {
+      if (alts.size() >= kMaxAlts) alts.back() = end_opt;
+      else alts.push_back(end_opt);
+    }
     std::vector<std::pair<uint32_t, double>> q;
     for (uint32_t a : alts) {
       wxaimatch::Branch br;
@@ -527,6 +541,11 @@ int run_branch(const Options& opt) {
       if (a == chosen_opt) chosen_q = v;
     }
     mean /= q.size();
+    if (opt.vs_end) {  // 기준 = 끝내기 갈래
+      const auto e = std::find_if(q.begin(), q.end(), [&](const auto& x) { return x.first == end_opt; });
+      if (e == q.end()) continue;
+      mean = e->second;
+    }
     const uint32_t sit = situation(pt.turn, pt.x.size() > 22 && pt.x[22] > 0.5f);
     double mean_cv = 0;
     auto cv_of = [&](uint32_t a) {
@@ -629,7 +648,7 @@ int run_branch(const Options& opt) {
 int run(const Options& opt) {
   const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/value.json" : opt.out;
   const std::string rep = opt.report.empty() ? wxtest::data_dir() + "/ai/reports/value.md" : opt.report;
-  const std::vector<std::string> pool = wxaimatch::deck_pool(opt.pool, false);
+  const std::vector<std::string> pool = wxaimatch::deck_pool(opt.pool, opt.pool.empty());  // --built: 시험 덱 뺀 구축덱
   if (pool.empty()) {
     std::printf("FAIL value: 덱 풀(%s)이 비었음\n", opt.pool.c_str());
     return 0;
@@ -637,6 +656,14 @@ int run(const Options& opt) {
   Model m;
   m.w.assign(wxai_features(nullptr, nullptr, 0), 0.0);
   load(m, read_file(out));
+  m.fix.assign(m.w.size(), 0);
+  for (const auto& [names, f] : {std::pair{&opt.drop, 2}, std::pair{&opt.nonneg, 1}, std::pair{&opt.nonpos, -1}}) {
+    std::stringstream ss(*names);
+    for (std::string n; std::getline(ss, n, ',');)
+      for (size_t i = 0; i < m.w.size(); ++i)
+        if (n == wxai_feature_name(i)) m.fix[i] = f;
+  }
+  m.clamp();
 
   // 검증 판: 학습과 다른 시드. AI는 아직 V를 쓰지 않으므로 상태는 V와 상관없다(한 번만 모은다)
   std::vector<Sample> holdout;
@@ -699,6 +726,52 @@ int run(const Options& opt) {
   std::printf("학습 후: 검증 로그 손실 %.4f, 정확도 %.1f%% (턴 1~4 %.1f%%, 5~8 %.1f%%, 9~ %.1f%%)\n", after.logloss, after.acc * 100,
               after.acc_stage[0] * 100, after.acc_stage[1] * 100, after.acc_stage[2] * 100);
   return trained;
+}
+
+int run_stats(const Options& opt) {
+  const std::vector<std::string> pool = wxaimatch::deck_pool(opt.pool, opt.pool.empty());
+  if (pool.empty()) return 0;
+  const size_t n = wxai_features(nullptr, nullptr, 0);
+  size_t ia = 0, ie = 0, it = 0;
+  for (size_t i = 0; i < n; ++i) {
+    if (std::string(wxai_feature_name(i)) == "my_arts") ia = i;
+    if (std::string(wxai_feature_name(i)) == "my_ena") ie = i;
+    if (std::string(wxai_feature_name(i)) == "turn") it = i;
+  }
+  std::vector<double> end_sum[2];  // 판 끝 마지막 상태: [0] 진 쪽, [1] 이긴 쪽
+  end_sum[0].assign(n, 0);
+  end_sum[1].assign(n, 0);
+  int ends = 0, played = 0;
+  std::map<std::pair<int, int>, std::pair<int, int>> cell;  // (턴 구간, 남은 아츠) → (상태 수, 이긴 수)
+  for (int g = 0; g < opt.games; ++g) {
+    std::vector<State> st[2];
+    int winner = 0;
+    if (!play_game(mix(opt.seed * 31337 + g), pool, st, winner)) continue;
+    ++played;
+    for (int p = 0; p < 2; ++p) {
+      if (st[p].empty()) continue;
+      const auto& x = st[p].back().x;
+      for (size_t i = 0; i < n; ++i) end_sum[p == winner][i] += x[i];
+      for (const auto& s : st[p]) {
+        const int tb = s.turn <= 4 ? 0 : s.turn <= 8 ? 1 : 2;
+        auto& c = cell[{tb, static_cast<int>(std::lround(s.x[ia] * 5))}];
+        ++c.first;
+        if (p == winner) ++c.second;
+      }
+    }
+    ++ends;
+  }
+  std::printf("판 %d개. 판 끝(각 자리의 마지막 결정) 평균: 특징 | 진 쪽 | 이긴 쪽\n", played);
+  for (size_t i = 0; i < n; ++i)
+    std::printf("  %-15s %7.3f %7.3f\n", wxai_feature_name(i), end_sum[0][i] / ends, end_sum[1][i] / ends);
+  std::printf("남은 아츠(×5 = 장수) %.2f / %.2f, 에나(×10) %.2f / %.2f, 턴(×20) %.2f / %.2f\n", end_sum[0][ia] / ends * 5,
+              end_sum[1][ia] / ends * 5, end_sum[0][ie] / ends * 10, end_sum[1][ie] / ends * 10, end_sum[0][it] / ends * 20,
+              end_sum[1][it] / ends * 20);
+  std::printf("턴 구간 × 남은 아츠 → 승률(상태 수)\n");
+  static const char* kStage[] = {"턴 1~4", "턴 5~8", "턴 9~"};
+  for (const auto& [k, v] : cell)
+    std::printf("  %s 아츠 %d장: %.1f%% (%d)\n", kStage[k.first], k.second, 100.0 * v.second / v.first, v.first);
+  return played;
 }
 
 }  // namespace wxvalue

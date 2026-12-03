@@ -321,6 +321,10 @@ void Brain::override_pick(uint8_t kind, uint32_t cid) {
   if (kind != WX_ACT_END && cid) prev_ = {true, kind, cid};
 }
 
+namespace {
+constexpr int kMaxTriggerYes = 8;
+}  // namespace
+
 uint8_t Brain::pick_kind(const wxframe::FieldModel& f, const Request& r, size_t i) const {
   if (r.type != WX_REQ_SELECT_CARDS || i >= r.options.size()) return 0;
   switch (r.hint) {
@@ -559,6 +563,7 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
     turn_ = f.game().turn_count;
     used_.clear();
     failed_.clear();
+    trigger_yes_.clear();
     prev_ = prev_before_ = {};
   }
   out.clear();
@@ -623,6 +628,15 @@ bool Brain::choose_base(const Request& r, std::vector<uint32_t>& out) {
     if (r.hint == WX_HINT_ENCORE) {
       out.push_back(w_["encore"] >= 0.5 ? 1 : 0);
       return true;
+    }
+    // 같은 카드의 같은 선택 발동은 한 턴에 여러 번까지만(스스로 다시 발동하는 고리를 끊는다: 에나의 카드를 코스트로 → 그 카드를 장에 → 에나로 → 다시 발동)
+    if (r.hint == WX_HINT_USE_TRIGGER) {
+      const wx_card_info* c = f.card(r.source);
+      const uint64_t key = static_cast<uint64_t>(c ? c->cid : 0) << 32 | r.source_desc;
+      if (++trigger_yes_[key] > kMaxTriggerYes) {
+        out.push_back(0);
+        return true;
+      }
     }
     out.push_back(1);  // 「〜してもよい」·라이프 버스트 등은 한다
     return true;

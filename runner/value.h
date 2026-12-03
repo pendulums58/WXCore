@@ -19,10 +19,16 @@ struct Options {
   std::string value;     // run_cards·run_branch가 쓰는 V 파일. 비우면 ai/data/value.json
   int horizon = 2;       // run_branch: 갈라진 뒤 이 턴 수가 지나면 V로 비교
   bool picks = false;    // run_branch: 행동 선택 대신 카드 고르기 지점만 갈라 본다(A5i)
+  bool vs_end = false;   // run_branch: 후보 평균 대신 「끝내기(안 하기)」 갈래 대비 이득을 모은다(끝내기가 있는 지점만)
+  // run: 특징 이름(쉼표로). drop은 가중치 0으로 고정(빼기), nonneg·nonpos는 그 부호로 묶는다(자원 특징 실험)
+  std::string drop, nonneg, nonpos;
 };
 
 // 학습한 판 수
 int run(const Options& opt);
+
+// 진단(--value-stats): 셀프 플레이 판 끝의 이긴 쪽·진 쪽 특징 평균과, 턴 구간 × 남은 아츠 수별 승률. 둔 판 수
+int run_stats(const Options& opt);
 
 // 카드 점수표(A5e): V를 고정하고 셀프 플레이에서 (카드, 행동, 상황)마다 「행동 뒤 V − 행동 때 V」를 모은다.
 // out 기본 ai/data/card_values_td.json(있으면 이어서), report 기본 ai/reports/card_values.md. pool이 비면 구축덱 풀
