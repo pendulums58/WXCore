@@ -745,3 +745,22 @@ TEST_CASE("ai: 같은 카드의 선택 발동에는 한 턴에 8번까지만 「
     CHECK(picks[0] == (k < 8 ? 1u : 0u));
   }
 }
+
+TEST_CASE("ai: 끝내기 기준 표(\"baseline\": \"end\")는 같은 종류 평균을 빼지 않고 칸 값을 그대로 쓴다", "A5j: 갈라 보기 --vs-end") {
+  // 에나 차지(고르기 칸 36)에 레벨 1 칸 하나뿐: 평균 기준이면 평균 = 자기라 0, 끝내기 기준이면 +50/130
+  for (int end = 0; end < 2; ++end) {
+    std::string cv = std::string("{\"shrink\": 30, ") + (end ? "\"baseline\": \"end\", " : "") + "\"cells\": {";
+    for (int sit = 0; sit < 6; ++sit) cv += (sit ? ", " : "") + std::string("\"414.36.") + std::to_string(sit) + "\": [100, 50]";
+    cv += "}}";
+    AiBoard b(std::vector<uint32_t>(40, 414), "{\"weights\": {\"card_pick\": 100}}", nullptr, cv.c_str());
+    b.put(1402, 0, "lrig_center");
+    b.put(255, 1, "lrig_center");
+    const uint32_t lv1 = b.put(414, 0, "hand");
+    const uint32_t lv4 = b.put(1860, 0, "hand");
+    b.begin(0, WX_PHASE_ENA);
+    uint32_t picks[8];
+    size_t n = 0;
+    CHECK(wxai_respond(b.ai, picks, 8, &n) == WXAI_ANSWER && n == 1);
+    CHECK(picks[0] == (end ? lv1 : lv4));
+  }
+}

@@ -22,6 +22,7 @@ struct Options {
   Exec exec = Exec::On;
   std::string weights;      // 가중치 파일(비우면 ai/data/weights.json). 규칙 하나씩 끄며 효과 재기 등
   std::string weights_ab;   // AI 자리(판마다 번갈아)만 이 가중치. ai_wins는 그 자리의 승수
+  std::string card_values_ab;  // AI 자리만 이 카드 점수표 파일(다른 자리는 --card-values). ai_wins는 그 자리의 승수
   bool verbose = false;     // 판마다 시드·덱·결과
   bool trace = false;       // 전체 뷰 메시지·응답을 전부 찍는다
 };

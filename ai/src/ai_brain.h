@@ -79,6 +79,7 @@ class Brain {
     return p;
   }
   // 카드 점수표(설계 3-4b, A5e): {"cells": {"cid.kind.상황": [횟수, V 상승 합], ...}, "shrink": k}
+  // "baseline": "end"면 칸 값이 끝내기 갈래 대비 이득이라 같은 종류 평균을 빼지 않는다(A5j)
   // 연계 칸(A5f)은 같은 cells 안에 "x직전cid.직전kind.cid.kind": [횟수, 나머지 이득 합]
   void set_card_values(const std::string& json);
   // 갈라 보기: AI가 고른 행동 대신 다른 행동을 냈을 때 「이 턴의 직전 행동」을 그것으로 바꾼다

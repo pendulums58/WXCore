@@ -324,9 +324,12 @@ int run_cards(const Options& opt) {
 namespace {
 
 void save_cells(const Cells& cells, long long games, double shrink, const std::string& path, const char* note,
-                const Combos* combos = nullptr) {
+                const Combos* combos = nullptr, bool end_baseline = false) {
   std::ostringstream s;
-  s << "{\n  \"note\": \"" << note << "\",\n  \"games\": " << games << ",\n  \"shrink\": " << shrink << ",\n  \"cells\": {";
+  s << "{\n  \"note\": \"" << note << "\",\n  \"games\": " << games << ",\n  \"shrink\": " << shrink << ",\n";
+  // 행동 칸이 「끝내기 갈래 대비 이득」인 표(--vs-end). AI는 같은 종류 평균을 빼지 않고 그대로 쓴다
+  if (end_baseline) s << "  \"baseline\": \"end\",\n";
+  s << "  \"cells\": {";
   bool first = true;
   for (const auto& [k, v] : cells) {
     s << (first ? "\n    " : ",\n    ") << "\"" << std::get<0>(k) << "." << std::get<1>(k) << "." << std::get<2>(k) << "\": [" << v.first
@@ -397,7 +400,11 @@ int run_branch(const Options& opt) {
   Cells cells;
   Combos combos;
   long long games = 0;
-  load_cells(cells, games, read_file(out), &combos);
+  const std::string old = read_file(out);
+  load_cells(cells, games, old, &combos);
+  // 끝내기 기준 표: --vs-end로 시작했거나 이미 그런 표에 이어 모은다(카드 고르기는 늘 후보 평균 기준이라 섞여도 된다)
+  const bool end_table = opt.vs_end || old.find("\"baseline\": \"end\"") != std::string::npos;
+  const bool use_end = opt.vs_end && !opt.picks;
   // 시작할 때의 카드 점수(Brain과 같은 계산): 연계 칸에는 이것이 설명하지 못한 나머지만 모은다
   std::map<std::tuple<uint32_t, uint32_t, uint32_t>, double> cv;
   {
@@ -444,7 +451,7 @@ int run_branch(const Options& opt) {
       if (!opt.picks ? p.type == WX_REQ_SELECT_ACTION && p.kinds.size() >= 2
                      : p.type == WX_REQ_SELECT_CARDS && !p.answer.empty() && p.answer.size() < p.handles.size())
         // --vs-end: 끝내기(안 하기) 선택지가 있는 지점만
-        if (!opt.vs_end || std::find(p.kinds.begin(), p.kinds.end(), static_cast<uint8_t>(WX_ACT_END)) != p.kinds.end())
+        if (!use_end || std::find(p.kinds.begin(), p.kinds.end(), static_cast<uint8_t>(WX_ACT_END)) != p.kinds.end())
           cand.push_back(i);
     }
     if (cand.empty()) continue;
@@ -484,7 +491,7 @@ int run_branch(const Options& opt) {
     alts.insert(alts.begin(), chosen_opt);
     // --vs-end: 끝내기 갈래는 늘 둔다(이득의 기준)
     const uint32_t end_opt = static_cast<uint32_t>(std::find(pt.kinds.begin(), pt.kinds.end(), static_cast<uint8_t>(WX_ACT_END)) - pt.kinds.begin());
-    if (opt.vs_end && std::find(alts.begin(), alts.end(), end_opt) == alts.end()) {
+    if (use_end && std::find(alts.begin(), alts.end(), end_opt) == alts.end()) {
       if (alts.size() >= kMaxAlts) alts.back() = end_opt;
       else alts.push_back(end_opt);
     }
@@ -541,7 +548,7 @@ int run_branch(const Options& opt) {
       if (a == chosen_opt) chosen_q = v;
     }
     mean /= q.size();
-    if (opt.vs_end) {  // 기준 = 끝내기 갈래
+    if (use_end) {  // 기준 = 끝내기 갈래
       const auto e = std::find_if(q.begin(), q.end(), [&](const auto& x) { return x.first == end_opt; });
       if (e == q.end()) continue;
       mean = e->second;
@@ -575,10 +582,10 @@ int run_branch(const Options& opt) {
       std::printf("  %d판: 갈래 %d개(거부 %d), 칸 %zu개\n", g + 1, branches, rejected, cells.size());
       std::fflush(stdout);
     }
-    if ((g + 1) % 1000 == 0) save_cells(cells, games + trained, kShrink, out, kNote, &combos);  // 중간 저장(오래 돌다 죽어도 남게)
+    if ((g + 1) % 1000 == 0) save_cells(cells, games + trained, kShrink, out, kNote, &combos, end_table);  // 중간 저장(오래 돌다 죽어도 남게)
   }
   games += trained;
-  save_cells(cells, games, kShrink, out, kNote, &combos);
+  save_cells(cells, games, kShrink, out, kNote, &combos, end_table);
   std::ofstream rp(rep, std::ios::binary);
   rp << "# 갈라 보기\n\n- 셀프 플레이(덱 풀 `" << (opt.pool.empty() ? "구축덱" : opt.pool + "*") << "` " << pool.size() << "개) 이번 " << trained
      << "판(누적 " << games << "판), 갈래 " << branches << "개(거부 " << rejected << "), 갈래가 모두 같아 버린 지점 " << flat << "개, 실패 " << failed << "판, 비교 시점 " << opt.horizon

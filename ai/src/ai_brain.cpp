@@ -295,10 +295,12 @@ void Brain::set_card_values(const std::string& json) {
     b.first += c.n;
     b.second += c.sum;
   }
+  // 끝내기 기준 표(A5j, "baseline": "end"): 칸 값이 이미 「끝내기(안 하기)보다 얼마나 나은가」라 평균을 빼지 않는다
+  const bool end_baseline = json.find("\"baseline\": \"end\"") != std::string::npos;
   card_values_.clear();
   for (const Cell& c : cells) {
     const auto& b = base[c.kind << 8 | c.sit];
-    const double mean = b.second / b.first;
+    const double mean = end_baseline ? 0 : b.second / b.first;
     card_values_[cv_key(c.cid, c.kind, c.sit)] = (c.sum - c.n * mean) / (c.n + shrink);
   }
   combos_.clear();
