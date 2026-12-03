@@ -182,6 +182,66 @@ const ArtsProfile& Brain::profile(uint32_t cid) {
   return profiles_[cid] = parse_arts(text(cid));
 }
 
+const char* Brain::feature_name(size_t i) {
+  static const char* kNames[kFeatures] = {
+      "my_life",    "opp_life",    "life_diff",  "my_level",     "opp_level",   "my_signi",  "opp_signi",
+      "my_power",   "opp_power",   "my_hand",    "opp_hand",     "my_ena",      "opp_ena",   "my_deck",
+      "opp_deck",   "my_arts",     "opp_lrig_deck", "my_keys",   "opp_keys",    "my_coins",  "opp_coins",
+      "turn",       "my_turn",     "my_open_lanes", "opp_open_lanes", "my_guards"};
+  return i < kFeatures ? kNames[i] : "";
+}
+
+void Brain::features(const wxframe::FieldModel& f, float* out) {
+  f_ = &f;
+  const uint8_t opp = 1 - me_;
+  auto count = [&](uint8_t p, const char* z) { return static_cast<float>(cards_in(p, z).size()); };
+  auto level = [&](uint8_t p) {
+    const auto l = cards_in(p, "lrig_center");
+    return l.empty() ? 0.0f : static_cast<float>(l.back()->level);
+  };
+  float signi[2] = {}, power[2] = {}, open[2] = {};
+  for (const auto& z : f.zones()) {
+    if (z.front == kNoZone || z.owner > 1) continue;  // 시그니 존만 정면이 있다
+    const auto& cs = f.zone(z.id);
+    if (cs.empty()) continue;
+    const wx_card_info* c = f.card(cs.back());
+    if (!c) continue;
+    signi[z.owner] += 1;
+    power[z.owner] += static_cast<float>(c->power);
+    if (f.zone(z.front).empty()) open[z.owner] += 1;  // 정면이 비었다: 어택이 대미지
+  }
+  float guards = 0;
+  for (const auto* c : cards_in(me_, "hand"))
+    if (card_static(c->cid).guard) guards += 1;
+  const float v[kFeatures] = {count(me_, "life_cloth") / 7,
+                              count(opp, "life_cloth") / 7,
+                              (count(me_, "life_cloth") - count(opp, "life_cloth")) / 7,
+                              level(me_) / 5,
+                              level(opp) / 5,
+                              signi[me_] / 3,
+                              signi[opp] / 3,
+                              power[me_] / 30000,
+                              power[opp] / 30000,
+                              count(me_, "hand") / 10,
+                              count(opp, "hand") / 10,
+                              count(me_, "ena") / 10,
+                              count(opp, "ena") / 10,
+                              count(me_, "main_deck") / 40,
+                              count(opp, "main_deck") / 40,
+                              static_cast<float>(arts_left()) / 5,
+                              count(opp, "lrig_deck") / 10,
+                              count(me_, "key"),
+                              count(opp, "key"),
+                              static_cast<float>(f.player(me_).coins) / 5,
+                              static_cast<float>(f.player(opp).coins) / 5,
+                              static_cast<float>(f.game().turn_count) / 20,
+                              f.game().turn_player == me_ ? 1.0f : 0.0f,
+                              open[me_] / 3,
+                              open[opp] / 3,
+                              guards / 4};
+  std::copy(v, v + kFeatures, out);
+}
+
 int Brain::arts_left() {
   int n = 0;
   for (const auto* c : cards_in(me_, "lrig_deck"))

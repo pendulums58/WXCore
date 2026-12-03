@@ -1,8 +1,11 @@
 #pragma once
 // AI 대전(설계: docs/ai-design.md 4절 러너). 두 자리 모두 wxai가 맡는다. 랜덤 상대는 WXAI_FLAG_RANDOM
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
+
+struct wxai;
 
 namespace wxaimatch {
 
@@ -36,7 +39,7 @@ struct Summary {
 // seat_weights가 있으면 자리마다 그 가중치 JSON(AI 대 AI, ai_wins는 ai_seat의 승수. 학습이 쓴다)
 bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
           std::string& why, Summary& sum, std::vector<uint8_t>* all_view = nullptr, Exec exec = Exec::On,
-          const std::string* seat_weights = nullptr);
+          const std::string* seat_weights = nullptr, const std::function<void(int seat, wxai* ai)>* on_decision = nullptr);
 
 // 덱 풀(덱 파일 이름): prefix로 시작하는 것, built_only면 시험 덱 제외. 못 읽은 덱 수를 skipped에
 std::vector<std::string> deck_pool(const std::string& prefix, bool built_only, int* skipped = nullptr);

@@ -69,7 +69,8 @@ uint64_t mix(uint64_t z) {
 }  // namespace
 
 bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
-          std::string& why, Summary& sum, std::vector<uint8_t>* all_view, Exec exec, const std::string* seat_weights) {
+          std::string& why, Summary& sum, std::vector<uint8_t>* all_view, Exec exec, const std::string* seat_weights,
+          const std::function<void(int seat, wxai* ai)>* on_decision) {
   wxtest::DeckFile deck[2];
   if (!load(deck0, deck[0], why) || !load(deck1, deck[1], why)) return false;
 
@@ -206,6 +207,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
         mirror[p].apply(upd.data(), upd.size());
         wxai_on_message(ai[p], upd.data(), upd.size());
       }
+      if (on_decision) (*on_decision)(p, ai[p]);  // 판 특징 기록(밸류 학습)
     }
     double ms = 0;
     bool done = false;

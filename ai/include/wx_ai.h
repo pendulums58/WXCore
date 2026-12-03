@@ -71,6 +71,10 @@ const char* wxai_error(const wxai* ai);
 /* 통계: 이 AI가 낸 응답 중 거부된 수 */
 uint64_t wxai_rejections(const wxai* ai);
 
+/* 판 특징(판 평가 함수 V의 입력): 지금 이 AI의 뷰로 계산해 out에 쓴다. 특징 수(cap이 모자라면 쓰지 않는다) */
+size_t wxai_features(wxai* ai, float* out, size_t cap);
+const char* wxai_feature_name(size_t i);
+
 /* 기본 가중치(ai/src/ai_weights.h의 v0)를 {"weights": {...}} JSON으로. 학습(--train)이 흔들 이름 목록. 쓴 바이트 수(cap이 모자라면 필요한 크기) */
 size_t wxai_default_weights(char* out, size_t cap);
 

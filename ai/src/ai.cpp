@@ -195,6 +195,15 @@ int wxai_respond(wxai* ai, uint32_t* picks, size_t cap, size_t* n) {
 
 uint64_t wxai_rejections(const wxai* ai) { return ai ? ai->rejections : 0; }
 
+size_t wxai_features(wxai* ai, float* out, size_t cap) {
+  const size_t n = wxai_impl::Brain::kFeatures;
+  if (!ai || !out || cap < n) return n;
+  ai->brain.features(ai->field, out);
+  return n;
+}
+
+const char* wxai_feature_name(size_t i) { return wxai_impl::Brain::feature_name(i); }
+
 size_t wxai_default_weights(char* out, size_t cap) {
   std::string s = "{\"weights\": {";
   bool first = true;

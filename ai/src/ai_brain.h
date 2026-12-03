@@ -63,6 +63,10 @@ class Brain {
     return threat(handle);
   }
   const ArtsProfile& profile(uint32_t cid);
+  // 판 특징(판 평가 함수 V의 입력, 설계 3-4b). 그 자리에서 보이는 것만, 대략 0~1로 맞춘다
+  static constexpr size_t kFeatures = 26;
+  static const char* feature_name(size_t i);
+  void features(const wxframe::FieldModel& f, float* out);
   int effective_limit(const wxframe::FieldModel& f) {
     f_ = &f;
     return center_limit();

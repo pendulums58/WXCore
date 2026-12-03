@@ -9,6 +9,7 @@
 
 #include "ai_match.h"
 #include "train.h"
+#include "value.h"
 #include "field_model.h"
 #include "fuzz.h"
 #include "test.h"
@@ -500,4 +501,28 @@ TEST_CASE("ai: 초반 에나 차지는 지금 못 내는 고레벨 시그니부�
     if (center_lv3) CHECK(picks[0] == lv1);  // 센터 레벨 3: 레벨 4는 다음에 낼 카드라 남긴다
     else CHECK(picks[0] == lv4);             // 센터 레벨 1: 레벨 4는 당장 못 낸다
   }
+}
+
+TEST_CASE("ai: 판 평가 함수 V 학습(작은 설정) — 파일·보고서를 쓰고 이어서 학습한다", "ai-design 3-4b: TD 학습") {
+  const auto dir = std::filesystem::temp_directory_path() / "wx_value_case";
+  std::error_code ec;
+  std::filesystem::remove_all(dir, ec);
+  std::filesystem::create_directories(dir);
+  wxvalue::Options o;
+  o.games = 3;
+  o.holdout = 2;
+  o.pool = "WXDi-D01";
+  o.out = (dir / "v.json").string();
+  o.report = (dir / "v.md").string();
+  CHECK(wxvalue::run(o) == 3);
+  auto read = [&] {
+    std::ifstream f(o.out);
+    return std::string((std::istreambuf_iterator<char>(f)), {});
+  };
+  CHECK(read().find("\"games\": 3") != std::string::npos);
+  CHECK(read().find("\"life_diff\"") != std::string::npos);
+  CHECK(std::filesystem::exists(dir / "v.md"));
+  CHECK(wxvalue::run(o) == 3);
+  CHECK(read().find("\"games\": 6") != std::string::npos);  // 이어서 학습
+  std::filesystem::remove_all(dir, ec);
 }
