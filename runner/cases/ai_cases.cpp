@@ -400,6 +400,33 @@ TEST_CASE("ai: 아츠 효과 프로필 — 비움·다운·파워 감소·조건
   CHECK(desc(26) == "상대 시그니에 안 걸림");    // ドロー・ツー
 }
 
+TEST_CASE("ai: 이번 턴 어택 금지뿐인 아츠는 내 턴에 쓰지 않는다(카드 점수표가 높아도)", "사용자 관전 2026-12-03: 타마가 ナンバー・バインド를 자기 턴에 썼다") {
+  std::string cv = "{\"shrink\": 30, \"cells\": {";
+  // 같은 종류(사용) 평균 대비라 비교할 다른 칸(ドロー・ツー)도 둔다
+  for (int sit = 0; sit < 6; ++sit)
+    cv += (sit ? ", " : "") + std::string("\"1055.3.") + std::to_string(sit) + "\": [1000, 1000], \"26.3." + std::to_string(sit) + "\": [1000, 0]";
+  cv += "}}";
+  AiBoard b(std::vector<uint32_t>(40, 414), "{\"weights\": {\"card_value\": 240, \"card_value_opp\": 240}}", nullptr, cv.c_str());
+  auto desc = [&](uint32_t cid) {
+    char buf[256];
+    wxai_debug_arts(b.ai, cid, buf, sizeof buf);
+    return std::string(buf);
+  };
+  CHECK(desc(1055).find("[내 턴 무효]") != std::string::npos);  // ナンバー・バインド: 코스트 감소 문장 + 이번 턴 어택 금지
+  CHECK(desc(14).find("[내 턴 무효]") != std::string::npos);    // バロック・ディフェンス
+  CHECK(desc(134).find("[내 턴 무효]") == std::string::npos);   // ロマネ・ディフェンス: 패 버리고 뽑기도 한다
+  CHECK(desc(448).find("[내 턴 무효]") == std::string::npos);   // ドント・ムーブ: 다운
+  b.put(255, 0, "lrig_center");  // 흰색 레벨 3 タマ
+  b.put(255, 1, "lrig_center");
+  for (const char* z : {"signi_left", "signi_center", "signi_right"}) b.put(414, 0, z);  // 시그니 3체: 코스트 0
+  b.put(411, 1, "signi_center");
+  const uint32_t nb = b.put(1055, 0, "lrig_deck");
+  b.begin(0, WX_PHASE_ATTACK);  // 내 턴 어택 전 창(ナンバー・バインド는 어택 페이즈 아츠)
+  CHECK(b.offers(nb));
+  const auto [kind, h] = b.ai_action();
+  CHECK(h != nb);
+}
+
 TEST_CASE("ai: 상대 어택으로 지게 되면 방어 창에서 막는 아츠를 쓴다", "ai-design 3-1: 위기") {
   // 상대 턴 어택 페이즈. 상대 업 시그니 2체의 정면(내 시그니 존)이 비었고 내 라이프는 0, 가드 없음
   for (int danger = 0; danger < 2; ++danger) {

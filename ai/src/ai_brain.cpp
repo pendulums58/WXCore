@@ -772,6 +772,8 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
       case WX_ACT_USE:
         if (s.type & kArts) {
           sc = arts_score(s, cid, r.hint);
+          // 이번 턴 어택 금지뿐인 아츠(ナンバー・バインド 등)는 내 턴에 쓰면 아무 일도 없다(사용자 관전 2026-12-03)
+          if (f_->game().turn_player == me_ && profile(cid).idle_on_own_turn) sc = -1e6;
           // 킬각이 아니면 다음 턴 그로우할 에나를 남긴다
           if (sc > 0 && main && sc < w_["arts_lethal"] / 2 && ena - static_cast<int>(s.cost.size()) < reserve) sc = -2;
         } else if (main && ena - static_cast<int>(s.cost.size()) < reserve) {

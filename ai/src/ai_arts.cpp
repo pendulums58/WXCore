@@ -113,11 +113,18 @@ ArtsProfile parse_arts(const std::string& ja) {
   ArtsProfile p;
   const std::string t = strip_quotes(normalize(ja));
   p.modal = has(t, "以下の") && has(t, "選ぶ");
+  bool other = false, this_turn_ban = true;  // 어택 금지 말고 다른 효과 문장이 있나, 어택 금지가 모두 이번 턴뿐인가
   for (const std::string& s : sentences(t)) {
-    if (!has(s, "対戦相手") || !has(s, "シグニ")) continue;
+    // 코스트·사용 조건 문장은 효과가 아니다
+    const bool rule = has(s, "使用コスト") || has(s, "使用する際") || has(s, "ベット") || has(s, "アンコール") || has(s, "使用できない");
+    if (!has(s, "対戦相手") || !has(s, "シグニ")) {
+      if (!rule) other = true;
+      continue;
+    }
     // 조건이 맞으면 바뀌거나 더하는 문장은 믿지 않는다(기본 면 수만)
     if (has(s, "代わりに") || has(s, "追加で")) {
       p.variable = true;
+      other = true;
       continue;
     }
     if (has(s, "場合")) p.variable = true;
@@ -142,16 +149,20 @@ ArtsProfile parse_arts(const std::string& ja) {
       c.max_power = c.min_power = 0;  // 「パワーを－N」의 N을 파워 조건으로 읽지 않는다
     } else if (has(s, "アタックできない") || has(s, "アタックを無効")) {
       c.kind = ArtsClause::NoAttack;
+      if (!has(s, "ターン終了時まで") || has(s, "次の")) this_turn_ban = false;
       if (has(s, "二度目")) c.count = std::max(c.count, 2);  // 「一度目か二度目のアタックを無効」
     } else if (has(s, "ダウン")) {
       c.kind = ArtsClause::Down;
     } else if (has(s, "凍結")) {
       c.kind = ArtsClause::Freeze;
     } else {
+      if (!rule) other = true;
       continue;  // 상대 시그니가 나오지만 거는 효과가 아니다(조건 등)
     }
+    if (c.kind != ArtsClause::NoAttack) other = true;
     p.clauses.push_back(c);
   }
+  p.idle_on_own_turn = !p.clauses.empty() && !p.modal && !other && this_turn_ban;
   return p;
 }
 
@@ -206,6 +217,7 @@ std::string ArtsProfile::describe() const {
   if (out.empty()) out = "상대 시그니에 안 걸림";
   if (modal) out += " [모드]";
   if (variable) out += " [가변]";
+  if (idle_on_own_turn) out += " [내 턴 무효]";
   return out;
 }
 

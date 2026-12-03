@@ -24,6 +24,8 @@ struct ArtsProfile {
   std::vector<ArtsClause> clauses;  // 상대 시그니에게 거는 효과
   bool modal = false;               // 「以下の…から…選ぶ」
   bool variable = false;            // 「代わりに」 등으로 면 수가 바뀐다(기본 면 수만 담았다)
+  // 효과가 「ターン終了時まで」(이번 턴) 어택 금지뿐이다(다른 효과 문장 없음): 내 턴에 쓰면 아무 일도 없다(ナンバー・バインド 등)
+  bool idle_on_own_turn = false;
   bool interacts() const { return !clauses.empty(); }
   // 상대 시그니(파워, 레벨) 가운데 몇 체의 면을 비울 수 있나(Minus는 파워 이하만)
   int clear_capacity(const std::vector<std::pair<int, int>>& targets) const;
