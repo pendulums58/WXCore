@@ -6,6 +6,30 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <crtdbg.h>
+#ifdef _DEBUG
+#include <dbghelp.h>
+#pragma comment(lib, "dbghelp.lib")
+// assert가 난 자리의 호출 스택(Debug만, 크래시 추적용)
+static void print_stack() {
+  HANDLE proc = GetCurrentProcess();
+  SymInitialize(proc, nullptr, TRUE);
+  void* frames[48];
+  const USHORT n = CaptureStackBackTrace(1, 48, frames, nullptr);
+  alignas(SYMBOL_INFO) char buf[sizeof(SYMBOL_INFO) + 256];
+  auto* sym = reinterpret_cast<SYMBOL_INFO*>(buf);
+  for (USHORT i = 0; i < n; ++i) {
+    sym->SizeOfStruct = sizeof(SYMBOL_INFO);
+    sym->MaxNameLen = 255;
+    IMAGEHLP_LINE64 line{sizeof line};
+    DWORD disp = 0;
+    const DWORD64 a = reinterpret_cast<DWORD64>(frames[i]);
+    const bool hs = SymFromAddr(proc, a, nullptr, sym);
+    const bool hl = SymGetLineFromAddr64(proc, a, &disp, &line);
+    std::fprintf(stderr, "  #%u %s %s:%lu\n", i, hs ? sym->Name : "?", hl ? line.FileName : "", hl ? line.LineNumber : 0ul);
+  }
+}
+#endif
 #endif
 
 #include "ai_match.h"
@@ -27,6 +51,19 @@
 int main(int argc, char** argv) {
 #ifdef _WIN32
   SetConsoleOutputCP(CP_UTF8);
+#ifdef _DEBUG
+  // 헤드리스로 돌 때 assert가 대화창을 띄워 멈추지 않게 stderr로 낸다
+  _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_FILE);
+  _CrtSetReportFile(_CRT_ASSERT, _CRTDBG_FILE_STDERR);
+  _CrtSetReportMode(_CRT_ERROR, _CRTDBG_MODE_FILE);
+  _CrtSetReportFile(_CRT_ERROR, _CRTDBG_FILE_STDERR);
+  SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+  _CrtSetReportHook([](int, char* msg, int*) -> int {
+    std::fprintf(stderr, "%s", msg);
+    print_stack();
+    return 0;
+  });
+#endif
 #endif
   if (argc > 1 && std::strcmp(argv[1], "--fuzz") == 0) {
     wxfuzz::Options o;

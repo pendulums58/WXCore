@@ -209,7 +209,7 @@ void save(const Model& m, const std::string& path, double lambda) {
 
 int run_cards(const Options& opt) {
   const std::string vpath = opt.value.empty() ? wxtest::data_dir() + "/ai/data/value.json" : opt.value;
-  const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/card_values.json" : opt.out;
+  const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/card_values_td.json" : opt.out;
   const std::string rep = opt.report.empty() ? wxtest::data_dir() + "/ai/reports/card_values.md" : opt.report;
   const std::vector<std::string> pool = wxaimatch::deck_pool(opt.pool, opt.pool.empty());
   if (pool.empty()) {
@@ -334,7 +334,7 @@ const char* hint_name(uint32_t h) {
 
 int run_branch(const Options& opt) {
   const std::string vpath = opt.value.empty() ? wxtest::data_dir() + "/ai/data/value.json" : opt.value;
-  const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/card_values_branch.json" : opt.out;
+  const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/card_values.json" : opt.out;
   const std::string rep = opt.report.empty() ? wxtest::data_dir() + "/ai/reports/branch.md" : opt.report;
   const std::vector<std::string> pool = wxaimatch::deck_pool(opt.pool, opt.pool.empty());
   if (pool.empty()) {
@@ -352,6 +352,8 @@ int run_branch(const Options& opt) {
   long long games = 0;
   load_cells(cells, games, read_file(out));
   constexpr size_t kMaxAlts = 6;  // 후보가 많으면 고른 것 + 무작위 5개
+  constexpr double kShrink = 30;
+  const char* kNote = "갈라 보기 카드 점수표: cid.행동 종류.상황 → [횟수, 이득 합(그 후보 V − 후보 평균)]. wx_runner --branch";
   // 결정 종류(요청 힌트 × 고른 행동 종류)별 후회 합·횟수
   std::map<std::pair<uint32_t, uint32_t>, std::pair<double, int>> regret;
   int trained = 0, failed = 0, points_seen = 0, branches = 0, rejected = 0, flat = 0;
@@ -360,6 +362,10 @@ int run_branch(const Options& opt) {
     const uint64_t h = mix(seed);
     const std::string& d0 = pool[h % pool.size()];
     const std::string& d1 = pool[(h >> 32) % pool.size()];
+    if (std::getenv("WX_BRANCH_DEBUG")) {
+      std::printf("  판 %d: 시드 %llu, %s 대 %s\n", g, static_cast<unsigned long long>(seed), d0.c_str(), d1.c_str());
+      std::fflush(stdout);
+    }
     std::vector<wxaimatch::Branch::Point> pts;
     wxaimatch::Branch base;
     base.points = &pts;
@@ -395,6 +401,10 @@ int run_branch(const Options& opt) {
       wxaimatch::Summary s2;
       std::string w2;
       ++branches;
+      if (std::getenv("WX_BRANCH_DEBUG")) {
+        std::printf("  갈래 %u(결정 %d)…\n", a, pt.index);
+        std::fflush(stdout);
+      }
       const bool ok = wxaimatch::play(seed, d0, d1, true, 0, w2, s2, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &br);
       if (br.rejected) {
         ++rejected;
@@ -447,11 +457,10 @@ int run_branch(const Options& opt) {
       std::printf("  %d판: 갈래 %d개(거부 %d), 칸 %zu개\n", g + 1, branches, rejected, cells.size());
       std::fflush(stdout);
     }
+    if ((g + 1) % 1000 == 0) save_cells(cells, games + trained, kShrink, out, kNote);  // 중간 저장(오래 돌다 죽어도 남게)
   }
   games += trained;
-  constexpr double kShrink = 30;
-  save_cells(cells, games, kShrink, out,
-             "갈라 보기 카드 점수표: cid.행동 종류.상황 → [횟수, 이득 합(그 후보 V − 후보 평균)]. wx_runner --branch");
+  save_cells(cells, games, kShrink, out, kNote);
   std::ofstream rp(rep, std::ios::binary);
   rp << "# 갈라 보기\n\n- 셀프 플레이(덱 풀 `" << (opt.pool.empty() ? "구축덱" : opt.pool + "*") << "` " << pool.size() << "개) 이번 " << trained
      << "판(누적 " << games << "판), 갈래 " << branches << "개(거부 " << rejected << "), 갈래가 모두 같아 버린 지점 " << flat << "개, 실패 " << failed << "판, 비교 시점 " << opt.horizon

@@ -181,6 +181,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
           char line[512];
           wx_dump_message(m, 4 + size, line, sizeof line);
           std::printf("  %s\n", line);
+          std::fflush(stdout);
         }
         if (type == WX_MSG_NEW_TURN) ++turns;
         if (type == WX_MSG_WIN) {
@@ -301,6 +302,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
           std::printf("  -> answer");
           for (size_t i = 0; i < n; ++i) std::printf(" %u", picks[i]);
           std::printf("\n");
+          std::fflush(stdout);
         }
         const int s = wx_set_response(duel, picks.data(), n);
         if (s == WX_OK) done = true;
