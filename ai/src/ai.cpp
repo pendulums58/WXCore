@@ -216,6 +216,10 @@ size_t wxai_option_info(wxai* ai, size_t i, uint8_t* kind, uint32_t* cid) {
   return opts.size();
 }
 
+void wxai_override_action(wxai* ai, uint8_t kind, uint32_t cid) {
+  if (ai) ai->brain.override_pick(kind, cid);
+}
+
 int wxai_take_action(wxai* ai, uint8_t* kind, uint32_t* cid) {
   if (!ai) return 0;
   const auto p = ai->brain.take_pick();

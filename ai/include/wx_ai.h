@@ -80,6 +80,8 @@ const char* wxai_feature_name(size_t i);
 int wxai_take_action(wxai* ai, uint8_t* kind, uint32_t* cid);
 /* 지금 요청의 선택지 수. i < 수이면 그 선택지의 종류(SELECT_ACTION의 WX_ACT_*)와 카드 cid(없으면 0)를 채운다(갈라 보기용) */
 size_t wxai_option_info(wxai* ai, size_t i, uint8_t* kind, uint32_t* cid);
+/* 갈라 보기: AI의 답 대신 다른 행동(종류·cid)을 냈을 때 AI가 기억하는 「이 턴의 직전 행동」을 그것으로 바꾼다(연계 보너스) */
+void wxai_override_action(wxai* ai, uint8_t kind, uint32_t cid);
 
 /* 기본 가중치(ai/src/ai_weights.h의 v0)를 {"weights": {...}} JSON으로. 학습(--train)이 흔들 이름 목록. 쓴 바이트 수(cap이 모자라면 필요한 크기) */
 size_t wxai_default_weights(char* out, size_t cap);

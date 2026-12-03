@@ -107,6 +107,8 @@ std::string read_file(const std::string& path);
 
 // 카드 점수표: (cid, 행동 종류, 상황) → [횟수, V 상승 합]. 상황 = 턴 구간 × 내 턴(Brain::situation과 같게)
 using Cells = std::map<std::tuple<uint32_t, uint32_t, uint32_t>, std::pair<double, double>>;
+// 연계 칸(A5f): (직전 cid, 직전 종류, cid, 종류) → [횟수, 나머지 이득 합]. 파일에는 cells 안에 "x…" 키로
+using Combos = std::map<std::tuple<uint32_t, uint32_t, uint32_t, uint32_t>, std::pair<double, double>>;
 
 uint32_t situation(int turn, bool my_turn) { return (turn <= 4 ? 0 : turn <= 8 ? 1 : 2) * 2 + (my_turn ? 1 : 0); }
 
@@ -123,7 +125,7 @@ void add_cells(const Model& m, const std::vector<State>& seq, double z, Cells& c
   }
 }
 
-void load_cells(Cells& cells, long long& games, const std::string& text) {
+void load_cells(Cells& cells, long long& games, const std::string& text, Combos* combos = nullptr) {
   if (size_t k = text.find("\"games\""); k != std::string::npos)
     games = static_cast<long long>(std::strtod(text.c_str() + text.find(':', k) + 1, nullptr));
   size_t pos = text.find("\"cells\"");
@@ -136,6 +138,19 @@ void load_cells(Cells& cells, long long& games, const std::string& text) {
     const size_t br = text.find('[', q2);
     if (q2 == std::string::npos || br == std::string::npos) break;
     char* end = nullptr;
+    if (text[q + 1] == 'x') {
+      uint32_t v[4] = {};
+      const char* k = text.c_str() + q + 2;
+      for (auto& x : v) {
+        x = static_cast<uint32_t>(std::strtoul(k, &end, 10));
+        k = *end == '.' ? end + 1 : end;
+      }
+      const double n = std::strtod(text.c_str() + br + 1, &end);
+      const double sum = std::strtod(end + 1, &end);
+      if (combos) (*combos)[{v[0], v[1], v[2], v[3]}] = {n, sum};
+      pos = text.find(']', br);
+      continue;
+    }
     const uint32_t cid = static_cast<uint32_t>(std::strtoul(text.c_str() + q + 1, &end, 10));
     const uint32_t kind = static_cast<uint32_t>(std::strtoul(end + 1, &end, 10));
     const uint32_t sit = static_cast<uint32_t>(std::strtoul(end + 1, &end, 10));
@@ -302,7 +317,8 @@ int run_cards(const Options& opt) {
 
 namespace {
 
-void save_cells(const Cells& cells, long long games, double shrink, const std::string& path, const char* note) {
+void save_cells(const Cells& cells, long long games, double shrink, const std::string& path, const char* note,
+                const Combos* combos = nullptr) {
   std::ostringstream s;
   s << "{\n  \"note\": \"" << note << "\",\n  \"games\": " << games << ",\n  \"shrink\": " << shrink << ",\n  \"cells\": {";
   bool first = true;
@@ -311,6 +327,10 @@ void save_cells(const Cells& cells, long long games, double shrink, const std::s
       << ", " << v.second << "]";
     first = false;
   }
+  if (combos)
+    for (const auto& [k, v] : *combos)
+      s << ",\n    \"x" << std::get<0>(k) << "." << std::get<1>(k) << "." << std::get<2>(k) << "." << std::get<3>(k) << "\": [" << v.first
+        << ", " << v.second << "]";
   s << "\n  }\n}\n";  // cells는 끝에(읽는 쪽이 cells 뒤를 칸으로 읽는다)
   std::ofstream f(path, std::ios::binary);
   f << s.str();
@@ -349,8 +369,23 @@ int run_branch(const Options& opt) {
     return 0;
   }
   Cells cells;
+  Combos combos;
   long long games = 0;
-  load_cells(cells, games, read_file(out));
+  load_cells(cells, games, read_file(out), &combos);
+  // 시작할 때의 카드 점수(Brain과 같은 계산): 연계 칸에는 이것이 설명하지 못한 나머지만 모은다
+  std::map<std::tuple<uint32_t, uint32_t, uint32_t>, double> cv;
+  {
+    std::map<std::pair<uint32_t, uint32_t>, std::pair<double, double>> base;
+    for (const auto& [k, v] : cells) {
+      auto& b = base[{std::get<1>(k), std::get<2>(k)}];
+      b.first += v.first;
+      b.second += v.second;
+    }
+    for (const auto& [k, v] : cells) {
+      const auto& b = base[{std::get<1>(k), std::get<2>(k)}];
+      cv[k] = (v.second - v.first * b.second / b.first) / (v.first + 30);
+    }
+  }
   constexpr size_t kMaxAlts = 6;  // 후보가 많으면 고른 것 + 무작위 5개
   constexpr double kShrink = 30;
   const char* kNote = "갈라 보기 카드 점수표: cid.행동 종류.상황 → [횟수, 이득 합(그 후보 V − 후보 평균)]. wx_runner --branch";
@@ -380,7 +415,17 @@ int run_branch(const Options& opt) {
       if (pts[i].kinds.size() >= 2) cand.push_back(i);
     if (cand.empty()) continue;
     uint64_t r = mix(h ^ 0x5bd1e995);
-    const auto& pt = pts[cand[r % cand.size()]];
+    const size_t pi = cand[r % cand.size()];
+    const auto& pt = pts[pi];
+    // 같은 턴에 같은 자리가 마지막으로 고른 행동(끝 제외). Brain의 「직전 행동」과 같다
+    uint32_t prev_cid = 0, prev_kind = 0;
+    for (size_t j = pi; j-- > 0 && pts[j].turn == pt.turn;) {
+      const auto& pj = pts[j];
+      if (pj.seat != pt.seat || pj.chosen >= pj.kinds.size() || pj.kinds[pj.chosen] == WX_ACT_END || !pj.cids[pj.chosen]) continue;
+      prev_cid = pj.cids[pj.chosen];
+      prev_kind = pj.kinds[pj.chosen];
+      break;
+    }
     ++points_seen;
     // 갈라 볼 후보: 고른 것 + 나머지(많으면 무작위로)
     std::vector<uint32_t> alts;
@@ -441,11 +486,23 @@ int run_branch(const Options& opt) {
     }
     mean /= q.size();
     const uint32_t sit = situation(pt.turn, pt.x.size() > 22 && pt.x[22] > 0.5f);
+    double mean_cv = 0;
+    auto cv_of = [&](uint32_t a) {
+      const auto it = cv.find({pt.cids[a], pt.kinds[a], sit});
+      return it == cv.end() ? 0.0 : it->second;
+    };
+    for (const auto& e : q) mean_cv += cv_of(e.first);
+    mean_cv /= q.size();
     for (const auto& [a, v] : q) {
       if (!pt.cids[a] || pt.kinds[a] == 0) continue;
       auto& c = cells[{pt.cids[a], pt.kinds[a], sit}];
       c.first += 1;
       c.second += v - mean;
+      if (prev_cid) {  // 연계: 카드 점수가 설명한 몫(그 후보 − 후보 평균)을 뺀 나머지
+        auto& x = combos[{prev_cid, prev_kind, pt.cids[a], pt.kinds[a]}];
+        x.first += 1;
+        x.second += (v - mean) - (cv_of(a) - mean_cv);
+      }
     }
     if (chosen_q >= 0) {
       auto& rg = regret[{pt.hint, pt.kinds[pt.chosen]}];
@@ -457,10 +514,10 @@ int run_branch(const Options& opt) {
       std::printf("  %d판: 갈래 %d개(거부 %d), 칸 %zu개\n", g + 1, branches, rejected, cells.size());
       std::fflush(stdout);
     }
-    if ((g + 1) % 1000 == 0) save_cells(cells, games + trained, kShrink, out, kNote);  // 중간 저장(오래 돌다 죽어도 남게)
+    if ((g + 1) % 1000 == 0) save_cells(cells, games + trained, kShrink, out, kNote, &combos);  // 중간 저장(오래 돌다 죽어도 남게)
   }
   games += trained;
-  save_cells(cells, games, kShrink, out, kNote);
+  save_cells(cells, games, kShrink, out, kNote, &combos);
   std::ofstream rp(rep, std::ios::binary);
   rp << "# 갈라 보기\n\n- 셀프 플레이(덱 풀 `" << (opt.pool.empty() ? "구축덱" : opt.pool + "*") << "` " << pool.size() << "개) 이번 " << trained
      << "판(누적 " << games << "판), 갈래 " << branches << "개(거부 " << rejected << "), 갈래가 모두 같아 버린 지점 " << flat << "개, 실패 " << failed << "판, 비교 시점 " << opt.horizon
@@ -498,7 +555,30 @@ int run_branch(const Options& opt) {
   };
   table("좋은 후보(위 30)", cr.begin(), cr.end());
   table("나쁜 후보(아래 30)", cr.rbegin(), cr.rend());
-  std::printf("갈라 보기: %d판(누적 %lld판), 갈래 %d개(거부 %d), 칸 %zu개 → %s\n", trained, games, branches, rejected, cells.size(), out.c_str());
+  // 연계: 축소 보정한 나머지 이득이 큰/작은 것
+  struct XRow {
+    double rel;
+    uint32_t pcid, pkind, cid, kind;
+    double n;
+  };
+  std::vector<XRow> xr;
+  for (const auto& [k, v] : combos)
+    xr.push_back({v.second / (v.first + kShrink), std::get<0>(k), std::get<1>(k), std::get<2>(k), std::get<3>(k), v.first});
+  std::sort(xr.begin(), xr.end(), [](const XRow& a, const XRow& b) { return a.rel > b.rel; });
+  auto xtable = [&](const char* title, auto begin, auto end) {
+    rp << "\n## " << title << "\n\n| 직전 | → 다음 | 횟수 | 값 |\n| --- | --- | --- | --- |\n";
+    int k = 0;
+    for (auto it = begin; it != end && k < 30; ++it, ++k) {
+      char line[640];
+      std::snprintf(line, sizeof line, "| %s(%s) | %s(%s) | %.0f | %+.4f |\n", wxfuzz::real_db().name_of(it->pcid).c_str(), kind_name(it->pkind),
+                    wxfuzz::real_db().name_of(it->cid).c_str(), kind_name(it->kind), it->n, it->rel);
+      rp << line;
+    }
+  };
+  xtable("좋은 연계(위 30)", xr.begin(), xr.end());
+  xtable("나쁜 연계(아래 30)", xr.rbegin(), xr.rend());
+  std::printf("갈라 보기: %d판(누적 %lld판), 갈래 %d개(거부 %d), 칸 %zu개, 연계 칸 %zu개 → %s\n", trained, games, branches, rejected, cells.size(),
+              combos.size(), out.c_str());
   return trained;
 }
 

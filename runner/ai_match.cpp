@@ -277,6 +277,12 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
       wxai_respond(ai[p], picks.data(), picks.size(), &n);
       wxai_take_action(ai[p], nullptr, nullptr);
       const uint32_t alt = branch->pick;
+      {
+        uint8_t k = 0;
+        uint32_t c = 0;
+        wxai_option_info(ai[p], alt, &k, &c);
+        wxai_override_action(ai[p], k, c);  // 이 턴의 직전 행동도 갈라 본 것으로
+      }
       const int s = wx_set_response(duel, &alt, 1);
       branch->applied = true;
       branch->seat = p;

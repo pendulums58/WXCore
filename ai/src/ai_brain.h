@@ -79,7 +79,10 @@ class Brain {
     return p;
   }
   // 카드 점수표(설계 3-4b, A5e): {"cells": {"cid.kind.상황": [횟수, V 상승 합], ...}, "shrink": k}
+  // 연계 칸(A5f)은 같은 cells 안에 "x직전cid.직전kind.cid.kind": [횟수, 나머지 이득 합]
   void set_card_values(const std::string& json);
+  // 갈라 보기: AI가 고른 행동 대신 다른 행동을 냈을 때 「이 턴의 직전 행동」을 그것으로 바꾼다
+  void override_pick(uint8_t kind, uint32_t cid);
   // 상황 = 턴 구간(1~4, 5~8, 9~) × 내 턴인가
   static int situation(uint32_t turn, bool my_turn) { return (turn <= 4 ? 0 : turn <= 8 ? 1 : 2) * 2 + (my_turn ? 1 : 0); }
   int effective_limit(const wxframe::FieldModel& f) {
@@ -154,6 +157,10 @@ class Brain {
   ActKey last_{};
   bool last_valid_ = false;
   Pick pick_;
+  Pick prev_, prev_before_;  // 이 턴에 내가 마지막으로 고른 행동(끝 제외), 그 직전 값(override_pick용)
+  void note_pick();
+  std::map<std::pair<uint64_t, uint64_t>, double> combos_;  // ((직전 cid, 종류), (cid, 종류)) → 나머지 이득(축소 보정)
+  double combo_value(uint32_t cid, uint8_t kind);
   std::map<uint64_t, double> card_values_;  // (cid, 종류, 상황) → 같은 종류·상황 평균 대비 V 상승(축소 보정)
   double card_value(uint32_t cid, uint8_t kind);
 };

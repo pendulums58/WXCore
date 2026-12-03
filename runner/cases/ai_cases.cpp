@@ -588,3 +588,44 @@ TEST_CASE("ai: 갈라 보기 — 같은 시드로 다시 두면 행동 선택 �
   CHECK(a.stopped == b.stopped);
   CHECK(a.x == b.x);
 }
+
+TEST_CASE("ai: 연계 칸 — 갈라 보기가 같은 턴 직전 행동 → 다음 행동의 나머지 이득을 \"x…\" 칸으로 쓰고, 다시 읽어도 그대로다", "ai-design 3-4b: 연계 보너스(A5f)") {
+  const auto dir = std::filesystem::temp_directory_path() / "wx_combo_case";
+  std::error_code ec;
+  std::filesystem::remove_all(dir, ec);
+  std::filesystem::create_directories(dir);
+  std::filesystem::copy_file(wxtest::data_dir() + "/ai/data/card_values.json", dir / "t.json", ec);  // 카드 점수가 있는 표에서 시작
+  wxvalue::Options o;
+  o.games = 8;
+  o.pool = "AI_";
+  o.seed = 5;
+  o.out = (dir / "t.json").string();
+  o.report = (dir / "t.md").string();
+  wxvalue::run_branch(o);
+  auto read = [&](const std::string& p) {
+    std::ifstream f(p);
+    return std::string((std::istreambuf_iterator<char>(f)), {});
+  };
+  auto count_x = [](const std::string& s) {
+    size_t n = 0;
+    for (size_t p = s.find("\"x"); p != std::string::npos; p = s.find("\"x", p + 1)) ++n;
+    return n;
+  };
+  const std::string first = read(o.out);
+  const size_t nx = count_x(first);
+  CHECK(nx > 0);
+  CHECK(read(o.report).find("좋은 연계") != std::string::npos);
+  // 0판으로 다시 돌리면 읽고 그대로 쓴다(연계 칸이 카드 칸으로 섞이지 않는다)
+  o.games = 0;
+  wxvalue::run_branch(o);
+  const std::string again = read(o.out);
+  CHECK(count_x(again) == nx);
+  CHECK(again.find("\"0.") == std::string::npos);
+  // AI가 연계 칸이 든 표를 읽는다
+  wxai_options ao{};
+  ao.card_values_json = again.c_str();
+  wxai* ai = wxai_create(&ao);
+  CHECK(ai != nullptr);
+  if (ai) wxai_destroy(ai);
+  std::filesystem::remove_all(dir, ec);
+}

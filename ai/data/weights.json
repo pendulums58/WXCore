@@ -33,6 +33,7 @@
     "threat_up_attacker": 6,
     "card_value": 240,
     "card_value_opp": 240,
+    "combo_value": 0,
     "keep_far_level": 2.01661,
     "keep_next_level": 1.52994,
     "keep_playable": 3.14107,

@@ -256,6 +256,7 @@ void Brain::set_card_values(const std::string& json) {
     double n, sum;
   };
   std::vector<Cell> cells;
+  std::vector<std::pair<std::pair<uint64_t, uint64_t>, std::pair<double, double>>> combo_cells;
   size_t pos = json.find("\"cells\"");  // cells는 파일 끝에 둔다(뒤의 다른 키를 칸으로 읽지 않게)
   if (pos != std::string::npos) pos += 6;
   while (pos != std::string::npos) {
@@ -266,6 +267,19 @@ void Brain::set_card_values(const std::string& json) {
     if (q2 == std::string::npos || br == std::string::npos) break;
     const std::string key = json.substr(q + 1, q2 - q - 1);
     char* end = nullptr;
+    if (!key.empty() && key[0] == 'x') {  // 연계 칸
+      uint64_t v[4] = {};
+      const char* k = key.c_str() + 1;
+      for (auto& x : v) {
+        x = std::strtoull(k, &end, 10);
+        k = *end == '.' ? end + 1 : end;
+      }
+      const double n = std::strtod(json.c_str() + br + 1, &end);
+      const double sum = std::strtod(end + 1, &end);
+      if (n > 0) combo_cells.push_back({{v[0] << 8 | v[1], v[2] << 8 | v[3]}, {n, sum}});
+      pos = json.find(']', br);
+      continue;
+    }
     Cell c{};
     c.cid = static_cast<uint32_t>(std::strtoul(key.c_str(), &end, 10));
     if (*end == '.') c.kind = static_cast<uint32_t>(std::strtoul(end + 1, &end, 10));
@@ -287,6 +301,24 @@ void Brain::set_card_values(const std::string& json) {
     const double mean = b.second / b.first;
     card_values_[cv_key(c.cid, c.kind, c.sit)] = (c.sum - c.n * mean) / (c.n + shrink);
   }
+  combos_.clear();
+  for (const auto& [k, v] : combo_cells) combos_[k] = v.second / (v.first + shrink);  // 지점마다 이미 가운데로 맞춘 값
+}
+
+double Brain::combo_value(uint32_t cid, uint8_t kind) {
+  if (combos_.empty() || !prev_.set) return 0;
+  const auto it = combos_.find({static_cast<uint64_t>(prev_.cid) << 8 | prev_.kind, static_cast<uint64_t>(cid) << 8 | kind});
+  return it == combos_.end() ? 0 : it->second;
+}
+
+void Brain::note_pick() {
+  prev_before_ = prev_;
+  if (pick_.kind != WX_ACT_END && pick_.cid) prev_ = pick_;
+}
+
+void Brain::override_pick(uint8_t kind, uint32_t cid) {
+  prev_ = prev_before_;
+  if (kind != WX_ACT_END && cid) prev_ = {true, kind, cid};
 }
 
 double Brain::card_value(uint32_t cid, uint8_t kind) {
@@ -504,6 +536,7 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
     turn_ = f.game().turn_count;
     used_.clear();
     failed_.clear();
+    prev_ = prev_before_ = {};
   }
   out.clear();
   // 선택지 번호 → 응답 값
@@ -524,6 +557,7 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
         const Option& o = r.options[out[0] < r.options.size() ? out[0] : 0];
         const wx_card_info* c = o.handle ? f.card(o.handle) : nullptr;
         pick_ = {true, o.kind, c ? c->cid : 0};
+        note_pick();
       }
       return true;
     }
@@ -739,7 +773,8 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
     }
     // 셀프 플레이에서 배운 카드 점수. 상대 턴(방어 아츠 등)은 몰릴 때 쓰는 선택 편향이 커서 따로 둔다
     if (o.kind != WX_ACT_END && cid)
-      sc += w_[f_->game().turn_player == me_ ? "card_value" : "card_value_opp"] * card_value(cid, o.kind);
+      sc += w_[f_->game().turn_player == me_ ? "card_value" : "card_value_opp"] * card_value(cid, o.kind) +
+            w_["combo_value"] * combo_value(cid, o.kind);  // 같은 턴 직전 행동과의 연계(A5f)
     sc += bonus(i);                  // executor 규칙 가산점
     sc += rng_->below(1000) / 1e5;  // 같은 점수는 무작위로
     if (sc > best) {
@@ -756,6 +791,7 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
       plan_turn_ = turn_;
   }
   pick_ = {true, r.options[pick].kind, r.options[pick].handle && f_->card(r.options[pick].handle) ? f_->card(r.options[pick].handle)->cid : 0};
+  note_pick();
   last_valid_ = r.options[pick].kind != WX_ACT_END;
   if (last_valid_) {
     last_ = pick_key;
