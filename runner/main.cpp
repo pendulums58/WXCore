@@ -21,6 +21,8 @@
 //         wx_runner --ai [판 수] [시작 시드] [--vs-ai] [--built] [--pool 접두어] [--no-exec|--exec-ab] [--weights 파일] [--weights-ab 파일] [-v] [-t] [--deck 이름] [--deck2 이름]  — AI 대 랜덤(AI 대 AI). 덱을 안 주면 모든 덱(--built면 구축덱만)에서
 //         wx_runner --train [세대 수] [--pairs 4] [--games 400] [--validate 2000] [--adopt-z 1.64] [--pool AI_] [--weights 파일] [--reports 폴더] [--seed N]  — 학습(ES)
 //         wx_runner --learn-value [판 수] [--holdout 400] [--lambda 0.7] [--alpha 0.05] [--pool AI_] [--out 파일] [--report 파일] [--seed N]  — 판 평가 함수 V(TD)
+//         wx_runner --learn-cards [판 수] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 카드 점수표(V 고정)
+//         wx_runner --branch [판 수] [--horizon 2] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 갈라 보기(판마다 결정 하나를 후보별로 다시 둔다)
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 int main(int argc, char** argv) {
 #ifdef _WIN32
@@ -51,7 +53,10 @@ int main(int argc, char** argv) {
                 static_cast<unsigned long long>(s.responses), static_cast<unsigned long long>(s.undos));
     return s.failed == 0 ? 0 : 1;
   }
-  if (argc > 1 && std::strcmp(argv[1], "--learn-value") == 0) {
+  if (argc > 1 && (std::strcmp(argv[1], "--learn-value") == 0 || std::strcmp(argv[1], "--learn-cards") == 0 ||
+                   std::strcmp(argv[1], "--branch") == 0)) {
+    const bool cards = std::strcmp(argv[1], "--learn-cards") == 0;
+    const bool branch = std::strcmp(argv[1], "--branch") == 0;
     wxvalue::Options o;
     int pos = 0;
     for (int i = 2; i < argc; ++i) {
@@ -60,12 +65,17 @@ int main(int argc, char** argv) {
       else if (a == "--lambda" && i + 1 < argc) o.lambda = std::atof(argv[++i]);
       else if (a == "--alpha" && i + 1 < argc) o.alpha = std::atof(argv[++i]);
       else if (a == "--pool" && i + 1 < argc) o.pool = argv[++i];
+      else if (a == "--built") o.pool.clear();
+      else if (a == "--horizon" && i + 1 < argc) o.horizon = std::atoi(argv[++i]);
+      else if (a == "--value" && i + 1 < argc) o.value = argv[++i];
       else if (a == "--out" && i + 1 < argc) o.out = argv[++i];
       else if (a == "--report" && i + 1 < argc) o.report = argv[++i];
       else if (a == "--seed" && i + 1 < argc) o.seed = std::strtoull(argv[++i], nullptr, 10);
       else if (pos++ == 0) o.games = std::atoi(argv[i]);
     }
-    wxvalue::run(o);
+    if (branch) wxvalue::run_branch(o);
+    else if (cards) wxvalue::run_cards(o);
+    else wxvalue::run(o);
     return 0;
   }
   if (argc > 1 && std::strcmp(argv[1], "--train") == 0) {
@@ -107,6 +117,8 @@ int main(int argc, char** argv) {
         o.weights = argv[++i];
       else if (std::strcmp(argv[i], "--weights-ab") == 0 && i + 1 < argc)
         o.weights_ab = argv[++i];
+      else if (std::strcmp(argv[i], "--card-values") == 0 && i + 1 < argc)
+        wxaimatch::set_card_values_path(argv[++i]);
       else if (std::strcmp(argv[i], "--no-exec") == 0)
         o.exec = wxaimatch::Exec::Off;
       else if (std::strcmp(argv[i], "--exec-ab") == 0)

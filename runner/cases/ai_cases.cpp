@@ -526,3 +526,65 @@ TEST_CASE("ai: 판 평가 함수 V 학습(작은 설정) — 파일·보고서�
   CHECK(read().find("\"games\": 6") != std::string::npos);  // 이어서 학습
   std::filesystem::remove_all(dir, ec);
 }
+
+TEST_CASE("ai: 카드 점수표(작은 설정) — V로 행동마다 V 상승을 모아 칸을 쓰고 이어서 모은다", "ai-design 3-4b: 카드 밸류") {
+  const auto dir = std::filesystem::temp_directory_path() / "wx_cards_case";
+  std::error_code ec;
+  std::filesystem::remove_all(dir, ec);
+  std::filesystem::create_directories(dir);
+  wxvalue::Options o;
+  o.games = 3;
+  o.holdout = 1;
+  o.pool = "WXDi-D01";
+  o.out = (dir / "v.json").string();
+  o.report = (dir / "v.md").string();
+  CHECK(wxvalue::run(o) == 3);
+  wxvalue::Options c = o;
+  c.value = o.out;
+  c.out = (dir / "c.json").string();
+  c.report = (dir / "c.md").string();
+  CHECK(wxvalue::run_cards(c) == 3);
+  auto read = [&] {
+    std::ifstream f(c.out);
+    return std::string((std::istreambuf_iterator<char>(f)), {});
+  };
+  const std::string first = read();
+  CHECK(first.find("\"cells\"") != std::string::npos);
+  CHECK(first.find("\"games\": 3") != std::string::npos);
+  CHECK(first.find("\": [") != std::string::npos);  // 칸이 하나 이상
+  CHECK(wxvalue::run_cards(c) == 3);
+  CHECK(read().find("\"games\": 6") != std::string::npos);
+  std::filesystem::remove_all(dir, ec);
+}
+
+TEST_CASE("ai: 갈라 보기 — 같은 시드로 다시 두면 행동 선택 번호가 같고, 같은 갈래는 같은 판 특징에서 멈춘다", "ai-design 3-4b: 갈라 보기(결정론)") {
+  std::vector<wxaimatch::Branch::Point> pts, pts2;
+  wxaimatch::Branch base, base2;
+  base.points = &pts;
+  base2.points = &pts2;
+  wxaimatch::Summary sum;
+  std::string why;
+  CHECK(wxaimatch::play(42, "AI_Tama", "AI_Aiyai", true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &base));
+  CHECK(wxaimatch::play(42, "AI_Tama", "AI_Aiyai", true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &base2));
+  CHECK(pts.size() > 10);
+  if (pts.size() <= 10) return;
+  CHECK(pts.size() == pts2.size());
+  CHECK(pts[5].chosen == pts2[5].chosen);
+  CHECK(pts[5].x == pts2[5].x);
+  // 후보가 둘 이상인 결정에서 다른 후보로 갈라 본다
+  size_t k = 0;
+  while (k < pts.size() && (pts[k].kinds.size() < 2 || pts[k].turn < 3)) ++k;
+  CHECK(k < pts.size());
+  if (k >= pts.size()) return;
+  const uint32_t alt = pts[k].chosen == 0 ? 1 : 0;
+  wxaimatch::Branch a, b;
+  a.at = b.at = pts[k].index;
+  a.pick = b.pick = alt;
+  wxaimatch::play(42, "AI_Tama", "AI_Aiyai", true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &a);
+  wxaimatch::play(42, "AI_Tama", "AI_Aiyai", true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &b);
+  CHECK(a.applied);
+  CHECK(a.seat == pts[k].seat);
+  CHECK((a.stopped || a.ended || a.rejected));
+  CHECK(a.stopped == b.stopped);
+  CHECK(a.x == b.x);
+}

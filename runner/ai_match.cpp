@@ -53,6 +53,24 @@ const std::string& weights_json() {
   return text;
 }
 
+// ai/data/card_values.json(카드 점수표, 없으면 빈 문자열)
+std::string g_card_values_path;  // --card-values(비우면 ai/data/card_values.json)
+
+const std::string& card_values_json() {
+  static std::string text = [] {
+    std::ifstream f(g_card_values_path.empty() ? wxtest::data_dir() + "/ai/data/card_values.json" : g_card_values_path,
+                    std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(f), {});
+  }();
+  return text;
+}
+
+}  // namespace
+
+void set_card_values_path(const std::string& path) { g_card_values_path = path; }
+
+namespace {
+
 // ai/executors/<덱 파일 이름>.lua(없으면 빈 문자열)
 std::string executor_of(const std::string& deck) {
   std::ifstream f(wxtest::data_dir() + "/ai/executors/" + deck + ".lua", std::ios::binary);
@@ -70,7 +88,7 @@ uint64_t mix(uint64_t z) {
 
 bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
           std::string& why, Summary& sum, std::vector<uint8_t>* all_view, Exec exec, const std::string* seat_weights,
-          const std::function<void(int seat, wxai* ai)>* on_decision) {
+          const std::function<void(int seat, wxai* ai)>* on_decision, Branch* branch) {
   wxtest::DeckFile deck[2];
   if (!load(deck0, deck[0], why) || !load(deck1, deck[1], why)) return false;
 
@@ -121,6 +139,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     if (judged[p] && (exec == Exec::On || (exec == Exec::AB && p == ai_seat))) exec_code[p] = executor_of(names[p]);
     ao.executor_lua = exec_code[p].empty() ? nullptr : exec_code[p].c_str();
     ao.executor_name = names[p].c_str();
+    ao.card_values_json = card_values_json().empty() ? nullptr : card_values_json().c_str();
     ai[p] = wxai_create(&ao);
     if (*wxai_error(ai[p])) {
       why = std::string("executor: ") + wxai_error(ai[p]);
@@ -131,9 +150,12 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
   wx_start(duel);
 
   uint32_t turns = 0;
+  int decisions = 0;             // 판단 자리의 행동 선택 수(갈라 보기 번호)
+  uint32_t branch_turn = 0;      // 갈라진 턴
   bool won = false;
   uint8_t winner = 0, req_player = 0;
   uint32_t req_hint = 0, req_min = 0, req_max = 0, req_n = 0;
+  uint8_t req_type = 0;
   bool has_req = false;
   std::vector<uint32_t> picks(4096);
   wxframe::FieldModel mirror[2];  // UPDATE를 만들 껍데기 쪽 장 모델(온라인 방장과 같은 길)
@@ -167,6 +189,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
         }
         if (type == WX_MSG_REQUEST) {
           has_req = true;
+          req_type = m[6];
           req_player = m[7] & 1;
           req_hint = u32(m + 8);
           req_min = u32(m + 12);
@@ -189,6 +212,10 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
         why = "WIN 없이 끝남";
         return false;
       }
+      if (branch) {
+        branch->ended = true;
+        branch->winner = winner;
+      }
       if (ai_vs_ai && exec != Exec::AB && g_weights_ab.empty() && !seat_weights ? winner == 0 : winner == ai_seat) ++sum.ai_wins;
       sum.turns += turns;
       for (int p = 0; p < 2; ++p)
@@ -209,6 +236,58 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
       }
       if (on_decision) (*on_decision)(p, ai[p]);  // 판 특징 기록(밸류 학습)
     }
+    // 갈라진 뒤 horizon 턴이 지나면(누구의 결정이든) 멈추고 갈라진 자리의 판 특징을 남긴다
+    if (branch && branch->applied && turns >= branch_turn + branch->horizon + 1) {
+      const int bs = branch->seat;
+      const std::vector<uint8_t> upd = mirror[bs].make_update(duel, static_cast<uint8_t>(bs));
+      if (!upd.empty()) {
+        mirror[bs].apply(upd.data(), upd.size());
+        wxai_on_message(ai[bs], upd.data(), upd.size());
+      }
+      branch->stopped = true;
+      branch->x.resize(wxai_features(nullptr, nullptr, 0));
+      wxai_features(ai[bs], branch->x.data(), branch->x.size());
+      return true;
+    }
+    // 갈라 보기: 행동 선택만 센다
+    const bool branch_point = branch && judged[p] && req_type == WX_REQ_SELECT_ACTION;
+    const int dec_index = branch_point ? decisions++ : -1;
+    if (branch_point && branch->points) {
+      Branch::Point pt;
+      pt.index = dec_index;
+      pt.seat = p;
+      pt.turn = static_cast<int>(turns);
+      pt.hint = req_hint;
+      pt.x.resize(wxai_features(nullptr, nullptr, 0));
+      wxai_features(ai[p], pt.x.data(), pt.x.size());
+      const size_t n = wxai_option_info(ai[p], 0, nullptr, nullptr);
+      for (size_t i = 0; i < n; ++i) {
+        uint8_t k = 0;
+        uint32_t c = 0;
+        wxai_option_info(ai[p], i, &k, &c);
+        pt.kinds.push_back(k);
+        pt.cids.push_back(c);
+      }
+      branch->points->push_back(std::move(pt));
+    }
+    if (branch_point && dec_index == branch->at) {
+      // AI에게도 답을 받아 둔다(내부 상태·PRNG가 기본 판과 같게), 응답만 바꾼다
+      size_t n = 0;
+      wxai_respond(ai[p], picks.data(), picks.size(), &n);
+      wxai_take_action(ai[p], nullptr, nullptr);
+      const uint32_t alt = branch->pick;
+      const int s = wx_set_response(duel, &alt, 1);
+      branch->applied = true;
+      branch->seat = p;
+      branch_turn = turns;
+      if (s != WX_OK) {
+        branch->rejected = true;
+        why = "갈라 본 선택이 거부됨";
+        return false;
+      }
+      has_req = false;
+      continue;
+    }
     double ms = 0;
     bool done = false;
     for (int a = 0; a < kMaxAnswers && !done; ++a) {
@@ -217,6 +296,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
       const int res = wxai_respond(ai[p], picks.data(), picks.size(), &n);
       ms += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
       if (res == WXAI_ANSWER) {
+        if (branch_point && branch->points && n > 0) branch->points->back().chosen = picks[0];
         if (g_trace) {
           std::printf("  -> answer");
           for (size_t i = 0; i < n; ++i) std::printf(" %u", picks[i]);

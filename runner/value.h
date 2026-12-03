@@ -16,9 +16,20 @@ struct Options {
   std::string pool = "AI_";
   std::string out;       // V 파일. 비우면 ai/data/value.json(있으면 이어서 학습)
   std::string report;    // 보고서. 비우면 ai/reports/value.md
+  std::string value;     // run_cards·run_branch가 쓰는 V 파일. 비우면 ai/data/value.json
+  int horizon = 2;       // run_branch: 갈라진 뒤 이 턴 수가 지나면 V로 비교
 };
 
 // 학습한 판 수
 int run(const Options& opt);
+
+// 카드 점수표(A5e): V를 고정하고 셀프 플레이에서 (카드, 행동, 상황)마다 「행동 뒤 V − 행동 때 V」를 모은다.
+// out 기본 ai/data/card_values.json(있으면 이어서), report 기본 ai/reports/card_values.md. pool이 비면 구축덱 풀
+int run_cards(const Options& opt);
+
+// 갈라 보기(A5g): 판마다 AI의 행동 선택 하나를 골라, 같은 시드로 다시 두며 후보마다 갈라 horizon 턴 뒤 V를 비교한다.
+// 후보의 이득(그 후보 V − 후보 평균)을 카드 점수표 칸(같은 형식)에 모은다: 쓴 경우만 보는 run_cards와 달리 선택 편향이 없다.
+// out 기본 ai/data/card_values_branch.json(있으면 이어서), report 기본 ai/reports/branch.md(결정 종류별 후회: 가장 좋은 후보 − 고른 후보)
+int run_branch(const Options& opt);
 
 }  // namespace wxvalue

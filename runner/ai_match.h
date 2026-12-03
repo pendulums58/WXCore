@@ -35,11 +35,36 @@ struct Summary {
   int skipped_decks = 0;                  // 덱 풀에서 못 읽은 덱
 };
 
+// 갈라 보기(설계 3-4b, A5g). 코어·AI가 결정론이라 같은 시드로 다시 두면 같은 판이 된다.
+// points가 있으면 판단 자리의 행동 선택(SELECT_ACTION)마다 기록하고, at >= 0이면 at번째 결정만 pick으로 바꿔 두다가
+// horizon 턴이 지나 그 자리가 다음 결정을 할 때(또는 판이 끝나면) 멈추고 그 자리의 판 특징을 x에 남긴다
+struct Branch {
+  struct Point {
+    int index = 0, seat = 0, turn = 0;
+    uint32_t hint = 0, chosen = 0;
+    std::vector<float> x;  // 그 결정 때 그 자리의 판 특징
+    std::vector<uint8_t> kinds;
+    std::vector<uint32_t> cids;
+  };
+  std::vector<Point>* points = nullptr;
+  int at = -1;
+  uint32_t pick = 0;
+  int horizon = 2;
+  // 결과
+  bool applied = false, rejected = false, stopped = false, ended = false;
+  int seat = 0, winner = 0;
+  std::vector<float> x;
+};
+
 // 한 판. all_view가 있으면 전체 뷰 메시지를 모은다(결정론 확인). ai_seat은 AI 대 랜덤에서 AI 자리
 // seat_weights가 있으면 자리마다 그 가중치 JSON(AI 대 AI, ai_wins는 ai_seat의 승수. 학습이 쓴다)
 bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
           std::string& why, Summary& sum, std::vector<uint8_t>* all_view = nullptr, Exec exec = Exec::On,
-          const std::string* seat_weights = nullptr, const std::function<void(int seat, wxai* ai)>* on_decision = nullptr);
+          const std::string* seat_weights = nullptr, const std::function<void(int seat, wxai* ai)>* on_decision = nullptr,
+          Branch* branch = nullptr);
+
+// --card-values: 카드 점수표 파일(비우면 ai/data/card_values.json). 첫 판 전에 정한다
+void set_card_values_path(const std::string& path);
 
 // 덱 풀(덱 파일 이름): prefix로 시작하는 것, built_only면 시험 덱 제외. 못 읽은 덱 수를 skipped에
 std::vector<std::string> deck_pool(const std::string& prefix, bool built_only, int* skipped = nullptr);

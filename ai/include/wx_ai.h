@@ -43,6 +43,8 @@ typedef struct wxai_options {
   /* 덱 전용 로직(ai/executors/<덱 파일 이름>.lua) 내용과 이름(오류 메시지용). NULL이면 없음 */
   const char* executor_lua;
   const char* executor_name;
+  /* 카드 점수표(ai/data/card_values.json) 내용. NULL이면 쓰지 않는다(가중치 card_value가 크기) */
+  const char* card_values_json;
 } wxai_options;
 
 /* 판단 없이 후보 모양에 맞춘 무작위로 답한다(러너의 랜덤 상대, 학습 리그의 랜덤 상대) */
@@ -74,6 +76,10 @@ uint64_t wxai_rejections(const wxai* ai);
 /* 판 특징(판 평가 함수 V의 입력): 지금 이 AI의 뷰로 계산해 out에 쓴다. 특징 수(cap이 모자라면 쓰지 않는다) */
 size_t wxai_features(wxai* ai, float* out, size_t cap);
 const char* wxai_feature_name(size_t i);
+/* 마지막으로 고른 행동(SELECT_ACTION)의 종류(WX_ACT_*)와 카드 cid(없으면 0). 아직 안 읽은 것이 있으면 1을 돌려주고 비운다(밸류 학습 기록용) */
+int wxai_take_action(wxai* ai, uint8_t* kind, uint32_t* cid);
+/* 지금 요청의 선택지 수. i < 수이면 그 선택지의 종류(SELECT_ACTION의 WX_ACT_*)와 카드 cid(없으면 0)를 채운다(갈라 보기용) */
+size_t wxai_option_info(wxai* ai, size_t i, uint8_t* kind, uint32_t* cid);
 
 /* 기본 가중치(ai/src/ai_weights.h의 v0)를 {"weights": {...}} JSON으로. 학습(--train)이 흔들 이름 목록. 쓴 바이트 수(cap이 모자라면 필요한 크기) */
 size_t wxai_default_weights(char* out, size_t cap);

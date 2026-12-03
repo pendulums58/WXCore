@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 
 namespace wxai_impl {
@@ -242,6 +243,58 @@ void Brain::features(const wxframe::FieldModel& f, float* out) {
   std::copy(v, v + kFeatures, out);
 }
 
+namespace {
+uint64_t cv_key(uint32_t cid, uint32_t kind, uint32_t sit) { return static_cast<uint64_t>(cid) << 16 | kind << 8 | sit; }
+}  // namespace
+
+void Brain::set_card_values(const std::string& json) {
+  // 칸마다 [횟수, V 상승 합]. 같은 (종류, 상황)의 평균을 빼서 「그 종류의 보통 행동보다 얼마나 나은가」로 바꾸고, 횟수가 적으면 0 쪽으로
+  double shrink = 30;
+  if (size_t k = json.find("\"shrink\""); k != std::string::npos) shrink = std::strtod(json.c_str() + json.find(':', k) + 1, nullptr);
+  struct Cell {
+    uint32_t cid, kind, sit;
+    double n, sum;
+  };
+  std::vector<Cell> cells;
+  size_t pos = json.find("\"cells\"");  // cells는 파일 끝에 둔다(뒤의 다른 키를 칸으로 읽지 않게)
+  if (pos != std::string::npos) pos += 6;
+  while (pos != std::string::npos) {
+    const size_t q = json.find('"', pos + 1);
+    if (q == std::string::npos) break;
+    const size_t q2 = json.find('"', q + 1);
+    const size_t br = json.find('[', q2);
+    if (q2 == std::string::npos || br == std::string::npos) break;
+    const std::string key = json.substr(q + 1, q2 - q - 1);
+    char* end = nullptr;
+    Cell c{};
+    c.cid = static_cast<uint32_t>(std::strtoul(key.c_str(), &end, 10));
+    if (*end == '.') c.kind = static_cast<uint32_t>(std::strtoul(end + 1, &end, 10));
+    if (*end == '.') c.sit = static_cast<uint32_t>(std::strtoul(end + 1, &end, 10));
+    c.n = std::strtod(json.c_str() + br + 1, &end);
+    c.sum = std::strtod(end + 1, &end);
+    if (c.cid && c.n > 0) cells.push_back(c);
+    pos = json.find(']', br);
+  }
+  std::map<uint32_t, std::pair<double, double>> base;  // (종류, 상황) → (횟수, 합)
+  for (const Cell& c : cells) {
+    auto& b = base[c.kind << 8 | c.sit];
+    b.first += c.n;
+    b.second += c.sum;
+  }
+  card_values_.clear();
+  for (const Cell& c : cells) {
+    const auto& b = base[c.kind << 8 | c.sit];
+    const double mean = b.second / b.first;
+    card_values_[cv_key(c.cid, c.kind, c.sit)] = (c.sum - c.n * mean) / (c.n + shrink);
+  }
+}
+
+double Brain::card_value(uint32_t cid, uint8_t kind) {
+  if (card_values_.empty()) return 0;
+  const auto it = card_values_.find(cv_key(cid, kind, situation(f_->game().turn_count, f_->game().turn_player == me_)));
+  return it == card_values_.end() ? 0 : it->second;
+}
+
 int Brain::arts_left() {
   int n = 0;
   for (const auto* c : cards_in(me_, "lrig_deck"))
@@ -466,7 +519,12 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
     if (x.has_direct) {
       for (size_t i : x.direct)
         if (i < n_opts) out.push_back(value_of(i));
-      if (r.type == WX_REQ_SELECT_ACTION && !out.empty()) last_valid_ = false;
+      if (r.type == WX_REQ_SELECT_ACTION && !out.empty()) {
+        last_valid_ = false;
+        const Option& o = r.options[out[0] < r.options.size() ? out[0] : 0];
+        const wx_card_info* c = o.handle ? f.card(o.handle) : nullptr;
+        pick_ = {true, o.kind, c ? c->cid : 0};
+      }
       return true;
     }
     bonus_ = x.bonus;
@@ -679,6 +737,9 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
       if (failed_.count(key)) sc = -1e6;
       if (auto u = used_.find(key); u != used_.end()) sc -= w_["act_repeat"] * u->second;
     }
+    // 셀프 플레이에서 배운 카드 점수. 상대 턴(방어 아츠 등)은 몰릴 때 쓰는 선택 편향이 커서 따로 둔다
+    if (o.kind != WX_ACT_END && cid)
+      sc += w_[f_->game().turn_player == me_ ? "card_value" : "card_value_opp"] * card_value(cid, o.kind);
     sc += bonus(i);                  // executor 규칙 가산점
     sc += rng_->below(1000) / 1e5;  // 같은 점수는 무작위로
     if (sc > best) {
@@ -694,6 +755,7 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
     if (c && (card_static(c->cid).type & kArts) && !plan_targets_.empty() && best >= w_["arts_defend"] / 2)
       plan_turn_ = turn_;
   }
+  pick_ = {true, r.options[pick].kind, r.options[pick].handle && f_->card(r.options[pick].handle) ? f_->card(r.options[pick].handle)->cid : 0};
   last_valid_ = r.options[pick].kind != WX_ACT_END;
   if (last_valid_) {
     last_ = pick_key;

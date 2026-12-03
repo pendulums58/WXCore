@@ -179,7 +179,7 @@ class App {
   struct AiSeat {
     wxai* ai = nullptr;
     std::vector<uint32_t> deck;
-    std::string weights, executor, name;
+    std::string weights, executor, name, card_values;
   };
   AiSeat ai_[2];
   uint32_t ai_serial_ = 0;

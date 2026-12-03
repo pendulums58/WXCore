@@ -137,6 +137,7 @@ wxai* wxai_create(const wxai_options* opt) {
   std::vector<uint32_t> deck(opt->deck, opt->deck + (opt->deck ? opt->n_deck : 0));
   ai->brain.setup(opt->player, opt->card_reader, opt->text_reader, opt->card_user, deck, opt->weights_json);
   ai->brain.set_desc_reader(opt->desc_reader);
+  if (opt->card_values_json) ai->brain.set_card_values(opt->card_values_json);
   if (opt->executor_lua)
     ai->brain.set_executor(opt->executor_lua, opt->executor_name ? opt->executor_name : "executor", ai->load_error);
   return ai;
@@ -203,6 +204,25 @@ size_t wxai_features(wxai* ai, float* out, size_t cap) {
 }
 
 const char* wxai_feature_name(size_t i) { return wxai_impl::Brain::feature_name(i); }
+
+size_t wxai_option_info(wxai* ai, size_t i, uint8_t* kind, uint32_t* cid) {
+  if (!ai || !ai->has_req) return 0;
+  const auto& opts = ai->req.options;
+  if (i < opts.size()) {
+    const wx_card_info* c = opts[i].handle ? ai->field.card(opts[i].handle) : nullptr;
+    if (kind) *kind = opts[i].kind;
+    if (cid) *cid = c ? c->cid : 0;
+  }
+  return opts.size();
+}
+
+int wxai_take_action(wxai* ai, uint8_t* kind, uint32_t* cid) {
+  if (!ai) return 0;
+  const auto p = ai->brain.take_pick();
+  if (kind) *kind = p.kind;
+  if (cid) *cid = p.cid;
+  return p.set ? 1 : 0;
+}
 
 size_t wxai_default_weights(char* out, size_t cap) {
   std::string s = "{\"weights\": {";

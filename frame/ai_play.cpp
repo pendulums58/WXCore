@@ -34,6 +34,7 @@ void App::ai_start(int seat, const wxtest::DeckFile& deck, const std::string& de
   // 가중치는 데이터 폴더의 ai/data/weights.json(없으면 기본값), 덱 전용 로직은 ai/executors/<덱 파일 이름>.lua(없으면 점수 함수만)
   a.weights = read_file(wxtest::data_dir() + "/ai/data/weights.json");
   a.executor = read_file(wxtest::data_dir() + "/ai/executors/" + deck_name + ".lua");
+  a.card_values = read_file(wxtest::data_dir() + "/ai/data/card_values.json");  // 카드 점수표(없으면 끔)
   a.name = deck_name;
   wxai_options o{};
   o.seed = seed_ * 2 + 1 + static_cast<uint64_t>(seat);
@@ -47,6 +48,7 @@ void App::ai_start(int seat, const wxtest::DeckFile& deck, const std::string& de
   o.weights_json = a.weights.empty() ? nullptr : a.weights.c_str();
   o.executor_lua = a.executor.empty() ? nullptr : a.executor.c_str();
   o.executor_name = a.name.c_str();
+  o.card_values_json = a.card_values.empty() ? nullptr : a.card_values.c_str();
   a.ai = wxai_create(&o);
   if (*wxai_error(a.ai))
     chat_view_.push_back({"AI", "P" + std::to_string(seat + 1) + " executor 오류(점수 함수만 쓴다): " + wxai_error(a.ai), true});

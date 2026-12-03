@@ -67,6 +67,21 @@ class Brain {
   static constexpr size_t kFeatures = 26;
   static const char* feature_name(size_t i);
   void features(const wxframe::FieldModel& f, float* out);
+  // 밸류 학습 기록: 마지막으로 고른 행동(읽으면 비운다)
+  struct Pick {
+    bool set = false;
+    uint8_t kind = 0;
+    uint32_t cid = 0;
+  };
+  Pick take_pick() {
+    const Pick p = pick_;
+    pick_ = {};
+    return p;
+  }
+  // 카드 점수표(설계 3-4b, A5e): {"cells": {"cid.kind.상황": [횟수, V 상승 합], ...}, "shrink": k}
+  void set_card_values(const std::string& json);
+  // 상황 = 턴 구간(1~4, 5~8, 9~) × 내 턴인가
+  static int situation(uint32_t turn, bool my_turn) { return (turn <= 4 ? 0 : turn <= 8 ? 1 : 2) * 2 + (my_turn ? 1 : 0); }
   int effective_limit(const wxframe::FieldModel& f) {
     f_ = &f;
     return center_limit();
@@ -138,6 +153,9 @@ class Brain {
   std::map<ActKey, bool> failed_;  // 이 턴에 거부·취소된 행동
   ActKey last_{};
   bool last_valid_ = false;
+  Pick pick_;
+  std::map<uint64_t, double> card_values_;  // (cid, 종류, 상황) → 같은 종류·상황 평균 대비 V 상승(축소 보정)
+  double card_value(uint32_t cid, uint8_t kind);
 };
 
 }  // namespace wxai_impl

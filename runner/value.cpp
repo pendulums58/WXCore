@@ -9,11 +9,14 @@
 #include <fstream>
 #include <functional>
 #include <iterator>
+#include <map>
+#include <tuple>
 #include <sstream>
 #include <vector>
 
 #include "ai_match.h"
 #include "card_db.h"
+#include "fuzz.h"
 #include "wx_ai.h"
 
 namespace wxvalue {
@@ -23,6 +26,9 @@ namespace {
 struct State {
   std::vector<float> x;
   int turn = 0;
+  bool acted = false;  // 이 상태에서 행동(SELECT_ACTION)을 골랐다
+  uint8_t kind = 0;
+  uint32_t cid = 0;
 };
 
 struct Sample {
@@ -60,6 +66,15 @@ bool play_game(uint64_t seed, const std::vector<std::string>& pool, std::vector<
     s.x.resize(n);
     wxai_features(ai, s.x.data(), n);
     s.turn = static_cast<int>(std::lround(s.x[21] * 20));  // 특징 21 = 턴/20
+    // 직전 결정에서 고른 행동(이 자리는 결정마다 여기를 지나므로, 아직 안 읽은 행동은 바로 앞 상태의 것)
+    uint8_t kind = 0;
+    uint32_t cid = 0;
+    if (wxai_take_action(ai, &kind, &cid) && !states[seat].empty()) {
+      State& prev = states[seat].back();
+      prev.acted = true;
+      prev.kind = kind;
+      prev.cid = cid;
+    }
     states[seat].push_back(std::move(s));
   };
   wxaimatch::Summary sum;
@@ -85,6 +100,49 @@ void td_update(Model& m, const std::vector<State>& seq, double z, double lambda,
     const double e = g[t] - v[t];
     m.b += step * e;
     for (size_t i = 0; i < m.w.size(); ++i) m.w[i] += step * e * seq[t].x[i];
+  }
+}
+
+std::string read_file(const std::string& path);
+
+// 카드 점수표: (cid, 행동 종류, 상황) → [횟수, V 상승 합]. 상황 = 턴 구간 × 내 턴(Brain::situation과 같게)
+using Cells = std::map<std::tuple<uint32_t, uint32_t, uint32_t>, std::pair<double, double>>;
+
+uint32_t situation(int turn, bool my_turn) { return (turn <= 4 ? 0 : turn <= 8 ? 1 : 2) * 2 + (my_turn ? 1 : 0); }
+
+// 행동의 가치 = 다음 행동을 고를 때(효과가 다 처리된 뒤)의 V − 고를 때의 V. 마지막 행동은 최종 승패까지
+void add_cells(const Model& m, const std::vector<State>& seq, double z, Cells& cells) {
+  for (size_t i = 0; i < seq.size(); ++i) {
+    if (!seq[i].acted || !seq[i].cid || seq[i].kind == 0) continue;
+    size_t j = i + 1;
+    while (j < seq.size() && !seq[j].acted) ++j;
+    const double after = j < seq.size() ? m.v(seq[j].x) : z;
+    auto& c = cells[{seq[i].cid, seq[i].kind, situation(seq[i].turn, seq[i].x[22] > 0.5f)}];
+    c.first += 1;
+    c.second += after - m.v(seq[i].x);
+  }
+}
+
+void load_cells(Cells& cells, long long& games, const std::string& text) {
+  if (size_t k = text.find("\"games\""); k != std::string::npos)
+    games = static_cast<long long>(std::strtod(text.c_str() + text.find(':', k) + 1, nullptr));
+  size_t pos = text.find("\"cells\"");
+  if (pos == std::string::npos) return;
+  pos += 6;
+  for (;;) {
+    const size_t q = text.find('"', pos + 1);
+    if (q == std::string::npos) break;
+    const size_t q2 = text.find('"', q + 1);
+    const size_t br = text.find('[', q2);
+    if (q2 == std::string::npos || br == std::string::npos) break;
+    char* end = nullptr;
+    const uint32_t cid = static_cast<uint32_t>(std::strtoul(text.c_str() + q + 1, &end, 10));
+    const uint32_t kind = static_cast<uint32_t>(std::strtoul(end + 1, &end, 10));
+    const uint32_t sit = static_cast<uint32_t>(std::strtoul(end + 1, &end, 10));
+    const double n = std::strtod(text.c_str() + br + 1, &end);
+    const double sum = std::strtod(end + 1, &end);
+    cells[{cid, kind, sit}] = {n, sum};
+    pos = text.find(']', br);
   }
 }
 
@@ -148,6 +206,292 @@ void save(const Model& m, const std::string& path, double lambda) {
 }
 
 }  // namespace
+
+int run_cards(const Options& opt) {
+  const std::string vpath = opt.value.empty() ? wxtest::data_dir() + "/ai/data/value.json" : opt.value;
+  const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/card_values.json" : opt.out;
+  const std::string rep = opt.report.empty() ? wxtest::data_dir() + "/ai/reports/card_values.md" : opt.report;
+  const std::vector<std::string> pool = wxaimatch::deck_pool(opt.pool, opt.pool.empty());
+  if (pool.empty()) {
+    std::printf("FAIL cards: 덱 풀(%s)이 비었음\n", opt.pool.c_str());
+    return 0;
+  }
+  Model m;
+  m.w.assign(wxai_features(nullptr, nullptr, 0), 0.0);
+  load(m, read_file(vpath));
+  if (m.games == 0) {
+    std::printf("FAIL cards: 판 평가 함수가 없음(먼저 --learn-value)\n");
+    return 0;
+  }
+  Cells cells;
+  long long games = 0;
+  load_cells(cells, games, read_file(out));
+  int trained = 0, failed = 0;
+  for (int g = 0; g < opt.games; ++g) {
+    std::vector<State> st[2];
+    int winner = 0;
+    if (!play_game(mix(opt.seed * 15485863 + games + g), pool, st, winner)) {
+      ++failed;
+      continue;
+    }
+    for (int p = 0; p < 2; ++p) add_cells(m, st[p], p == winner ? 1.0 : 0.0, cells);
+    ++trained;
+    if ((g + 1) % 500 == 0) {
+      std::printf("  %d판: 칸 %zu개\n", g + 1, cells.size());
+      std::fflush(stdout);
+    }
+  }
+  games += trained;
+  constexpr double kShrink = 30;  // Brain 기본값과 같게
+  {
+    std::ostringstream s;
+    s << "{\n  \"note\": \"카드 점수표: cid.행동 종류.상황 → [횟수, V 상승 합]. 상황 = 턴 구간(1~4, 5~8, 9~)×2 + 내 턴. wx_runner --learn-cards\",\n"
+      << "  \"games\": " << games << ",\n  \"shrink\": " << kShrink << ",\n  \"cells\": {";
+    bool first = true;
+    for (const auto& [k, v] : cells) {
+      s << (first ? "\n    " : ",\n    ") << "\"" << std::get<0>(k) << "." << std::get<1>(k) << "." << std::get<2>(k) << "\": [" << v.first
+        << ", " << v.second << "]";
+      first = false;
+    }
+    s << "\n  }\n}\n";  // cells는 끝에(읽는 쪽이 cells 뒤를 칸으로 읽는다)
+    std::ofstream f(out, std::ios::binary);
+    f << s.str();
+  }
+  // 보고서: 같은 종류·상황 평균 대비, 축소 보정한 값이 큰/작은 칸
+  std::map<std::pair<uint32_t, uint32_t>, std::pair<double, double>> base;
+  for (const auto& [k, v] : cells) {
+    auto& b = base[{std::get<1>(k), std::get<2>(k)}];
+    b.first += v.first;
+    b.second += v.second;
+  }
+  struct Row {
+    double rel;
+    uint32_t cid, kind, sit;
+    double n, mean;
+  };
+  std::vector<Row> rows;
+  for (const auto& [k, v] : cells) {
+    const auto& b = base[{std::get<1>(k), std::get<2>(k)}];
+    const double bm = b.second / b.first;
+    rows.push_back({(v.second - v.first * bm) / (v.first + kShrink), std::get<0>(k), std::get<1>(k), std::get<2>(k), v.first,
+                    v.second / v.first});
+  }
+  std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.rel > b.rel; });
+  static const char* kKinds[] = {"끝", "시그니", "치움", "사용", "【起】", "그로우", "키", "레조나"};
+  static const char* kSits[] = {"초반·상대 턴", "초반·내 턴", "중반·상대 턴", "중반·내 턴", "후반·상대 턴", "후반·내 턴"};
+  std::ofstream r(rep, std::ios::binary);
+  r << "# 카드 점수표\n\n- 셀프 플레이(덱 풀 `" << (opt.pool.empty() ? "구축덱" : opt.pool + "*") << "` " << pool.size() << "개) 누적 " << games
+    << "판, 칸 " << cells.size() << "개, 실패 " << failed << "판\n"
+    << "- 값 = 그 행동 뒤 V 상승 − 같은 종류·상황 평균(횟수 " << kShrink << "만큼 0 쪽으로 당김). AI 점수에는 가중치 `card_value`를 곱해 더한다\n\n";
+  auto table = [&](const char* title, auto begin, auto end) {
+    r << "## " << title << "\n\n| 카드 | 행동 | 상황 | 횟수 | V 상승 평균 | 값 |\n| --- | --- | --- | --- | --- | --- |\n";
+    int k = 0;
+    for (auto it = begin; it != end && k < 30; ++it, ++k) {
+      char line[512];
+      std::snprintf(line, sizeof line, "| %s | %s | %s | %.0f | %+.4f | %+.4f |\n", wxfuzz::real_db().name_of(it->cid).c_str(),
+                    it->kind < 8 ? kKinds[it->kind] : "?", it->sit < 6 ? kSits[it->sit] : "?", it->n, it->mean, it->rel);
+      r << line;
+    }
+    r << "\n";
+  };
+  table("좋은 행동(위 30)", rows.begin(), rows.end());
+  table("나쁜 행동(아래 30)", rows.rbegin(), rows.rend());
+  std::printf("카드 점수표: %d판 학습(누적 %lld판), 칸 %zu개 → %s\n", trained, games, cells.size(), out.c_str());
+  return trained;
+}
+
+namespace {
+
+void save_cells(const Cells& cells, long long games, double shrink, const std::string& path, const char* note) {
+  std::ostringstream s;
+  s << "{\n  \"note\": \"" << note << "\",\n  \"games\": " << games << ",\n  \"shrink\": " << shrink << ",\n  \"cells\": {";
+  bool first = true;
+  for (const auto& [k, v] : cells) {
+    s << (first ? "\n    " : ",\n    ") << "\"" << std::get<0>(k) << "." << std::get<1>(k) << "." << std::get<2>(k) << "\": [" << v.first
+      << ", " << v.second << "]";
+    first = false;
+  }
+  s << "\n  }\n}\n";  // cells는 끝에(읽는 쪽이 cells 뒤를 칸으로 읽는다)
+  std::ofstream f(path, std::ios::binary);
+  f << s.str();
+}
+
+const char* kind_name(uint32_t k) {
+  static const char* kKinds[] = {"끝", "시그니", "치움", "사용", "【起】", "그로우", "키", "레조나"};
+  return k < 8 ? kKinds[k] : "?";
+}
+
+const char* hint_name(uint32_t h) {
+  switch (h) {
+    case WX_HINT_MAIN: return "메인";
+    case WX_HINT_ATTACK_SIGNI: return "시그니 어택";
+    case WX_HINT_ATTACK_LRIG: return "루리그 어택";
+    default: return nullptr;
+  }
+}
+
+}  // namespace
+
+int run_branch(const Options& opt) {
+  const std::string vpath = opt.value.empty() ? wxtest::data_dir() + "/ai/data/value.json" : opt.value;
+  const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/card_values_branch.json" : opt.out;
+  const std::string rep = opt.report.empty() ? wxtest::data_dir() + "/ai/reports/branch.md" : opt.report;
+  const std::vector<std::string> pool = wxaimatch::deck_pool(opt.pool, opt.pool.empty());
+  if (pool.empty()) {
+    std::printf("FAIL branch: 덱 풀(%s)이 비었음\n", opt.pool.c_str());
+    return 0;
+  }
+  Model m;
+  m.w.assign(wxai_features(nullptr, nullptr, 0), 0.0);
+  load(m, read_file(vpath));
+  if (m.games == 0) {
+    std::printf("FAIL branch: 판 평가 함수가 없음(먼저 --learn-value)\n");
+    return 0;
+  }
+  Cells cells;
+  long long games = 0;
+  load_cells(cells, games, read_file(out));
+  constexpr size_t kMaxAlts = 6;  // 후보가 많으면 고른 것 + 무작위 5개
+  // 결정 종류(요청 힌트 × 고른 행동 종류)별 후회 합·횟수
+  std::map<std::pair<uint32_t, uint32_t>, std::pair<double, int>> regret;
+  int trained = 0, failed = 0, points_seen = 0, branches = 0, rejected = 0, flat = 0;
+  for (int g = 0; g < opt.games; ++g) {
+    const uint64_t seed = mix(opt.seed * 2147483647ull + games + g);
+    const uint64_t h = mix(seed);
+    const std::string& d0 = pool[h % pool.size()];
+    const std::string& d1 = pool[(h >> 32) % pool.size()];
+    std::vector<wxaimatch::Branch::Point> pts;
+    wxaimatch::Branch base;
+    base.points = &pts;
+    wxaimatch::Summary sum;
+    std::string why;
+    if (!wxaimatch::play(seed, d0, d1, true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &base)) {
+      ++failed;
+      continue;
+    }
+    std::vector<size_t> cand;
+    for (size_t i = 0; i < pts.size(); ++i)
+      if (pts[i].kinds.size() >= 2) cand.push_back(i);
+    if (cand.empty()) continue;
+    uint64_t r = mix(h ^ 0x5bd1e995);
+    const auto& pt = pts[cand[r % cand.size()]];
+    ++points_seen;
+    // 갈라 볼 후보: 고른 것 + 나머지(많으면 무작위로)
+    std::vector<uint32_t> alts;
+    for (uint32_t i = 0; i < pt.kinds.size(); ++i)
+      if (i != pt.chosen) alts.push_back(i);
+    for (size_t i = alts.size(); i > 1; --i) {
+      r = mix(r);
+      std::swap(alts[i - 1], alts[r % i]);
+    }
+    if (alts.size() > kMaxAlts - 1) alts.resize(kMaxAlts - 1);
+    alts.insert(alts.begin(), pt.chosen);
+    std::vector<std::pair<uint32_t, double>> q;
+    for (uint32_t a : alts) {
+      wxaimatch::Branch br;
+      br.at = pt.index;
+      br.pick = a;
+      br.horizon = opt.horizon;
+      wxaimatch::Summary s2;
+      std::string w2;
+      ++branches;
+      const bool ok = wxaimatch::play(seed, d0, d1, true, 0, w2, s2, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &br);
+      if (br.rejected) {
+        ++rejected;
+        continue;
+      }
+      if (!ok && !br.stopped) continue;
+      if (br.stopped) q.emplace_back(a, m.v(br.x));
+      else if (br.ended) q.emplace_back(a, br.winner == pt.seat ? 1.0 : 0.0);
+    }
+    if (std::getenv("WX_BRANCH_DEBUG")) {  // 갈래 값 찍기(확인용)
+      std::printf("  판 %d(%llu턴) 결정 %d(자리 %d, 턴 %d, 힌트 %u, 고름 %u):", g, static_cast<unsigned long long>(sum.turns), pt.index,
+                  pt.seat, pt.turn, pt.hint, pt.chosen);
+      for (const auto& [a, v] : q) std::printf(" %u(종류 %u)=%.4f", a, pt.kinds[a], v);
+      std::printf("\n");
+    }
+    if (q.size() < 2) continue;
+    {
+      // 모든 갈래가 같으면(이미 진 판의 방어 창 등) 정보가 없다
+      double lo = 2, hi = -1;
+      for (const auto& e : q) {
+        lo = std::min(lo, e.second);
+        hi = std::max(hi, e.second);
+      }
+      if (hi - lo < 1e-9) {
+        ++flat;
+        continue;
+      }
+    }
+    double mean = 0, best = -1, chosen_q = -1;
+    for (const auto& [a, v] : q) {
+      mean += v;
+      best = std::max(best, v);
+      if (a == pt.chosen) chosen_q = v;
+    }
+    mean /= q.size();
+    const uint32_t sit = situation(pt.turn, pt.x.size() > 22 && pt.x[22] > 0.5f);
+    for (const auto& [a, v] : q) {
+      if (!pt.cids[a] || pt.kinds[a] == 0) continue;
+      auto& c = cells[{pt.cids[a], pt.kinds[a], sit}];
+      c.first += 1;
+      c.second += v - mean;
+    }
+    if (chosen_q >= 0) {
+      auto& rg = regret[{pt.hint, pt.kinds[pt.chosen]}];
+      rg.first += best - chosen_q;
+      rg.second += 1;
+    }
+    ++trained;
+    if ((g + 1) % 100 == 0) {
+      std::printf("  %d판: 갈래 %d개(거부 %d), 칸 %zu개\n", g + 1, branches, rejected, cells.size());
+      std::fflush(stdout);
+    }
+  }
+  games += trained;
+  constexpr double kShrink = 30;
+  save_cells(cells, games, kShrink, out,
+             "갈라 보기 카드 점수표: cid.행동 종류.상황 → [횟수, 이득 합(그 후보 V − 후보 평균)]. wx_runner --branch");
+  std::ofstream rp(rep, std::ios::binary);
+  rp << "# 갈라 보기\n\n- 셀프 플레이(덱 풀 `" << (opt.pool.empty() ? "구축덱" : opt.pool + "*") << "` " << pool.size() << "개) 이번 " << trained
+     << "판(누적 " << games << "판), 갈래 " << branches << "개(거부 " << rejected << "), 갈래가 모두 같아 버린 지점 " << flat << "개, 실패 " << failed << "판, 비교 시점 " << opt.horizon
+     << "턴 뒤 V\n\n";
+  rp << "## 결정 종류별 후회(가장 좋은 후보 V − 고른 후보 V, 이번 실행)\n\n| 요청 | 고른 행동 | 횟수 | 평균 후회 |\n| --- | --- | --- | --- |\n";
+  std::vector<std::pair<double, std::pair<uint32_t, uint32_t>>> rows;
+  for (const auto& [k, v] : regret) rows.push_back({v.first / v.second, k});
+  std::sort(rows.rbegin(), rows.rend());
+  for (const auto& [avg, k] : rows) {
+    char line[256];
+    const char* hn = hint_name(k.first);
+    std::snprintf(line, sizeof line, "| %s | %s | %d | %.4f |\n", hn ? hn : ("힌트 " + std::to_string(k.first)).c_str(), kind_name(k.second),
+                  regret[k].second, avg);
+    rp << line;
+  }
+  // 칸: 축소 보정한 이득이 큰/작은 것
+  struct Row {
+    double rel;
+    uint32_t cid, kind, sit;
+    double n;
+  };
+  std::vector<Row> cr;
+  for (const auto& [k, v] : cells) cr.push_back({v.second / (v.first + kShrink), std::get<0>(k), std::get<1>(k), std::get<2>(k), v.first});
+  std::sort(cr.begin(), cr.end(), [](const Row& a, const Row& b) { return a.rel > b.rel; });
+  static const char* kSits[] = {"초반·상대 턴", "초반·내 턴", "중반·상대 턴", "중반·내 턴", "후반·상대 턴", "후반·내 턴"};
+  auto table = [&](const char* title, auto begin, auto end) {
+    rp << "\n## " << title << "\n\n| 카드 | 행동 | 상황 | 횟수 | 값 |\n| --- | --- | --- | --- | --- |\n";
+    int k = 0;
+    for (auto it = begin; it != end && k < 30; ++it, ++k) {
+      char line[512];
+      std::snprintf(line, sizeof line, "| %s | %s | %s | %.0f | %+.4f |\n", wxfuzz::real_db().name_of(it->cid).c_str(), kind_name(it->kind),
+                    it->sit < 6 ? kSits[it->sit] : "?", it->n, it->rel);
+      rp << line;
+    }
+  };
+  table("좋은 후보(위 30)", cr.begin(), cr.end());
+  table("나쁜 후보(아래 30)", cr.rbegin(), cr.rend());
+  std::printf("갈라 보기: %d판(누적 %lld판), 갈래 %d개(거부 %d), 칸 %zu개 → %s\n", trained, games, branches, rejected, cells.size(), out.c_str());
+  return trained;
+}
 
 int run(const Options& opt) {
   const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/value.json" : opt.out;
