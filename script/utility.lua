@@ -10,6 +10,27 @@ function aux.Stringid(id, n) return id * 32 + n end
 -- 【使用条件】에 【チーム】·【ドリームチーム】이 있는 피스(카드 텍스트에서 뽑은 cid. 「【チーム】を持つピース」, WXDi-P05-006)
 aux.TEAM_PIECES = {}
 for _, cid in ipairs{309,310,313,321,323,324,327,3906,4119,4420,4482,4484,4552,4553,4554,4555,4705,4722,4761,4812,5120,5199,5264,5265,5333,5334,5410,5411,5462,5463,5464,5516,5517,5518,5519,5573,5574,5575,5628,5629,5630,5694,5695,5696,5782,5783,5784,5785,5866,5867,5868,5956,5958} do aux.TEAM_PIECES[cid] = true end
+
+
+-- 「【ドリームチーム】合計３種類以上の色を持つ」: 내 루리그 3체가 가진 색의 종류 수
+function aux.DreamColors(tp)
+  local bits=0
+  for x in Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG+LOCATION_ASSIST,0,nil):Iter() do bits=bits|x:GetColor() end
+  local n=0
+  for _,col in ipairs{COLOR_WHITE,COLOR_RED,COLOR_BLUE,COLOR_GREEN,COLOR_BLACK} do if bits&col~=0 then n=n+1 end end
+  return n
+end
+
+-- 「このゲームの間、あなたのセンタールリグは以下の能力を得る」([の間] 그로우해도 새 센터 루리그가 얻는다)
+function aux.GameCenterGrant(e,tp,g)
+  local e1=Effect.CreateEffect(e:GetHandler())
+  e1:SetType(EFFECT_TYPE_FIELD)
+  e1:SetCode(EFFECT_GRANT)
+  e1:SetTargetRange(LOCATION_LRIG,0)
+  e1:SetTarget(function(e2,x) return true end)
+  e1:SetLabelObject(g)
+  Duel.RegisterEffect(e1,tp)
+end
 function aux.Ability(id, n) return id * 32 + 16 + n end
 function aux.LifeBurst(id) return id * 32 + 31 end
 

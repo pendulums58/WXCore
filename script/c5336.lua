@@ -24,17 +24,7 @@ function s.initial_effect(c)
       if Duel.GetMatchingGroup(nil,p,LOCATION_HAND,0,nil):GetCount()>=3 and Duel.SelectYesNo(p) and aux.Discard(p,3)==3 then return end
       Duel.Down(tc)
     end)
-    s.GameCenterGrant(e,tp,g)
+    aux.GameCenterGrant(e,tp,g)
   end)
   c:RegisterEffect(e1)
-end
--- 「このゲームの間、あなたのセンタールリグは以下の能力を得る」([の間] 그로우해도 새 센터 루리그가 얻는다)
-function s.GameCenterGrant(e,tp,g)
-  local e1=Effect.CreateEffect(e:GetHandler())
-  e1:SetType(EFFECT_TYPE_FIELD)
-  e1:SetCode(EFFECT_GRANT)
-  e1:SetTargetRange(LOCATION_LRIG,0)
-  e1:SetTarget(function(e2,x) return true end)
-  e1:SetLabelObject(g)
-  Duel.RegisterEffect(e1,tp)
 end

@@ -352,6 +352,8 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `aux.AddResonaProc(c, n, filter, loc, timing, min, check)` | 장수가 여러 가지면 min~n장과 조합 검증 `check(g)`(`e:SetCheck`). 【出】의 `ev` = 출현 조건으로 트래시한 시그니의 레벨 합계. 레조나 출현 조건: loc의 filter 시그니 n체를 트래시. timing은 `TIMING_MAIN`/`TIMING_ATTACK`. `EFFECT_RESONA`를 등록 |
 | `aux.NonResonaClass(race)` | 「レゾナでない＜X＞のシグニ」 필터 |
 | `aux.LifeBurst(id)` | 효과 설명 번호: 라이프 버스트 문장 |
+| `aux.DreamColors(tp)` | 「【ドリームチーム】合計Ｎ種類以上の色を持つ」: 내 루리그 3체가 가진 색의 종류 수(무색은 세지 않는다) |
+| `aux.GameCenterGrant(e, tp, g)` | 「このゲームの間、あなたのセンタールリグは以下の能力を得る」: 원형 g를 센터 루리그에 준다(그로우해도 새 센터가 얻는다) |
 
 ## Group
 

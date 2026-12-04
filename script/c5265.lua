@@ -10,7 +10,7 @@ function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_ACTIVATE)
   e1:SetDescription(aux.Ability(id,0))
-  e1:SetCondition(function(e,tp) return s.DreamColors(tp)>=3 end)
+  e1:SetCondition(function(e,tp) return aux.DreamColors(tp)>=3 end)
   e1:SetDeclare(function(e,tp)
     local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
     local n=math.min(4,lc and lc:GetLevel() or 0)
@@ -41,12 +41,4 @@ function s.initial_effect(c)
     end
   end)
   c:RegisterEffect(e1)
-end
--- 「【ドリームチーム】合計３種類以上の色を持つ」: 내 루리그 3체가 가진 색의 종류 수
-function s.DreamColors(tp)
-  local bits=0
-  for x in Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG+LOCATION_ASSIST,0,nil):Iter() do bits=bits|x:GetColor() end
-  local n=0
-  for _,col in ipairs{COLOR_WHITE,COLOR_RED,COLOR_BLUE,COLOR_GREEN,COLOR_BLACK} do if bits&col~=0 then n=n+1 end end
-  return n
 end
