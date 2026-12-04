@@ -169,6 +169,8 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.PayCoin(p, n)` | 처리 중의 「《コインアイコン》を支払ってもよい」: 코인이 n장 이상이면 내고 true(모자라면 내지 않고 false) |
 | `Duel.HasGainedCoin(p)` · `EFFECT_NO_COIN_GAIN` | 이 게임에 《コインアイコン》을 얻은 적이 있는가(상한으로 늘지 않은 것은 아니다) · 「あなたは《コインアイコン》を得られない」(플레이어에. WXDi-P07-006) |
 | `aux.HARMONY[cid]` | 【ハーモニー】를 가진 카드(`aux.AddHarmony`가 표시. 「【　　】アイコンを持たない」) |
+| `EFFECT_ABILITY_VETO` | 「対戦相手のシグニの【自】【出】【起】能力が発動する場合、…てもよい。そうした場合、代わりに発動したその能力は何もしない」(장의 시그니에 SINGLE, `SetCost` = 대신 하는 것(chk==0이면 할 수 있는가). 상대가 그 능력의 코스트를 낸 뒤 묻는다. WXDi-P08-044) |
+| `EFFECT_DAMAGE_SUBSTITUTE`를 장의 시그니에 | 「…アタックによってダメージを受ける場合、代わりにこのシグニを場からトラッシュに置いてもよい」(FIELD `(1,0)`, 값 1이면 어택 데미지만. WXDi-P08-054) |
 | `EFFECT_INVERT_MINUS` · `EFFECT_NO_REFRESH_LIFE` · `EFFECT_PREVENT_DAMAGE` 값 3 | 「このシグニのパワーが対戦相手の効果によって－される場合、代わりに＋」(SINGLE) · 「ライフクロスはリフレッシュによってトラッシュに移動しない」(FIELD를 플레이어에) · 「次にシグニからダメージを受ける場合」(시그니에게서만) |
 | `EFFECT_LEAVE_GUARD`를 SINGLE로 | 자기 자신의 「場を離れる場合、代わりに…」(상대 효과로 옮겨질 때. 대신하는 행동은 `aux.LEAVE_GUARD_OPS[cid]`, WXDi-P00-038) |
 | `c:GetOriginalPower()` | 카드에 표기된 파워(「表記されているパワーと異なるパワー」) |

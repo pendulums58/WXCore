@@ -537,6 +537,7 @@ class Duel {
   // 룰 처리 → 트리거를 더 할 게 없을 때까지(설계: 진행과 타이밍)
   Task<> resolve();
   Task<> resolve_trigger(Pending t);
+  Task<bool> ability_vetoed(EffectId eid, CardIdx handler, PlayerId p);  // EFFECT_ABILITY_VETO
   Task<bool> rule_processing();  // rules.cpp. 하나라도 처리했으면 true
 
   // trigger.cpp

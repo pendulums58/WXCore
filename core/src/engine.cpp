@@ -2000,7 +2000,9 @@ Task<bool> Duel::use(Action a) {
     used.reason_player = p;
     raise(used);
   }
-  if (effects.get(eid)->target_ref) co_await run_lua(effects.get(eid)->target_ref, t, true);
+  // 「…能力が発動する場合、…代わりに発動したその能力は何もしない」(WXDi-P08-044): 코스트를 낸 뒤, 대상을 고르기 전
+  if (!is_card && co_await ability_vetoed(eid, a.card, p)) chain.back().negated = true;
+  if (!chain.back().negated && effects.get(eid)->target_ref) co_await run_lua(effects.get(eid)->target_ref, t, true);
   // 컷인 효과까지 처리한 뒤 스펠 효과를 처리한다. 그 사이 룰 처리·트리거는 미룬다(용어집: トリガー能力 2)
   if (is_card && (type_of(a.card) & TYPE_SPELL)) co_await use_window(opponent(p), TIMING_CUTIN, HINT_CUTIN);
   // 피스에 컷인하는 카드(WXDi-P05-006). 그 카드가 있을 때만 묻는다
@@ -2077,14 +2079,18 @@ Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
     for (Effect* e : player_effects(p, EFFECT_NO_LRIG_DAMAGE))
       if (e->value == 1) co_return;
   // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(PR-K085)
+  // 「…アタックによってダメージを受ける場合、代わりにこのシグニを場からトラッシュに置いてもよい」(WXDi-P08-054): 장의 시그니, 값 1이면 어택 데미지만
   for (Effect* e : player_effects(p, EFFECT_DAMAGE_SUBSTITUTE)) {
-    if (e->handler == kNoCard || !(location_of(e->handler) & LOCATION_KEY)) continue;
+    if (e->handler == kNoCard) continue;
+    const bool key = location_of(e->handler) & LOCATION_KEY;
+    const bool signi = (location_of(e->handler) & LOCATION_SIGNI) && (e->value != 1 || (src != kNoCard && src == attacking));
+    if (!key && !signi) continue;
     Request r = yesno_req(p, HINT_SCRIPT);
     r.source = e->handler;
     r.source_desc = e->desc;
     Response res = co_await ask(std::move(r));
     if (res.picks[0] == 1) {
-      move_card(e->handler, state.zones.find(state.cards.get(e->handler).owner, ZoneKind::LrigTrash), REASON_EFFECT, p);
+      move_card(e->handler, state.zones.find(state.cards.get(e->handler).owner, key ? ZoneKind::LrigTrash : ZoneKind::Trash), REASON_EFFECT, p);
       co_return;
     }
     break;
@@ -2260,6 +2266,36 @@ uint32_t Duel::desc_of(EffectId id) {
   return 0;
 }
 
+// 「対戦相手のシグニの【自】【出】【起】能力が発動する場合、このシグニの下からカード２枚をトラッシュに置いてもよい。そうした場合、代わりに発動したその能力は何もしない」(WXDi-P08-044).
+// 코스트를 낸 뒤 묻는다(FAQ 1). 《ターン１回》는 쓴 것으로 센다(FAQ 2). 장 밖의 시그니 능력도(FAQ 6). 【ランサー】 같은 아이콘 없는 능력은 아니다(FAQ 7)
+Task<bool> Duel::ability_vetoed(EffectId eid, CardIdx handler, PlayerId p) {
+  if (!effects.seen(EFFECT_ABILITY_VETO) || handler == kNoCard || !(type_of(handler) & TYPE_SIGNI)) co_return false;
+  const Effect* src = effects.get(eid);
+  if (!src || !(ability_type_of(*src) & (ABILITY_AUTO | ABILITY_ON_PLAY | ABILITY_IGNITION))) co_return false;
+  std::vector<EffectId> vetoes;
+  effects.for_each([&](Effect& v) {
+    if (v.code == EFFECT_ABILITY_VETO && v.handler != kNoCard && (location_of(v.handler) & LOCATION_SIGNI) &&
+        state.cards.get(v.handler).controller != p && effect_live(v))
+      vetoes.push_back(v.id);
+  });
+  for (EffectId id : vetoes) {
+    Effect* v = effects.get(id);
+    if (!v) continue;
+    Pending vt;
+    vt.effect = id;
+    vt.handler = v->handler;
+    vt.player = state.cards.get(v->handler).controller;
+    if (v->cost_ref && !call_trigger_check(v->cost_ref, vt, true)) continue;
+    Request r = yesno_req(vt.player, HINT_SCRIPT);
+    r.source = v->handler;
+    r.source_desc = v->desc;
+    if ((co_await ask(std::move(r))).picks[0] != 1) continue;
+    if (v->cost_ref) co_await run_lua(v->cost_ref, vt, true);
+    co_return true;
+  }
+  co_return false;
+}
+
 Task<> Duel::resolve_trigger(Pending t) {
   if (t.builtin == Builtin::TrapOpen) {
     // 「このトラップと同じシグニゾーンにシグニがない場合、このトラップを表向きにしてもよい」(용어집: トリガー能力). 처리할 때 본다
@@ -2355,7 +2391,7 @@ Task<> Duel::resolve_trigger(Pending t) {
         used_coin_tech(t.player, *e);
         if (e->cost_ref) co_await run_lua(e->cost_ref, t, true);
       }
-      co_await run_lua(0, t, false);
+      if (!(co_await ability_vetoed(t.effect, t.handler, t.player))) co_await run_lua(0, t, false);
       flush_deck_moves();
       chain.pop_back();
     }

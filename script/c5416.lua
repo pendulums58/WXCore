@@ -1,0 +1,71 @@
+-- WXDi-P08-010 トライアングル/メイデン　イオナ
+-- 【出】：あなたのトラッシュからシグニ１枚を対象とし、それを場に出す。
+-- 【起】《ターン１回》デッキの上からカードを２枚トラッシュに置く：対戦相手のシグニ１体を対象とし、ターン終了時まで、それのパワーを－2000する。
+-- 【起】《ゲーム１回》《黒》《無》：次の対戦相手のターンの間、対戦相手のシグニは可能ならばアタックしなければならない。そのターン終了時、そのターンにアタックしていたすべてのシグニをバニッシュする。
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_ON_PLAY)
+  e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_TRASH,0,1,1,nil)
+  end)
+  e1:SetOperation(function(e,tp)
+    local tc=Duel.GetFirstTarget()
+    if tc and tc:IsRelateToEffect(e) then Duel.PutOnField(tc,tp) end
+  end)
+  c:RegisterEffect(e1)
+  -- 덱이 1장이면 코스트를 낼 수 없다(FAQ 1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_IGNITION)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetRange(LOCATION_LRIG)
+  e2:SetCountLimit(1)
+  e2:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    local g=Duel.GetDecktopGroup(tp,2)
+    if chk==0 then return g:GetCount()>=2 end
+    Duel.SendToTrash(g,REASON_COST)
+  end)
+  e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil)
+  end)
+  e2:SetOperation(function(e,tp)
+    local tc=Duel.GetFirstTarget()
+    if tc and tc:IsRelateToEffect(e) then aux.AddPower(e,tc,-2000) end  -- [まで] ターン終了時まで
+  end)
+  c:RegisterEffect(e2)
+  -- 쓴 뒤에 나온 시그니도(FAQ 2). 어택 순서는 자유(FAQ 3), 업하면 다시 어택(FAQ 4)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_IGNITION)
+  e3:SetDescription(aux.Ability(id,2))
+  e3:SetRange(LOCATION_LRIG)
+  e3:SetCountLimit(1,true)
+  e3:SetEnaCost("{B}{C}")
+  e3:SetOperation(function(e,tp)
+    local n=Duel.GetTurnPlayer()==tp and 2 or 1
+    -- [の間] 次の対戦相手のターンの間
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetCode(EFFECT_MUST_ATTACK)
+    e1:SetTargetRange(0,LOCATION_SZONE)
+    e1:SetTarget(function(e2,x) return x:IsSigni() end)
+    e1:SetCondition(function() return Duel.GetTurnPlayer()~=tp end)
+    e1:SetReset(RESET_PHASE+PHASE_END,n)
+    Duel.RegisterEffect(e1,tp)
+    local e2=Effect.CreateEffect(e:GetHandler())
+    e2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+    e2:SetCode(EVENT_TURN_END)
+    e2:SetCountLimit(1)
+    e2:SetCondition(function() return Duel.GetTurnPlayer()~=tp end)
+    e2:SetOperation(function()
+      local g=Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:HasAttacked() end,tp,0,LOCATION_SZONE,nil)
+      if g:GetCount()>0 then Duel.Banish(g) end
+    end)
+    e2:SetReset(RESET_PHASE+PHASE_END,n)
+    Duel.RegisterEffect(e2,tp)
+  end)
+  c:RegisterEffect(e3)
+end
