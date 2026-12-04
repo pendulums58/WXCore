@@ -310,3 +310,28 @@ case("千差爆別: ＜レイラ＞의 コイン技가 《ゲーム２回》가 
   t:expect(doping() == 2, "두 번째도 쓸 수 있다(코인 2)")
   t:expect(t:action(ACT_ABILITY, lc, 1) == nil, "코인이 남아도 세 번째는 없다(《ゲーム２回》)")
 end)
+
+case("創鍵の巫女 マユ: 메인에 쓰면 이 턴 어택을, 선공 1턴째면 추가 턴 어택을 건너뛴다", "SP38-006 FAQ 2, 사무국 FAQ(선공 1턴째)", function(t)
+  for _, first in ipairs{false, true} do
+    base(t)
+    local key = t:put(t:no("SP38-006"), 0, "key")
+    t:put(WS, 0, "signi_left")
+    t:begin(0, PHASE_MAIN, first)
+    t:expect(t:wait(HINT_MAIN))
+    t:expect(t:answer(t:action(ACT_ABILITY, key)))
+    t:expect(until_hint(t, HINT_MAIN))
+    t:expect(t:is_in(key, 0, "lrig_trash"))
+    t:expect(t:answer(t:action(ACT_END)))
+    -- 이 턴은 어느 쪽이든 어택 없이 추가 턴 메인으로
+    t:expect(until_hint(t, HINT_ATTACK_SIGNI, HINT_MAIN))
+    t:expect(t:request().hint == HINT_MAIN and t:turn_player() == 0, "추가 턴 " .. tostring(first))
+    t:expect(t:answer(t:action(ACT_END)))
+    t:expect(until_hint(t, HINT_ATTACK_SIGNI, HINT_MAIN))
+    local r = t:request()
+    if first then
+      t:expect(r.hint == HINT_MAIN and t:turn_player() == 1, "추가 턴 어택 페이즈도 스킵")
+    else
+      t:expect(r.hint == HINT_ATTACK_SIGNI and t:turn_player() == 0, "추가 턴에는 어택한다")
+    end
+  end
+end)

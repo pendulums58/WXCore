@@ -64,14 +64,21 @@ function s.initial_effect(c)
     Duel.SendToLrigTrash(e:GetHandler(),REASON_COST)
   end)
   -- 메인 페이즈에 쓰므로 이 턴의 어택 페이즈와 추가 턴의 그로우 페이즈를 건너뛴다(FAQ 2)
+  -- 선공 1턴째는 이 턴 어택 페이즈가 룰로 스킵되므로 추가 턴의 어택 페이즈를 건너뛴다(사무국 FAQ)
   e3:SetOperation(function(e,tp)
     Duel.ExtraTurn(tp)
     local now=Duel.GetTurnCount()
+    local first=now==1
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_FIELD)
     e1:SetCode(EFFECT_SKIP_ATTACK_PHASE)
     e1:SetTargetRange(1,0)
-    e1:SetReset(RESET_PHASE+PHASE_END)
+    if first then
+      e1:SetCondition(function() return Duel.GetTurnCount()==now+1 end)
+      e1:SetReset(RESET_PHASE+PHASE_END,2)
+    else
+      e1:SetReset(RESET_PHASE+PHASE_END)
+    end
     Duel.RegisterEffect(e1,tp)
     local e2=Effect.CreateEffect(e:GetHandler())
     e2:SetType(EFFECT_TYPE_FIELD)
