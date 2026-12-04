@@ -40,6 +40,7 @@ struct PlayerState {
   std::vector<std::pair<CardIdx, ObjId>> rides;
   uint32_t refreshes_this_turn = 0;
   uint32_t coins = 0;  // 용어집: コイン. 시작 0장, 상한 5장
+  bool coin_gained_game = false;  // 이 게임에 《コインアイコン》을 얻은 적이 있다(「このゲームの間に…得ていない場合」, WXDi-P07-006)
   uint32_t subscribers = 0;  // 용어집: 登録者数. 만 명 단위, 상한 없음
   uint32_t discarded_this_turn = 0;    // 이 턴에 버린 패(룰·코스트·출현 조건 포함. WD16-014 FAQ 1)
   uint32_t drawn_attack_this_turn = 0;  // 이 턴의 어택 페이즈에 뽑은 장수

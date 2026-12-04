@@ -166,6 +166,9 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EVENT_ENA_LEFT` | 「エナゾーンからカード１枚が他の領域に移動したとき」(카드마다. ep = 주인, r = 이유. WXDi-P06-038) |
 | `TIMING_PIECE_CUTIN` | 상대가 피스를 쓸 때 컷인(`EFFECT_ADD_TIMING`으로 준다). 【チーム】 피스는 `aux.TEAM_PIECES[cid]` (WXDi-P05-006) |
 | `Duel.SetBurstVeto(c, cost)` | 크러시된 c의 라이프 버스트를 상대가 쓰겠다고 고르면 이 효과의 플레이어가 cost를 내고 발동하지 않게 할 수 있다(WXDi-P06-001) |
+| `Duel.PayCoin(p, n)` | 처리 중의 「《コインアイコン》を支払ってもよい」: 코인이 n장 이상이면 내고 true(모자라면 내지 않고 false) |
+| `Duel.HasGainedCoin(p)` · `EFFECT_NO_COIN_GAIN` | 이 게임에 《コインアイコン》을 얻은 적이 있는가(상한으로 늘지 않은 것은 아니다) · 「あなたは《コインアイコン》を得られない」(플레이어에. WXDi-P07-006) |
+| `aux.HARMONY[cid]` | 【ハーモニー】를 가진 카드(`aux.AddHarmony`가 표시. 「【　　】アイコンを持たない」) |
 | `EFFECT_INVERT_MINUS` · `EFFECT_NO_REFRESH_LIFE` · `EFFECT_PREVENT_DAMAGE` 값 3 | 「このシグニのパワーが対戦相手の効果によって－される場合、代わりに＋」(SINGLE) · 「ライフクロスはリフレッシュによってトラッシュに移動しない」(FIELD를 플레이어에) · 「次にシグニからダメージを受ける場合」(시그니에게서만) |
 | `EFFECT_LEAVE_GUARD`를 SINGLE로 | 자기 자신의 「場を離れる場合、代わりに…」(상대 효과로 옮겨질 때. 대신하는 행동은 `aux.LEAVE_GUARD_OPS[cid]`, WXDi-P00-038) |
 | `c:GetOriginalPower()` | 카드에 표기된 파워(「表記されているパワーと異なるパワー」) |

@@ -312,7 +312,9 @@ end
 -- 【ハーモニー】: 장에 나왔을 때 조건에 맞는 업 상태의 자기 루리그 n체를 다운하지 않으면 이 시그니를 다운한다.
 -- 【出】이 아니라 「【出】能力は発動しない」로 나와도 발동하고, 능력이라 능력을 잃고 나오면 발동하지 않는다(용어집: ハーモニー, WXDi-P03-034 FAQ).
 -- filter(lrig) → bool(없으면 아무 루리그). 루리그가 있어도 이 시그니를 다운할 수 있다
+aux.HARMONY = {}  -- 【ハーモニー】를 가진 카드(cid → true. 「【　　】アイコンを持たない」, WXDi-P07-041)
 function aux.AddHarmony(c, desc, n, filter)
+  aux.HARMONY[c:GetOriginalCode()] = true
   local e1 = Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE + EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(desc)

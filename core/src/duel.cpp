@@ -581,10 +581,13 @@ void Duel::ride_on(PlayerId p, CardIdx c, bool add) {
 
 void Duel::gain_coin(PlayerId p, int32_t n) {
   if (n <= 0) return;
+  // 「このゲームの間、あなたは《コインアイコン》を得られない」(WXDi-P07-006)
+  if (player_affected(p, EFFECT_NO_COIN_GAIN)) return;
   const uint32_t before = players[p].coins;
   players[p].coins = std::min<uint32_t>(5, players[p].coins + static_cast<uint32_t>(n));
   msg_coin(p);
   if (players[p].coins > before) {
+    players[p].coin_gained_game = true;
     Event ev;
     ev.code = EVENT_COIN_GAINED;
     ev.player = p;
