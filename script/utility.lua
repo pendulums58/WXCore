@@ -478,12 +478,15 @@ end
 -- ── 능력 부여 ──
 
 -- 「ターン終了時まで、それは【…】を得る」·「アタックできない」: 카드가 얻는 능력. 대상 고정([まで]). reset 기본 = 턴 종료 시
+-- 「…を得たとき」(WXDi-P04-035): 장의 시그니가 이것으로 키워드를 얻으면 aux.EVENT_KEYWORD_GAINED + code(eg = 그 시그니, ep = 컨트롤러)
+aux.EVENT_KEYWORD_GAINED = EVENT_CUSTOM + 0x4000000
 function aux.GrantKeyword(e, tc, code, reset)
   local e1 = Effect.CreateEffect(e:GetHandler())
   e1:SetType(EFFECT_TYPE_SINGLE)
   e1:SetCode(code)
   e1:SetReset(reset or RESET_PHASE + PHASE_END)
   tc:GrantEffect(e1)
+  if tc:IsLocation(LOCATION_SZONE) and tc:IsSigni() then Duel.RaiseEvent(aux.EVENT_KEYWORD_GAINED + code, tc, tc:GetControler()) end
   return e1
 end
 

@@ -65,6 +65,8 @@ enum Location : uint32_t {
   LOCATION_SEED = 1u << 28,  // 존의 세트 층(【シード】)
   // 다른 카드의 아래에 있다(「このカードの上にある…」의 SetRange)
   LOCATION_UNDER = 1u << 27,
+  // 【ソウル】로 시그니에 붙어 있다(「このカードが【ソウル】として付いているシグニは…」의 SetRange)
+  LOCATION_SOUL = 1u << 26,
   // 장의 시그니(시그니 존 + 치어 존). 용어집: チアゾーン 1
   LOCATION_SZONE = LOCATION_SIGNI | LOCATION_CHEER,
   // 장 전체. 용어집: 場

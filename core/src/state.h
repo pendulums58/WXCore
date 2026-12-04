@@ -49,6 +49,7 @@ class State {
   size_t acce_count(CardIdx host) const;
   void swap_set(CardIdx a, ZoneId zb);  // 【トラップ】 a를 zb로(거기 있던 【トラップ】은 a의 자리로). 같은 객체
   CardIdx charm_of(CardIdx host) const;  // 없으면 kNoCard
+  CardIdx soul_of(CardIdx host) const;   // 【ソウル】. 없으면 kNoCard
   // 장을 떠난 시그니에 붙어 있던·아래에 있던 카드(룰 처리 3 전). 장의 시그니가 아니다
   bool is_leftover(CardIdx c) const;
   // 존의 세트 층에 뒷면으로 둔다(【トラップ】). 주인은 언제나 볼 수 있다

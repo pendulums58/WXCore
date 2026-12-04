@@ -268,6 +268,11 @@ class Duel {
   bool attach_acce(CardIdx c, CardIdx host);
   // 【チャーム】으로 붙인다. 「効果を受けない」 시그니에도 붙는다(용어집: チャーム)
   bool attach_charm(CardIdx c, CardIdx host);
+  // 【ソウル】로 붙인다: 루리그 카드를 장의 시그니에(1체에 1장). 루리그의 아래 카드면 EVENT_UNDER_LEFT(용어집: ソウル)
+  bool attach_soul(CardIdx c, CardIdx host);
+  // c가 루리그(센터·어시스트)의 아래 카드면 그 루리그의 컨트롤러, 아니면 kNoPlayer
+  PlayerId under_lrig_owner(CardIdx c) const;
+  void raise_under_left(CardIdx c, PlayerId p);
   bool attack_negated = false;
   bool attack_damaged = false;  // 이 어택으로 상대에게 데미지를 줬다(「そのアタックによって対戦相手にダメージが与えられていない」, WXK11-018). 어택이 끝나면 지운다
   bool attack_all_guarded = false;  // 이 루리그 어택의 대미지를 모두 【ガード】했다(「そのアタックがすべて【ガード】されていた」, WXK11-006). 어택이 끝나면 지운다

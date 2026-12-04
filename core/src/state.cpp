@@ -101,7 +101,7 @@ void State::move(CardIdx c, ZoneId to, Pos pos) {
 
   card.known_by |= viewers(c);
   detach_from_source(c);
-  card.acce = card.charm = false;
+  card.acce = card.charm = card.soul = false;
 
   auto carry = [&](std::vector<CardIdx>& list, bool under) {
     if (same_object) {
@@ -161,7 +161,7 @@ void State::host_card(CardIdx c, CardIdx host, bool under, bool face_down) {
   }
   detach_from_source(c);
   Card& card = cards.get(c);
-  card.acce = card.charm = false;
+  card.acce = card.charm = card.soul = false;
   Card& h = cards.get(host);
   (under ? h.under : h.attached).push_back(c);
   card.host = host;
@@ -211,12 +211,18 @@ CardIdx State::charm_of(CardIdx host) const {
   return kNoCard;
 }
 
+CardIdx State::soul_of(CardIdx host) const {
+  for (CardIdx a : cards.get(host).attached)
+    if (cards.get(a).soul) return a;
+  return kNoCard;
+}
+
 void State::set_face_down(CardIdx c, ZoneId z, bool seed) {
   MoveRecord rec = begin_record(c, seed ? MoveKind::Seed : MoveKind::Set);
   Card& card = cards.get(c);
   card.known_by |= viewers(c);
   detach_from_source(c);
-  card.acce = card.charm = false;
+  card.acce = card.charm = card.soul = false;
   (seed ? zones.get(z).seed_card : zones.get(z).set_card) = c;
   card.zone = z;
   card.face_up = false;

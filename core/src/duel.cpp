@@ -337,6 +337,34 @@ bool Duel::attach_charm(CardIdx c, CardIdx host) {
   return true;
 }
 
+PlayerId Duel::under_lrig_owner(CardIdx c) const {
+  const Card& card = state.cards.get(c);
+  if (card.host == kNoCard || card.acce || card.charm || card.soul) return kNoPlayer;
+  if (!(location_of(card.host) & (LOCATION_LRIG | LOCATION_ASSIST))) return kNoPlayer;
+  const auto& u = state.cards.get(card.host).under;
+  return std::find(u.begin(), u.end(), c) != u.end() ? state.cards.get(card.host).controller : kNoPlayer;
+}
+
+void Duel::raise_under_left(CardIdx c, PlayerId p) {
+  Event ev;
+  ev.code = EVENT_UNDER_LEFT;
+  ev.cards = {c};
+  ev.player = p;
+  raise(ev);
+}
+
+bool Duel::attach_soul(CardIdx c, CardIdx host) {
+  const Card& card = state.cards.get(c);
+  if (c == host || card.zone == kNoZone || state.is_leftover(c) || !(data(card.cid).type & (TYPE_LRIG | TYPE_ASSIST_LRIG))) return false;
+  const PlayerId under_p = under_lrig_owner(c);
+  if (card.host != kNoCard && under_p == kNoPlayer) return false;  // 루리그 아래가 아닌 붙은 카드·아래 카드는 안 된다
+  if (!(location_of(host) & LOCATION_SZONE) || !state.cards.get(host).face_up || state.soul_of(host) != kNoCard) return false;
+  state.attach(c, host);
+  state.cards.get(c).soul = true;
+  if (under_p != kNoPlayer) raise_under_left(c, under_p);
+  return true;
+}
+
 std::vector<EffectId> Duel::leave_guards(CardIdx c) {
   std::vector<EffectId> out;
   for (Effect* e : affecting(c, EFFECT_LEAVE_GUARD))
@@ -803,6 +831,7 @@ uint32_t Duel::location_of(CardIdx c) const {
   const Card& card = state.cards.get(c);
   if (card.host != kNoCard) {
     if (card.acce) return LOCATION_ACCE;
+    if (card.soul) return LOCATION_SOUL;
     const auto& u = state.cards.get(card.host).under;
     return std::find(u.begin(), u.end(), c) != u.end() ? static_cast<uint32_t>(LOCATION_UNDER) : 0;
   }

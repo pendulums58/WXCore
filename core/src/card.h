@@ -37,6 +37,7 @@ struct Card {
   uint32_t prev_loc = 0;  // 직전에 있던 곳(LOCATION_* 비트). 「デッキから場に出た」「場から手札に戻った」
   bool acce = false;       // 【アクセ】로 붙어 있다(host에)
   bool charm = false;      // 【チャーム】으로 붙어 있다
+  bool soul = false;       // 【ソウル】로 붙어 있다(루리그. 시그니 1체에 1장, 떠나면 룰 처리 11로 루리그 트래시)
   std::vector<uint32_t> chosen_lrig_types;  // 게임을 시작할 때 고른 루리그 타입(WD22-013). 비어 있으면 인쇄된 타입
   bool prev_acce = false;  // 장을 떠날 때 アクセされていた(「このシグニがアクセされていた場合」)
   bool prev_charm = false;     // 직전에 【チャーム】이었다(「【チャーム】が場からトラッシュに置かれたとき」)

@@ -197,6 +197,7 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   card.prev_flags = card.flags;
   card.prev_loc = seed ? LOCATION_SEED : set ? LOCATION_TRAP : from != kNoZone && !leftover ? loc_bit(state.zones.get(from).kind) : 0;
 
+  const PlayerId under_p = under_lrig_owner(c);  // 루리그의 아래 카드가 옮겨진다(EVENT_UNDER_LEFT)
   state.move(c, to, pos);
   // 뒤집힌 양면 카드가 장(과 뒤집는 체크 존) 밖으로 나가면 앞면으로: 양면 레조나는 루리그 덱에서 다시 어느 면으로든(WX13-005A FAQ),
   // REV:アンコーリング 「場以外の領域にあるかぎり、このカードは≪白熱する黒白≫である」(PR-Di017B)
@@ -281,6 +282,12 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
     default: ev.code = 0;
   }
   if (ev.code) collect(ev, &before);
+  if (under_p != kNoPlayer) {
+    Event ul = ev;
+    ul.code = EVENT_UNDER_LEFT;
+    ul.player = under_p;
+    collect(ul, nullptr);
+  }
   if (base != kNoCard) {
     Event rise;
     rise.code = EVENT_RISEN;
