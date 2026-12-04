@@ -1564,3 +1564,248 @@ end]])
   t:expect(until_hint(t, HINT_MAIN))
   t:expect(t:is_in(a1, 0, "hand") and t:is_in(a2, 0, "hand"), "둘 다 패에")
 end)
+
+-- ── 코어 근사 정리(API 3.5) ──
+
+local RULER, GUARDER, PLAIN = 909900, 909901, 909902
+
+-- 장에 있는 동안 주인에게 code 효과를 주는 시그니(extra는 Lua 문장으로 덧붙인다)
+local function ruler(t, code, extra)
+  t:card{cid = RULER, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(RULER, ([[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD)
+  e1:SetCode(%d)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetTargetRange(1,0)
+  e1:SetValue(1)
+  %s
+  c:RegisterEffect(e1)
+end]]):format(code, extra or ""))
+end
+
+-- 에나 지불 요청에만 답한다(다음 결정에서 멈춘다)
+local function pay_through(t)
+  t:step()
+  for _ = 1, 10 do
+    local r = t:request()
+    if not r or r.hint ~= HINT_PAY_ENA then return end
+    t:answer(table.unpack(r.options, 1, math.max(r.min, 1)))
+    t:step()
+  end
+end
+
+-- 상대(1)가 센터 루리그 어택을 받고 가드 요청까지 간다
+local function lrig_attack(t)
+  t:begin(0, PHASE_ATTACK)
+  t:expect(until_hint(t, HINT_ATTACK_LRIG) and t:answer(t:center(0)))
+end
+
+case("EFFECT_GUARD_TAX: 가드하면 패 1장을 더 버리거나 《無》를 낸다", "WXDi-P05-005", function(t)
+  for _, pay in ipairs{false, true} do
+    base(t)
+    t:card{cid = GUARDER, power = 1000, level = 1, color = COLOR_RED, guard = 1}
+    ruler(t, EFFECT_GUARD_TAX)
+    t:put(RULER, 1, "signi_left")
+    local g = t:put(GUARDER, 1, "hand")
+    local x = t:put(OPP, 1, "hand")
+    local e = t:put(OPP, 1, "ena")
+    lrig_attack(t)
+    t:expect(t:wait(HINT_GUARD) and t:answer(g))
+    t:expect(t:wait(HINT_DISCARD) and t:request().min == 0, "패냐 《無》냐")
+    if pay then t:answer() else t:answer(x) end
+    pay_through(t)
+    t:expect(t:is_in(g, 1, "trash") and t:count(1, "life_cloth") == 5, "가드했다")
+    if pay then t:expect(t:is_in(x, 1, "hand") and not t:is_in(e, 1, "ena"), "《無》를 냈다")
+    else t:expect(t:is_in(x, 1, "trash") and t:is_in(e, 1, "ena"), "패를 버렸다") end
+  end
+end)
+
+case("EFFECT_GUARD_TAX: 더 버릴 패도 《無》도 없으면 가드할 수 없다", "WXDi-P05-005", function(t)
+  base(t)
+  t:card{cid = GUARDER, power = 1000, level = 1, color = COLOR_RED, guard = 1}
+  ruler(t, EFFECT_GUARD_TAX)
+  t:put(RULER, 1, "signi_left")
+  t:put(GUARDER, 1, "hand")
+  lrig_attack(t)
+  t:expect(until_hint(t, HINT_MAIN) and t:count(1, "life_cloth") == 4, "가드 없이 크러시 " .. t:count(1, "life_cloth"))
+end)
+
+case("EFFECT_GUARD_BY_THREE: 가드 아이콘 대신 패 3장으로 가드한다(2장은 안 된다)", "WXDi-P06-006 FAQ 1", function(t)
+  base(t)
+  ruler(t, EFFECT_GUARD_BY_THREE)
+  t:put(RULER, 1, "signi_left")
+  local h = {t:put(OPP, 1, "hand"), t:put(OPP, 1, "hand"), t:put(OPP, 1, "hand")}
+  lrig_attack(t)
+  t:expect(t:wait(HINT_GUARD) and #t:request().options == 3, "패 전부가 후보")
+  t:expect(not t:answer(h[1], h[2]), "2장은 거부")
+  t:expect(t:answer(h[1], h[2], h[3]))
+  t:expect(until_hint(t, HINT_MAIN) or true)
+  t:expect(t:count(1, "life_cloth") == 5 and t:count(1, "trash") == 3, "가드했다")
+end)
+
+case("EFFECT_COST_RECOLOR: 다음 스펠의 색 코스트 하나를 《無》로 내고 한 번 쓰면 사라진다", "WXDi-P06-066 FAQ 2", function(t)
+  base(t)
+  for _, on in ipairs{false, true} do
+    base(t)
+    ruler(t, EFFECT_COST_RECOLOR, "e1:SetProperty(EFFECT_FLAG_NEXT_USE)")
+    t:card{cid = SPELL1, type = TYPE_SPELL, color = COLOR_WHITE, cost = "{W}"}
+    t:script(SPELL1, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_ACTIVATE)
+  e1:SetOperation(function() CAST=(CAST or 0)+1 end)
+  c:RegisterEffect(e1)
+end]])
+    local a = t:put(SPELL1, 0, "hand")
+    local b = t:put(SPELL1, 0, "hand")
+    t:put(OPP, 0, "ena")
+    t:put(OPP, 0, "ena")
+    if on then t:put(RULER, 0, "signi_left") end
+    main(t)
+    if not on then
+      t:expect(not t:action(ACT_USE, a), "효과 없이는 《白》를 못 낸다")
+    else
+      t:expect(t:answer(t:action(ACT_USE, a)) and until_hint(t, HINT_MAIN))
+      t:expect(t:global("CAST") == 1 and t:count(0, "ena") == 1, "적색 에나로 냈다")
+      t:expect(not t:action(ACT_USE, b), "한 번만")
+    end
+  end
+end)
+
+local ATT, BURST, MOVER, PIECE1, CUT = 909903, 909904, 909905, 909906, 909907
+
+case("Duel.SetBurstVeto: 상대가 라이프 버스트를 쓰겠다고 고른 뒤 《無》《無》를 내면 발동하지 않는다", "WXDi-P06-001 FAQ 2", function(t)
+  for _, veto in ipairs{false, true} do
+    base(t)
+    t:card{cid = ATT, power = 5000, level = 1, color = COLOR_WHITE}
+    t:script(ATT, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetCode(EVENT_ATTACK)
+  e1:SetOperation(function(e,tp) Duel.SetBurstVeto(Duel.GetLifetopGroup(1-tp,1):GetFirst(),"{C}{C}") end)
+  c:RegisterEffect(e1)
+end]])
+    t:card{cid = BURST, power = 1000, level = 1, color = COLOR_RED, burst = 1}
+    t:script(BURST, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_LIFEBURST)
+  e1:SetOperation(function(e,tp) BURST=true end)
+  c:RegisterEffect(e1)
+end]])
+    local a = t:put(ATT, 0, "signi_left")
+    t:put(WS, 0, "ena")
+    t:put(WS, 0, "ena")
+    local b = t:put(BURST, 1, "life_cloth")
+    t:begin(0, PHASE_ATTACK)
+    local ena0 = t:count(0, "ena")
+    t:expect(until_hint(t, HINT_ATTACK_SIGNI) and t:answer(a))
+    t:expect(until_hint(t, HINT_LIFEBURST) and t:request().player == 1 and t:answer(1))
+    t:expect(t:wait(HINT_SCRIPT) and t:request().player == 0, "고른 뒤에 묻는다")
+    t:answer(veto and 1 or 0)
+    pay_through(t)
+    t:expect(t:global("BURST") == (not veto or nil) and t:is_in(b, 1, "ena"), "발동 " .. tostring(t:global("BURST")))
+    t:expect(t:count(0, "ena") == ena0 - (veto and 2 or 0), "《無》《無》 " .. ena0 .. "→" .. t:count(0, "ena"))
+  end
+end)
+
+case("EVENT_ENA_LEFT: 에나의 카드가 다른 영역으로 옮겨질 때마다(에나 차지는 아니다)", "WXDi-P06-038 FAQ 1", function(t)
+  base(t)
+  t:card{cid = MOVER, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(MOVER, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e1:SetCode(EVENT_ENA_LEFT)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetCondition(function(e,tp,eg,ep) return ep==tp end)
+  e1:SetOperation(function() LEFT=(LEFT or 0)+1 end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_IGNITION)
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetOperation(function(e,tp)
+    Duel.EnaCharge(tp,1)
+    Duel.SendToHand(Duel.GetMatchingGroup(nil,tp,LOCATION_ENA,0,nil))
+  end)
+  c:RegisterEffect(e2)
+end]])
+  local m = t:put(MOVER, 0, "signi_left")
+  t:put(WS, 0, "ena")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, m, 0)) and until_hint(t, HINT_MAIN))
+  t:expect(t:count(0, "ena") == 0 and t:global("LEFT") == 2, "2장 " .. tostring(t:global("LEFT")))
+end)
+
+case("EFFECT_ATTACK_DECLARE: 어택 선언에 붙어 「アタックしたとき」보다 먼저 처리한다", "WXDi-P05-069 (誤表記 수정 2021-08-27)", function(t)
+  base(t)
+  t:card{cid = ATT, power = 5000, level = 1, color = COLOR_WHITE}
+  t:script(ATT, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local d=Effect.CreateEffect(c)
+  d:SetType(EFFECT_TYPE_SINGLE)
+  d:SetCode(EFFECT_ATTACK_DECLARE)
+  d:SetOperation(function() ORDER=(ORDER or "").."D" end)
+  c:RegisterEffect(d)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetCode(EVENT_ATTACK)
+  e1:SetOperation(function() ORDER=(ORDER or "").."T" end)
+  c:RegisterEffect(e1)
+end]])
+  local a = t:put(ATT, 0, "signi_left")
+  t:begin(0, PHASE_ATTACK)
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI) and t:answer(a))
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI) or true)
+  t:expect(t:global("ORDER") == "DT", "순서 " .. tostring(t:global("ORDER")))
+end)
+
+case("TIMING_PIECE_CUTIN: 상대가 피스를 쓸 때 컷인해서 무효로 한다", "WXDi-P05-006 FAQ 1", function(t)
+  base(t)
+  t:card{cid = PIECE1, type = TYPE_PIECE, color = COLOR_WHITE, timing = TIMING_MAIN}
+  t:script(PIECE1, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_ACTIVATE)
+  e1:SetOperation(function() PIECE=true end)
+  c:RegisterEffect(e1)
+end]])
+  t:card{cid = CUT, type = TYPE_PIECE, color = COLOR_RED, timing = TIMING_MAIN}
+  t:script(CUT, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_ACTIVATE)
+  e1:SetCondition(function(e,tp) local x=Duel.GetCutinSpell(tp) return x and x:IsType(TYPE_PIECE) end)
+  e1:SetOperation(function() if Duel.NegateSpell() then CUT=true end end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_SINGLE)
+  e2:SetCode(EFFECT_ADD_TIMING)
+  e2:SetRange(LOCATION_LDECK)
+  e2:SetValue(TIMING_PIECE_CUTIN)
+  c:RegisterEffect(e2)
+end]])
+  for p = 0, 1 do
+    t:put(LV, p, "lrig_assist_left")
+    t:put(LV, p, "lrig_assist_right")
+  end
+  local pc = t:put(PIECE1, 0, "lrig_deck")
+  local cut = t:put(CUT, 1, "lrig_deck")
+  main(t)
+  t:expect(t:answer(t:action(ACT_USE, pc)))
+  t:expect(t:wait(HINT_CUTIN) and t:request().player == 1, "상대에게 컷인 창")
+  t:expect(t:answer(t:action(ACT_USE, cut)))
+  t:expect(until_hint(t, HINT_MAIN))
+  t:expect(t:global("CUT") == true and t:global("PIECE") == nil, "무효")
+end)

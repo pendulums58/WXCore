@@ -159,6 +159,13 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.GetFieldTrashedCount(p)` | 이 페이즈에 장에서 트래시에 놓인 p의 시그니 수 |
 | `EFFECT_FLAG_RESONA_LTRASH` · `EFFECT_FLAG_RULE_TRASH` · `EFFECT_FLAG_LOSE_TIMED` | 출현 조건의 레조나는 루리그 트래시에 · `EFFECT_CANNOT_PLAY`를 장의 시그니에도 걸어 룰 처리로 트래시 · `EFFECT_LOSE_KEYWORD`를 나온 순서로(그 카드 자신의 것은 늘 잃는다) |
 | `EFFECT_GUARD_ENA` | 「対戦相手は追加で《無》《無》を支払わないかぎり【ガード】ができない」(FIELD `(0,1)`, value = 추가 《無》 개수, 겹치면 더한다) |
+| `EFFECT_GUARD_TAX` | 「追加で手札を１枚捨てるか《無》を支払わないかぎり【ガード】ができない」(FIELD, 그 플레이어에. 가드 한 번마다 value번 패 1장 또는 《無》. WXDi-P05-005) |
+| `EFFECT_GUARD_BY_THREE` | 「《ガードアイコン》を持つカードを１枚捨てる代わりに手札を３枚捨ててもよい」(FIELD, 그 플레이어에. WXDi-P06-006) |
+| `EFFECT_COST_RECOLOR` | 「使用コストに含まれるエナコスト１つを選んで代わりに《無》として支払ってもよい」(FIELD, SetTarget = 그 카드, `EFFECT_FLAG_NEXT_USE`면 한 번 쓰고 사라짐. WXDi-P06-066) |
+| `EFFECT_ATTACK_DECLARE` | 「このシグニがアタックする場合、代わりに…してアタックし」(SINGLE, SetOperation이 어택 선언 때 「アタックしたとき」보다 먼저 돈다. WXDi-P05-069) |
+| `EVENT_ENA_LEFT` | 「エナゾーンからカード１枚が他の領域に移動したとき」(카드마다. ep = 주인, r = 이유. WXDi-P06-038) |
+| `TIMING_PIECE_CUTIN` | 상대가 피스를 쓸 때 컷인(`EFFECT_ADD_TIMING`으로 준다). 【チーム】 피스는 `aux.TEAM_PIECES[cid]` (WXDi-P05-006) |
+| `Duel.SetBurstVeto(c, cost)` | 크러시된 c의 라이프 버스트를 상대가 쓰겠다고 고르면 이 효과의 플레이어가 cost를 내고 발동하지 않게 할 수 있다(WXDi-P06-001) |
 | `EFFECT_INVERT_MINUS` · `EFFECT_NO_REFRESH_LIFE` · `EFFECT_PREVENT_DAMAGE` 값 3 | 「このシグニのパワーが対戦相手の効果によって－される場合、代わりに＋」(SINGLE) · 「ライフクロスはリフレッシュによってトラッシュに移動しない」(FIELD를 플레이어에) · 「次にシグニからダメージを受ける場合」(시그니에게서만) |
 | `EFFECT_LEAVE_GUARD`를 SINGLE로 | 자기 자신의 「場を離れる場合、代わりに…」(상대 효과로 옮겨질 때. 대신하는 행동은 `aux.LEAVE_GUARD_OPS[cid]`, WXDi-P00-038) |
 | `c:GetOriginalPower()` | 카드에 표기된 파워(「表記されているパワーと異なるパワー」) |
@@ -329,7 +336,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `aux.AddDecore(c, desc)` · `EVENT_ACCE` | 【デコレ】 · 「このシグニに【アクセ】が付いたとき」(eg = 붙은 쪽) |
 | `Duel.NegateSpell(true)` `EFFECT_CANNOT_USE` `EFFECT_BANISH_IMMUNE` | 「打ち消し、トラッシュから手札に戻す」 / 「…を使用できない」(플레이어에) / 「…の効果によってバニッシュされない」(값은 `EFFECT_IMMUNE`과 같다) |
 | `Duel.CanPutAll(g, p)` | 이 시그니들을 한꺼번에 낼 수 있는가 |
-| `Duel.GetCutinSpell()` `Duel.NegateSpell()` `c:GetCostTotal()` | 스펠 컷인 중인 스펠 / 그 효과를 打ち消す / 적힌 코스트 합계 |
+| `Duel.GetCutinSpell([tp])` `Duel.NegateSpell()` `c:GetCostTotal()` | 스펠 컷인 중인 스펠·피스(tp를 주면 체인 맨 위까지 보고 tp가 아닌 쪽의 것, 컷인 창의 조건에서도) / 그 효과를 打ち消す / 적힌 코스트 합계 |
 | `Duel.AnnounceCard(p)` `c:IsCardName(cid)` | 카드명 선언 / 그 이름인가 |
 | `Duel.GetAttackDrawCount(p)` | 이 턴의 어택 페이즈에 뽑은 장수 |
 | `aux.AddRide(c, desc)` `Duel.Ride(c)` `c:IsDrive()` | 【ライド】 / 센터 루리그가 c에 탄다(턴 종료 시까지, 갈아탄다) / ドライブ状態. 그렇게 되면 `EVENT_DRIVE` |

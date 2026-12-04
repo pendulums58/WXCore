@@ -166,6 +166,23 @@ Task<bool> Duel::rule_processing() {
         r.source_desc = proto ? desc_of(proto) : lb_desc(c);
         Response res = co_await ask(std::move(r));
         if (res.picks[0] != 1) continue;
+        // 「対戦相手がそのカードのライフバーストを使用することを選んだ場合、《無》《無》を支払ってもよい。そうした場合、発動しない」(WXDi-P06-001)
+        if (auto v = burst_veto_.find(c); v != burst_veto_.end()) {
+          const auto [vp, vcost] = v->second;
+          burst_veto_.erase(v);
+          if (can_pay(vp, vcost)) {
+            Request q;
+            q.type = ReqType::YesNo;
+            q.player = vp;
+            q.hint = HINT_SCRIPT;
+            q.options = {0, 1};
+            q.source = c;
+            if ((co_await ask(std::move(q))).picks[0] == 1) {
+              co_await pay_by_effect(vp, vcost);
+              break;
+            }
+          }
+        }
         fired = true;
         Pending t;
         t.handler = c;

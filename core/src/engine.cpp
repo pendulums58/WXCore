@@ -2,6 +2,7 @@
 // 근거: 용어집(ターン, 各フェイズ, アタックフェイズ, バトル, ダメージ, リフレッシュ, ターンを終了する),
 //       faq.txt 「ゲーム開始時」
 #include <algorithm>
+#include <cstring>
 
 #include "cost.h"
 #include "duel.h"
@@ -714,6 +715,16 @@ Task<> Duel::attack_phase() {
         for (uint32_t c : d.picks) move_card(c, state.zones.find(tp, ZoneKind::Trash), REASON_COST | REASON_DISCARD, tp);
       }
     }
+    // 「アタックする場合、代わりに…してアタックし」: 어택 선언에 붙어 먼저 처리한다
+    if (effects.seen(EFFECT_ATTACK_DECLARE))
+      for (Effect* e : affecting(a, EFFECT_ATTACK_DECLARE))
+        if (e->operation_ref) {
+          Pending t;
+          t.effect = e->id;
+          t.handler = a;
+          t.player = tp;
+          co_await run_lua(e->operation_ref, t, false);
+        }
     const ObjId oid = state.cards.get(a).oid;
     // 옆 존에도 어택할지는 어택할 때 정한다. 그 뒤 능력을 잃어도 그대로(WD20-009 FAQ 2, WX19-027 FAQ)
     const ZoneId neighbor = co_await attack_neighbor(a, tp);
@@ -1131,14 +1142,32 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
             for (int32_t i = 0; i < eval_value(*e, kNoCard); ++i) gcost += "{C}";
           std::vector<CardIdx> guards;
           bool can = false;
-          for (CardIdx c : state.zones.get(state.zones.find(opp, ZoneKind::Hand)).cards) {
+          const auto& hand = state.zones.get(state.zones.find(opp, ZoneKind::Hand)).cards;
+          for (CardIdx c : hand) {
             if (!has_guard(c)) continue;
             const bool ok = !cannot_guard(opp, c);
             can |= ok;
             if (ok || extra) guards.push_back(c);
           }
+          // 「《ガードアイコン》を持つカードを１枚捨てる代わりに手札を３枚捨ててもよい」(WXDi-P06-006): 패 전부가 후보, 가드 아이콘 아닌 카드는 3장이 가드 1번
+          const bool by_three = extra == 0 && player_affected(opp, EFFECT_GUARD_BY_THREE);
+          uint32_t usable = 0;
+          for (CardIdx c : hand)
+            if (has_guard(c) && !cannot_guard(opp, c)) ++usable;
+          if (by_three && hand.size() >= 3) {
+            can = true;
+            guards.assign(hand.begin(), hand.end());
+          }
           if (!can || guards.size() < per || player_affected(opp, EFFECT_NO_GUARD)) guards.clear();
-          uint32_t most = std::min<uint32_t>(static_cast<uint32_t>(hits), static_cast<uint32_t>(guards.size()) / per);
+          uint32_t most = std::min<uint32_t>(static_cast<uint32_t>(hits),
+                                             by_three ? usable + static_cast<uint32_t>(hand.size() - usable) / 3 : static_cast<uint32_t>(guards.size()) / per);
+          // 「追加で手札を１枚捨てるか《無》を支払わないかぎり」(WXDi-P05-005): 가드 한 번마다 tax번, 남은 패나 《無》로
+          uint32_t tax = 0;
+          for (Effect* e : player_effects(opp, EFFECT_GUARD_TAX)) tax += static_cast<uint32_t>(std::max(0, eval_value(*e, kNoCard)));
+          if (tax) {
+            const uint32_t ena = static_cast<uint32_t>(state.zones.get(state.zones.find(opp, ZoneKind::Ena)).cards.size());
+            while (most > 0 && static_cast<uint32_t>(hand.size()) - std::min<uint32_t>(static_cast<uint32_t>(hand.size()), most * per) + ena < most * tax) --most;
+          }
           if (!gcost.empty()) {
             uint32_t k = 0;
             std::string all;
@@ -1149,9 +1178,16 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
             most = k;
           }
           if (!guards.empty() && most > 0) {
-            Request gr = cards_req(opp, HINT_GUARD, guards, 0, most * per);
-            gr.check = [this, opp, per](const std::vector<uint32_t>& picks, std::string& why) {
+            Request gr = cards_req(opp, HINT_GUARD, guards, 0, by_three ? static_cast<uint32_t>(guards.size()) : most * per);
+            gr.check = [this, opp, per, by_three, most](const std::vector<uint32_t>& picks, std::string& why) {
               if (picks.empty()) return true;
+              if (by_three) {
+                const auto ok = static_cast<uint32_t>(std::count_if(picks.begin(), picks.end(), [&](uint32_t c) { return has_guard(c) && !cannot_guard(opp, c); }));
+                const uint32_t rest = static_cast<uint32_t>(picks.size()) - ok;
+                if (rest % 3 == 0 && ok + rest / 3 <= most) return true;
+                why = "가드 아이콘 카드 1장 또는 패 3장이 가드 1번";
+                return false;
+              }
               if (picks.size() % per) {
                 why = "가드 한 번에 " + std::to_string(per) + "장을 버려야 함";
                 return false;
@@ -1163,7 +1199,26 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
             };
             Response g = co_await ask(std::move(gr));
             for (uint32_t c : g.picks) move_card(c, state.zones.find(opp, ZoneKind::Trash), REASON_DISCARD | REASON_GUARD, opp);
-            guarded_hits = static_cast<uint32_t>(g.picks.size()) / per;
+            if (by_three) {
+              const auto ok = static_cast<uint32_t>(std::count_if(g.picks.begin(), g.picks.end(), [&](uint32_t c) { return has_guard(c) && !cannot_guard(opp, c); }));
+              guarded_hits = ok + (static_cast<uint32_t>(g.picks.size()) - ok) / 3;
+            } else {
+              guarded_hits = static_cast<uint32_t>(g.picks.size()) / per;
+            }
+            // 가드 한 번마다 「手札を１枚捨てるか《無》」: 패를 고르면 버리고, 고르지 않으면 《無》
+            for (uint32_t i = 0; i < guarded_hits * tax; ++i) {
+              const auto& h2 = state.zones.get(state.zones.find(opp, ZoneKind::Hand)).cards;
+              const bool pay = can_pay(opp, "{C}");
+              if (!h2.empty()) {
+                Request tr = cards_req(opp, HINT_DISCARD, h2, pay ? 0 : 1, 1);
+                Response t = co_await ask(std::move(tr));
+                if (!t.picks.empty()) {
+                  move_card(t.picks[0], state.zones.find(opp, ZoneKind::Trash), REASON_DISCARD, opp);
+                  continue;
+                }
+              }
+              if (pay) co_await pay_by_effect(opp, "{C}");
+            }
             for (uint32_t i = 0; i < guarded_hits && !gcost.empty(); ++i) co_await pay_by_effect(opp, gcost);
             for (uint32_t i = 0; i < guarded_hits; ++i) {
               Event gd;
@@ -1473,8 +1528,10 @@ Task<bool> Duel::use_exceed_free(PlayerId p, CardIdx lrig, uint32_t max_exceed) 
 
 std::string Duel::added_ability_cost(PlayerId p, const Effect& e) {
   std::string cost;
-  if (e.handler != kNoCard && (location_of(e.handler) & (LOCATION_LRIG | LOCATION_ASSIST)))
+  if (e.handler != kNoCard)
     for (Effect* up : player_effects(p, EFFECT_IGNITION_COST_UP)) {
+      // SetTarget이 있으면 그 카드의 【起】(「センタールリグとシグニの【起】」, WXDi-P06-031: 장 밖의 시그니도). 없으면 루리그의 【起】
+      if (up->target_ref ? !call_filter(up->target_ref, up->id, e.handler) : !(location_of(e.handler) & (LOCATION_LRIG | LOCATION_ASSIST))) continue;
       // 값이 있으면 그 횟수만큼(「凍結状態のシグニ１体につき《無×1》」, WXEX2-02). 없으면 한 번
       const int32_t n = up->value_ref || up->value ? eval_value(*up, e.handler) : 1;
       for (int32_t i = 0; i < n; ++i) cost += up->ena_cost;
@@ -1524,7 +1581,36 @@ std::string Duel::modified_cost(PlayerId p, CardIdx c, std::string cost) {
   for (Effect* e : cost_reducers(p, c))
     // 값이 음수면 「…増える」(WX09-Re05): 그만큼 붙인다
     for (int32_t n = eval_value(*e, c); n != 0; n += n > 0 ? -1 : 1) cost = n > 0 ? reduce_ena_cost(cost, e->ena_cost) : cost + e->ena_cost;
+  // 「エナコスト１つを選んで代わりに《無》として支払ってもよい」: 에나에 그 색이 가장 적은 색 기호 하나를 《無》로(어느 것을 골라도 더 내기 어려워지지 않는다)
+  for (Effect* e : cost_recolors(p, c)) {
+    (void)e;
+    static const char kLetters[] = "WRUGB";
+    size_t best = std::string::npos;
+    size_t best_n = SIZE_MAX;
+    for (size_t i = 0; i + 2 < cost.size(); ++i) {
+      if (cost[i] != '{' || cost[i + 2] != '}') continue;
+      const char* l = std::strchr(kLetters, cost[i + 1]);
+      if (!l || !*l) continue;
+      const uint8_t bit = static_cast<uint8_t>(1u << (l - kLetters));
+      size_t n = 0;
+      for (CardIdx x : state.zones.get(state.zones.find(p, ZoneKind::Ena)).cards)
+        if (data(state.cards.get(x).cid).color & bit) ++n;
+      if (n < best_n) {
+        best_n = n;
+        best = i + 1;
+      }
+    }
+    if (best != std::string::npos) cost[best] = 'C';
+  }
   return cost;
+}
+
+std::vector<Effect*> Duel::cost_recolors(PlayerId p, CardIdx c) {
+  std::vector<Effect*> out;
+  if (!effects.seen(EFFECT_COST_RECOLOR)) return out;
+  for (Effect* e : player_effects(p, EFFECT_COST_RECOLOR))
+    if (!e->target_ref || call_filter(e->target_ref, e->id, c)) out.push_back(e);
+  return out;
 }
 
 uint32_t Duel::coin_cost(const Action& a) {
@@ -1892,6 +1978,10 @@ Task<bool> Duel::use(Action a) {
   if (is_card)
     for (Effect* r : cost_reducers(p, a.card))
       if (r->property & EFFECT_FLAG_NEXT_USE) delete_effect(r->id);
+  // 코스트가 《無×0》인 스펠이어도 그 스펠에 쓴 것이다(WXDi-P06-066 FAQ 2)
+  if (is_card)
+    for (Effect* r : cost_recolors(p, a.card))
+      if (r->property & EFFECT_FLAG_NEXT_USE) delete_effect(r->id);
   if (is_card) move_card(a.card, state.zones.find(p, ZoneKind::Check), REASON_RULE, p);
   for (CardIdx c : paid) move_card(c, paid_to(c), REASON_COST, p);
   for (CardIdx c : exceed)
@@ -1913,6 +2003,8 @@ Task<bool> Duel::use(Action a) {
   if (effects.get(eid)->target_ref) co_await run_lua(effects.get(eid)->target_ref, t, true);
   // 컷인 효과까지 처리한 뒤 스펠 효과를 처리한다. 그 사이 룰 처리·트리거는 미룬다(용어집: トリガー能力 2)
   if (is_card && (type_of(a.card) & TYPE_SPELL)) co_await use_window(opponent(p), TIMING_CUTIN, HINT_CUTIN);
+  // 피스에 컷인하는 카드(WXDi-P05-006). 그 카드가 있을 때만 묻는다
+  if (is_card && (type_of(a.card) & TYPE_PIECE)) co_await use_window(opponent(p), TIMING_PIECE_CUTIN, HINT_CUTIN);
   if (!chain.back().negated) msg_trigger(t);
   if (!chain.back().negated && effects.get(eid)->operation_ref) co_await run_lua(effects.get(eid)->operation_ref, t, false);
   flush_deck_moves();

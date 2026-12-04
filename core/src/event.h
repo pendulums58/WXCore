@@ -75,6 +75,8 @@ constexpr uint32_t EVENT_BATTLE_END = 1055;  // 「バトル終了時」: 배틀
 constexpr uint32_t EVENT_TARGETED = 1056;
 // 「ルリグ１体の下からカード１枚が移動したとき」(WXDi-P04-042): 루리그(센터·어시스트)의 아래 카드가 다른 곳으로. eg = 그 카드, ep = 그 루리그의 컨트롤러
 constexpr uint32_t EVENT_UNDER_LEFT = 1057;
+// 「エナゾーンからカード１枚が他の領域に移動したとき」(WXDi-P06-038): 에나의 카드가 다른 영역으로. eg = 그 카드, ep = 주인, r·rp = 옮긴 이유·플레이어
+constexpr uint32_t EVENT_ENA_LEFT = 1058;
 constexpr uint32_t EVENT_ABILITY_FIRED = 1050;  // 트리거 능력이 발동했다(eg = 그 카드, ep = 그 능력의 플레이어, re = 그 능력)
 constexpr uint32_t EVENT_COIN_GAINED = 1041;  // 《コインアイコン》을 얻었다(ep = 얻은 플레이어. 상한 5로 늘지 않았으면 아니다)
 constexpr uint32_t EVENT_SHUFFLE = 1040;  // 덱이 셔플됐다(ep = 덱 주인. 리프레시 포함)

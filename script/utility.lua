@@ -6,6 +6,10 @@ aux = aux or {}
 -- desc = cid × 32 + slot. slot 0~15 = str(모드·안내), 16~30 = 능력 줄 0~14, 31 = 라이프 버스트
 -- e:SetDescription(aux.Ability(id,0)) / Duel.SelectOption(tp, aux.Stringid(id,0), aux.Stringid(id,1))
 function aux.Stringid(id, n) return id * 32 + n end
+
+-- 【使用条件】에 【チーム】·【ドリームチーム】이 있는 피스(카드 텍스트에서 뽑은 cid. 「【チーム】を持つピース」, WXDi-P05-006)
+aux.TEAM_PIECES = {}
+for _, cid in ipairs{309,310,313,321,323,324,327,3906,4119,4420,4482,4484,4552,4553,4554,4555,4705,4722,4761,4812,5120,5199,5264,5265,5333,5334,5410,5411,5462,5463,5464,5516,5517,5518,5519,5573,5574,5575,5628,5629,5630,5694,5695,5696,5782,5783,5784,5785,5866,5867,5868,5956,5958} do aux.TEAM_PIECES[cid] = true end
 function aux.Ability(id, n) return id * 32 + 16 + n end
 function aux.LifeBurst(id) return id * 32 + 31 end
 

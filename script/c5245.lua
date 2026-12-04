@@ -14,31 +14,28 @@ function s.initial_effect(c)
   end)
   e1:SetValue(5000)
   c:RegisterEffect(e1)
-  -- 근사(誤表記 수정 문구, 2021-08-27): 어택할 때 다른 시그니를 2체까지 뒷면(그 존의 【シード】 층, WXDi-P01-040과 같다)으로 하고,
-  -- 그래서 다른 시그니가 없어졌으면 ロビンフッド가 얻는 「アタックしたとき」를 이어서 처리한다(어택 선언 전에 바꾸는 창이 코어에 없다)
+  -- 誤表記 수정 문구(2021-08-27): 어택 선언에 붙어 다른 시그니를 2체까지 뒷면(그 존의 【シード】 층, WXDi-P01-040과 같다)으로 한다.
+  -- 그래서 다른 시그니가 없어지면 ロビンフッド가 얻는 「アタックしたとき」가 트리거한다
   local g=Effect.CreateEffect(c)
-  g:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  g:SetType(EFFECT_TYPE_SINGLE)
   g:SetDescription(aux.Stringid(id,0))
-  g:SetCode(EVENT_ATTACK)
+  g:SetCode(EFFECT_ATTACK_DECLARE)
   g:SetOperation(function(e,tp)
     local h=e:GetHandler()
     local others=Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SZONE,0,h)
-    if others:GetCount()==0 or others:GetCount()>2 or not Duel.SelectYesNo(tp) then return end
+    if others:GetCount()==0 then return end
     local down={}
-    for x in others:Iter() do if Duel.SetSeed(x,tp,x:GetZone()) then down[#down+1]=x end end
-    if #down>0 then
-      local e1=Effect.CreateEffect(h)
-      e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
-      e1:SetCode(EVENT_TURN_END)
-      e1:SetCountLimit(1)
-      e1:SetOperation(function() for _,x in ipairs(down) do if x:IsLocation(LOCATION_SEED) then Duel.Bloom(x) end end end)
-      e1:SetReset(RESET_PHASE+PHASE_END)
-      Duel.RegisterEffect(e1,tp)
+    for x in Duel.SelectCards(tp,others,0,2):Iter() do
+      if Duel.SetSeed(x,tp,x:GetZone()) then down[#down+1]=x end
     end
-    if Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SZONE,0,h):GetCount()>0 then return end
-    if not Duel.CanPayEna(tp,"{G}{C}") or not Duel.SelectYesNo(tp) or not Duel.PayEna(tp,"{G}{C}") then return end
-    local og=Duel.GetMatchingGroup(Card.IsSigni,tp,0,LOCATION_SZONE,nil)
-    if og:GetCount()>0 then Duel.SendToEna(og) end
+    if #down==0 then return end
+    local e1=Effect.CreateEffect(h)
+    e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+    e1:SetCode(EVENT_TURN_END)
+    e1:SetCountLimit(1)
+    e1:SetOperation(function() for _,x in ipairs(down) do if x:IsLocation(LOCATION_SEED) then Duel.Bloom(x) end end end)
+    e1:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(e1,tp)
   end)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_FIELD)

@@ -8,10 +8,10 @@ function s.initial_effect(c)
   e1:SetType(EFFECT_TYPE_ACTIVATE)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetOperation(function(e,tp)
-    -- [の間] 「このゲームの間」. 근사: 「手札を１枚捨てるか」는 없고 《無》를 내야 가드할 수 있다
+    -- [の間] 「このゲームの間」 가드 한 번마다 패 1장이나 《無》
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_FIELD)
-    e1:SetCode(EFFECT_GUARD_ENA)
+    e1:SetCode(EFFECT_GUARD_TAX)
     e1:SetTargetRange(0,1)
     e1:SetValue(1)
     Duel.RegisterEffect(e1,tp)

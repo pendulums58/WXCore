@@ -35,6 +35,7 @@ enum CardColor : uint8_t {
 constexpr uint32_t TIMING_MAIN = 1u << 0;
 constexpr uint32_t TIMING_ATTACK = 1u << 1;
 constexpr uint32_t TIMING_CUTIN = 1u << 2;  // 【スペルカットイン】
+constexpr uint32_t TIMING_PIECE_CUTIN = 1u << 3;  // 상대가 피스를 쓸 때 컷인(「…ピースを使用する際、カットインして使用できる」, WXDi-P05-006)
 
 constexpr int32_t kPowerInfinity = 1 << 30;  // DB의 -1(∞)
 

@@ -183,6 +183,10 @@ enum EffectCode : uint32_t {
   EFFECT_NO_REFRESH_LIFE = 928,
   // 「対戦相手は追加で《無》《無》を支払わないかぎり【ガード】ができない」(FIELD를 플레이어에, value = 추가 《無》 개수. 겹치면 더한다)
   EFFECT_GUARD_ENA = 929,
+  EFFECT_GUARD_TAX = 931,       // 「追加で手札を１枚捨てるか《無》を支払わないかぎり【ガード】ができない」(플레이어에, value = 가드 한 번마다 그 횟수. WXDi-P05-005)
+  EFFECT_GUARD_BY_THREE = 932,
+  EFFECT_ATTACK_DECLARE = 934,  // 「このシグニがアタックする場合、代わりに…してアタックし」(SINGLE, SetOperation): 어택을 선언할 때(「アタックしたとき」 트리거보다 먼저) 처리한다(WXDi-P05-069)
+  EFFECT_COST_RECOLOR = 933,    // 「次に…使用する場合、その使用コストに含まれるエナコスト１つを選んで代わりに《無》として支払ってもよい」(플레이어에, SetTarget = 그 카드, EFFECT_FLAG_NEXT_USE면 한 번. WXDi-P06-066)  // 「【ガード】する際、《ガードアイコン》を持つカードを１枚捨てる代わりに手札を３枚捨ててもよい」(플레이어에. WXDi-P06-006)
   EFFECT_MUST_TARGET = 930,  // 「対戦相手は、シグニの能力かシグニの効果で対象を選ぶ際、可能ならばこのシグニを対象とする」(WXDi-P03-053). 조건은 SetCondition
   EFFECT_COIN_TECH_COST_DOWN = 926,     // 「このシグニのパワーはＮより大きくならない」: 다 계산한 뒤 value로 자른다(WX22-022 FAQ 3)  // 「【ライド】を《メインフェイズアイコン》と《アタックフェイズアイコン》を持つかのように使用できる」(플레이어에, WXK03-059)
   EFFECT_DAMAGE_SUBSTITUTE = 875,  // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(플레이어에, handler = 그 카드)

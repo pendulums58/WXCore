@@ -282,6 +282,12 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
     default: ev.code = 0;
   }
   if (ev.code) collect(ev, &before);
+  if (from != kNoZone && state.zones.get(from).kind == ZoneKind::Ena && to_kind != ZoneKind::Ena) {
+    Event el = ev;
+    el.code = EVENT_ENA_LEFT;
+    el.player = card.owner;
+    collect(el, nullptr);
+  }
   if (under_p != kNoPlayer) {
     Event ul = ev;
     ul.code = EVENT_UNDER_LEFT;

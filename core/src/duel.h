@@ -1,5 +1,6 @@
 #pragma once
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -270,6 +271,7 @@ class Duel {
   bool attach_charm(CardIdx c, CardIdx host);
   // 【ソウル】로 붙인다: 루리그 카드를 장의 시그니에(1체에 1장). 루리그의 아래 카드면 EVENT_UNDER_LEFT(용어집: ソウル)
   bool attach_soul(CardIdx c, CardIdx host);
+  std::vector<Effect*> cost_recolors(PlayerId p, CardIdx c);  // EFFECT_COST_RECOLOR
   // c가 루리그(센터·어시스트)의 아래 카드면 그 루리그의 컨트롤러, 아니면 kNoPlayer
   PlayerId under_lrig_owner(CardIdx c) const;
   void raise_under_left(CardIdx c, PlayerId p);
@@ -277,6 +279,7 @@ class Duel {
   bool attack_damaged = false;  // 이 어택으로 상대에게 데미지를 줬다(「そのアタックによって対戦相手にダメージが与えられていない」, WXK11-018). 어택이 끝나면 지운다
   bool attack_all_guarded = false;  // 이 루리그 어택의 대미지를 모두 【ガード】했다(「そのアタックがすべて【ガード】されていた」, WXK11-006). 어택이 끝나면 지운다
   ZoneId attack_target_ = kNoZone;  // 정면 대신 어택한 존(치어 존·EFFECT_ATTACK_ZONE). Duel.GetAttackZone
+  std::map<CardIdx, std::pair<PlayerId, std::string>> burst_veto_;  // 크러시된 카드 → (막을 수 있는 플레이어, 코스트). Duel.SetBurstVeto
   std::vector<CardIdx> no_burst_;  // 「この効果でクラッシュされたカードのライフバーストは発動しない」  // 지금 어택이 무효가 됐다(「そのアタックを無効にする」)
   bool put_key(PlayerId p, CardIdx key, uint32_t reason, EffectId re);  // 키를 키 존에. 있던 키는 루리그 트래시로
   // ドライブ状態(용어집). 센터 루리그는 타고 있는 시그니가 있으면, 시그니는 루리그가 타고 있으면
