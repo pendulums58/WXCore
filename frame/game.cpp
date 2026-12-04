@@ -57,6 +57,8 @@ void Game::start_remote(int seat, SendFn send) {
   for (auto& l : log_) l.clear();
   for (auto& r : retry_) r.clear();
   for (auto& m : model_) m.reset();
+  for (auto& m : shown_) m.reset();
+  for (auto& q : queue_) q.clear();
   zones_.clear();
   zone_fixes_.clear();
   ended_ = false;
@@ -78,6 +80,7 @@ void Game::feed(const uint8_t* data, size_t n) {
     handle(seat_, data + pos, len);
     pos += len;
   }
+  if (reset_seen_[seat_]) flush(seat_);
   if (zones_.size() != model_[seat_].zones().size()) zones_ = model_[seat_].zones();
 }
 
@@ -110,6 +113,8 @@ bool Game::start(const wxtest::DeckFile& p1, const wxtest::DeckFile& p2, uint64_
   g_core_log = &log_[WX_VIEW_ALL];
   zones_.clear();
   for (auto& m : model_) m.reset();
+  for (auto& m : shown_) m.reset();
+  for (auto& q : queue_) q.clear();
   zone_fixes_.clear();
   // 덱에서 장마다 고른 판본도 넘긴다(화면용. 메시지에 실려 상대·관전자도 같은 그림을 본다)
   int seat = 0;
@@ -135,7 +140,7 @@ wx_card_info Game::card(int view, uint32_t handle) {
   wx_card_info info{};
   view = fixed(view);
   if (view < 3) {
-    if (const wx_card_info* c = model_[view].card(handle)) info = *c;
+    if (const wx_card_info* c = shown_[view].card(handle)) info = *c;
   } else if (duel_) {
     wx_query_card(duel_, static_cast<uint8_t>(view), handle, &info);  // 전부 보기(리플레이·검사)는 코어에 직접
   }
@@ -144,7 +149,7 @@ wx_card_info Game::card(int view, uint32_t handle) {
 
 std::vector<uint32_t> Game::hosted(int view, uint32_t host, bool attached) {
   view = fixed(view);
-  if (view < 3) return model_[view].hosted(host, attached);
+  if (view < 3) return shown_[view].hosted(host, attached);
   std::vector<uint32_t> out;
   if (!duel_) return out;
   const auto query = attached ? wx_query_attached : wx_query_under;
@@ -156,7 +161,7 @@ std::vector<uint32_t> Game::hosted(int view, uint32_t host, bool attached) {
 std::vector<uint32_t> Game::zone_cards(int view, int zone) {
   if (zone < 0) return {};
   view = fixed(view);
-  if (view < 3) return model_[view].zone(static_cast<uint16_t>(zone));
+  if (view < 3) return shown_[view].zone(static_cast<uint16_t>(zone));
   std::vector<uint32_t> out;
   if (!duel_) return out;
   out.resize(wx_query_zone(duel_, static_cast<uint8_t>(view), static_cast<uint16_t>(zone), nullptr, 0));
@@ -244,6 +249,7 @@ void Game::pull() {
       const std::vector<uint8_t> upd = model_[v].make_update(duel_, v, &fixes);
       if (!upd.empty()) {
         model_[v].apply(upd.data(), upd.size());
+        enqueue(v, upd.data(), upd.size());
         if (on_message) on_message(v, upd.data(), upd.size());
       }
       for (uint16_t z : fixes)
@@ -251,6 +257,8 @@ void Game::pull() {
     }
   }
   if (zones_.size() != model_[0].zones().size()) zones_ = model_[0].zones();
+  for (int v = 0; v < 3; ++v)
+    if (reset_seen_[v]) flush(v);
 }
 
 // 메시지 하나: 장 모델, 요청, 다시 고르기, 승패, 로그
@@ -267,7 +275,86 @@ void Game::handle(int v, const uint8_t* m, size_t len) {
       for (auto& s : retry_) s.clear();
     }
   }
-  if (v < 3) model_[v].apply(m, len);  // 로그를 만들기 전에 장 모델부터
+  if (v < 3) model_[v].apply(m, len);
+  if (type == WX_MSG_REQUEST) {
+    // 혼자 하기는 전부 보기 뷰의 요청을, 게스트는 자기 뷰로 온 요청을 쓴다
+    if ((!remote_ && v == WX_VIEW_ALL) || (remote_ && v == seat_)) parse_request(m, len);
+  } else if (type == WX_MSG_WAITING) {
+    if (remote_) req_.reset();
+  } else if (type == WX_MSG_RETRY) {
+    Reader r{m, len, 6};
+    r.get(1);
+    const uint32_t n = r.get(2);
+    retry_[v].assign(reinterpret_cast<const char*>(m + r.pos), std::min<size_t>(n, len - r.pos));
+  } else if (type == WX_MSG_WIN) {
+    ended_ = true;
+    winner_ = static_cast<int>(Reader{m, len, 6}.get(1));
+    if (remote_) req_.reset();
+  }
+  if (type == WX_MSG_REQUEST || type == WX_MSG_WAITING || type == WX_MSG_RETRY) return;
+  if (v < 3 && type == WX_MSG_RESET) {
+    queue_[v].clear();  // 되돌리기 전 것은 버리고 다시 받은 메시지는 한꺼번에(pull·feed 끝에서 flush)
+    reset_seen_[v] = true;
+  }
+  enqueue(v, m, len);
+}
+
+void Game::enqueue(int v, const uint8_t* m, size_t len) {
+  if (v < 3 && (animate_ || !queue_[v].empty())) queue_[v].emplace_back(m, m + len);
+  else show(v, m, len);
+}
+
+void Game::set_animate(bool on) {
+  animate_ = on;
+  if (!on) flush();
+}
+
+bool Game::playing() const {
+  return std::any_of(std::begin(queue_), std::end(queue_), [](const auto& q) { return !q.empty(); });
+}
+
+bool Game::next_is_move(int view) const {
+  view = fixed(view);
+  if (view >= 3 || queue_[view].empty()) return false;
+  const auto& m = queue_[view].front();
+  return m.size() >= 6 && Reader{m.data(), m.size(), 4}.get(2) == WX_MSG_MOVE;
+}
+
+bool Game::play(int view, MoveFx& move) {
+  view = fixed(view);
+  move = MoveFx{};
+  if (view >= 3 || queue_[view].empty()) return false;
+  const std::vector<uint8_t> m = std::move(queue_[view].front());
+  queue_[view].pop_front();
+  if (m.size() >= 22 && Reader{m.data(), m.size(), 4}.get(2) == WX_MSG_MOVE) {
+    Reader r{m.data(), m.size(), 6};
+    move.old_handle = r.get(4);
+    move.new_handle = r.get(4);
+    r.get(4);
+    move.from = static_cast<uint16_t>(r.get(2));
+    move.to = static_cast<uint16_t>(r.get(2));
+  }
+  show(view, m.data(), m.size());
+  return true;
+}
+
+void Game::flush(int view) {
+  if (view < 0 || view >= 3) return;
+  reset_seen_[view] = false;
+  while (!queue_[view].empty()) {
+    const std::vector<uint8_t> m = std::move(queue_[view].front());
+    queue_[view].pop_front();
+    show(view, m.data(), m.size());
+  }
+}
+
+void Game::flush() {
+  for (int v = 0; v < 3; ++v) flush(v);
+}
+
+void Game::show(int v, const uint8_t* m, size_t len) {
+  const uint32_t type = Reader{m, len, 4}.get(2);
+  if (v < 3) shown_[v].apply(m, len);  // 로그를 만들기 전에 장 모델부터
   if (type == WX_MSG_RESET) {
     fx_[v].clear();
     fx_mute_ = true;
@@ -291,23 +378,10 @@ void Game::handle(int v, const uint8_t* m, size_t len) {
     l.kind = LogLine::System;
     l.text = "── 되돌리기 ──";
     log_[v].push_back(std::move(l));
-  } else if (type == WX_MSG_REQUEST) {
-    // 혼자 하기는 전부 보기 뷰의 요청을, 게스트는 자기 뷰로 온 요청을 쓴다
-    if ((!remote_ && v == WX_VIEW_ALL) || (remote_ && v == seat_)) parse_request(m, len);
-  } else if (type == WX_MSG_WAITING) {
-    if (remote_) req_.reset();
-  } else if (type == WX_MSG_RETRY) {
-    Reader r{m, len, 6};
-    r.get(1);
-    const uint32_t n = r.get(2);
-    retry_[v].assign(reinterpret_cast<const char*>(m + r.pos), std::min<size_t>(n, len - r.pos));
   } else if (type == WX_MSG_WIN) {
-    ended_ = true;
-    winner_ = static_cast<int>(Reader{m, len, 6}.get(1));
-    if (remote_) req_.reset();
     LogLine l;
     l.kind = LogLine::System;
-    l.who = winner_;
+    l.who = static_cast<int>(Reader{m, len, 6}.get(1));
     l.text = "■ 승리";
     log_[v].push_back(std::move(l));
   } else if (type != kMsgUpdate) {

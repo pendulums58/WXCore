@@ -44,10 +44,19 @@ ImU32 glow(ImVec4 c) {
   return ImGui::GetColorU32(c);
 }
 
+constexpr float kHalfPi = 1.5707963f;
+
 // 왼쪽 위부터 시계 방향 네 점. rot이면 가운데 기준 시계 방향 90도
 void quad(ImVec2 c, float w, float h, bool rot, ImVec2 out[4]) {
   const ImVec2 p[4] = {{-w / 2, -h / 2}, {w / 2, -h / 2}, {w / 2, h / 2}, {-w / 2, h / 2}};
   for (int i = 0; i < 4; ++i) out[i] = rot ? ImVec2(c.x - p[i].y, c.y + p[i].x) : ImVec2(c.x + p[i].x, c.y + p[i].y);
+}
+
+// 가운데 기준 시계 방향 ang(라디안)만큼 돌린 네 점(날아가는 카드)
+void quad_angle(ImVec2 c, float w, float h, float ang, ImVec2 out[4]) {
+  const ImVec2 p[4] = {{-w / 2, -h / 2}, {w / 2, -h / 2}, {w / 2, h / 2}, {-w / 2, h / 2}};
+  const float cs = std::cos(ang), sn = std::sin(ang);
+  for (int i = 0; i < 4; ++i) out[i] = ImVec2(c.x + p[i].x * cs - p[i].y * sn, c.y + p[i].x * sn + p[i].y * cs);
 }
 
 void text_center(ImDrawList* dl, float size, ImVec2 c, ImU32 col, const std::string& s) {
@@ -147,7 +156,7 @@ void App::draw_field(ImVec2 pos, ImVec2 size) {
                    ImGuiWindowFlags_NoBringToFrontOnFocus);
   ImGui::PopStyleColor();
   // 배경 그림(textures/bg): 창을 덮도록 잘라 붙이고 어둡게 덮는다
-  if (const Texture& bg = tex_.file("bg"); bg.id) {
+  if (const Texture& bg = tex_.skin("bg"); bg.id) {
     const float sx = size.x / bg.w, sy = size.y / bg.h, s = std::max(sx, sy);
     const float u = (1 - sx / s) / 2, v = (1 - sy / s) / 2;
     ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -334,6 +343,7 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
   const ImVec2 ena_c = at(-4.5f, g + ena_span / 2);
   slot_rect(dl, ena_c, ImVec2(0.8f * cw * kRatio + 6, ena_span), kSlotFill);
   if (ena.empty()) text_center(dl, ImGui::GetFontSize() * 0.8f, ena_c, kFaint, "에나");
+  note_zone(game_.zone(static_cast<uint8_t>(p), "ena"), ena_c, 0.8f * cw, true);
   card_row(ena, ena_c, ena_span - 6, 0.8f * cw, eo);
   if (!ena.empty())
     badge(dl, ImGui::GetFontSize() * 0.8f, at(-4.5f, g + ImGui::GetFontSize() * 0.6f), IM_COL32(0, 0, 0, 200),
@@ -361,6 +371,7 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
   CardOpt lo;
   lo.rot = true;
   lo.dir = ImVec2(s, 0);
+  note_zone(game_.zone(static_cast<uint8_t>(p), "life_cloth"), at(0, y_life), L * 0.92f, true);
   card_row(life, at(0, y_life), 4.4f * cw, L * 0.92f, lo);
   zone_button(p, "exclude", at(3.6f, y_life));
   // 【ビート】는 그 플레이어가 처음 쓴 뒤부터 보인다
@@ -369,6 +380,7 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
   // 패
   CardOpt ho;
   ho.dir = ImVec2(s, 0);
+  note_zone(game_.zone(static_cast<uint8_t>(p), "hand"), at(0, y_hand), hand_w, false);
   card_row(cards_of("hand"), at(0, y_hand), 6.4f * cw, hand_w, ho);
 
   // 플레이어 정보: 에나 줄 아래, 라이프·패 줄 왼쪽(상대는 거울로 오른쪽 위)
@@ -433,6 +445,7 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
   const float S = kSlot * cw;
   slot_rect(dl, c, ImVec2(S, S), gate ? kGateFill : kSlotFill);
   const auto cards = game_.zone_cards(viewer_, z);
+  note_zone(z, c, cw, false);
   const float fs = ImGui::GetFontSize() * 0.8f;
   if (cards.empty()) text_center(dl, fit_size(fs, zone_label(name), S * 0.9f), c, kFaint, zone_label(name));
   // 존 선택 요청: 칸 전체를 누른다. 겹치면 먼저 넣은 항목이 눌리므로 카드보다 먼저 넣는다
@@ -499,11 +512,15 @@ void App::pile(int p, const char* name, ImVec2 c, float cw, bool lrig_back) {
   const int z = game_.zone(static_cast<uint8_t>(p), name);
   const auto cards = game_.zone_cards(viewer_, z);
   const float h = cw * kRatio;
+  note_zone(z, c, cw, false);
   slot_rect(dl, c, ImVec2(cw, h), kSlotFill);
   const float fs = ImGui::GetFontSize() * 0.8f;
   wx_card_info top{};
-  if (!cards.empty()) {
-    top = game_.card(viewer_, cards.back());
+  // 맨 위 카드. 날아오는 중인 카드는 도착할 때까지 그 아래 카드를 보인다
+  auto top_it = cards.rbegin();
+  while (top_it != cards.rend() && in_flight(*top_it)) ++top_it;
+  if (top_it != cards.rend()) {
+    top = game_.card(viewer_, *top_it);
     if (lrig_back) top.known = 0;  // 루리그 덱은 주인이 알아도 더미는 뒷면으로(펼치면 보인다)
     draw_card_face(top, c, cw, false, lrig_back);
   } else {
@@ -561,6 +578,7 @@ void App::zone_button(int p, const char* name, ImVec2 c) {
   const bool can = std::any_of(cards.begin(), cards.end(), [&](uint32_t hd) { return selectable(hd); });
   const std::string label = zone_label(name) + " " + std::to_string(cards.size()) + "##" + name;
   const ImVec2 size(ImGui::CalcTextSize(label.c_str(), nullptr, true).x + 20, ImGui::GetFrameHeight());
+  note_zone(z, c, size.y / kRatio, false);
   ImGui::SetCursorScreenPos(ImVec2(c.x - size.x / 2, c.y - size.y / 2));
   if (can) ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(50, 110, 200, 255));
   if (ImGui::Button(label.c_str(), size) && !cards.empty()) {
@@ -575,6 +593,8 @@ void App::card_widget(uint32_t handle, ImVec2 c, float w, const CardOpt& opt) {
   const wx_card_info info = game_.card(viewer_, handle);
   const bool rot = opt.rot || (info.flags & 1);
   const float h = w * kRatio;
+  note_card(handle, c, w, rot);
+  if (in_flight(handle)) return;  // 날아오는 중: 도착하면 그린다
   draw_card_face(info, c, w, rot, opt.lrig_back);
 
   const float fs = ImGui::GetFontSize() * 0.8f;
@@ -662,10 +682,14 @@ void App::card_widget(uint32_t handle, ImVec2 c, float w, const CardOpt& opt) {
 }
 
 void App::draw_card_face(const wx_card_info& c, ImVec2 ctr, float w, bool rot, bool lrig_back) {
-  ImDrawList* dl = ImGui::GetWindowDrawList();
+  draw_card_face(ImGui::GetWindowDrawList(), c, ctr, w, rot ? kHalfPi : 0.0f, lrig_back);
+}
+
+void App::draw_card_face(ImDrawList* dl, const wx_card_info& c, ImVec2 ctr, float w, float ang, bool lrig_back) {
   const float h = w * kRatio;
   ImVec2 q[4];
-  quad(ctr, w, h, rot, q);
+  quad_angle(ctr, w, h, ang, q);
+  const bool rot = std::abs(ang) > 0.3f;
   const Texture& t = c.known ? tex_.card(c.cid, c.print) : Texture{};
   if (t.id) {
     dl->AddImageQuad(t.id, q[0], q[1], q[2], q[3]);
@@ -677,13 +701,13 @@ void App::draw_card_face(const wx_card_info& c, ImVec2 ctr, float w, bool rot, b
       const float fs = ImGui::GetFontSize() * 0.75f;
       dl->AddText(ImGui::GetFont(), fs, ImVec2(ctr.x - w / 2 + 4, ctr.y - h / 2 + 4), kText, name.c_str(), nullptr, w - 8);
     }
-  } else if (const Texture& back = tex_.file(lrig_back ? "cover_lrig" : "cover"); back.id) {
+  } else if (const Texture& back = tex_.skin(lrig_back ? "cover_lrig" : "cover"); back.id) {
     dl->AddImageQuad(back.id, q[0], q[1], q[2], q[3]);
   } else {
     // 뒷면 그림이 없으면 직접 그린다: 메인 덱은 남색, 루리그 덱은 자주색
     dl->AddQuadFilled(q[0], q[1], q[2], q[3], lrig_back ? IM_COL32(70, 30, 80, 255) : IM_COL32(22, 30, 64, 255));
     ImVec2 in[4];
-    quad(ctr, w * 0.78f, h * 0.84f, rot, in);
+    quad_angle(ctr, w * 0.78f, h * 0.84f, ang, in);
     dl->AddPolyline(in, 4, lrig_back ? IM_COL32(200, 140, 220, 160) : IM_COL32(130, 160, 230, 160), ImDrawFlags_Closed, 1.5f);
     dl->AddCircle(ctr, w * 0.22f, lrig_back ? IM_COL32(200, 140, 220, 200) : IM_COL32(130, 160, 230, 200), 0, 2.0f);
   }
@@ -983,6 +1007,101 @@ void App::draw_action_menu() {
   ImGui::End();
   // 바깥을 누르면 닫는다(메뉴를 연 클릭은 빼고)
   if (menu_handle_ && !hovered && ImGui::IsMouseClicked(0) && ImGui::GetFrameCount() != menu_frame_) menu_handle_ = 0;
+}
+
+// ── 이동 연출 ──
+// 유프로처럼 카드가 원래 자리에서 새 자리로 날아간다. 화면 재생 줄(Game::play)에서 이동을 꺼내면 그 카드를 날리고,
+// 다 도착할 때까지 다음 메시지를 꺼내지 않는다(요청도 그동안 안 보인다). 이어진 이동은 조금씩 늦게 출발하며 같이 날린다.
+// 자리는 지난 프레임에 그린 카드·존 자리를 쓴다. 어느 쪽 자리도 모르면(그리지 않는 존) 바로 놓는다
+
+namespace {
+constexpr float kFlyTime = 0.28f;  // 한 장이 날아가는 시간(초, 속도 100%)
+constexpr float kStagger = 0.07f;  // 이어진 이동의 출발 간격
+constexpr int kMaxGroup = 12;      // 같이 날리는 이동 수
+}  // namespace
+
+void App::note_card(uint32_t handle, ImVec2 c, float w, bool rot) { card_spot_[handle] = Spot{c, w, rot ? kHalfPi : 0.0f}; }
+
+void App::note_zone(int zone, ImVec2 c, float w, bool rot) {
+  if (zone >= 0) zone_spot_[zone] = Spot{c, w, rot ? kHalfPi : 0.0f};
+}
+
+float App::fly_time() const { return kFlyTime * 100.0f / static_cast<float>(std::max(10, move_speed_)); }
+
+bool App::in_flight(uint32_t handle) const {
+  const double now = ImGui::GetTime();
+  const float dur = fly_time();
+  return std::any_of(flights_.begin(), flights_.end(), [&](const Flight& f) { return f.handle == handle && now < f.t0 + dur; });
+}
+
+void App::update_moves() {
+  const int frame = ImGui::GetFrameCount();
+  // 지난 프레임에 그린 자리를 쓴다. 장을 그리지 않은 프레임(넘기기 화면 등)을 건너왔으면 버린다
+  card_spot_prev_.swap(card_spot_);
+  zone_spot_prev_.swap(zone_spot_);
+  card_spot_.clear();
+  zone_spot_.clear();
+  if (spot_frame_ != frame - 1) {
+    card_spot_prev_.clear();
+    zone_spot_prev_.clear();
+    flights_.clear();
+  }
+  spot_frame_ = frame;
+  if (game_.animate() != move_anim_) game_.set_animate(move_anim_);
+  const int view = game_.shown_view(viewer_);
+  for (int v = 0; v < 3; ++v)
+    if (v != view) game_.flush(v);  // 보지 않는 뷰는 바로
+  const double now = ImGui::GetTime();
+  const float dur = fly_time();
+  std::erase_if(flights_, [&](const Flight& f) { return now >= f.t0 + dur; });
+  if (!flights_.empty()) return;
+  if (zone_spot_prev_.empty()) return;  // 장을 아직 안 그렸다. 자리를 안 뒤에 꺼낸다
+  const float gap = kStagger * dur / kFlyTime;
+  const auto& zs = game_.zones();
+  auto lrig_zone = [&](uint16_t z) { return z < zs.size() && zs[z].name.rfind("lrig", 0) == 0; };
+  int group = 0;
+  MoveFx mv;
+  while (game_.play(view, mv)) {
+    if (mv.new_handle && mv.from != mv.to) {
+      Flight f;
+      f.handle = mv.new_handle;
+      f.to = mv.to;
+      if (auto it = card_spot_prev_.find(mv.old_handle); it != card_spot_prev_.end()) f.from = it->second;
+      else if (auto z = zone_spot_prev_.find(mv.from); z != zone_spot_prev_.end()) f.from = z->second;
+      else f.handle = 0;
+      if (f.handle) {
+        f.lrig_back = lrig_zone(mv.from) || lrig_zone(mv.to);  // 모르는 카드가 루리그 덱 쪽을 오가면 루리그 뒷면
+        f.t0 = now + gap * static_cast<float>(group++);
+        flights_.push_back(f);
+      }
+    }
+    if (group > 0 && (group >= kMaxGroup || !game_.next_is_move(view))) break;
+  }
+}
+
+void App::draw_moves() {
+  ImDrawList* dl = ImGui::GetForegroundDrawList();
+  const double now = ImGui::GetTime();
+  const float dur = fly_time();
+  for (Flight& f : flights_) {
+    Spot to;
+    if (auto it = card_spot_.find(f.handle); it != card_spot_.end()) to = it->second;
+    else if (auto z = zone_spot_.find(f.to); z != zone_spot_.end()) to = z->second;
+    else {
+      f.t0 = now - dur;  // 도착할 자리가 화면에 없다: 바로 끝낸다
+      continue;
+    }
+    const float t = std::clamp(static_cast<float>(now - f.t0) / dur, 0.0f, 1.0f);
+    const float e = 1 - (1 - t) * (1 - t) * (1 - t);  // 빨리 출발해 천천히 놓인다
+    const ImVec2 c(f.from.c.x + (to.c.x - f.from.c.x) * e, f.from.c.y + (to.c.y - f.from.c.y) * e);
+    const float lift = 1 + 0.12f * std::sin(e * 3.14159f);  // 날아가는 동안 살짝 들린다
+    const float w = (f.from.w + (to.w - f.from.w) * e) * lift;
+    const float ang = f.from.ang + (to.ang - f.from.ang) * e;
+    ImVec2 q[4];
+    quad_angle(ImVec2(c.x + 3, c.y + 4), w, w * kRatio, ang, q);
+    dl->AddQuadFilled(q[0], q[1], q[2], q[3], IM_COL32(0, 0, 0, 90));  // 그림자
+    draw_card_face(dl, game_.card(viewer_, f.handle), c, w, ang, f.lrig_back);
+  }
 }
 
 // ── 연출 ──

@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <filesystem>
 
@@ -110,6 +111,31 @@ const Texture& Textures::file(const std::string& name) {
     if (t.id) break;
   }
   return files_[name] = t;
+}
+
+const Texture& Textures::skin(const std::string& slot) {
+  if (auto it = skins_.find(slot); it != skins_.end() && !it->second.empty()) {
+    const Texture& t = path(wxtest::data_dir() + "/textures/" + slot + "/" + it->second);
+    if (t.id) return t;
+  }
+  return file(slot);
+}
+
+std::string Textures::skin_choice(const std::string& slot) const {
+  auto it = skins_.find(slot);
+  return it == skins_.end() ? std::string() : it->second;
+}
+
+std::vector<std::string> Textures::skin_files(const std::string& slot) {
+  std::vector<std::string> out;
+  std::error_code ec;
+  for (const auto& e : fs::directory_iterator(fs::path(wxtest::data_dir()) / "textures" / slot, ec)) {
+    std::string ext = e.path().extension().string();
+    std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (e.is_regular_file() && (ext == ".jpg" || ext == ".jpeg" || ext == ".png")) out.push_back(e.path().filename().string());
+  }
+  std::sort(out.begin(), out.end());
+  return out;
 }
 
 const Texture& Textures::path(const std::string& full) {

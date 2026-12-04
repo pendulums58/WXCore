@@ -2,6 +2,7 @@
 // 프레임 쪽 대전 래퍼. 공개 C API만 쓴다(서버·관전도 같은 길).
 // 사건은 메시지로 받아 로그에 쌓고, 화면은 매 프레임 조회 API로 그린다.
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <map>
 #include <optional>
@@ -44,6 +45,12 @@ struct LogLine {
   int count = 1;       // 같은 일이 이어지면 묶는다(×N)
 };
 
+// 화면에 반영한 카드 이동(MSG_MOVE). 프레임이 날아가는 카드를 그린다
+struct MoveFx {
+  uint32_t old_handle = 0, new_handle = 0;
+  uint16_t from = 0xFFFF, to = 0xFFFF;
+};
+
 // 화면 연출 사건: 선공 결정(코인토스), 능력·아츠·스펠 발동(MSG_TRIGGER)
 struct FxEvent {
   enum Kind : uint8_t { FirstPlayer, Activate };
@@ -83,8 +90,8 @@ class Game {
   bool undo();
 
   wx_duel* duel() const { return duel_; }
-  // 게스트가 응답을 보내고 방장의 답을 기다리는 동안은 요청이 없는 것으로 보인다
-  const std::optional<Request>& request() const { return awaiting_ || watch_ ? no_request_ : req_; }
+  // 게스트가 응답을 보내고 방장의 답을 기다리는 동안, 화면 재생이 밀려 있는 동안은 요청이 없는 것으로 보인다
+  const std::optional<Request>& request() const { return awaiting_ || watch_ || playing() ? no_request_ : req_; }
   const std::optional<Request>& core_request() const { return req_; }  // 방장: 원격 대전자의 응답을 검사할 때
   uint32_t request_serial() const { return req_serial_; }  // 새 요청마다 바뀐다
   // 원격(게스트·관전)과 방장 관전은 자기 뷰 하나만 보므로 어느 뷰를 물어도 그 뷰로 답한다
@@ -103,8 +110,19 @@ class Game {
   std::vector<uint32_t> zone_cards(int view, int zone);
   // 카드의 붙은 카드(attached) 또는 아래 카드(아래 → 위)
   std::vector<uint32_t> hosted(int view, uint32_t host, bool attached);
-  const FieldModel& model(int view) const { return model_[fixed(view) < 3 ? fixed(view) : 0]; }
+  const FieldModel& model(int view) const { return shown_[fixed(view) < 3 ? fixed(view) : 0]; }
   const std::vector<wx_granted_info>& granted(int view, uint32_t handle) const { return model(view).granted(handle); }
+  // 화면 재생(유프로식 대기): 메시지는 바로 장 모델(model_)에 반영하고, 화면 모델·로그·연출은 줄을 세워 프레임이 하나씩 꺼낸다.
+  // 끄면 줄을 세우지 않는다(남은 줄은 한꺼번에 반영). 되돌리기(MSG_RESET)가 오면 그 뷰의 줄은 한꺼번에 반영한다
+  void set_animate(bool on);
+  bool animate() const { return animate_; }
+  // 다음 메시지 하나를 화면에 반영한다. 줄이 비었으면 false. 카드 이동이면 move를 채운다(아니면 move.new_handle 0)
+  bool play(int view, MoveFx& move);
+  bool next_is_move(int view) const;
+  bool playing() const;  // 아직 화면에 반영하지 않은 메시지가 있다
+  void flush(int view);  // 그 뷰의 줄을 한꺼번에 반영
+  void flush();
+  int shown_view(int view) const { return fixed(view); }
   // 쌓인 연출 사건을 꺼낸다. 되돌리기(MSG_RESET)로 다시 받은 메시지는 다음 응답 전까지 쌓지 않는다
   std::vector<FxEvent> take_fx(int view);
   // 검사용: 메시지만으로 재구성한 존 내용이 틀려 UPDATE로 고친 횟수(존 이름별)
@@ -116,6 +134,8 @@ class Game {
   void pull();
   void parse_request(const uint8_t* m, size_t len);
   void handle(int view, const uint8_t* m, size_t len);
+  void show(int view, const uint8_t* m, size_t len);  // 화면 모델·로그·연출에 반영
+  void enqueue(int view, const uint8_t* m, size_t len);
   // 메시지 하나를 로그 줄로. 로그에 남기지 않는 메시지면 text가 빈 줄
   LogLine describe(int view, const uint8_t* m, size_t len);
   void add_log(int view, LogLine line);
@@ -129,7 +149,11 @@ class Game {
   bool fx_mute_ = false;
   std::string retry_[4];
   std::vector<ZoneMeta> zones_;
-  FieldModel model_[3];  // P1·P2·관전
+  FieldModel model_[3];  // P1·P2·관전. 코어 메시지를 바로 반영한다(UPDATE를 만들 때 쓴다)
+  FieldModel shown_[3];  // 화면에 그리는 모델. 재생 줄에서 꺼낸 만큼만 반영한다
+  std::deque<std::vector<uint8_t>> queue_[3];
+  bool animate_ = false;  // 헤드리스(러너·서버)는 줄을 세우지 않는다. 화면이 켠다
+  bool reset_seen_[3] = {};
   bool remote_ = false, awaiting_ = false, watch_ = false;
   int seat_ = 0;
   SendFn send_;

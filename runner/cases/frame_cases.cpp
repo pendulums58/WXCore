@@ -207,3 +207,55 @@ TEST_CASE("frame: 래퍼로 D01 대 WDK09를 끝까지(요청 해석·응답·�
     }
   }
 }
+
+TEST_CASE("frame: 화면 재생 줄을 다 꺼내면 장 모델이 코어와 같고, 밀려 있는 동안은 요청이 안 보인다", "설계: 장 모델, 유프로식 이동 연출") {
+  wxtest::CardDb db;
+  CHECK(db.open(wxtest::data_dir() + "/wixoss.db"));
+  wxtest::DeckFile d;
+  std::string err;
+  CHECK(wxtest::load_deck(wxtest::data_dir() + "/decks/WD23_aya.json", db, d, err));
+  wxframe::Game g(db);
+  g.set_animate(true);
+  CHECK(g.start(d, d, 3, true, err));
+  std::mt19937_64 rng(3);
+  int moves = 0;
+  bool hidden_while_playing = true, model_ok = true;
+  for (int steps = 0; !g.ended() && steps < 400; ++steps) {
+    // 프레임처럼 보는 뷰(P1)는 하나씩, 나머지는 한꺼번에
+    g.flush(1);
+    g.flush(2);
+    wxframe::MoveFx mv;
+    while (g.playing()) {
+      hidden_while_playing &= !g.request().has_value();
+      if (!g.play(0, mv)) break;
+      if (mv.new_handle) ++moves;
+    }
+    for (int v = 0; v < 3; ++v) model_ok &= g.model(v).make_update(g.duel(), static_cast<uint8_t>(v)).empty();
+    if (!g.request()) break;
+    const wxframe::Request r = *g.request();
+    bool done = false;
+    for (int attempt = 0; attempt < 300 && !done; ++attempt) {
+      std::vector<uint32_t> picks;
+      if (r.type == WX_REQ_YES_NO) {
+        picks = {static_cast<uint32_t>(rng() % 2)};
+      } else {
+        std::vector<uint32_t> vals;
+        for (const auto& o : r.options) vals.push_back(o.value);
+        std::shuffle(vals.begin(), vals.end(), rng);
+        const uint32_t hi = std::min<uint32_t>(r.max, static_cast<uint32_t>(vals.size()));
+        const uint32_t lo = std::min(r.min, hi);
+        vals.resize(lo + static_cast<uint32_t>(rng() % (hi - lo + 1)));
+        picks = vals;
+      }
+      done = g.respond(picks);
+    }
+    if (!done && !(r.cancelable && g.cancel())) break;
+  }
+  CHECK(moves > 0);
+  CHECK(hidden_while_playing);
+  CHECK(model_ok);
+  // 되돌리기: 다시 받은 메시지는 한꺼번에 반영한다(줄이 남지 않는다)
+  CHECK(g.undo());
+  CHECK(!g.playing());
+  for (int v = 0; v < 3; ++v) CHECK(g.model(v).make_update(g.duel(), static_cast<uint8_t>(v)).empty());
+}

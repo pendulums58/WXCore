@@ -132,6 +132,8 @@ class App {
   void zone_button(int p, const char* name, ImVec2 c);
   void card_widget(uint32_t handle, ImVec2 c, float w, const CardOpt& opt);
   void draw_card_face(const wx_card_info& c, ImVec2 ctr, float w, bool rot, bool lrig_back);
+  // ang: 시계 방향 라디안(날아가는 카드)
+  void draw_card_face(ImDrawList* dl, const wx_card_info& c, ImVec2 ctr, float w, float ang, bool lrig_back);
   void draw_zone_window();
   void draw_host_window();  // 붙은 카드·밑의 카드
   void draw_exit_button(ImVec2 right_top);  // 새 대전·나가기·방으로(장 오른쪽 위)
@@ -158,6 +160,29 @@ class App {
   // 연출(field.cpp): 선공 코인토스, 발동한 카드 그림, 장의 발동 카드 반짝임
   void update_fx();
   void draw_fx();
+  // 이동 연출(field.cpp): 화면 재생 줄에서 이동을 꺼내 카드를 원래 자리 → 새 자리로 날린다
+  struct Spot {
+    ImVec2 c;
+    float w = 0, ang = 0;
+  };
+  struct Flight {
+    uint32_t handle = 0;  // 새 handle
+    uint16_t to = 0xFFFF;
+    Spot from;
+    bool lrig_back = false;
+    double t0 = 0;
+  };
+  void update_moves();
+  void draw_moves();
+  bool in_flight(uint32_t handle) const;  // 날아오는 중(도착하기 전에는 자리에 그리지 않는다)
+  void note_card(uint32_t handle, ImVec2 c, float w, bool rot);
+  void note_zone(int zone, ImVec2 c, float w, bool rot);
+  float fly_time() const;
+  // 화면 설정(config/settings.json): 그림 자리·이동 연출. 메뉴의 「설정」 창과 대전 중 설정 탭
+  void load_settings();
+  void save_settings();
+  void draw_display_settings();
+  void draw_menu_bg(ImVec2 size);
   bool selectable(uint32_t handle) const;
   std::string action_label(const ReqOption& o);
 
@@ -227,6 +252,13 @@ class App {
   };
   Flash flash_;
   std::map<uint32_t, double> glow_until_;  // 발동한 카드 handle → 반짝임이 끝나는 시각
+  std::map<uint32_t, Spot> card_spot_, card_spot_prev_;  // 이번·지난 프레임에 그린 카드 자리
+  std::map<int, Spot> zone_spot_, zone_spot_prev_;       // 존 자리(더미·칸·패 줄 가운데)
+  int spot_frame_ = -1;  // 장을 마지막으로 그린 프레임
+  std::vector<Flight> flights_;
+  bool move_anim_ = true;
+  int move_speed_ = 100;  // %
+  bool settings_open_ = false;
 
   // 온라인
   std::unique_ptr<OnlineHost> host_;

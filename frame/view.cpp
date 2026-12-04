@@ -12,7 +12,11 @@
 #include <cfloat>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <random>
+#include <sstream>
+
+#include "json.h"
 
 namespace wxframe {
 
@@ -50,6 +54,94 @@ App::App(Textures& tex) : tex_(tex), game_(db_) {
   icons_.load(wxtest::data_dirs());
   reload_deck_list();
   if (decks_.size() > 1) deck_[1] = 1;
+  load_settings();
+  game_.set_animate(move_anim_);
+}
+
+namespace {
+// 설정에서 고르는 그림 자리(textures/<자리>/)
+const struct {
+  const char* slot;
+  const char* label;
+} kSkins[] = {{"cover", "메인 덱 뒷면"}, {"cover_lrig", "루리그 덱 뒷면"}, {"bg", "장 배경"}, {"menu_bg", "메뉴 배경"}};
+
+std::string settings_path() { return wxtest::data_dir() + "/config/settings.json"; }
+
+std::string json_escape(const std::string& s) {
+  std::string out;
+  for (char c : s) {
+    if (c == '"' || c == '\\') out += '\\';
+    if (static_cast<unsigned char>(c) >= 0x20) out += c;
+  }
+  return out;
+}
+}  // namespace
+
+void App::load_settings() {
+  std::ifstream f(settings_path(), std::ios::binary);
+  if (!f) return;
+  std::stringstream ss;
+  ss << f.rdbuf();
+  wxtest::Json j;
+  if (!wxtest::parse_json(ss.str(), j) || !j.obj()) return;
+  if (const wxtest::Json* t = j.get("textures"))
+    for (const auto& k : kSkins)
+      if (const wxtest::Json* v = t->get(k.slot); v && v->str()) tex_.set_skin(k.slot, *v->str());
+  if (const wxtest::Json* v = j.get("move_anim"); v && v->boolean()) move_anim_ = *v->boolean();
+  if (const wxtest::Json* v = j.get("move_speed"); v && v->num()) move_speed_ = std::clamp(static_cast<int>(*v->num()), 25, 400);
+}
+
+void App::save_settings() {
+  std::error_code ec;
+  std::filesystem::create_directories(wxtest::data_dir() + "/config", ec);
+  std::ofstream f(settings_path(), std::ios::binary | std::ios::trunc);
+  if (!f) return;
+  f << "{\n  \"textures\": {";
+  bool first = true;
+  for (const auto& k : kSkins) {
+    f << (first ? "" : ",") << "\n    \"" << k.slot << "\": \"" << json_escape(tex_.skin_choice(k.slot)) << "\"";
+    first = false;
+  }
+  f << "\n  },\n  \"move_anim\": " << (move_anim_ ? "true" : "false") << ",\n  \"move_speed\": " << move_speed_ << "\n}\n";
+}
+
+// 그림 자리 고르기·이동 연출. 바꾸면 바로 저장한다
+void App::draw_display_settings() {
+  bool changed = false;
+  for (const auto& k : kSkins) {
+    const std::string cur = tex_.skin_choice(k.slot);
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12);
+    if (ImGui::BeginCombo(k.label, cur.empty() ? "기본" : cur.c_str())) {
+      if (ImGui::Selectable("기본", cur.empty())) {
+        tex_.set_skin(k.slot, "");
+        changed = true;
+      }
+      for (const auto& file : Textures::skin_files(k.slot))
+        if (ImGui::Selectable(file.c_str(), file == cur)) {
+          tex_.set_skin(k.slot, file);
+          changed = true;
+        }
+      ImGui::EndCombo();
+    }
+  }
+  ImGui::TextDisabled("그림은 textures/<자리>/ 폴더에 jpg·png로 넣는다(cover·cover_lrig·bg·menu_bg)");
+  changed |= ImGui::Checkbox("카드 이동 연출", &move_anim_);
+  if (move_anim_) {
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8);
+    changed |= ImGui::SliderInt("연출 속도(%)", &move_speed_, 25, 400);
+  }
+  if (changed) save_settings();
+}
+
+// 대전 밖 화면의 배경 그림(textures/menu_bg): 창을 덮도록 잘라 붙인다
+void App::draw_menu_bg(ImVec2 size) {
+  const Texture& bg = tex_.skin("menu_bg");
+  if (!bg.id) return;
+  const float sx = size.x / bg.w, sy = size.y / bg.h, s = std::max(sx, sy);
+  const float u = (1 - sx / s) / 2, v = (1 - sy / s) / 2;
+  ImDrawList* dl = ImGui::GetBackgroundDrawList();
+  dl->AddImage(bg.id, ImVec2(0, 0), size, ImVec2(u, v), ImVec2(1 - u, 1 - v));
+  dl->AddRectFilled(ImVec2(0, 0), size, IM_COL32(10, 12, 20, 90));
 }
 
 App::~App() {
@@ -148,7 +240,14 @@ void App::draw_menu(ImVec2 size) {
     reload_deck_list();
     screen_ = Screen::Join;
   }
+  if (ImGui::Button("설정", b)) settings_open_ = true;
   ImGui::End();
+  if (settings_open_) {
+    ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    if (ImGui::Begin("설정", &settings_open_, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
+      draw_display_settings();
+    ImGui::End();
+  }
 }
 
 void App::draw() {
@@ -184,6 +283,7 @@ void App::draw() {
   }
   if (!game_.running()) draw_auth_popup();
   if (!game_.running()) {
+    draw_menu_bg(size);
     switch (screen_) {
       case Screen::Menu: draw_menu(size); break;
       case Screen::Solo: draw_setup(size); break;
@@ -220,12 +320,14 @@ void App::draw() {
   const float left_w = std::clamp(size.x * 0.22f, 240.0f, 420.0f);
   const float line = ImGui::GetTextLineHeightWithSpacing(), input = ImGui::GetFrameHeightWithSpacing() + 16;
   const float chat_h = std::clamp(size.y * 0.16f, line * 4 + input, line * 8 + input);
+  update_moves();
   update_fx();
   draw_info_panel(ImVec2(0, 0), ImVec2(left_w, size.y));
   draw_field(ImVec2(left_w, 0), ImVec2(size.x - left_w, size.y - chat_h));
   draw_chat_bar(ImVec2(left_w, size.y - chat_h), ImVec2(size.x - left_w, chat_h));
   draw_prompt();
   draw_skip_confirm();
+  draw_moves();
   draw_fx();
 
   // 배치 중: 그 카드를 더 낼 수 없게 됐으면 그만둔다
@@ -380,6 +482,8 @@ void App::auto_play(int n, uint64_t seed, uint32_t until_hint) {
   std::mt19937_64 rng(seed);
   auto pick = [&](size_t k) { return static_cast<size_t>(rng() % k); };
   int ai_moves = 0;
+  const bool anim = game_.animate();
+  game_.set_animate(false);  // 연출 없이 바로 진행
   for (int i = 0, fails = 0; i < n && game_.request() && fails < 50; ++i) {
     if (ai_active() && game_.request()->player <= 1 && ai_[game_.request()->player].ai) {  // AI 차례는 AI가 답한다(n에 세지 않는다)
       ai_answer();
@@ -411,6 +515,7 @@ void App::auto_play(int n, uint64_t seed, uint32_t until_hint) {
       game_.cancel();
     }
   }
+  game_.set_animate(anim);
   viewer_ = game_.request() ? game_.request()->player : 0;
   picks_.clear();
 }
@@ -980,6 +1085,8 @@ void App::draw_settings() {
   ImGui::Combo("발동한 카드 그림", &fx_mode_, "끔\0상대 것만\0전부\0");
   ImGui::TextDisabled("우클릭·Esc: 창 닫기·배치 취소·고른 카드 풀기. 카드 더블클릭: 고르고 확정");
   if (!online()) ImGui::Checkbox("시점이 바뀔 때 넘기는 화면", &pass_screen_);
+  ImGui::SeparatorText("화면");
+  draw_display_settings();
 }
 
 }  // namespace wxframe
