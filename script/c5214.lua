@@ -1,0 +1,35 @@
+-- WXDi-P05-025 ゆかゆか☆ぴーひゃら
+-- 【出】：あなたのデッキの上からカードを５枚見る。その中からシグニを２枚まで公開し手札に加え、残りを好きな順番でデッキの一番下に置く。
+-- 【出】：次のあなたのエナフェイズ終了時まで、あなたのセンタールリグのリミットを＋２する。
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_ON_PLAY)
+  e1:SetOperation(function(e,tp)
+    local _,rest=aux.ExcavateToHand(tp,5,Card.IsSigni,0,2,true)
+    if rest:GetCount()>0 then Duel.SendToDeckBottom(Duel.SelectOrder(tp,rest),false) end
+  end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EVENT_ON_PLAY)
+  e2:SetOperation(function(e,tp)
+    -- [まで] 다음 내 턴의 에나 페이즈가 끝날 때까지
+    local last=Duel.GetTurnCount()+(Duel.GetTurnPlayer()==tp and 2 or 1)
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetCode(EFFECT_UPDATE_LIMIT)
+    e1:SetTargetRange(LOCATION_LRIG,0)
+    e1:SetCondition(function()
+      local t,ph=Duel.GetTurnCount(),Duel.GetPhase()
+      return t<last or (t==last and (ph==PHASE_UP or ph==PHASE_DRAW or ph==PHASE_ENA))
+    end)
+    e1:SetValue(2)
+    e1:SetReset(RESET_PHASE+PHASE_END,Duel.GetTurnPlayer()==tp and 3 or 2)
+    Duel.RegisterEffect(e1,tp)
+  end)
+  c:RegisterEffect(e2)
+end

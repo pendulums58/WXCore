@@ -1,0 +1,32 @@
+-- WXDi-P05-047 聖天　クレイオス
+-- 【常】：あなたのトラッシュに＜天使＞のシグニが５枚以上あるかぎり、このシグニのパワーは＋5000される。
+-- 【常】：あなたのトラッシュに＜天使＞のシグニが１０枚以上あるかぎり、このシグニは「【自】：このシグニがアタックしたとき、カードを１枚引く。」を得る。
+local s,id=GetID()
+function s.initial_effect(c)
+  -- [の間] 【常】 10장 이상이면 둘 다(FAQ 1)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EFFECT_UPDATE_POWER)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetCondition(function(e) return s.n(e)>=5 end)
+  e1:SetValue(5000)
+  c:RegisterEffect(e1)
+  local g=Effect.CreateEffect(c)
+  g:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  g:SetDescription(aux.Stringid(id,0))
+  g:SetCode(EVENT_ATTACK)
+  g:SetOperation(function(e,tp) Duel.Draw(tp,1) end)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_FIELD)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EFFECT_GRANT)
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetTargetRange(LOCATION_SZONE,0)
+  e2:SetTarget(function(e,x) return x==e:GetHandler() and s.n(e)>=10 end)
+  e2:SetLabelObject(g)
+  c:RegisterEffect(e2)
+end
+function s.n(e)
+  return Duel.GetMatchingGroup(aux.ClassFilter(0,RACE_TENSHI),e:GetHandlerPlayer(),LOCATION_TRASH,0,nil):GetCount()
+end

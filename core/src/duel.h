@@ -346,6 +346,7 @@ class Duel {
   // 【ゲート】를 놓는다. 이미 있으면 false
   bool place_gate(ZoneId z);
   // 【ウィルス】(용어집: ウィルス·感染状態). 이미 있거나 시그니 존이 아니면 놓지 않는다(false)
+  bool place_hastur(ZoneId z);  // 【ハスターリク】을 놓는다(시그니 존, 이미 있어도 하나 더)
   bool place_virus(ZoneId z);
   bool remove_virus(ZoneId z, PlayerId by);
   // 서로 크로스 조건으로 이어진 시그니들(자신 포함). 크로스 상태가 아니면 빈 목록(용어집: クロスシグニ).

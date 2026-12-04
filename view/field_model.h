@@ -42,6 +42,7 @@ class FieldModel {
   uint8_t markers(uint16_t z) const { return z < markers_.size() ? markers_[z] : 0; }
   bool gate(uint16_t z) const { return markers(z) & 1; }
   bool virus(uint16_t z) const { return markers(z) & 2; }
+  bool hastur(uint16_t z) const { return markers(z) & 4; }
   const wx_game_info& game() const { return game_; }
   const wx_player_info& player(int p) const { return players_[p & 1]; }
   // 그 플레이어가 이 대전에서 한 번이라도 쓴 시스템(쓰기 전에는 장에 칸·표시를 만들지 않는다)

@@ -1,0 +1,42 @@
+-- WXDi-P05-032 大装　ゲイヴォルグ
+-- 【常】：あなたのセンタールリグは「【自】《ターン１回》：このルリグがアタックしたとき、対戦相手のシグニ１体を対象とし、それをトラッシュに置く。」を得る。
+-- 【自】：あなたのアタックフェイズ開始時、あなたのアップ状態の白のシグニ１体をダウンしてもよい。そうした場合、カードを１枚引く。
+local s,id=GetID()
+function s.initial_effect(c)
+  local g=Effect.CreateEffect(c)
+  g:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  g:SetDescription(aux.Stringid(id,0))
+  g:SetCode(EVENT_ATTACK)
+  g:SetCountLimit(1)
+  g:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil)
+  end)
+  g:SetOperation(function(e,tp)
+    local tc=Duel.GetFirstTarget()
+    if tc and tc:IsRelateToEffect(e) then Duel.SendToTrash(tc,REASON_EFFECT) end
+  end)
+  -- [の間] 【常】 2체면 2개를 얻는다(FAQ 1)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EFFECT_GRANT)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetTargetRange(LOCATION_LRIG,0)
+  e1:SetTarget(function(e,x) return true end)
+  e1:SetLabelObject(g)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
+  e2:SetOperation(function(e,tp)
+    local g2=Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsUp() and x:IsColor(COLOR_WHITE) end,tp,LOCATION_SZONE,0,nil)
+    if g2:GetCount()==0 or not Duel.SelectYesNo(tp) then return end
+    Duel.Down(Duel.SelectCards(tp,g2,1,1):GetFirst())
+    Duel.Draw(tp,1)
+  end)
+  c:RegisterEffect(e2)
+end

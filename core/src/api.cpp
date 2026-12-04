@@ -454,7 +454,7 @@ int wx_query_zone_info(wx_duel* duel, uint16_t zone, char* name, size_t cap, uin
     name[n] = 0;
   }
   if (owner) *owner = z.owner;
-  if (markers) *markers = static_cast<uint8_t>((z.gate ? 1 : 0) | (z.virus ? 2 : 0));
+  if (markers) *markers = static_cast<uint8_t>((z.gate ? 1 : 0) | (z.virus ? 2 : 0) | (z.hastur ? 4 : 0));
   return WX_OK;
 } catch (...) {  // 예외가 C 경계를 넘지 않게
   return WX_ERR_STATE;

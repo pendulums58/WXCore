@@ -270,6 +270,8 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `aux.Search(tp, filter, max)` · `aux.ShuffleDeck(tp)` | 「デッキから…を探して」 고른 묶음만 돌려준다(0~max장) · 「デッキをシャッフルする」. 예: `Duel.SendToEna(aux.Search(tp,f,1)) aux.ShuffleDeck(tp)` |
 | `c:IsLevelBetween(lo, hi)` · `aux.RefLevel(tp, c)` | 덱·패·트래시의 카드 레벨을 볼 때(`EFFECT_ANY_LEVEL`까지 친다) · 레벨로 처리가 갈릴 때 그 레벨(고를 수 있으면 묻는다) |
 | `Duel.Soul(c, host)` · `c:GetSoul()` · `c:GetAttachedGroup()` · `LOCATION_SOUL` · `EVENT_UNDER_LEFT` | 「…をそれの【ソウル】にする」: 루리그 카드(루리그의 아래 카드·루리그 트래시 등)를 장의 시그니에 붙인다(1체에 1장, 됐으면 true) · 붙은 【ソウル】(없으면 nil) · 붙은 카드 전부(【アクセ】·【チャーム】·【ソウル】) · 「このカードが【ソウル】として付いているシグニは…」의 SetRange(호스트는 `c:GetHost()`) · 「ルリグ１体の下からカード１枚が移動したとき」(eg = 그 카드, ep = 루리그의 컨트롤러, 엑시드·【ソウル】 모두) |
+| `Duel.Awaken(c)` · `c:IsAwakened()` | 「このシグニは覚醒する」: 장의 앞면 시그니를 覚醒状態로(장을 떠나거나 뒷면이 되면 풀린다, WXDi-P05-041 FAQ 1). 이미 그 상태면 false |
+| `Duel.PlaceHastur(zone)` · `Duel.GetHastur(zone)` | 「シグニゾーン１つに【ハスターリク】１つを置く」: 시그니 존의 표식(카드가 아니다, 여러 개 놓인다) / 그 존의 개수. 【ハスターリク】의 【自】는 놓은 스크립트가 플레이어 효과로 건다(WXDi-P05-016) |
 | `aux.EVENT_KEYWORD_GAINED + code` | 「…を得たとき」: `aux.GrantKeyword`로 장의 시그니가 키워드를 얻었다(eg = 그 시그니) |
 | `c:GetUnderGroup()` `Duel.Exclude(g)` `Duel.GetCrushedCount(p)` | 밑의 카드 · 게임에서 제외 · 이 턴에 크러시된 p의 라이프 수 |
 | `aux.EichiCon(n)` | 「英知=Ｎ」 조건: `e:SetCondition(aux.EichiCon(7))` |

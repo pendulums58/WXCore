@@ -78,7 +78,7 @@ void Duel::msg_marker(ZoneId z, uint8_t kind) {
   emit(WX_MSG_MARKER, [&](Writer& w, int) {
     w.u16(static_cast<uint16_t>(z));
     w.u8(kind);
-    w.u8((kind == 1 ? zone.gate : zone.virus) ? 1 : 0);
+    w.u8(kind == 3 ? zone.hastur : (kind == 1 ? zone.gate : zone.virus) ? 1 : 0);
   });
 }
 

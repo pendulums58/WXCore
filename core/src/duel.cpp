@@ -614,6 +614,14 @@ bool Duel::place_gate(ZoneId z) {
   return true;
 }
 
+bool Duel::place_hastur(ZoneId z) {
+  Zone& zone = state.zones.get(z);
+  if (zone.absent || zone.kind != ZoneKind::Signi || zone.hastur == 255) return false;
+  ++zone.hastur;
+  msg_marker(z, 3);
+  return true;
+}
+
 bool Duel::place_virus(ZoneId z) {
   Zone& zone = state.zones.get(z);
   if (zone.virus || zone.absent || zone.kind != ZoneKind::Signi) return false;

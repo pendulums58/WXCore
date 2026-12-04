@@ -198,7 +198,7 @@ void FieldModel::apply(const uint8_t* m, size_t len) {
     }
     case WX_MSG_MARKER: {
       const uint32_t z = r.get(2), kind = r.get(1), n = r.get(1);
-      const uint8_t bit = kind == 1 ? 1 : kind == 2 ? 2 : 0;
+      const uint8_t bit = kind == 1 ? 1 : kind == 2 ? 2 : kind == 3 ? 4 : 0;
       if (z < markers_.size()) markers_[z] = static_cast<uint8_t>(n ? markers_[z] | bit : markers_[z] & ~bit);
       break;
     }

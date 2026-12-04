@@ -37,7 +37,7 @@
  *   MSG_RETRY      u8 player, u16 len, char reason[len]
  *   MSG_WIN        u8 winner
  *   MSG_COIN       u8 player, u8 coins          (가진 코인 수)
- *   MSG_MARKER     u16 zone, u8 kind(1 ゲート, 2 ウィルス), u8 count
+ *   MSG_MARKER     u16 zone, u8 kind(1 ゲート, 2 ウィルス, 3 ハスターリク), u8 count
  *   MSG_SUBSCRIBERS u8 player, u32 value     (登録者数, 만 명 단위)
  *   MSG_RESET      (본문 없음) 지금까지 받은 메시지를 모두 버린다. 이어서 처음부터 다시 온다(테스트 모드 되돌리기)
  *
@@ -59,7 +59,7 @@ extern "C" {
 /* 코어 API 버전. 프레임은 major가 같은 코어 DLL만 쓴다(저장소로 받은 코어가 안 맞으면 동봉 코어).
  * 함수·구조체를 바꾸거나 빼면 major, 덧붙이기만 하면 minor를 올린다 */
 #define WX_API_VERSION_MAJOR 3  /* 3: wx_card_data.setcodes(카드군), 2: wx_card_data의 클래스·루리그 타입·한정 조건이 ID 배열 */
-#define WX_API_VERSION_MINOR 3  /* 3.3: 스크립트 API가 늘었다(【ソウル】 Duel.Soul·c:GetSoul·GetAttachedGroup·LOCATION_SOUL, EVENT_UNDER_LEFT), 3.2: 스크립트 API가 늘었다(EFFECT_MUST_TARGET, Duel.GetGrowCount·GetDeckTrashedCount, c:IsPreviousUp·IsPreviousFrozen, PutOnField의 존 인자, 루리그 어택 코스트), 3.1: 스크립트 API가 늘었다(조건부 EFFECT_SHADOW, EFFECT_GUARD_ENA, c:GetOriginalLevel·c:IsTeam, EVENT_TARGETED, Duel.ReturnLrig·GetEnaTrashedByOpp 등), 3.0: setcodes, 2.9: 스크립트 API가 늘었다(대체 효과 EFFECT_BANISH_REPLACE, コイン技 무효, EVENT_BATTLE_END·EVENT_BECAME_DOWN 등. 「バトルしたとき」 시점이 바뀌었다), 2.8: 스크립트 API가 늘었다(Duel.Cheer·Flip·CenterGrewThisTurn, EFFECT_MULTI_KEY·SET_BASE_LEVEL/LIMIT, e:SetFlipTo 등). C 함수는 그대로지만 예전 저장소 코어가 새 스크립트를 돌리지 않게, 2.7: 존 「beat」(kind 14, 【ビート】)·wx_player_info.subscribers, 2.1: wx_add_deck_prints, wx_card_info.print, 2.2: WX_KW_S_LANCER, 2.3: wx_query_granted, 2.4: WX_ACT_RESONA·WX_HINT_RESONA, 2.5: wx_query_attached·flags 256·WX_KW_TRIPLE_CRUSH·wx_query_set, 2.6: wx_query_seed·flags 1024·MSG_MOVE kind 5 */
+#define WX_API_VERSION_MINOR 4  /* 3.4: 覚醒状態(flags 128, Duel.Awaken·c:IsAwakened)·【ハスターリク】(markers 4, MSG_MARKER kind 3, Duel.PlaceHastur·GetHastur), 3.3: 스크립트 API가 늘었다(【ソウル】 Duel.Soul·c:GetSoul·GetAttachedGroup·LOCATION_SOUL, EVENT_UNDER_LEFT), 3.2: 스크립트 API가 늘었다(EFFECT_MUST_TARGET, Duel.GetGrowCount·GetDeckTrashedCount, c:IsPreviousUp·IsPreviousFrozen, PutOnField의 존 인자, 루리그 어택 코스트), 3.1: 스크립트 API가 늘었다(조건부 EFFECT_SHADOW, EFFECT_GUARD_ENA, c:GetOriginalLevel·c:IsTeam, EVENT_TARGETED, Duel.ReturnLrig·GetEnaTrashedByOpp 등), 3.0: setcodes, 2.9: 스크립트 API가 늘었다(대체 효과 EFFECT_BANISH_REPLACE, コイン技 무효, EVENT_BATTLE_END·EVENT_BECAME_DOWN 등. 「バトルしたとき」 시점이 바뀌었다), 2.8: 스크립트 API가 늘었다(Duel.Cheer·Flip·CenterGrewThisTurn, EFFECT_MULTI_KEY·SET_BASE_LEVEL/LIMIT, e:SetFlipTo 등). C 함수는 그대로지만 예전 저장소 코어가 새 스크립트를 돌리지 않게, 2.7: 존 「beat」(kind 14, 【ビート】)·wx_player_info.subscribers, 2.1: wx_add_deck_prints, wx_card_info.print, 2.2: WX_KW_S_LANCER, 2.3: wx_query_granted, 2.4: WX_ACT_RESONA·WX_HINT_RESONA, 2.5: wx_query_attached·flags 256·WX_KW_TRIPLE_CRUSH·wx_query_set, 2.6: wx_query_seed·flags 1024·MSG_MOVE kind 5 */
 
 /* 코어를 DLL로 빌드할 때 내보낸다(정적 링크·프레임의 불러오기 쪽에서는 비어 있다) */
 #if defined(_WIN32) && defined(WX_BUILD_DLL)
@@ -268,7 +268,7 @@ typedef struct wx_card_info {
   uint8_t face_up;
   uint16_t zone;       /* 아래 카드·붙은 카드면 호스트의 존 */
   uint32_t host;       /* 아래·붙은 카드면 호스트 handle, 아니면 0 */
-  uint32_t flags;      /* 1 다운, 2 동결, 16 ドライブ状態, 256 붙은 카드(아래 카드가 아니다), 512 【トラップ】(존의 세트 층) */
+  uint32_t flags;      /* 1 다운, 2 동결, 16 ドライブ状態, 128 覚醒状態, 256 붙은 카드(아래 카드가 아니다), 512 【トラップ】(존의 세트 층) */
   uint32_t type;       /* 카드 종류 비트 */
   uint8_t color;
   int32_t level, limit, power; /* 효과를 반영한 현재 값 */
@@ -317,7 +317,7 @@ WX_API int wx_query_game(wx_duel* duel, wx_game_info* out);
 /* 존 정보(MSG_ZONES와 같다). 존 수를 돌려준다 */
 WX_API size_t wx_zone_count(wx_duel* duel);
 /* 그 존의 이름(널 종료), 주인, 【ゲート】 */
-/* markers: 존 표식 비트(1 ゲート, 2 ウィルス) */
+/* markers: 존 표식 비트(1 ゲート, 2 ウィルス, 4 ハスターリク) */
 WX_API int wx_query_zone_info(wx_duel* duel, uint16_t zone, char* name, size_t cap, uint8_t* owner, uint8_t* markers);
 
 /* 메시지 하나(size 필드부터)를 사람이 읽는 한 줄로. 필요한 길이(끝의 0 제외)를 돌려준다. */

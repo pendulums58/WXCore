@@ -498,6 +498,11 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
   // 【ウィルス】: 칸 위쪽 배지(【ゲート】가 있으면 그 아래). 아래쪽은 파워 표시 자리라 피한다
   if (z >= 0 && game_.model(viewer_).virus(static_cast<uint16_t>(z)))
     badge(dl, fs, ImVec2(c.x, c.y - S / 2 + fs * (gate ? 2.0f : 0.6f)), IM_COL32(40, 140, 60, 230), "ウィルス");
+  // 【ハスターリク】: 아래쪽은 파워 자리라 위쪽 배지 줄에 이어서
+  if (z >= 0 && game_.model(viewer_).hastur(static_cast<uint16_t>(z))) {
+    const bool virus = game_.model(viewer_).virus(static_cast<uint16_t>(z));
+    badge(dl, fs, ImVec2(c.x, c.y - S / 2 + fs * (0.6f + 1.4f * ((gate ? 1 : 0) + (virus ? 1 : 0)))), IM_COL32(150, 40, 60, 230), "ハスターリク");
+  }
   if (choice >= 0)
     dl->AddRect(ImVec2(c.x - S / 2, c.y - S / 2), ImVec2(c.x + S / 2, c.y + S / 2), glow(kZoneGlow), 6.0f, 0, 3.0f);
   if (chosen) {
