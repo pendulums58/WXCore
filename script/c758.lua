@@ -1,0 +1,60 @@
+-- WXDi-P06-031 コードハート　リメンバ//メモリア
+-- 【常】《相手ターン》：対戦相手の、センタールリグとシグニの【起】能力の使用コストは《無》増える。
+-- 【常】：このシグニがダウン状態であるかぎり、このシグニのパワーは＋3000され、対戦相手は追加で《無》を支払わないかぎり【ガード】ができない。
+-- 【起】《ダウン》：あなたのライフクロスの一番上を見る。
+-- ライフバースト：どちらか１つを選ぶ。①対戦相手のアップ状態のシグニ１体を対象とし、それを手札に戻す。②カードを１枚引く。
+local s,id=GetID()
+function s.initial_effect(c)
+  -- [の間] 【常】 2체면 겹친다(FAQ 1). 근사: 상대의 모든 【起】(어시스트 루리그 포함)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EFFECT_IGNITION_COST_UP)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetTargetRange(0,1)
+  e1:SetEnaCost("{C}")
+  e1:SetCondition(function(e) return Duel.GetTurnPlayer()~=e:GetHandlerPlayer() end)
+  c:RegisterEffect(e1)
+  -- [の間] 【常】 다운하면 바로 ＋3000(FAQ 3)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_SINGLE)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EFFECT_UPDATE_POWER)
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetCondition(function(e) return e:GetHandler():IsDown() end)
+  e2:SetValue(3000)
+  c:RegisterEffect(e2)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_FIELD)
+  e3:SetDescription(aux.Ability(id,1))
+  e3:SetCode(EFFECT_GUARD_ENA)
+  e3:SetRange(LOCATION_SZONE)
+  e3:SetTargetRange(0,1)
+  e3:SetCondition(function(e) return e:GetHandler():IsDown() end)
+  e3:SetValue(1)
+  c:RegisterEffect(e3)
+  -- 라이프가 없어도 쓸 수 있다(FAQ 2)
+  local e4=Effect.CreateEffect(c)
+  e4:SetType(EFFECT_TYPE_IGNITION)
+  e4:SetDescription(aux.Ability(id,2))
+  e4:SetRange(LOCATION_SZONE)
+  e4:SetCost(aux.SelfDownCost)
+  e4:SetOperation(function(e,tp)
+    local g=Duel.GetLifetopGroup(tp,1)
+    if g:GetCount()>0 then Duel.ConfirmCards(tp,g) end
+  end)
+  c:RegisterEffect(e4)
+  local e5=Effect.CreateEffect(c)
+  e5:SetType(EFFECT_TYPE_LIFEBURST)
+  e5:SetDeclare(function(e,tp) e:SetLabel(Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))) end)
+  e5:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    if e:GetLabel()==0 then Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:IsUp() end,tp,0,LOCATION_SZONE,1,1,nil) end
+  end)
+  e5:SetOperation(function(e,tp)
+    if e:GetLabel()==1 then Duel.Draw(tp,1) return end
+    local tc=Duel.GetFirstTarget()
+    if tc and tc:IsRelateToEffect(e) then Duel.SendToHand(tc) end
+  end)
+  c:RegisterEffect(e5)
+end

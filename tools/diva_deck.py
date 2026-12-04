@@ -37,6 +37,10 @@ CONF = {
                  ('nova', 'ノヴァ', ['タマゴ', 'バン'], ['白', '青', '緑']), ('muzica', 'ムジカ', ['マドカ', 'サンガ'], ['黒', '青', '緑']),
                  ('mikomiko', 'みこみこ', ['ゆかゆか', 'まほまほ'], ['青', '白', '黒']), ('tawil', 'タウィル', ['ウムル', 'アト'], ['赤', '青', '緑']),
                  ('umr', 'ウムル', ['タウィル', 'アト'], ['青', '赤', '緑'])],
+    'WXDi-P06': [('rei', 'レイ', ['アキノ', 'ヒラナ'], ['青', '白', '赤']), ('lovit', 'LOVIT', ['LION', 'WOLF'], ['赤', '白', '緑']),
+                 ('ban', 'バン', ['タマゴ', 'ノヴァ'], ['緑', '青', '白']), ('sanga', 'サンガ', ['ムジカ', 'マドカ'], ['緑', '黒', '青']),
+                 ('yuzuki', 'ユヅキ', ['花代', '緑子'], ['赤', '緑']), ('piruluk', 'ピルルク', ['ゆかゆか', 'まほまほ'], ['青', '白', '黒']),
+                 ('urith', 'ウリス', ['まほまほ', 'ゆかゆか'], ['黒', '白', '青'])],
 }[SET]
 SERVANT = 'WXDi-D01-020'  # サーバント ＃
 
@@ -86,12 +90,16 @@ for (name, center, assists, cols), k in [(x, k) for k in range(3) for x in CONF]
         line = zero + pick_lrig(a, ('アシストルリグ',), (1, 2))
         lrig += [entry(no, 1) for no in line]
         start['assist'].append(nos[zero[0]][0])
-    seen = set()
+    seen, has_team = set(), False
     for c in ORDERS[k]:
         d = c['data']
         if len(lrig) >= 12 or len(seen) >= 2:  # 피스는 2장까지
             break
+        team = any('【チーム】' in t or '【ドリームチーム】' in t for t in c.get('skills') or [])
         if d['カード種類'] == 'ピース' and all(x in cols + ['無'] for x in re.findall('[白赤青緑黒無]', d['色'])) and c['name'] not in seen:
+            if team and has_team:  # 【チーム】·【ドリームチーム】 피스는 합계 1장까지
+                continue
+            has_team |= team
             seen.add(c['name'])
             lrig.append(entry(c['card_no'], 1))
     main, nlb, names = [], 0, set()

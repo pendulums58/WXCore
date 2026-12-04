@@ -161,6 +161,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EFFECT_GUARD_ENA` | 「対戦相手は追加で《無》《無》を支払わないかぎり【ガード】ができない」(FIELD `(0,1)`, value = 추가 《無》 개수, 겹치면 더한다) |
 | `EFFECT_INVERT_MINUS` · `EFFECT_NO_REFRESH_LIFE` · `EFFECT_PREVENT_DAMAGE` 값 3 | 「このシグニのパワーが対戦相手の効果によって－される場合、代わりに＋」(SINGLE) · 「ライフクロスはリフレッシュによってトラッシュに移動しない」(FIELD를 플레이어에) · 「次にシグニからダメージを受ける場合」(시그니에게서만) |
 | `EFFECT_LEAVE_GUARD`를 SINGLE로 | 자기 자신의 「場を離れる場合、代わりに…」(상대 효과로 옮겨질 때. 대신하는 행동은 `aux.LEAVE_GUARD_OPS[cid]`, WXDi-P00-038) |
+| `c:GetOriginalPower()` | 카드에 표기된 파워(「表記されているパワーと異なるパワー」) |
 | `c:GetOriginalLevel()` | 카드에 표기된 레벨(「基本レベルは…になる」의 대상을 고를 때) |
 | `aux.DistinctClasses(g, n)` | n을 주면 「g에서 서로 다른 클래스를 가진 n장을 고를 수 있는가」(트래시·에나에서 고를 때) |
 | `EFFECT_NO_UP` value 1 · `EFFECT_NO_LRIG_DAMAGE` value 1 · `EFFECT_NO_OPP_POWER_CARD` value +4 | 「アップフェイズにアップしない」(효과로는 업한다) · 루리그의 효과 데미지도 막는다 · 컨트롤러 자신의 효과로 바뀌는 것을 막는다 |

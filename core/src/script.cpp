@@ -285,6 +285,12 @@ int c_GrantEffect(lua_State* L) {
 int c_GetCode(lua_State* L) { lua_pushinteger(L, D(L).text_of(check_card(L, 1))); return 1; }
 int c_GetOriginalCode(lua_State* L) { lua_pushinteger(L, D(L).state.cards.get(check_card(L, 1)).cid); return 1; }
 // c:GetOriginalLevel() — 카드에 표기된 레벨(「基本レベル」를 바꾸는 효과의 대상 판정, WXDi-P01-039)
+// c:GetOriginalPower() — 카드에 표기된 파워(「表記されているパワーと異なるパワー」, WXDi-P06-042)
+int c_GetOriginalPower(lua_State* L) {
+  Duel& d = D(L);
+  lua_pushinteger(L, d.data(d.text_of(check_card(L, 1))).power);
+  return 1;
+}
 int c_GetOriginalLevel(lua_State* L) {
   Duel& d = D(L);
   lua_pushinteger(L, d.data(d.text_of(check_card(L, 1))).level);
@@ -2391,7 +2397,7 @@ void Duel::init_lua() {
       {"GetHandlerPlayer", e_GetHandlerPlayer}, {nullptr, nullptr}};
   static const luaL_Reg card_funcs[] = {
       {"RegisterEffect", c_RegisterEffect}, {"GrantEffect", c_GrantEffect}, {"GetCode", c_GetCode},
-      {"GetOriginalCode", c_GetOriginalCode}, {"GetOriginalLevel", c_GetOriginalLevel}, {"GetPower", c_GetPower}, {"GetBasePower", c_GetBasePower}, {"GetLevel", c_GetLevel},
+      {"GetOriginalCode", c_GetOriginalCode}, {"GetOriginalLevel", c_GetOriginalLevel}, {"GetOriginalPower", c_GetOriginalPower}, {"GetPower", c_GetPower}, {"GetBasePower", c_GetBasePower}, {"GetLevel", c_GetLevel},
       {"GetColor", c_GetColor}, {"IsColor", c_IsColor}, {"IsType", c_IsType}, {"IsSigni", c_IsSigni},
       {"IsClass", c_IsClass}, {"GetLocation", c_GetLocation}, {"IsLocation", c_IsLocation},
       {"GetPreviousLocation", c_GetPreviousLocation}, {"IsPreviousLocation", c_IsPreviousLocation},
