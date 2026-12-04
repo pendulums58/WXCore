@@ -60,10 +60,16 @@ App::App(Textures& tex) : tex_(tex), game_(db_) {
 
 namespace {
 // 설정에서 고르는 그림 자리(textures/<자리>/)
+// card: 카드 비율(63:88) 그림, 아니면 화면을 덮는 16:9 그림. size: 권장 크기(설정 창에 보인다)
 const struct {
   const char* slot;
   const char* label;
-} kSkins[] = {{"cover", "메인 덱 뒷면"}, {"cover_lrig", "루리그 덱 뒷면"}, {"bg", "장 배경"}, {"menu_bg", "메뉴 배경"}};
+  bool card;
+  const char* size;
+} kSkins[] = {{"cover", "메인 덱 뒷면", true, "630×880 (63:88)"},
+              {"cover_lrig", "루리그 덱 뒷면", true, "630×880 (63:88)"},
+              {"bg", "장 배경", false, "1920×1080 (16:9, 가운데 기준으로 잘림, 어둡게 덮임)"},
+              {"menu_bg", "메뉴 배경", false, "1920×1080 (16:9, 가운데 기준으로 잘림)"}};
 
 std::string settings_path() { return wxtest::data_dir() + "/config/settings.json"; }
 
@@ -105,26 +111,71 @@ void App::save_settings() {
   f << "\n  },\n  \"move_anim\": " << (move_anim_ ? "true" : "false") << ",\n  \"move_speed\": " << move_speed_ << "\n}\n";
 }
 
-// 그림 자리 고르기·이동 연출. 바꾸면 바로 저장한다
+// 그림 자리 고르기·이동 연출. 바꾸면 바로 저장한다.
+// 자리마다 미리보기 타일을 늘어놓는다: 「기본」(textures/<자리>.jpg, 없으면 프레임이 그리는 모양) + textures/<자리>/의 그림
 void App::draw_display_settings() {
   bool changed = false;
+  const float spacing = ImGui::GetStyle().ItemSpacing.x;
   for (const auto& k : kSkins) {
+    ImGui::SeparatorText(k.label);
+    ImGui::PushTextWrapPos(0.0f);
+    ImGui::TextDisabled("textures/%s/  권장 %s", k.slot, k.size);
+    ImGui::PopTextWrapPos();
+    const ImVec2 ts = k.card ? ImVec2(56, 56 * 88.0f / 63.0f) : ImVec2(128, 72);
     const std::string cur = tex_.skin_choice(k.slot);
-    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12);
-    if (ImGui::BeginCombo(k.label, cur.empty() ? "기본" : cur.c_str())) {
-      if (ImGui::Selectable("기본", cur.empty())) {
-        tex_.set_skin(k.slot, "");
+    std::vector<std::string> files = Textures::skin_files(k.slot);
+    files.insert(files.begin(), "");  // 기본
+    const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    ImGui::PushID(k.slot);
+    for (size_t i = 0; i < files.size(); ++i) {
+      const std::string& file = files[i];
+      if (i > 0 && ImGui::GetItemRectMax().x + spacing + ts.x <= right) ImGui::SameLine();
+      const Texture& t = file.empty() ? tex_.file(k.slot) : tex_.path(wxtest::data_dir() + "/textures/" + k.slot + "/" + file);
+      const ImVec2 a = ImGui::GetCursorScreenPos(), b(a.x + ts.x, a.y + ts.y);
+      ImGui::PushID(static_cast<int>(i));
+      if (ImGui::InvisibleButton("tile", ts) && file != cur) {
+        tex_.set_skin(k.slot, file);
         changed = true;
       }
-      for (const auto& file : Textures::skin_files(k.slot))
-        if (ImGui::Selectable(file.c_str(), file == cur)) {
-          tex_.set_skin(k.slot, file);
-          changed = true;
+      const bool hovered = ImGui::IsItemHovered();
+      ImGui::PopID();
+      if (t.id) {
+        // 장에서처럼: 카드는 늘려 붙이고, 배경은 타일을 덮도록 가운데를 잘라 붙인다
+        ImVec2 uv0(0, 0), uv1(1, 1);
+        if (!k.card) {
+          const float sx = ts.x / t.w, sy = ts.y / t.h, s = std::max(sx, sy);
+          uv0 = ImVec2((1 - sx / s) / 2, (1 - sy / s) / 2);
+          uv1 = ImVec2(1 - uv0.x, 1 - uv0.y);
         }
-      ImGui::EndCombo();
+        dl->AddImage(t.id, a, b, uv0, uv1);
+      } else if (file.empty()) {
+        // 그림이 없는 기본: 프레임이 직접 그리는 모양
+        const bool lrig = std::string(k.slot) == "cover_lrig";
+        dl->AddRectFilled(a, b, k.card ? (lrig ? IM_COL32(70, 30, 80, 255) : IM_COL32(22, 30, 64, 255)) : IM_COL32(16, 19, 28, 255), 4.0f);
+        if (k.card)
+          dl->AddCircle(ImVec2((a.x + b.x) / 2, (a.y + b.y) / 2), ts.x * 0.22f,
+                        lrig ? IM_COL32(200, 140, 220, 200) : IM_COL32(130, 160, 230, 200), 0, 2.0f);
+      } else {
+        dl->AddRectFilled(a, b, IM_COL32(60, 30, 30, 255), 4.0f);  // 못 읽은 그림
+        dl->AddText(ImVec2(a.x + 4, a.y + 4), IM_COL32(255, 150, 150, 255), "?");
+      }
+      if (file.empty()) {
+        const ImVec2 lp(a.x + 4, b.y - ImGui::GetFontSize() - 4);
+        dl->AddRectFilled(ImVec2(lp.x - 2, lp.y - 1), ImVec2(lp.x + ImGui::CalcTextSize("기본").x + 2, lp.y + ImGui::GetFontSize() + 1),
+                          IM_COL32(0, 0, 0, 170), 3.0f);
+        dl->AddText(lp, IM_COL32(230, 230, 240, 255), "기본");
+      }
+      if (file == cur) dl->AddRect(ImVec2(a.x - 2, a.y - 2), ImVec2(b.x + 2, b.y + 2), IM_COL32(255, 160, 40, 255), 4.0f, 0, 3.0f);
+      else if (hovered) dl->AddRect(a, b, IM_COL32(200, 210, 230, 200), 4.0f, 0, 1.5f);
+      if (hovered) {
+        if (file.empty()) ImGui::SetTooltip(t.id ? "기본 (textures/%s.jpg)" : "기본 (그림 없음: 프레임이 그린다)", k.slot);
+        else ImGui::SetTooltip("%s%s", file.c_str(), t.id ? "" : " (못 읽음)");
+      }
     }
+    ImGui::PopID();
   }
-  ImGui::TextDisabled("그림은 textures/<자리>/ 폴더에 jpg·png로 넣는다(cover·cover_lrig·bg·menu_bg)");
+  ImGui::Spacing();
   changed |= ImGui::Checkbox("카드 이동 연출", &move_anim_);
   if (move_anim_) {
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8);
@@ -244,6 +295,9 @@ void App::draw_menu(ImVec2 size) {
   ImGui::End();
   if (settings_open_) {
     ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    // 폭은 고정(미리보기 타일이 이 폭에서 줄을 바꾼다), 높이는 내용에 맞춘다
+    const float w = std::min(640.0f, size.x - 40);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(w, 0), ImVec2(w, size.y - 40));
     if (ImGui::Begin("설정", &settings_open_, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
       draw_display_settings();
     ImGui::End();
