@@ -11,6 +11,7 @@
 
 #include "card_db.h"
 #include "field_model.h"
+#include "replay.h"
 #include "wx_api.h"
 
 namespace wxframe {
@@ -64,6 +65,19 @@ struct FxEvent {
 class Game {
  public:
   explicit Game(wxtest::CardDb& db) : db_(db) {}
+
+  // ── 리플레이 ──
+  // 이 PC에서 돌린 대전(혼자·AI·방장)은 응답을 기록하고, 끝나거나 reset할 때 replays/에 한 번 저장한다(응답이 없으면 안 한다)
+  wxtest::Replay& record() { return rec_; }
+  void set_autosave(bool on) { autosave_ = on; }  // 끄면 파일로 저장하지 않는다(케이스)
+  const std::string& saved_replay() const { return saved_path_; }  // 마지막으로 저장한 파일(없으면 빈 문자열)
+  // 리플레이를 연다: 같은 덱·시드로 대전을 만들고, 응답은 replay_step으로 하나씩 넣는다. 사람에게는 요청을 주지 않는다
+  bool start_replay(const wxtest::Replay& r, std::string& err);
+  bool replaying() const { return replaying_; }
+  bool replay_step();  // 다음 응답 하나. 끝이거나 맞지 않으면 false
+  size_t replay_pos() const { return replay_pos_; }
+  size_t replay_size() const { return replay_.steps.size(); }
+  const wxtest::Replay& replay() const { return replay_; }
   ~Game();
   Game(const Game&) = delete;
   Game& operator=(const Game&) = delete;
@@ -91,7 +105,7 @@ class Game {
 
   wx_duel* duel() const { return duel_; }
   // 게스트가 응답을 보내고 방장의 답을 기다리는 동안, 화면 재생이 밀려 있는 동안은 요청이 없는 것으로 보인다
-  const std::optional<Request>& request() const { return awaiting_ || watch_ || playing() ? no_request_ : req_; }
+  const std::optional<Request>& request() const { return awaiting_ || watch_ || replaying_ || playing() ? no_request_ : req_; }
   const std::optional<Request>& core_request() const { return req_; }  // 방장: 원격 대전자의 응답을 검사할 때
   uint32_t request_serial() const { return req_serial_; }  // 새 요청마다 바뀐다
   // 원격(게스트·관전)과 방장 관전은 자기 뷰 하나만 보므로 어느 뷰를 물어도 그 뷰로 답한다
@@ -162,6 +176,13 @@ class Game {
   std::map<std::string, int> zone_fixes_;
   bool ended_ = false, practice_ = false;
   int winner_ = -1;
+  void save_record();  // rec_을 replays/에(한 번만)
+  wxtest::Replay rec_;
+  bool recording_ = false, autosave_ = true;
+  std::string saved_path_;
+  wxtest::Replay replay_;
+  bool replaying_ = false;
+  size_t replay_pos_ = 0;
 };
 
 // 표시용 이름

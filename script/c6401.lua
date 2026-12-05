@@ -40,7 +40,7 @@ function s.initial_effect(c)
     local g=Duel.GetDecktopGroup(tp,3)
     if g:GetCount()>0 then Duel.SendToTrash(g,REASON_EFFECT) end
     local tc=Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:IsClass(0,RACE_BUYU) end,tp,LOCATION_TRASH,0,1,1,nil):GetFirst()
-    if tc and not (Duel.SelectOption(tp,tc,aux.Stringid(id,0),aux.Stringid(id,1))==1 and Duel.PutOnField(tc,tp)) then Duel.SendToHand(tc) end
+    if tc and not (Duel.SelectOption(tp,tc,aux.STR.TO_HAND,aux.STR.TO_FIELD)==1 and Duel.PutOnField(tc,tp)) then Duel.SendToHand(tc) end
   end)
   c:RegisterEffect(e9)
 end

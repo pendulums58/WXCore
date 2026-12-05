@@ -9,7 +9,7 @@ function s.initial_effect(c)
   e1:SetCountLimit(1)
   e1:SetOperation(function(e,tp)
     local cols={COLOR_WHITE,COLOR_RED,COLOR_BLUE,COLOR_GREEN,COLOR_BLACK}
-    local c=cols[Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2),aux.Stringid(id,3),aux.Stringid(id,4))+1]
+    local c=cols[Duel.SelectOption(tp,aux.STR.WHITE,aux.STR.RED,aux.STR.BLUE,aux.STR.GREEN,aux.STR.BLACK)+1]
     local h=e:GetHandler()
     if not h:IsLocation(LOCATION_SZONE) then return end
     local e1=Effect.CreateEffect(h)

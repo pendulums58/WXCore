@@ -9,7 +9,7 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp,eg)
-    local m=Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2),aux.Stringid(id,3),aux.Stringid(id,4))
+    local m=Duel.SelectOption(tp,aux.STR.WHITE,aux.STR.RED,aux.STR.BLUE,aux.STR.GREEN,aux.STR.BLACK)
     local col=({COLOR_WHITE,COLOR_RED,COLOR_BLUE,COLOR_GREEN,COLOR_BLACK})[m+1]
     local g=aux.RevealTop(tp,1)
     if g:GetCount()==0 then return end

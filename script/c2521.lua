@@ -9,7 +9,7 @@ function s.initial_effect(c)
   e1:SetOperation(function(e,tp)
     local cols={COLOR_WHITE,COLOR_RED,COLOR_BLUE,COLOR_BLACK}
     local pick={}
-    for _,i in ipairs(Duel.SelectModes(tp,2,2,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2),aux.Stringid(id,3))) do pick[#pick+1]=cols[i+1] end
+    for _,i in ipairs(Duel.SelectModes(tp,2,2,aux.STR.WHITE,aux.STR.RED,aux.STR.BLUE,aux.STR.BLACK)) do pick[#pick+1]=cols[i+1] end
     local g=aux.RevealTop(tp,2)
     if g:GetCount()==0 then return end
     for _,col in ipairs(pick) do

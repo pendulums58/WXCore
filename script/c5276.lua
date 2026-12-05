@@ -34,7 +34,7 @@ function s.initial_effect(c)
       local hand=Duel.GetMatchingGroup(nil,p,LOCATION_HAND,0,nil):GetCount()>0
       local pay=Duel.CanPayEna(p,"{C}")
       if (hand or pay) and Duel.SelectYesNo(p) then
-        local m=hand and pay and Duel.SelectOption(p,aux.Stringid(id,0),aux.Stringid(id,1)) or (pay and 0 or 1)
+        local m=hand and pay and Duel.SelectOption(p,aux.STR.PAY_C,aux.STR.DISCARD1) or (pay and 0 or 1)
         if m==0 and Duel.PayEna(p,"{C}") then return end
         if m==1 and aux.Discard(p,1)>0 then return end
       end

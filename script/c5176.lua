@@ -26,7 +26,7 @@ function s.initial_effect(c)
     if e:GetLabel()==0 then Duel.Draw(tp,2) return end
     local tc=Duel.GetFirstTarget()
     if not (tc and tc:IsRelateToEffect(e)) then return end
-    if Duel.SelectOption(tp,tc,aux.Stringid(id,2),aux.Stringid(id,3))==0 then Duel.SendToHand(tc) else Duel.PutOnField(tc,tp) end
+    if Duel.SelectOption(tp,tc,aux.STR.TO_HAND,aux.STR.TO_FIELD)==0 then Duel.SendToHand(tc) else Duel.PutOnField(tc,tp) end
   end)
   c:RegisterEffect(e2)
 end

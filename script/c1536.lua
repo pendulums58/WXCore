@@ -46,7 +46,7 @@ function s.bounceop(e,tp)
   if tc and tc:IsRelateToEffect(e) then Duel.SendToHand(tc) end
 end
 function s.playop(e,tp)
-  if Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 then
+  if Duel.SelectOption(tp,aux.STR.DRAW1,aux.STR.ENA_CHARGE1)==0 then
     Duel.Draw(tp,1)
   else
     Duel.EnaCharge(tp,1)

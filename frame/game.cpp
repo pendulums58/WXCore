@@ -2,6 +2,11 @@
 
 #include <algorithm>
 #include <cstring>
+#include <ctime>
+
+#ifndef WX_CLIENT_VERSION
+#define WX_CLIENT_VERSION "dev"  // 러너가 같이 빌드할 때
+#endif
 #include <utility>
 
 namespace wxframe {
@@ -45,6 +50,8 @@ bool starts_with(const std::string& s, const char* p) { return s.rfind(p, 0) == 
 Game::~Game() { reset(); }
 
 void Game::reset() {
+  save_record();
+  recording_ = replaying_ = false;
   if (duel_) wx_destroy_duel(duel_);
   duel_ = nullptr;
   req_.reset();
@@ -86,6 +93,8 @@ void Game::feed(const uint8_t* data, size_t n) {
 
 bool Game::start(const wxtest::DeckFile& p1, const wxtest::DeckFile& p2, uint64_t seed, bool practice,
                  std::string& err) {
+  save_record();
+  recording_ = replaying_ = false;
   if (duel_) wx_destroy_duel(duel_);
   duel_ = nullptr;
   req_.reset();
@@ -125,7 +134,87 @@ bool Game::start(const wxtest::DeckFile& p1, const wxtest::DeckFile& p2, uint64_
     wx_add_deck_prints(duel_, static_cast<uint8_t>(seat++), d->main.data(), mp.data(), d->main.size(), d->lrig.data(),
                        lp.data(), d->lrig.size());
   }
+  // 리플레이 기록: 코어에 넘긴 덱 순서·판본 그대로
+  rec_ = wxtest::Replay{};
+  rec_.app_version = WX_CLIENT_VERSION;
+  rec_.api = wx_api_version();
+  {
+    const std::time_t now = std::time(nullptr);
+    std::tm tm{};
+    localtime_s(&tm, &now);
+    char buf[32];
+    std::strftime(buf, sizeof buf, "%Y-%m-%d %H:%M:%S", &tm);
+    rec_.date = buf;
+  }
+  rec_.seed = seed;
+  rec_.flags = o.flags;
+  for (int p = 0; p < 2; ++p) {
+    const wxtest::DeckFile& d = p == 0 ? p1 : p2;
+    auto& s = rec_.side[p];
+    s.name = "P" + std::to_string(p + 1);
+    s.deck = d.name;
+    for (size_t i = 0; i < d.main.size(); ++i) {
+      s.main.push_back(d.main[i]);
+      s.main_prints.push_back(static_cast<uint32_t>(d.print_of(false, i)));
+    }
+    for (size_t i = 0; i < d.lrig.size(); ++i) {
+      s.lrig.push_back(d.lrig[i]);
+      s.lrig_prints.push_back(static_cast<uint32_t>(d.print_of(true, i)));
+    }
+  }
+  recording_ = true;
+  saved_path_.clear();
   wx_start(duel_);
+  advance();
+  return true;
+}
+
+void Game::save_record() {
+  if (!recording_ || !autosave_ || rec_.steps.empty() || !saved_path_.empty()) return;
+  // 파일 이름: 20261206-213000_덱1_vs_덱2.json(파일 이름에 못 쓰는 글자는 _)
+  auto clean = [](std::string s) {
+    for (char& c : s)
+      if (std::strchr("\\/:*?\"<>|", c) || static_cast<unsigned char>(c) < 32) c = '_';
+    return s.empty() ? std::string("deck") : s;
+  };
+  std::string stamp = rec_.date;
+  stamp.erase(std::remove_if(stamp.begin(), stamp.end(), [](char c) { return c == '-' || c == ':'; }), stamp.end());
+  std::replace(stamp.begin(), stamp.end(), ' ', '-');
+  const std::string path = wxtest::replay_dir() + "/" + stamp + "_" + clean(rec_.side[0].deck) + "_vs_" + clean(rec_.side[1].deck) + ".json";
+  std::string err;
+  if (wxtest::save_replay(path, rec_, err)) saved_path_ = path;
+  else log_[WX_VIEW_ALL].push_back(LogLine{LogLine::Error, -1, "리플레이 저장 실패: " + err});
+}
+
+bool Game::start_replay(const wxtest::Replay& r, std::string& err) {
+  wxtest::DeckFile d[2];
+  for (int p = 0; p < 2; ++p) {
+    d[p].name = r.side[p].deck;
+    d[p].main.assign(r.side[p].main.begin(), r.side[p].main.end());
+    d[p].lrig.assign(r.side[p].lrig.begin(), r.side[p].lrig.end());
+    d[p].main_idx.assign(r.side[p].main_prints.begin(), r.side[p].main_prints.end());
+    d[p].lrig_idx.assign(r.side[p].lrig_prints.begin(), r.side[p].lrig_prints.end());
+  }
+  if (!start(d[0], d[1], r.seed, (r.flags & WX_FLAG_TEST_MODE) != 0, err)) return false;
+  recording_ = false;  // 다시 저장하지 않는다
+  replaying_ = true;
+  replay_ = r;
+  replay_pos_ = 0;
+  return true;
+}
+
+bool Game::replay_step() {
+  if (!replaying_ || !duel_ || replay_pos_ >= replay_.steps.size()) return false;
+  const wxtest::ReplayStep& s = replay_.steps[replay_pos_];
+  const int r = s.cancel ? wx_cancel(duel_) : wx_set_response(duel_, s.picks.data(), s.picks.size());
+  if (r != WX_OK) {
+    pull();
+    log_[WX_VIEW_ALL].push_back(LogLine{LogLine::Error, -1, "리플레이가 이 코어·카드 DB와 맞지 않는다(" + std::to_string(replay_pos_ + 1) + "번째 응답)"});
+    return false;
+  }
+  ++replay_pos_;
+  for (auto& x : retry_) x.clear();
+  req_.reset();
   advance();
   return true;
 }
@@ -183,6 +272,8 @@ void Game::advance() {
     if (r == WX_END) {
       ended_ = true;
       req_.reset();
+      rec_.winner = winner_;
+      save_record();
       return;
     }
     if (r == WX_NEED_RESPONSE) return;
@@ -200,6 +291,7 @@ bool Game::respond(const std::vector<uint32_t>& picks) {
   if (!duel_ || !req_) return false;
   const int r = wx_set_response(duel_, picks.data(), picks.size());
   if (r == WX_OK) {
+    if (recording_) rec_.steps.push_back({false, picks});
     for (auto& s : retry_) s.clear();
     req_.reset();
     advance();
@@ -217,6 +309,7 @@ bool Game::cancel() {
     return true;
   }
   if (!duel_ || wx_cancel(duel_) != WX_OK) return false;
+  if (recording_) rec_.steps.push_back({true, {}});
   req_.reset();
   advance();
   return true;
@@ -224,6 +317,11 @@ bool Game::cancel() {
 
 bool Game::undo() {
   if (remote_ || !duel_ || wx_test_undo(duel_) != WX_OK) return false;
+  // 기록도 마지막 응답(과 그 뒤의 취소)까지 뺀다(코어의 되돌리기와 같다)
+  if (recording_) {
+    while (!rec_.steps.empty() && rec_.steps.back().cancel) rec_.steps.pop_back();
+    if (!rec_.steps.empty()) rec_.steps.pop_back();
+  }
   req_.reset();
   ended_ = false;
   advance();

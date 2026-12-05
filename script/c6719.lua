@@ -11,7 +11,7 @@ function s.initial_effect(c)
     local g=aux.RevealTop(tp,4)
     if g:GetCount()==0 then return end
     for x in Duel.SelectCards(tp,g:Filter(function(y) return y:IsColor(COLOR_GREEN) end,nil),0,3):Iter() do
-      if Duel.SelectOption(tp,x,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.SendToHand(x) else Duel.SendToEna(x) end
+      if Duel.SelectOption(tp,x,aux.STR.TO_HAND,aux.STR.TO_ENA)==0 then Duel.SendToHand(x) else Duel.SendToEna(x) end
     end
     local rest=g:Filter(function(y) return y:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then Duel.SendToTrash(rest,REASON_EFFECT) end

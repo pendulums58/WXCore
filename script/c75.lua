@@ -14,7 +14,7 @@ function s.initial_effect(c)
     local r,gr,u=false,false,false
     for _,x in ipairs(got) do
       local opts,map={},{}
-      for i,col in ipairs({COLOR_RED,COLOR_GREEN,COLOR_BLUE}) do if x:IsColor(col) then opts[#opts+1]=aux.Stringid(id,i-1) map[#opts]=i end end
+      for i,col in ipairs({COLOR_RED,COLOR_GREEN,COLOR_BLUE}) do if x:IsColor(col) then opts[#opts+1]=({aux.STR.RED,aux.STR.GREEN,aux.STR.BLUE})[i] map[#opts]=i end end
       if #opts>0 then
         local k=map[Duel.SelectModes(tp,1,1,table.unpack(opts))[1]+1]
         if k==1 then r=true elseif k==2 then gr=true else u=true end

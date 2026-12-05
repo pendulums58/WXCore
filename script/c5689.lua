@@ -27,7 +27,7 @@ function s.initial_effect(c)
     Duel.EnaCharge(tp,1)
     local x=Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_ENA,0,0,1,nil):GetFirst()
     if not x then return end
-    if Duel.SelectOption(tp,x,aux.Stringid(id,2),aux.Stringid(id,3))==0 then Duel.SendToHand(x) else Duel.PutOnField(x,tp) end
+    if Duel.SelectOption(tp,x,aux.STR.TO_HAND,aux.STR.TO_FIELD)==0 then Duel.SendToHand(x) else Duel.PutOnField(x,tp) end
   end)
   c:RegisterEffect(e2)
 end

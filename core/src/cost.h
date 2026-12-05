@@ -29,7 +29,7 @@ struct PaySource {
   uint8_t multi_colors = 0;
   bool multi_colorless = false;
   uint8_t multi_min = 0, multi_max = 0;
-  uint32_t host = 0xFFFFFFFF;  // 시그니 아래 카드로 낸다(EFFECT_UNDER_AS_ENA): 그 시그니. 한 턴 장수 제한을 본다
+  uint64_t via = 0;  // EFFECT_PAY_AS_ENA로 낸다: 그 효과의 열쇠(pay_as_ena_key). 한 턴 장수 제한을 본다. 0이면 아님
 };
 
 // 고른 수단(picked)을 모두 써서 비용을 정확히 낼 수 있는가

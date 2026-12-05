@@ -25,7 +25,7 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetOperation(function(e,tp)
-    local m=Duel.SelectOption(1-tp,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2),aux.Stringid(id,3),aux.Stringid(id,4))
+    local m=Duel.SelectOption(1-tp,aux.STR.WHITE,aux.STR.RED,aux.STR.BLUE,aux.STR.GREEN,aux.STR.BLACK)
     local col=({COLOR_WHITE,COLOR_RED,COLOR_BLUE,COLOR_GREEN,COLOR_BLACK})[m+1]
     local g=Duel.GetMatchingGroup(function(x) return x:GetColor()~=0 and not x:IsColor(col) end,tp,0,LOCATION_ENA,nil)
     if g:GetCount()>0 then Duel.SendToTrash(g,REASON_EFFECT) end

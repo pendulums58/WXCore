@@ -28,7 +28,7 @@ function s.initial_effect(c)
     Duel.SendToTrash(g,REASON_EFFECT)
     local tc=Duel.SelectTarget(tp,function(x) return x:IsSigni() and g:IsContains(x) end,tp,LOCATION_TRASH,0,1,1,nil):GetFirst()
     if not tc then return end
-    if Duel.SelectOption(tp,tc,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.SendToHand(tc,REASON_EFFECT) else Duel.PutOnField(tc,tp) end
+    if Duel.SelectOption(tp,tc,aux.STR.TO_HAND,aux.STR.TO_FIELD)==0 then Duel.SendToHand(tc,REASON_EFFECT) else Duel.PutOnField(tc,tp) end
   end)
   c:RegisterEffect(e2)
   aux.AddCheer(c,aux.Ability(id,2),"{B}")

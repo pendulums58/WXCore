@@ -7,6 +7,16 @@ aux = aux or {}
 -- e:SetDescription(aux.Ability(id,0)) / Duel.SelectOption(tp, aux.Stringid(id,0), aux.Stringid(id,1))
 function aux.Stringid(id, n) return id * 32 + n end
 
+-- 여러 카드가 같이 쓰는 선택지(tools/strings.json의 _common, 순서가 번호. build_db가 예약 cid 999990부터 16개씩 넣는다).
+-- 예: Duel.SelectOption(tp, x, aux.STR.TO_HAND, aux.STR.TO_FIELD)
+aux.SYS_STRING_CID = 999990
+function aux.SysString(n) return (aux.SYS_STRING_CID + n // 16) * 32 + n % 16 end
+aux.STR = {}
+for i, key in ipairs{"TO_HAND", "TO_FIELD", "TO_ENA", "DRAW1", "ENA_CHARGE1", "WHITE", "RED", "BLUE", "GREEN", "BLACK",
+                      "YOU", "OPPONENT", "DISCARD1", "OPP_DISCARD1", "PAY_C"} do
+  aux.STR[key] = aux.SysString(i - 1)
+end
+
 -- 【使用条件】에 【チーム】·【ドリームチーム】이 있는 피스(카드 텍스트에서 뽑은 cid. 「【チーム】を持つピース」, WXDi-P05-006)
 aux.TEAM_PIECES = {}
 for _, cid in ipairs{309,310,313,321,323,324,327,3906,4119,4420,4482,4484,4552,4553,4554,4555,4705,4722,4761,4812,5120,5199,5264,5265,5333,5334,5410,5411,5462,5463,5464,5516,5517,5518,5519,5573,5574,5575,5628,5629,5630,5694,5695,5696,5782,5783,5784,5785,5866,5867,5868,5956,5958} do aux.TEAM_PIECES[cid] = true end

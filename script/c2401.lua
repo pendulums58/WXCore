@@ -16,7 +16,7 @@ function s.initial_effect(c)
     local have={}
     for i,col in ipairs(cols) do have[i]=Duel.GetMatchingGroup(function(x) return x:IsColor(col) end,tp,LOCATION_ENA,0,nil):GetCount()>0 end
     local opts,map={},{}
-    for i=1,5 do if have[i] then opts[#opts+1]=aux.Stringid(id,i-1) map[#opts]=i end end
+    for i=1,5 do if have[i] then opts[#opts+1]=aux.SysString(4+i) map[#opts]=i end end
     if #opts==0 then return end
     local pick={}
     for _,k in ipairs(Duel.SelectModes(tp,0,#opts,table.unpack(opts))) do pick[map[k+1]]=true end

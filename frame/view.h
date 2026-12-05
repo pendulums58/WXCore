@@ -29,10 +29,19 @@ class App {
   void pick_decks(const std::string& a, const std::string& b);  // --decks
   void quick_start();
   // 혼자 하기에서 P2를 AI가 맡는다(wx_frame --vs-ai, --start보다 먼저)
+  void set_fixed_seed(uint64_t s) {
+    seed_ = s;
+    fixed_seed_ = true;
+  }
   void set_ai_opponent(bool on) { ai_opponent_ = on; }
   void set_ai_spectate(bool on) { ai_opponent_ = ai_spectate_ = on; }  // P1도 AI(wx_frame --ai-vs-ai)
   // 확인용: 무작위 응답을 n번 넣는다(wx_frame --auto n)
   void auto_play(int n, uint64_t seed, uint32_t until_hint = 0);
+  // 리플레이를 연다(wx_frame --replay 파일 [응답 수]). 파일 이름만 주면 replays/에서
+  void open_replay(const std::string& file);
+  void replay_steps(int n) {
+    for (int i = 0; i < n && game_.replay_step(); ++i) {}
+  }
   // 확인용: 127.0.0.1에만 방을 열고 게스트가 준비되면 바로 시작 / 바로 접속(wx_frame --host-local, --join)
   void dev_host(int port);
   void dev_join(const std::string& ip, int port);
@@ -46,7 +55,7 @@ class App {
 
  private:
   // 대전 밖 화면: 메인 메뉴 → 혼자 하기 설정 / 덱 편집(deck_editor.cpp)
-  enum class Screen { Menu, Solo, DeckEdit, Host, Join };
+  enum class Screen { Menu, Solo, DeckEdit, Host, Join, Replay };
   void draw_menu(ImVec2 size);
   // 저장소·그림 받기(repos_view.cpp): 메뉴의 저장소 칸, 토큰 입력 창
   void draw_repo_section();
@@ -54,6 +63,11 @@ class App {
   void open_auth(const std::string& key, const std::string& name, const std::string& message, bool manual);
   void apply_token(const std::string& key, const std::string& token);
   void draw_setup(ImVec2 size);
+  // 리플레이(replay_view.cpp): 목록, 열기, 재생 조작
+  void reload_replay_list();
+  void draw_replay_list(ImVec2 size);
+  void replay_tick();
+  void draw_replay_controls(ImVec2 pos);
   void draw_deck_editor(ImVec2 size);
   // 온라인(lobby.cpp): 방 만들기·참가. 대전 중에도 프레임마다 poll
   void draw_host(ImVec2 size);
@@ -194,6 +208,13 @@ class App {
   std::vector<std::string> decks_;
   int deck_[2] = {0, 0};
   uint64_t seed_ = 1;
+  std::vector<std::string> replays_;  // replays/의 파일(최근 것부터)
+  int replay_sel_ = -1;
+  std::string replay_error_;
+  bool replay_auto_ = false;
+  float replay_delay_ = 0.6f;
+  double replay_last_ = 0;
+  bool fixed_seed_ = false;  // 끄면 대전마다 무작위 시드(쓴 시드는 seed_에 남아 다음에 고정할 수 있다)
   bool practice_ = true;
   bool pass_screen_ = true;
   bool ai_opponent_ = false;  // 혼자 하기: P2를 AI가 맡는다

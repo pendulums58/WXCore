@@ -29,7 +29,7 @@ function s.initial_effect(c)
   e2:SetCountLimit(1)
   e2:SetCondition(function(e,tp,eg,ep) return ep==tp and eg:GetFirst():IsType(TYPE_SPELL) end)
   e2:SetOperation(function(e,tp)
-    local p=Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 and tp or 1-tp
+    local p=Duel.SelectOption(tp,aux.STR.YOU,aux.STR.OPPONENT)==0 and tp or 1-tp
     local g=Duel.GetDecktopGroup(p,2)
     if g:GetCount()>0 then Duel.SendToTrash(g,REASON_EFFECT) end
   end)

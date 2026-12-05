@@ -29,7 +29,7 @@ function s.initial_effect(c)
     local g=e:GetHandler():GetUnderGroup()
     if g:GetCount()==0 then return end
     local x=Duel.SelectCards(tp,g,1,1)
-    if Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.SendToHand(x) else Duel.SendToEna(x) end
+    if Duel.SelectOption(tp,aux.STR.TO_HAND,aux.STR.TO_ENA)==0 then Duel.SendToHand(x) else Duel.SendToEna(x) end
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)

@@ -11,7 +11,7 @@ function s.initial_effect(c)
   e1:SetCountLimit(1)
   e1:SetCondition(function(e,tp,eg) for x in eg:Iter() do if x:GetOwner()==tp and x:IsPreviousCharm() then return true end end return false end)
   e1:SetOperation(function(e,tp,eg)
-    if Duel.SelectOption(tp,aux.Stringid(id,2),aux.Stringid(id,3))==0 then Duel.Draw(tp,1) else Duel.EnaCharge(tp,1) end
+    if Duel.SelectOption(tp,aux.STR.DRAW1,aux.STR.ENA_CHARGE1)==0 then Duel.Draw(tp,1) else Duel.EnaCharge(tp,1) end
   end)
   c:RegisterEffect(e1)
   local e9=Effect.CreateEffect(c)

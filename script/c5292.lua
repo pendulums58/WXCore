@@ -22,7 +22,7 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp) s.LookPickPlace(tp,3,Card.IsSigni,id) end)
   c:RegisterEffect(e2)
 end
--- 「デッキの上からカードをｎ枚見る。その中から…１枚を公開し手札に加えるか場に出し、残りを好きな順番でデッキの一番下に置く」. 선택지는 str base, base+1
+-- 「デッキの上からカードをｎ枚見る。その中から…１枚を公開し手札に加えるか場に出し、残りを好きな順番でデッキの一番下に置く」. 선택지는 aux.STR.TO_HAND·TO_FIELD
 function s.LookPickPlace(tp,n,filter,id,base)
   base=base or 0
   local g=Duel.GetDecktopGroup(tp,n)
@@ -31,7 +31,7 @@ function s.LookPickPlace(tp,n,filter,id,base)
   local pick=Duel.SelectCards(tp,g:Filter(filter,nil),0,1):GetFirst()
   if pick then
     Duel.RevealCards(Group.CreateGroup(pick))
-    if Duel.SelectOption(tp,pick,aux.Stringid(id,base),aux.Stringid(id,base+1))==0 then Duel.SendToHand(pick) else Duel.PutOnField(pick,tp) end
+    if Duel.SelectOption(tp,pick,aux.STR.TO_HAND,aux.STR.TO_FIELD)==0 then Duel.SendToHand(pick) else Duel.PutOnField(pick,tp) end
   end
   local rest=g:Filter(function(x) return x~=pick and x:IsLocation(LOCATION_MDECK) end,nil)
   if rest:GetCount()>0 then Duel.SendToDeckBottom(Duel.SelectOrder(tp,rest),false) end

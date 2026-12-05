@@ -282,6 +282,10 @@ void App::draw_menu(ImVec2 size) {
     screen_ = Screen::Solo;
   }
   if (ImGui::Button("덱 편집", b)) screen_ = Screen::DeckEdit;
+  if (ImGui::Button("리플레이", b)) {
+    reload_replay_list();
+    screen_ = Screen::Replay;
+  }
   if (ImGui::Button("방 만들기", b)) {
     reload_deck_list();
     my_deck_cached_ = -1;
@@ -344,6 +348,7 @@ void App::draw() {
       case Screen::DeckEdit: draw_deck_editor(size); break;
       case Screen::Host: draw_host(size); break;
       case Screen::Join: draw_join(size); break;
+      case Screen::Replay: draw_replay_list(size); break;
     }
     return;
   }
@@ -369,6 +374,7 @@ void App::draw() {
     }
   }
   if (ai_active()) ai_step();
+  if (game_.replaying()) replay_tick();
   // 왼쪽: 카드 미리보기 + 탭, 나머지: 장(요청은 장 가운데 줄과 팝업)
   // 아래 줄: 채팅(채팅과 스크립트 오류, YGOPro·CyanPro처럼 늘 떠 있다)
   const float left_w = std::clamp(size.x * 0.22f, 240.0f, 420.0f);
@@ -383,6 +389,7 @@ void App::draw() {
   draw_skip_confirm();
   draw_moves();
   draw_fx();
+  if (game_.replaying()) draw_replay_controls(ImVec2(left_w + (size.x - left_w) * 0.5f, 4));
 
   // 배치 중: 그 카드를 더 낼 수 없게 됐으면 그만둔다
   if (place_handle_) {
@@ -488,7 +495,15 @@ void App::draw_setup(ImVec2 size) {
     }
     ImGui::PopID();
   }
-  ImGui::InputScalar("시드", ImGuiDataType_U64, &seed_);
+  ImGui::Checkbox("시드 지정", &fixed_seed_);
+  if (fixed_seed_) {
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12);
+    ImGui::InputScalar("##seed", ImGuiDataType_U64, &seed_);
+  } else {
+    ImGui::SameLine();
+    ImGui::TextDisabled("(대전마다 무작위. 지난 시드 %llu)", static_cast<unsigned long long>(seed_));
+  }
   ImGui::Checkbox("연습 모드(되돌리기)", &practice_);
   ImGui::Checkbox("AI와 대전(P2를 AI가 맡는다)", &ai_opponent_);
   if (!ai_opponent_) ai_spectate_ = false;
@@ -520,11 +535,17 @@ void App::quick_start() {
   error_.clear();
   for (int p = 0; p < 2 && error_.empty(); ++p)
     wxtest::load_deck(wxtest::data_dir() + "/decks/" + decks_[deck_[p]] + ".json", db_, d[p], error_);
+  if (!fixed_seed_) {
+    std::random_device rd;
+    seed_ = (static_cast<uint64_t>(rd()) << 32) | rd();
+  }
   ai_stop();
   if (error_.empty() && ai_opponent_) ai_start(kAiSeat, d[kAiSeat], decks_[deck_[kAiSeat]]);
   if (error_.empty() && ai_opponent_ && ai_spectate_) ai_start(0, d[0], decks_[deck_[0]]);
   ai_paused_ = false;
   if (error_.empty() && game_.start(d[0], d[1], seed_, practice_, error_)) {
+    if (ai_opponent_) game_.record().side[kAiSeat].name = "AI";
+    if (ai_opponent_ && ai_spectate_) game_.record().side[0].name = "AI";
     viewer_ = ai_spectating() ? 0 : ai_active() ? 1 - kAiSeat : game_.request() ? game_.request()->player : 0;
     picks_.clear();
     open_zone_ = -1;

@@ -2,7 +2,7 @@
 find_package(unofficial-sqlite3 CONFIG REQUIRED)
 find_package(unofficial-lua-cpp CONFIG REQUIRED)
 
-add_library(wxdata STATIC card_db.cpp deck_check.cpp)
+add_library(wxdata STATIC card_db.cpp deck_check.cpp replay.cpp)
 target_include_directories(wxdata PUBLIC .)
 # 코어 라이브러리는 링크하지 않는다(프레임은 코어를 DLL로 불러온다). 덱 검사용 Lua만
 target_link_libraries(wxdata PUBLIC wxcore_headers unofficial::sqlite3::sqlite3 lua-cpp)

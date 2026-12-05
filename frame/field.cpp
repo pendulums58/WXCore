@@ -191,7 +191,7 @@ void App::draw_field(ImVec2 pos, ImVec2 size) {
 void App::draw_exit_button(ImVec2 right_top) {
   // 온라인: 방장은 방으로 돌아가고, 게스트는 나간다
   const bool hosting = host_ && host_->is_open();
-  const char* label = hosting ? "방으로" : game_.remote() ? "나가기" : "새 대전";
+  const char* label = hosting ? "방으로" : game_.remote() ? "나가기" : game_.replaying() ? "목록으로" : "새 대전";
   ImGui::SetCursorScreenPos(ImVec2(right_top.x - ImGui::CalcTextSize(label).x - ImGui::GetStyle().FramePadding.x * 2, right_top.y));
   if (!ImGui::SmallButton(label)) return;
   if (hosting) {
@@ -201,8 +201,10 @@ void App::draw_exit_button(ImVec2 right_top) {
     leave_online();
     screen_ = Screen::Menu;
   } else {
-    game_.reset();  // 혼자 하기 설정 화면으로
-    screen_ = Screen::Solo;
+    const bool replay = game_.replaying();
+    game_.reset();  // 혼자 하기 설정 화면으로(리플레이면 목록으로)
+    screen_ = replay ? Screen::Replay : Screen::Solo;
+    if (replay) reload_replay_list();
     open_zone_ = -1;
     open_host_ = 0;
   }
@@ -245,7 +247,7 @@ void App::draw_middle_bar(ImVec2 a, ImVec2 b) {
     x -= 6;
     return ImGui::Button(label, ImVec2(w, bh));
   };
-  if (game_.practice() && button("되돌리기")) {
+  if (game_.practice() && !game_.replaying() && button("되돌리기")) {
     if (ai_active()) ai_undo();
     else game_.undo();
     picks_.clear();

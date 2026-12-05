@@ -11,7 +11,7 @@ function s.initial_effect(c)
   e1:SetRange(LOCATION_KEY)
   e1:SetCondition(function(e,tp) if Duel.GetTurnPlayer()~=tp then return false end local seen,n={},0 for x in Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SZONE,0,nil):Iter() do for _,k in ipairs(x:GetClasses()) do if k~=aux.Class(SYS_SEIGEN,0) and not seen[k] then seen[k]=true n=n+1 end end end return n>=2 end)
   e1:SetOperation(function(e,tp,eg)
-    if Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.Draw(tp,1) else Duel.EnaCharge(tp,1) end
+    if Duel.SelectOption(tp,aux.STR.DRAW1,aux.STR.ENA_CHARGE1)==0 then Duel.Draw(tp,1) else Duel.EnaCharge(tp,1) end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

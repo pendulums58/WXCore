@@ -28,7 +28,7 @@ function s.initial_effect(c)
     for i,k in ipairs({COLOR_WHITE,COLOR_RED,COLOR_BLUE,COLOR_GREEN,COLOR_BLACK}) do
       if tc:IsColor(k) then
         cols[#cols+1]=k
-        opts[#opts+1]=aux.Stringid(id,i-1)
+        opts[#opts+1]=aux.SysString(4+i)
       end
     end
     if #cols==0 then return end

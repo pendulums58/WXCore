@@ -27,7 +27,7 @@ function s.initial_effect(c)
   e9:SetOperation(function(e,tp,eg)
     local x=aux.Search(tp,function(x) return x:IsSigni() and x:IsClass(0,RACE_DENKI) end,1):GetFirst()
     if x then
-      if Duel.SelectOption(tp,x,aux.Stringid(id,3),aux.Stringid(id,4))==0 then Duel.SendToHand(x) else Duel.PutOnField(x,tp) end
+      if Duel.SelectOption(tp,x,aux.STR.TO_HAND,aux.STR.TO_FIELD)==0 then Duel.SendToHand(x) else Duel.PutOnField(x,tp) end
     end
     aux.ShuffleDeck(tp)
   end)

@@ -171,7 +171,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `aux.HARMONY[cid]` | 【ハーモニー】를 가진 카드(`aux.AddHarmony`가 표시. 「【　　】アイコンを持たない」) |
 | `EFFECT_ABILITY_VETO` | 「対戦相手のシグニの【自】【出】【起】能力が発動する場合、…てもよい。そうした場合、代わりに発動したその能力は何もしない」(장의 시그니에 SINGLE, `SetCost` = 대신 하는 것(chk==0이면 할 수 있는가). 상대가 그 능력의 코스트를 낸 뒤 묻는다. WXDi-P08-044) |
 | `Duel.PutLrigFaceDown(c 또는 g)` · `LOCATION_LRIG_FACEDOWN` · `LOCATION_LRIGZONE` | 「ルリグゾーンに裏向きで置く」: 주인의 루리그 존 뒷면 칸에(주인만 본다). 그 카드가 쓰는 【起】는 `SetRange(LOCATION_LRIG_FACEDOWN)`으로 그 카드에 준다(WXDi-P09-066) · 루리그 존 전체(센터·어시스트·키·뒷면 카드) |
-| `EFFECT_UNDER_AS_ENA` | 「エナコストを支払う際、このシグニの下にあるカードをエナゾーンにあるかのようにトラッシュに置いて支払える。…１ターンに３つまで」(시그니에 SINGLE, value = 한 턴 최대 장수, SetCondition으로 기간). 인쇄된 【マルチエナ】도 에나에 있는 것처럼 본다. 쓸 수 있는지 볼 때는 장수 제한을 세지 않고 낼 때 거부한다(WXDi-P10-041) |
+| `EFFECT_PAY_AS_ENA` | 「…をエナゾーンにあるかのように（トラッシュに置いて）支払える」: FIELD로 `SetTargetRange`(그 카드가 있는 위치)·`SetTarget`(어느 카드)·`SetCondition`(기간). value = 이 효과로 한 턴에 낼 수 있는 장수(0 = 제한 없음, 효과·그 카드 객체마다 따로 센다). 낸 카드는 트래시로, 인쇄된 【マルチエナ】도 에나에 있는 것처럼 본다. 쓸 수 있는지 볼 때는 장수 제한을 세지 않고 낼 때 거부한다. 예: 「このシグニの下にあるカード…１ターンに３つまで」 = `SetTargetRange(LOCATION_UNDER,0)` + `x:GetHost()==e:GetHandler()` + value 3(WXDi-P10-041) |
 | `Duel.GetCrushedCount(p, true)` · `Duel.GetPiecesUsedCount(p)` | 직전 턴에 크러시된 p의 라이프 클로스 수(「直前のターンに…クラッシュされていた」 WXDi-P11-001) · 이 턴에 p가 쓴 피스 수(WXDi-P11-046) |
 | `EVENT_PUT_UNDER` · `Duel.GetReasonCard()` | 효과로 장의 카드 아래에 놓였다(`Duel.PutUnder`, eg = 그 카드. 「このカードがシグニの下に置かれたとき」는 SINGLE + `SetRange(LOCATION_UNDER)`, WXDi-P11-063) · 지금 처리 중인 효과를 낸 카드(「…の効果によってしか新たに場に出せない」는 `EFFECT_CANNOT_PLAY`의 조건에서 본다, WXDi-P11-050) |
 | `e:SetOwnerPlayer(p)` | 효과를 가진 플레이어를 바꾼다. 「このゲームの間、対戦相手は以下の能力を得る」는 상대에 `RegisterEffect`하기 전에(그 능력의 플레이어·고르는 사람이 상대, WXDi-P11-002) |
@@ -279,6 +279,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `aux.NoCommonClass(g)` | 어느 두 장도 같은 클래스가 없는가(「共通するクラスを持たない」) |
 | `aux.Ability(id, n)` | 효과 설명 번호: 카드 텍스트의 n번째 능력(0부터, 최대 14) |
 | `aux.Stringid(id, n)` | 효과 설명 번호: str n번(0부터, 최대 15). 모드 ①②가 0·1 |
+| `aux.STR.<key>` · `aux.SysString(n)` | 여러 카드가 같이 쓰는 선택지(`tools/strings.json`의 `_common`, 예약 cid 999990부터): `TO_HAND` `TO_FIELD` `TO_ENA` `DRAW1` `ENA_CHARGE1` `WHITE` `RED` `BLUE` `GREEN` `BLACK` `YOU` `OPPONENT` `DISCARD1` `OPP_DISCARD1` `PAY_C`. 카드마다 strings.json에 같은 문장을 넣지 않는다. 예: `Duel.SelectOption(tp, x, aux.STR.TO_HAND, aux.STR.TO_FIELD)` |
 | `aux.SetCostBy(e, f)` | 사용(그로우) 코스트를 `f(e,tp,base)` → `"{R}{C}"`로 정한다. base = 다른 카드의 감소까지 뺀 코스트. f는 무엇이든 볼 수 있다. `Duel.ReduceCost(base,"{U}",n)`과 함께 |
 | `aux.Discard(p, n)` | 「手札をＮ枚捨てる」: p가 고르고 모자라면 있는 만큼. 버린 장수 |
 | `aux.DiscardCost(n, filter)` | 「手札をＮ枚捨てる」 코스트: `e:SetCost(aux.DiscardCost(1))` |

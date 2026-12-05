@@ -30,7 +30,7 @@ function s.initial_effect(c)
     local x=aux.Search(tp,function(x) return x:IsSigni() and (x:IsClass(0,RACE_BIKOU)) end,1):GetFirst()
     if x then
       Duel.RevealCards(x)
-      local m=Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2))
+      local m=Duel.SelectOption(tp,aux.STR.TO_HAND,aux.STR.TO_ENA,aux.STR.TO_FIELD)
       if m==0 then Duel.SendToHand(x) elseif m==1 then Duel.SendToEna(x) else Duel.PutOnField(x,tp) end
     end
     aux.ShuffleDeck(tp)

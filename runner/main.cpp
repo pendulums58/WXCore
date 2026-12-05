@@ -38,9 +38,11 @@ static void print_stack() {
 #include "train.h"
 #include "value.h"
 #include "lua_cases.h"
+#include "replay.h"
 #include "test.h"
 
 // 사용법: wx_runner [이름 일부]  — 인자가 있으면 이름(또는 Lua 파일 이름)에 그 문자열이 든 케이스만
+//         wx_runner --replay 파일  — 리플레이를 다시 돌려 같은 판(승자)인지 본다
 //         wx_runner --fuzz [판 수] [시작 시드] [--no-undo] [-v] [-t] [--deck 이름] [--deck2 이름]  — 랜덤 AI 대전
 //         wx_runner --ai [판 수] [시작 시드] [--vs-ai] [--built] [--pool 접두어] [--no-exec|--exec-ab] [--weights 파일] [--weights-ab 파일] [--card-values 파일] [--card-values-ab 파일] [-v] [-t] [--deck 이름] [--deck2 이름]  — AI 대 랜덤(AI 대 AI). 덱을 안 주면 모든 덱(--built면 구축덱만)에서
 //         wx_runner --train [세대 수] [--pairs 4] [--games 400] [--validate 2000] [--adopt-z 1.64] [--pool AI_] [--weights 파일] [--reports 폴더] [--seed N]  — 학습(ES)
@@ -49,6 +51,63 @@ static void print_stack() {
 //         wx_runner --branch [판 수] [--horizon 2] [--picks] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N] [--pick-stats 파일]  — 갈라 보기(판마다 결정 하나를 후보별로 다시 둔다)
 //         wx_runner --fit-picks 표.json 통계.json... [--report 파일]  — 고르기 모델(A5k): --pick-stats 합계를 더해 회귀하고 표의 "pick_model"에 쓴다
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
+// 리플레이 파일을 다시 돌린다: 응답이 모두 받아들여지고 기록된 승자와 같으면 0(A5a)
+static int run_replay(const char* path) {
+  wxtest::Replay r;
+  std::string err;
+  if (!wxtest::load_replay(path, r, err)) {
+    std::printf("리플레이: %s\n", err.c_str());
+    return 1;
+  }
+  wx_duel_options o{};
+  o.schema_version = WX_SCHEMA_VERSION;
+  o.seed = r.seed;
+  o.flags = r.flags;
+  o.first_player = 0xFF;
+  o.card_reader = wxfuzz::read_real_card;
+  o.script_reader = wxfuzz::read_real_script;
+  wx_duel* d = nullptr;
+  if (wx_create_duel(&o, &d) != WX_OK) {
+    std::printf("리플레이: 대전 생성 실패\n");
+    return 1;
+  }
+  for (uint8_t p = 0; p < 2; ++p) {
+    const auto& s = r.side[p];
+    std::vector<uint16_t> mp(s.main_prints.begin(), s.main_prints.end()), lp(s.lrig_prints.begin(), s.lrig_prints.end());
+    wx_add_deck_prints(d, p, s.main.data(), mp.data(), s.main.size(), s.lrig.data(), lp.data(), s.lrig.size());
+  }
+  wx_start(d);
+  size_t i = 0;
+  int bad = -1;
+  for (;;) {
+    const int res = wx_process(d);
+    for (uint8_t v = 0; v < 4; ++v) {
+      std::vector<uint8_t> buf(wx_get_messages(d, v, nullptr, 0));
+      if (!buf.empty()) wx_get_messages(d, v, buf.data(), buf.size());
+    }
+    if (res != WX_NEED_RESPONSE || i >= r.steps.size()) break;
+    const auto& st = r.steps[i];
+    if ((st.cancel ? wx_cancel(d) : wx_set_response(d, st.picks.data(), st.picks.size())) != WX_OK) {
+      bad = static_cast<int>(i);
+      break;
+    }
+    ++i;
+  }
+  wx_game_info g{};
+  wx_query_game(d, &g);
+  wx_destroy_duel(d);
+  const int winner = g.ended ? g.winner : -1;
+  std::printf("리플레이 %s (%s vs %s): 응답 %zu/%zu, ", r.date.c_str(), r.side[0].deck.c_str(), r.side[1].deck.c_str(), i,
+              r.steps.size());
+  if (bad >= 0) {
+    std::printf("%d번째 응답이 거부됨\n", bad + 1);
+    return 1;
+  }
+  std::printf("승자 %s, 기록 %s → %s\n", winner < 0 ? "없음" : winner == 0 ? "P1" : "P2",
+              r.winner < 0 ? "없음" : r.winner == 0 ? "P1" : "P2", winner == r.winner ? "같음" : "다름");
+  return winner == r.winner ? 0 : 1;
+}
+
 int main(int argc, char** argv) {
 #ifdef _WIN32
   SetConsoleOutputCP(CP_UTF8);
@@ -66,6 +125,7 @@ int main(int argc, char** argv) {
   });
 #endif
 #endif
+  if (argc > 2 && std::strcmp(argv[1], "--replay") == 0) return run_replay(argv[2]);
   if (argc > 1 && std::strcmp(argv[1], "--fuzz") == 0) {
     wxfuzz::Options o;
     int pos = 0;

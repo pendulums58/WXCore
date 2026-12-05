@@ -23,6 +23,9 @@ repositories/
 config/auth_skip.json
 config/settings.json
 
+# 대전 리플레이(프레임이 대전 끝에 저장한다. 사람마다 다르다)
+replays/
+
 # 릴리즈 묶음(tools/release.ps1)
 dist/
 

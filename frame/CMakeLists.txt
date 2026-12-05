@@ -6,7 +6,7 @@ find_package(libgit2 CONFIG REQUIRED)
 find_package(CURL REQUIRED)
 find_package(miniz CONFIG REQUIRED)
 
-add_executable(wx_frame main.cpp core_loader.cpp game.cpp ai_play.cpp net.cpp online.cpp repo_manager.cpp auth.cpp pic_downloader.cpp repos_view.cpp updater.cpp view.cpp field.cpp deck_editor.cpp lobby.cpp textures.cpp icon_text.cpp)
+add_executable(wx_frame main.cpp core_loader.cpp game.cpp ai_play.cpp net.cpp online.cpp repo_manager.cpp auth.cpp pic_downloader.cpp repos_view.cpp updater.cpp view.cpp field.cpp deck_editor.cpp lobby.cpp replay_view.cpp textures.cpp icon_text.cpp)
 if(WIN32)
   target_sources(wx_frame PRIVATE utf8.manifest)
 endif()

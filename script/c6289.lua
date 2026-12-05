@@ -23,7 +23,7 @@ function s.initial_effect(c)
     Duel.SendToTrash(Duel.SelectEnaCost(tp,"{W}"),REASON_COST)
     -- 낼 수 없으면 패에(FAQ 2·3). 공개한 시그니마다
     for x in aux.RevealTop(tp,1):Iter() do
-      if x:IsSigni() and not (Duel.SelectOption(tp,x,aux.Stringid(id,0),aux.Stringid(id,1))==1 and Duel.PutOnField(x,tp)) then Duel.SendToHand(x) end
+      if x:IsSigni() and not (Duel.SelectOption(tp,x,aux.STR.TO_HAND,aux.STR.TO_FIELD)==1 and Duel.PutOnField(x,tp)) then Duel.SendToHand(x) end
     end
   end)
   c:RegisterEffect(e2)

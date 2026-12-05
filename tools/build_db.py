@@ -231,6 +231,7 @@ def text_key(c):
 
 STR_ABILITY, STR_STR, STR_LB = 0, 1, 2
 MAX_ABILITY, MAX_STR = 15, 16
+SYS_STRING_CID = 999990  # 공통 선택지 자리(공식 cid 1~999,999의 끝. 카드는 쓰지 않는다)
 MODE_MARK = "①②③④⑤⑥⑦⑧⑨"
 
 
@@ -569,6 +570,11 @@ def main():
                            extra_strings.get(key, {}).get("ko"))
             n_ko += 1
         report["한국어 텍스트 병합"].append(f"{n_ko}종")
+    # 6) 공통 선택지(strings.json의 _common): 예약 cid SYS_STRING_CID부터 16개씩(script/utility.lua aux.STR)
+    for i, item in enumerate(extra_strings.get("_common", [])):
+        for lang in ("ja", "ko"):
+            if item.get(lang):
+                db.execute("INSERT INTO strings VALUES(?,?,?,?,?)", (SYS_STRING_CID + i // MAX_STR, lang, STR_STR, i % MAX_STR, item[lang]))
     if classes.unknown:
         raise SystemExit("tools/classes.json에 없는 클래스·루리그 타입:\n  " + "\n  ".join(sorted(set(classes.unknown))))
     db.commit()

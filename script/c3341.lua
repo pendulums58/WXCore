@@ -23,7 +23,7 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EVENT_ATTACK)
   e2:SetOperation(function(e,tp)
-    local p=Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 and tp or 1-tp
+    local p=Duel.SelectOption(tp,aux.STR.YOU,aux.STR.OPPONENT)==0 and tp or 1-tp
     local g=Duel.GetDecktopGroup(p,4)
     if g:GetCount()>0 then Duel.SendToTrash(g,REASON_EFFECT) end
   end)

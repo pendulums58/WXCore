@@ -372,7 +372,9 @@ bool OnlineHost::start(const wxtest::DeckFile& mine, uint64_t seed, std::string&
   game_.set_watch(host_seat() < 0);  // 방장이 관전이면 화면은 관전 뷰만
   const wxtest::DeckFile& p1 = seat_[0] == kHostPeer ? mine : deck_[0];
   const wxtest::DeckFile& p2 = seat_[1] == kHostPeer ? mine : deck_[1];
-  if (!game_.start(p1, p2, seed, false, err)) {
+  const bool started = game_.start(p1, p2, seed, false, err);
+  for (int i = 0; started && i < 2; ++i) game_.record().side[i].name = room_.seat[i].name;
+  if (!started) {
     game_.on_message = nullptr;
     game_.reset();
     broadcast(kBackToRoom, {});

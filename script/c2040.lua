@@ -18,7 +18,7 @@ function s.initial_effect(c)
         chosen[opts[1]]=true
       elseif #opts>1 then
         local labels={}
-        for i,col in ipairs(opts) do labels[i]=aux.Stringid(id,names[col]) end
+        for i,col in ipairs(opts) do labels[i]=aux.SysString(5+names[col]) end
         chosen[opts[Duel.SelectOption(tp,table.unpack(labels))+1]]=true
       end
     end

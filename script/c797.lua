@@ -22,7 +22,7 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,2))
   e2:SetCode(EVENT_ATTACK)
   e2:SetOperation(function(e,tp)
-    if Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.Draw(tp,1) else aux.Discard(1-tp,1) end
+    if Duel.SelectOption(tp,aux.STR.DRAW1,aux.STR.OPP_DISCARD1)==0 then Duel.Draw(tp,1) else aux.Discard(1-tp,1) end
   end)
   c:RegisterEffect(e2)
   -- 뽑은 카드도 낼 수 있다(FAQ 1)

@@ -17,7 +17,7 @@ function s.initial_effect(c)
     return eg:Filter(function(x) return x:GetOwner()~=tp and x:IsPreviousLocation(LOCATION_HAND) end,nil):GetCount()>0
   end)
   e1:SetOperation(function(e,tp)
-    if Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.Draw(tp,1) else Duel.EnaCharge(tp,1) end
+    if Duel.SelectOption(tp,aux.STR.DRAW1,aux.STR.ENA_CHARGE1)==0 then Duel.Draw(tp,1) else Duel.EnaCharge(tp,1) end
   end)
   c:RegisterEffect(e1)
   -- 뽑고 버리는 것은 발동한 플레이어(FAQ 2)
