@@ -47,10 +47,12 @@ struct PlayerState {
   uint32_t drawn_nonphase_this_turn = 0;  // 이 턴에 드로 페이즈 이외에 뽑은 장수(WXK02-036)
   uint32_t drawn_this_turn = 0;           // 이 턴에 뽑은 장수(EFFECT_DRAW_LIMIT)
   uint32_t crushed_this_turn = 0;      // 이 턴에 크러시된 자기 라이프 클로스 수
+  uint32_t crushed_last_turn = 0;      // 직전 턴에 크러시된 자기 라이프 클로스 수(「直前のターンに…クラッシュされていた」)
   uint32_t extra_turns = 0;            // 「このターンの次に、追加の１ターンを得る」
   uint32_t skip_turns = 0;             // 건너뛸 다음 턴 수(「次のあなたのターンをスキップする」)
   uint32_t arts_used_this_turn = 0;    // 이 턴에 쓴 아츠 수(WD15-006)
   uint32_t spells_used_this_turn = 0;  // 이 턴에 쓴 스펠 수(WX09-018)
+  uint32_t pieces_used_this_turn = 0;  // 이 턴에 쓴 피스 수(WXDi-P11-046)
   uint32_t coins_paid_this_turn = 0;   // 이 턴에 낸 《コインアイコン》 수(WXDi-P09-039)
   uint32_t revived_this_turn = 0;      // 이 턴에 트래시에서 이 플레이어의 시그니 존에 나온 시그니 수(WXDi-P09-045)
   // 이 턴에 상대 효과로 옮겨진 것(PR-463): 1 장의 시그니가 떠남, 2 에나에서 트래시, 4 패에서 트래시
@@ -209,6 +211,7 @@ class Duel {
   int32_t total_limit(PlayerId p);
   bool limit_cond_ok(CardIdx c, PlayerId p);
   bool can_play_signi(CardIdx c, ZoneId z);
+  std::string zone_lock_cost(PlayerId p, ZoneId z);  // 그 존에 놓을 때 낼 에나(EFFECT_ZONE_LOCK + ena_cost)
   // 【ライズ】: c를 z의 시그니 위에 낼 수 있는가(ライズ条件). c에 라이즈가 있으면 그런 존에만 낸다
   bool has_rise(CardIdx c) { return c != ignore_rise_ && effects.seen(EFFECT_RISE) && has_keyword(c, EFFECT_RISE); }
   CardIdx ignore_rise_ = kNoCard;  // 「【ライズ】を無視して場に出す」(WXK08-003): 이 카드를 내는 동안 라이즈 조건이 없는 것처럼
@@ -426,6 +429,7 @@ class Duel {
   bool enter_down_ = false;  // 「ダウン状態で場に出す」
   void fire_lifeburst(CardIdx c, PlayerId p = kNoPlayer);  // 「そのライフバーストを発動させる」(WX13-032). p 기본 = 주인
   uint32_t bounced_this_turn_ = 0;  // 이 턴에 장에서 패로 돌아간 시그니 수(양쪽. WXK02-040)
+  uint32_t signi_attacks_this_turn_ = 0;  // 이 턴에 시그니 어택 스텝에서 한 어택(「シグニアタックステップにシグニで合計一度しか」 WX25-P2-TK02)
   uint32_t attacks_this_turn_ = 0;  // 이 턴의 어택 횟수(시그니·루리그. 「このターン四度目」 WXK06-024)
   bool extra_turn_now_ = false;  // 지금 턴이 효과로 추가된 턴인가(WX10-026)
   uint32_t extra_attack_phases_ = 0;  // 「追加のアタックフェイズを加える」(이 턴. WX22-010)

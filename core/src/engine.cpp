@@ -236,15 +236,18 @@ Task<> Duel::turn(uint32_t from) {
   ena_log_[0].clear();
   ena_log_[1].clear();
   attacks_this_turn_ = 0;
+  signi_attacks_this_turn_ = 0;
   players[0].discarded_this_turn = players[1].discarded_this_turn = 0;
   players[0].drawn_attack_this_turn = players[1].drawn_attack_this_turn = 0;
   players[0].drawn_nonphase_this_turn = players[1].drawn_nonphase_this_turn = 0;
   players[0].drawn_this_turn = players[1].drawn_this_turn = 0;
   extra_attack_phases_ = 0;
   bounced_this_turn_ = 0;
+  for (auto& pl : players) pl.crushed_last_turn = pl.crushed_this_turn;
   players[0].crushed_this_turn = players[1].crushed_this_turn = 0;
   players[0].arts_used_this_turn = players[1].arts_used_this_turn = 0;
   players[0].spells_used_this_turn = players[1].spells_used_this_turn = 0;
+  players[0].pieces_used_this_turn = players[1].pieces_used_this_turn = 0;
   players[0].coins_paid_this_turn = players[1].coins_paid_this_turn = 0;
   players[0].revived_this_turn = players[1].revived_this_turn = 0;
   under_ena_used_.clear();
@@ -667,7 +670,11 @@ Task<> Duel::main_phase() {
     actions_.clear();
     if (a.kind == ActionKind::EndPhase) break;
     if (a.kind == ActionKind::PlaySigni) {
-      if (co_await pick_rise(a.card, a.zone, turn_player, true)) move_card(a.card, a.zone, REASON_RULE, turn_player);
+      if (co_await pick_rise(a.card, a.zone, turn_player, true)) {
+        if (const std::string cost = zone_lock_cost(turn_player, a.zone); !cost.empty())
+          for (CardIdx x : co_await pay_ena(turn_player, cost)) move_card(x, paid_to(x), REASON_COST, turn_player);
+        move_card(a.card, a.zone, REASON_RULE, turn_player);
+      }
     } else if (a.kind == ActionKind::Remove) {
       Response pick = co_await ask(
           cards_req(turn_player, HINT_REMOVE, removable, 1, static_cast<uint32_t>(removable.size())));
@@ -706,7 +713,13 @@ Task<> Duel::attack_phase() {
   for (;;) {
     if (end_attack_requested_ || player_affected(tp, EFFECT_SKIP_SIGNI_ATTACK)) break;
     // 「各シグニアタックステップにシグニで合計一度しかアタックできない」(WX13-005A)
-    if (signi_attacks >= 1 && player_affected(tp, EFFECT_SIGNI_ATTACK_ONCE)) break;
+    // value 1: 「シグニアタックステップにシグニで合計一度しか」는 턴 전체(추가 어택 페이즈 포함, WX25-P2-TK02 FAQ 2)
+    if (effects.seen(EFFECT_SIGNI_ATTACK_ONCE)) {
+      bool stop = false;
+      for (Effect* e : player_effects(tp, EFFECT_SIGNI_ATTACK_ONCE))
+        stop |= e->value == 1 ? signi_attacks_this_turn_ >= 1 : signi_attacks >= 1;
+      if (stop) break;
+    }
     std::vector<CardIdx> attackers;
     for (ZoneId z : state.zones.zones_of(tp, ZoneKind::Signi))
       if (CardIdx c = occupant(z); c != kNoCard && (!(state.cards.get(c).flags & CF_DOWN) || has_keyword(c, EFFECT_ATTACK_DOWN)) &&
@@ -754,6 +767,7 @@ Task<> Duel::attack_phase() {
     attacking = a;
     msg_attack(a);
     ++signi_attacks;
+    ++signi_attacks_this_turn_;
     attack_negated = next_attack_negated();
     extra_attackers_.clear();
     Event ev;
@@ -1811,6 +1825,8 @@ Task<bool> Duel::put_on_field(CardIdx c, PlayerId p, std::vector<ZoneId> zones, 
   Response res = co_await ask(std::move(r));
   const ZoneId z = static_cast<ZoneId>(res.picks[0]);
   co_await pick_rise(c, z, p, false);
+  if (const std::string cost = zone_lock_cost(p, z); !cost.empty())
+    for (CardIdx x : co_await pay_ena(p, cost)) move_card(x, paid_to(x), REASON_COST, p);
   no_play_trigger = no_play;
   enter_down_ = down;
   move_card(c, z, REASON_EFFECT, p, Pos::Top, re);
@@ -2016,6 +2032,7 @@ Task<bool> Duel::use(Action a) {
     }
   if (is_card && (type_of(a.card) & TYPE_ARTS)) ++players[p].arts_used_this_turn;
   if (is_card && (type_of(a.card) & TYPE_SPELL)) ++players[p].spells_used_this_turn;
+  if (is_card && (type_of(a.card) & TYPE_PIECE)) ++players[p].pieces_used_this_turn;
   if (is_card)
     for (Effect* r : cost_reducers(p, a.card))
       if (r->property & EFFECT_FLAG_NEXT_USE) delete_effect(r->id);
@@ -2212,12 +2229,14 @@ Task<> Duel::end_phase() {
 }
 
 // 용어집: ビート 「手札が７枚以上の場合に６枚になるように捨てるのと同じタイミングですべてトラッシュに置かれます」
+// 효과로 체크 존에 둔 카드도 같은 때 트래시로(「チェックゾーンにあるカードはターン終了時にトラッシュに置かれる」 WXDi-P11-006 FAQ 1)
 void Duel::beat_to_trash() {
-  for (PlayerId p = 0; p < 2; ++p) {
-    const ZoneId beat = state.zones.find(p, ZoneKind::Beat);
-    for (CardIdx c : std::vector<CardIdx>(state.zones.get(beat).cards))
-      move_card(c, state.zones.find(state.cards.get(c).owner, ZoneKind::Trash), REASON_RULE, kNoPlayer);
-  }
+  for (PlayerId p = 0; p < 2; ++p)
+    for (ZoneKind k : {ZoneKind::Beat, ZoneKind::Check}) {
+      const ZoneId z = state.zones.find(p, k);
+      for (CardIdx c : std::vector<CardIdx>(state.zones.get(z).cards))
+        move_card(c, state.zones.find(state.cards.get(c).owner, ZoneKind::Trash), REASON_RULE, kNoPlayer);
+    }
 }
 
 // 용어집: ターンを終了する 1~5

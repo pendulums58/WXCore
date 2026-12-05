@@ -180,6 +180,14 @@ bool Duel::rise_mats_ok(ZoneId z, const Effect& e, const std::vector<CardIdx>& e
   return !e.check_ref || call_group_check(e.check_ref, g);
 }
 
+std::string Duel::zone_lock_cost(PlayerId p, ZoneId z) {
+  std::string cost;
+  if (effects.seen(EFFECT_ZONE_LOCK))
+    for (Effect* e : player_effects(p, EFFECT_ZONE_LOCK))
+      if (e->value == static_cast<int64_t>(z)) cost += e->ena_cost;
+  return cost;
+}
+
 int32_t Duel::signi_limit(PlayerId p) {
   int32_t n = 3;
   for (Effect* e : player_effects(p, EFFECT_SIGNI_LIMIT)) n = std::min(n, static_cast<int32_t>(e->value));
@@ -209,9 +217,12 @@ bool Duel::zone_ok(CardIdx c, ZoneId z, PlayerId p) {
     if (n >= signi_limit(p)) return false;
   }
   // 「…シグニゾーンにシグニを新たに配置することができない」(WX08-032)
-  if (effects.seen(EFFECT_ZONE_LOCK))
+  // ena_cost가 있으면 「…を支払わないかぎり…配置できない」: 낼 수 있으면 놓고 놓을 때 낸다(WXDi-P11-009 FAQ 2)
+  if (effects.seen(EFFECT_ZONE_LOCK)) {
     for (Effect* e : player_effects(p, EFFECT_ZONE_LOCK))
-      if (e->value == static_cast<int64_t>(z)) return false;
+      if (e->value == static_cast<int64_t>(z) && e->ena_cost.empty()) return false;
+    if (const std::string cost = zone_lock_cost(p, z); !cost.empty() && !can_pay(p, cost)) return false;
+  }
   if (!rise && !play_limit_ok(c, z, p, {})) return false;
   if (!rise) return front_ok(p, z);
   // 정면 강제(EFFECT_MUST_FRONT): 라이즈할 수 있는 정면 존이 있으면 그중 하나에

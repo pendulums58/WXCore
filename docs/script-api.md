@@ -172,6 +172,10 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EFFECT_ABILITY_VETO` | 「対戦相手のシグニの【自】【出】【起】能力が発動する場合、…てもよい。そうした場合、代わりに発動したその能力は何もしない」(장의 시그니에 SINGLE, `SetCost` = 대신 하는 것(chk==0이면 할 수 있는가). 상대가 그 능력의 코스트를 낸 뒤 묻는다. WXDi-P08-044) |
 | `Duel.PutLrigFaceDown(c 또는 g)` · `LOCATION_LRIG_FACEDOWN` · `LOCATION_LRIGZONE` | 「ルリグゾーンに裏向きで置く」: 주인의 루리그 존 뒷면 칸에(주인만 본다). 그 카드가 쓰는 【起】는 `SetRange(LOCATION_LRIG_FACEDOWN)`으로 그 카드에 준다(WXDi-P09-066) · 루리그 존 전체(센터·어시스트·키·뒷면 카드) |
 | `EFFECT_UNDER_AS_ENA` | 「エナコストを支払う際、このシグニの下にあるカードをエナゾーンにあるかのようにトラッシュに置いて支払える。…１ターンに３つまで」(시그니에 SINGLE, value = 한 턴 최대 장수, SetCondition으로 기간). 인쇄된 【マルチエナ】도 에나에 있는 것처럼 본다. 쓸 수 있는지 볼 때는 장수 제한을 세지 않고 낼 때 거부한다(WXDi-P10-041) |
+| `Duel.GetCrushedCount(p, true)` · `Duel.GetPiecesUsedCount(p)` | 직전 턴에 크러시된 p의 라이프 클로스 수(「直前のターンに…クラッシュされていた」 WXDi-P11-001) · 이 턴에 p가 쓴 피스 수(WXDi-P11-046) |
+| `EVENT_PUT_UNDER` · `Duel.GetReasonCard()` | 효과로 장의 카드 아래에 놓였다(`Duel.PutUnder`, eg = 그 카드. 「このカードがシグニの下に置かれたとき」는 SINGLE + `SetRange(LOCATION_UNDER)`, WXDi-P11-063) · 지금 처리 중인 효과를 낸 카드(「…の効果によってしか新たに場に出せない」는 `EFFECT_CANNOT_PLAY`의 조건에서 본다, WXDi-P11-050) |
+| `e:SetOwnerPlayer(p)` | 효과를 가진 플레이어를 바꾼다. 「このゲームの間、対戦相手は以下の能力を得る」는 상대에 `RegisterEffect`하기 전에(그 능력의 플레이어·고르는 사람이 상대, WXDi-P11-002) |
+| `EFFECT_ZONE_LOCK` + `SetEnaCost` · `EFFECT_SIGNI_ATTACK_ONCE` value 1 | 「…を支払わないかぎり指定されたシグニゾーンにシグニを新たに配置できない」: 낼 수 있으면 놓을 때 낸다(메인 페이즈·효과 모두, WXDi-P11-009 FAQ 2) · 「シグニアタックステップにシグニで合計一度しか」를 턴 전체로(추가 어택 페이즈 포함, WXDi-P11-TK02 FAQ 2) |
 | `Duel.GetCoinsPaid(p)` · `Duel.GetRevivedCount(p)` | 이 턴에 p가 낸 《コインアイコン》 수(ベット·コイン技·코인 코스트 모두. WXDi-P09-039) · 이 턴에 트래시에서 p의 시그니 존에 나온 시그니 수(WXDi-P09-045) |
 | `EFFECT_REDUCE_COST` + `EFFECT_FLAG_NEXT_USE`를 루리그에 | 「次にルリグをグロウする場合…減る」: 다음 그로우(어시스트 포함) 한 번에 쓰이고 사라진다. 줄일 기호가 없어도 쓴다(WXDi-P09-001 FAQ 2) |
 | `EFFECT_DAMAGE_SUBSTITUTE`를 장의 시그니에 | 「…アタックによってダメージを受ける場合、代わりにこのシグニを場からトラッシュに置いてもよい」(FIELD `(1,0)`, 값 1이면 어택 데미지만. WXDi-P08-054) |

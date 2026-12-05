@@ -158,10 +158,12 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
     to = state.zones.find(card.owner, ZoneKind::Exclude);
     pos = Pos::Top;
   }
-  // クラフト: 루리그 덱·체크 존 밖에 놓이는 경우 대신 게임에서 제외(WXK01-TK-01A, 용어집: クラフト)
+  // クラフト: 루리그 덱·체크 존 밖에 놓이는 경우 대신 게임에서 제외(WXK01-TK-01A, 용어집: クラフト).
+  // 레조나인 クラフト는 장에 나오고, 장을 떠나면 루리그 덱 대신 제외(WXDi-P11-TK01 「場を離れるとゲームから除外される」)
   if (data(card.cid).type & TYPE_CRAFT) {
     const ZoneKind k = state.zones.get(to).kind;
-    if (k != ZoneKind::LrigDeck && k != ZoneKind::Check) {
+    const bool to_field = state.zones.has_group(to, ZG_FIELD);
+    if ((k != ZoneKind::LrigDeck && k != ZoneKind::Check && !to_field) || (from_field && !to_field)) {
       to = state.zones.find(card.owner, ZoneKind::Exclude);
       pos = Pos::Top;
     }

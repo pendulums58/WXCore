@@ -247,8 +247,9 @@ Task<bool> Duel::rule_processing() {
     if (card.zone == kNoZone || card.host != kNoCard) continue;
     const uint32_t printed = data(card.cid).type;
     const ZoneKind k = state.zones.get(card.zone).kind;
+    // 레조나인 クラフト가 제외되면 그대로 게임 밖(WXDi-P11-TK01 「場を離れるとゲームから除外される」)
     const bool deck_side = k == ZoneKind::LrigDeck || k == ZoneKind::LrigTrash || k == ZoneKind::Signi ||
-                           k == ZoneKind::Cheer;
+                           k == ZoneKind::Cheer || (k == ZoneKind::Exclude && (printed & TYPE_CRAFT));
     if (printed & TYPE_RESONA) {
       if (!deck_side) {
         move_card(c, zone_of(c, ZoneKind::LrigDeck), REASON_RULE, kNoPlayer);
