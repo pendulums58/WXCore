@@ -629,6 +629,19 @@ int d_RestoreZone(lua_State* L) {
   D(L).restore_zone(check_zone(L, 1));
   return 0;
 }
+// Duel.GainBarrier(p, kind, n) — 「【シグニバリア】(kind 0)·【ルリグバリア】(kind 1)をＮ つ得る」 · Duel.GetBarrier(p, kind)
+int d_GainBarrier(lua_State* L) {
+  Duel& d = D(L);
+  const PlayerId p = check_player(L, 1);
+  const lua_Integer k = luaL_checkinteger(L, 2), n = luaL_optinteger(L, 3, 1);
+  if (n > 0) d.gain_barrier(p, static_cast<int>(k), static_cast<uint32_t>(n));
+  return 0;
+}
+int d_GetBarrier(lua_State* L) {
+  const lua_Integer k = luaL_checkinteger(L, 2);
+  lua_pushinteger(L, (k == 0 || k == 1) ? D(L).players[check_player(L, 1)].barriers[k] : 0);
+  return 1;
+}
 int d_GetSubscribers(lua_State* L) { lua_pushinteger(L, D(L).players[check_player(L, 1)].subscribers); return 1; }
 int d_AddSubscribers(lua_State* L) {
   const lua_Integer n = luaL_checkinteger(L, 2);
@@ -995,6 +1008,13 @@ int d_SendToLife(lua_State* L) { return move_to(L, ZoneKind::LifeCloth); }
 
 // Duel.Crush(p, n, refill) — 효과로 라이프 클로스 n장 크러시. 크러시한 묶음.
 // refill이면 그 카드가 에나로 갈 때 대신 트래시 + 덱 위 1장을 라이프 클로스에(WD06-009)
+// Duel.SetBurstTax(c, cost) — 「対戦相手が《無》を支払わないかぎり、そのカードのライフバーストは発動しない」(WXDi-P12-047):
+// 크러시된 c의 라이프 버스트가 발동할 때 주인이 cost를 내야 한다(못 내거나 안 내면 발동하지 않는다)
+int d_SetBurstTax(lua_State* L) {
+  Duel& d = D(L);
+  d.burst_tax_[check_card(L, 1)] += luaL_checkstring(L, 2);
+  return 0;
+}
 // Duel.SetBurstVeto(c, cost) — 크러시된 c의 라이프 버스트를 주인이 쓰겠다고 고르면, 이 효과의 플레이어가 cost를 내고 발동하지 않게 할 수 있다(WXDi-P06-001)
 int d_SetBurstVeto(lua_State* L) {
   Duel& d = D(L);
@@ -1981,6 +2001,11 @@ int d_GetArtsUsedCount(lua_State* L) {
   lua_pushinteger(L, D(L).players[check_player(L, 1)].arts_used_this_turn);
   return 1;
 }
+// Duel.GetUsedCards(p) — 이 턴에 p가 쓴 아츠·스펠·피스(지금 어디 있든)
+int d_GetUsedCards(lua_State* L) {
+  push_group(L, D(L).players[check_player(L, 1)].used_this_turn);
+  return 1;
+}
 // Duel.GetPiecesUsedCount(p) — 이 턴에 p가 쓴 피스 수(「このターンにあなたがピースを使用していた場合」)
 int d_GetPiecesUsedCount(lua_State* L) {
   lua_pushinteger(L, D(L).players[check_player(L, 1)].pieces_used_this_turn);
@@ -2490,7 +2515,7 @@ void Duel::init_lua() {
                                         {"SelectCards", d_SelectCards}, {"SelectDiscard", d_SelectDiscard},
                                         {"SelectOption", d_SelectOption}, {"PutOnField", d_PutOnField},
                                         {"SetSelectCheck", d_SetSelectCheck},
-                                        {"GetCoin", d_GetCoin}, {"GetAttackCount", d_GetAttackCount}, {"EndMainPhase", d_EndMainPhase}, {"AddAttackPhase", d_AddAttackPhase}, {"IsExtraAttackPhase", d_IsExtraAttackPhase}, {"EndAttackPhase", d_EndAttackPhase}, {"SendToCheck", d_SendToCheck}, {"RaiseEvent", d_RaiseEvent}, {"Unride", d_Unride}, {"Grow", d_Grow}, {"SuppressOpponent", d_SuppressOpponent}, {"GetDrawCount", d_GetDrawCount}, {"GetBouncedCount", d_GetBouncedCount}, {"AddCraft", d_AddCraft}, {"LoseGranted", d_LoseGranted}, {"AddCoin", d_AddCoin}, {"GetSubscribers", d_GetSubscribers}, {"Lose", d_Lose}, {"GainAbilities", d_GainAbilities}, {"GainLayer", d_GainLayer}, {"RemoveZone", d_RemoveZone}, {"RestoreZone", d_RestoreZone}, {"FireTrigger", d_FireTrigger}, {"GetMovedByOpp", d_GetMovedByOpp}, {"GetEnaTrashedByOpp", d_GetEnaTrashedByOpp}, {"GetDeckTrashedCount", d_GetDeckTrashedCount}, {"GetGrowCount", d_GetGrowCount}, {"AddSubscribers", d_AddSubscribers},
+                                        {"GetCoin", d_GetCoin}, {"GetAttackCount", d_GetAttackCount}, {"EndMainPhase", d_EndMainPhase}, {"AddAttackPhase", d_AddAttackPhase}, {"IsExtraAttackPhase", d_IsExtraAttackPhase}, {"EndAttackPhase", d_EndAttackPhase}, {"SendToCheck", d_SendToCheck}, {"RaiseEvent", d_RaiseEvent}, {"Unride", d_Unride}, {"Grow", d_Grow}, {"SuppressOpponent", d_SuppressOpponent}, {"GetDrawCount", d_GetDrawCount}, {"GetBouncedCount", d_GetBouncedCount}, {"AddCraft", d_AddCraft}, {"LoseGranted", d_LoseGranted}, {"AddCoin", d_AddCoin}, {"GetSubscribers", d_GetSubscribers}, {"GainBarrier", d_GainBarrier}, {"GetBarrier", d_GetBarrier}, {"Lose", d_Lose}, {"GainAbilities", d_GainAbilities}, {"GainLayer", d_GainLayer}, {"RemoveZone", d_RemoveZone}, {"RestoreZone", d_RestoreZone}, {"FireTrigger", d_FireTrigger}, {"GetMovedByOpp", d_GetMovedByOpp}, {"GetEnaTrashedByOpp", d_GetEnaTrashedByOpp}, {"GetDeckTrashedCount", d_GetDeckTrashedCount}, {"GetGrowCount", d_GetGrowCount}, {"AddSubscribers", d_AddSubscribers},
                                         {"SendToDeckPosition", d_SendToDeckPosition},
                                         {"SendToDeckShuffle", d_SendToDeckShuffle}, {"RevealCards", d_RevealCards},
                                         {"MoveSigni", d_MoveSigni}, {"Cheer", d_Cheer}, {"BecomeCopy", d_BecomeCopy}, {"Flip", d_Flip}, {"GetAttackZone", d_GetAttackZone}, {"AnnounceNumber", d_AnnounceNumber},
@@ -2501,7 +2526,7 @@ void Duel::init_lua() {
                                         {"AnnounceCard", d_AnnounceCard}, {"GetLeaveGuards", d_GetLeaveGuards}, {"SelectModes", d_SelectModes}, {"ReplaceBanish", d_ReplaceBanish}, {"LoseAbility", d_LoseAbility}, {"NegateCoinTechs", d_NegateCoinTechs}, {"IsAttackGuarded", d_IsAttackGuarded}, {"ModifyCost", d_ModifyCost}, {"IsAttackDamaged", d_IsAttackDamaged}, {"Charm", d_Charm}, {"AttachFaceDown", d_AttachFaceDown}, {"SetLrigType", d_SetLrigType}, {"GetPhase", d_GetPhase}, {"GetCrushedCount", d_GetCrushedCount}, {"Exclude", d_Exclude}, {"Beat", d_Beat}, {"PutLrigFaceDown", d_PutLrigFaceDown}, {"SkipTurn", d_SkipTurn}, {"Acce", d_Acce}, {"Soul", d_Soul}, {"SetBurstVeto", d_SetBurstVeto}, {"HasGainedCoin", d_HasGainedCoin}, {"PayCoin", d_PayCoin}, {"HasVirus", d_HasVirus}, {"PlaceVirus", d_PlaceVirus}, {"PlaceHastur", d_PlaceHastur}, {"GetHastur", d_GetHastur}, {"Awaken", d_Awaken}, {"RemoveVirus", d_RemoveVirus},
                                         {"GetSigniZones", d_GetSigniZones}, {"SelectZone", d_SelectZone},
                                         {"GetTurnPlayer", d_GetTurnPlayer}, {"GetTurnCount", d_GetTurnCount}, {"SelectYesNo", d_SelectYesNo},
-                                        {"IsBet", d_IsBet}, {"GetBetCount", d_GetBetCount}, {"SetUseCost", d_SetUseCost}, {"GetUseCost", d_GetUseCost}, {"ReduceCost", d_ReduceCost}, {"GetBanisher", d_GetBanisher}, {"GetRiser", d_GetRiser}, {"GetFrontZone", d_GetFrontZone}, {"GetCrusher", d_GetCrusher}, {"GetBattleOpponent", d_GetBattleOpponent}, {"GetArtsUsedCount", d_GetArtsUsedCount}, {"GetPiecesUsedCount", d_GetPiecesUsedCount}, {"GetCoinsPaid", d_GetCoinsPaid}, {"GetRevivedCount", d_GetRevivedCount}, {"GetDiscardedCount", d_GetDiscardedCount}, {"Up", d_Up}, {"PutUnder", d_PutUnder}, {"GetReasonCard", d_GetReasonCard}, {"SendToLrigDeck", d_SendToLrigDeck}, {"ReturnLrig", d_ReturnLrig}, {"SendToLrigTrash", d_SendToLrigTrash}, {"CanPayEna", d_CanPayEna},
+                                        {"IsBet", d_IsBet}, {"GetBetCount", d_GetBetCount}, {"SetUseCost", d_SetUseCost}, {"GetUseCost", d_GetUseCost}, {"ReduceCost", d_ReduceCost}, {"GetBanisher", d_GetBanisher}, {"GetRiser", d_GetRiser}, {"GetFrontZone", d_GetFrontZone}, {"GetCrusher", d_GetCrusher}, {"GetBattleOpponent", d_GetBattleOpponent}, {"GetArtsUsedCount", d_GetArtsUsedCount}, {"GetPiecesUsedCount", d_GetPiecesUsedCount}, {"GetUsedCards", d_GetUsedCards}, {"SetBurstTax", d_SetBurstTax}, {"GetCoinsPaid", d_GetCoinsPaid}, {"GetRevivedCount", d_GetRevivedCount}, {"GetDiscardedCount", d_GetDiscardedCount}, {"Up", d_Up}, {"PutUnder", d_PutUnder}, {"GetReasonCard", d_GetReasonCard}, {"SendToLrigDeck", d_SendToLrigDeck}, {"ReturnLrig", d_ReturnLrig}, {"SendToLrigTrash", d_SendToLrigTrash}, {"CanPayEna", d_CanPayEna},
                                         {"SelectEnaCost", d_SelectEnaCost}, {"PutOnFieldAttacking", d_PutOnFieldAttacking},
                                         {"IsExistingTarget", d_IsExistingTarget},
                                         {"GetMatchingGroup", d_GetMatchingGroup},

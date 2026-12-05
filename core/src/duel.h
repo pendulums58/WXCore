@@ -42,6 +42,7 @@ struct PlayerState {
   uint32_t coins = 0;  // 용어집: コイン. 시작 0장, 상한 5장
   bool coin_gained_game = false;  // 이 게임에 《コインアイコン》을 얻은 적이 있다(「このゲームの間に…得ていない場合」, WXDi-P07-006)
   uint32_t subscribers = 0;  // 용어집: 登録者数. 만 명 단위, 상한 없음
+  uint32_t barriers[2] = {0, 0};  // 【シグニバリア】·【ルリグバリア】 개수(WXDi-P12-001. 게임 끝까지, 능력이 아니다)
   uint32_t discarded_this_turn = 0;    // 이 턴에 버린 패(룰·코스트·출현 조건 포함. WD16-014 FAQ 1)
   uint32_t drawn_attack_this_turn = 0;  // 이 턴의 어택 페이즈에 뽑은 장수
   uint32_t drawn_nonphase_this_turn = 0;  // 이 턴에 드로 페이즈 이외에 뽑은 장수(WXK02-036)
@@ -53,6 +54,7 @@ struct PlayerState {
   uint32_t arts_used_this_turn = 0;    // 이 턴에 쓴 아츠 수(WD15-006)
   uint32_t spells_used_this_turn = 0;  // 이 턴에 쓴 스펠 수(WX09-018)
   uint32_t pieces_used_this_turn = 0;  // 이 턴에 쓴 피스 수(WXDi-P11-046)
+  std::vector<CardIdx> used_this_turn;  // 이 턴에 쓴 아츠·스펠·피스(「このターンに…スペルを使用していた場合」 WXDi-P12-075)
   uint32_t coins_paid_this_turn = 0;   // 이 턴에 낸 《コインアイコン》 수(WXDi-P09-039)
   uint32_t revived_this_turn = 0;      // 이 턴에 트래시에서 이 플레이어의 시그니 존에 나온 시그니 수(WXDi-P09-045)
   // 이 턴에 상대 효과로 옮겨진 것(PR-463): 1 장의 시그니가 떠남, 2 에나에서 트래시, 4 패에서 트래시
@@ -288,6 +290,7 @@ class Duel {
   bool attack_damaged = false;  // 이 어택으로 상대에게 데미지를 줬다(「そのアタックによって対戦相手にダメージが与えられていない」, WXK11-018). 어택이 끝나면 지운다
   bool attack_all_guarded = false;  // 이 루리그 어택의 대미지를 모두 【ガード】했다(「そのアタックがすべて【ガード】されていた」, WXK11-006). 어택이 끝나면 지운다
   ZoneId attack_target_ = kNoZone;  // 정면 대신 어택한 존(치어 존·EFFECT_ATTACK_ZONE). Duel.GetAttackZone
+  std::map<CardIdx, std::string> burst_tax_;  // 크러시된 카드 → 주인이 내야 발동하는 코스트. Duel.SetBurstTax
   std::map<CardIdx, std::pair<PlayerId, std::string>> burst_veto_;  // 크러시된 카드 → (막을 수 있는 플레이어, 코스트). Duel.SetBurstVeto
   std::vector<CardIdx> no_burst_;  // 「この効果でクラッシュされたカードのライフバーストは発動しない」  // 지금 어택이 무효가 됐다(「そのアタックを無効にする」)
   bool put_key(PlayerId p, CardIdx key, uint32_t reason, EffectId re);  // 키를 키 존에. 있던 키는 루리그 트래시로
@@ -347,6 +350,7 @@ class Duel {
   // 코인(용어집: コイン). 상한 5장
   void gain_coin(PlayerId p, int32_t n);
   void gain_subscribers(PlayerId p, uint32_t n);
+  void gain_barrier(PlayerId p, int kind, uint32_t n);  // 【シグニバリア】(0)·【ルリグバリア】(1)를 n개 얻는다
   void gain_abilities(CardIdx c, Cid cid);
   // 「それの《レイヤーアイコン》能力１つを得る」: src의 레이어 효과(index가 0이 아니면 그 번호만)를 c가 얻는다
   void gain_layer(CardIdx c, CardIdx src, uint32_t index, uint32_t reset);
@@ -562,6 +566,7 @@ class Duel {
   void msg_reset();
   void msg_coin(PlayerId p);
   void msg_subscribers(PlayerId p);
+  void msg_barrier(PlayerId p);
   void msg_marker(ZoneId z, uint8_t kind);
   void msg_zones();
   void msg_start();

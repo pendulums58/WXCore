@@ -437,6 +437,8 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   line(fs * 0.85f, kFaint, "라이프 " + std::to_string(life) + "   패 상한 " + std::to_string(info.hand_limit));
   if (m.used(p, FieldModel::kUsedSubscribers))
     line(fs * 0.85f, IM_COL32(230, 210, 150, 255), "등록자 수 " + std::to_string(info.subscribers) + "만 명");
+  if (const uint32_t sb = m.barrier(p, 0), lb = m.barrier(p, 1); sb || lb)
+    line(fs * 0.85f, IM_COL32(150, 220, 255, 255), "시그니 배리어 " + std::to_string(sb) + "   루리그 배리어 " + std::to_string(lb));
 }
 
 // 시그니·루리그·키 칸: 맨 위 카드 한 장

@@ -48,6 +48,8 @@ class FieldModel {
   // 그 플레이어가 이 대전에서 한 번이라도 쓴 시스템(쓰기 전에는 장에 칸·표시를 만들지 않는다)
   static constexpr uint8_t kUsedBeat = 1, kUsedSubscribers = 2, kUsedCheer = 4, kUsedLrigFaceDown = 8;
   bool used(int p, uint8_t bit) const { return used_[p & 1] & bit; }
+  // 【シグニバリア】(k 0)·【ルリグバリア】(k 1) 개수(MSG_BARRIER, API 3.10. 온라인 모델 비교에는 넣지 않는다)
+  uint32_t barrier(int p, int k) const { return barriers_[p & 1][k & 1]; }
 
   // 방장 쪽: 코어를 조회해 모델과 다른 것만 담은 UPDATE 메시지를 만든다. 다른 게 없으면 빈 벡터.
   // zone_fixes에는 메시지만으로 재구성한 존 내용이 틀려 고친 존 번호가 들어간다(검사용)
@@ -66,6 +68,7 @@ class FieldModel {
   wx_game_info game_{};
   wx_player_info players_[2]{};
   uint8_t used_[2]{};
+  uint32_t barriers_[2][2]{};
 };
 
 }  // namespace wxframe

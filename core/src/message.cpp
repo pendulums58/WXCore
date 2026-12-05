@@ -1,5 +1,6 @@
 // 메시지 생성. 같은 사건도 뷰(P1/P2/관전/전부)마다 따로 만든다(설계: 정보 공개).
 // 형식은 wx_api.h 머리말 참고.
+#include <algorithm>
 #include <stdexcept>
 #include "duel.h"
 #include "wx_api.h"
@@ -70,6 +71,14 @@ void Duel::msg_subscribers(PlayerId p) {
   emit(WX_MSG_SUBSCRIBERS, [&](Writer& w, int) {
     w.u8(p);
     w.u32(players[p].subscribers);
+  });
+}
+
+void Duel::msg_barrier(PlayerId p) {
+  emit(WX_MSG_BARRIER, [&](Writer& w, int) {
+    w.u8(p);
+    w.u8(static_cast<uint8_t>(std::min<uint32_t>(players[p].barriers[0], 255)));
+    w.u8(static_cast<uint8_t>(std::min<uint32_t>(players[p].barriers[1], 255)));
   });
 }
 

@@ -612,6 +612,12 @@ void Duel::gain_subscribers(PlayerId p, uint32_t n) {
   msg_subscribers(p);
 }
 
+void Duel::gain_barrier(PlayerId p, int kind, uint32_t n) {
+  if (n == 0 || (kind != 0 && kind != 1)) return;
+  players[p].barriers[kind] += n;
+  msg_barrier(p);
+}
+
 bool Duel::pay_coin(PlayerId p, uint32_t n) {
   if (players[p].coins < n) return false;
   if (n == 0) return true;

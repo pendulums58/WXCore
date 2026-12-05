@@ -205,7 +205,10 @@ Task<bool> Duel::rule_processing() {
           n.owner_player = card.owner;
         }
         // 「代わりに二度発動する」: 발동할 때마다 EVENT_LIFEBURST도 난다(WD23-020 FAQ 8)
-        const int times = player_effect(card.owner, EFFECT_DOUBLE_BURST) ? 2 : 1;
+        Effect* twice = player_effect(card.owner, EFFECT_DOUBLE_BURST);
+        const int times = twice ? 2 : 1;
+        // 「このターン、次に…ライフバーストが発動する場合」(WXDi-P12-035): 한 번 쓰면 사라진다
+        if (twice && (twice->property & EFFECT_FLAG_NEXT_USE)) delete_effect(twice->id);
         for (int k = 0; k < times; ++k) {
           pending_[card.owner].push_back(t);
           Event lb;

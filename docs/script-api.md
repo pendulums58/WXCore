@@ -176,6 +176,8 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EVENT_PUT_UNDER` · `Duel.GetReasonCard()` | 효과로 장의 카드 아래에 놓였다(`Duel.PutUnder`, eg = 그 카드. 「このカードがシグニの下に置かれたとき」는 SINGLE + `SetRange(LOCATION_UNDER)`, WXDi-P11-063) · 지금 처리 중인 효과를 낸 카드(「…の効果によってしか新たに場に出せない」는 `EFFECT_CANNOT_PLAY`의 조건에서 본다, WXDi-P11-050) |
 | `e:SetOwnerPlayer(p)` | 효과를 가진 플레이어를 바꾼다. 「このゲームの間、対戦相手は以下の能力を得る」는 상대에 `RegisterEffect`하기 전에(그 능력의 플레이어·고르는 사람이 상대, WXDi-P11-002) |
 | `EFFECT_ZONE_LOCK` + `SetEnaCost` · `EFFECT_SIGNI_ATTACK_ONCE` value 1 | 「…を支払わないかぎり指定されたシグニゾーンにシグニを新たに配置できない」: 낼 수 있으면 놓을 때 낸다(메인 페이즈·효과 모두, WXDi-P11-009 FAQ 2) · 「シグニアタックステップにシグニで合計一度しか」를 턴 전체로(추가 어택 페이즈 포함, WXDi-P11-TK02 FAQ 2) |
+| `SET_DISSONA` · `Duel.GainBarrier(p, kind, n)` · `Duel.GetBarrier(p, kind)` | 《ディソナアイコン》(`c:IsSetCard(SET_DISSONA)`. 이름에 「//ディソナ」가 든 시그니 + `tools/setcodes.json` cids의 스펠·피스) · 「【シグニバリア】(kind 0)·【ルリグバリア】(kind 1)をＮつ得る」: 그 종류(시그니·루리그)에게서 데미지를 받을 때 강제로 1개 소비(효과 데미지도, 크러시는 아니다. 다른 「受けない」 효과가 먼저, WXDi-P12-001 FAQ) |
+| `Duel.SetBurstTax(c, cost)` · `Duel.GetUsedCards(p)` · `EFFECT_DOUBLE_BURST` + `EFFECT_FLAG_NEXT_USE` | 「対戦相手が《無》を支払わないかぎり、そのカードのライフバーストは発動しない」: 크러시된 c의 라이프 버스트가 발동할 때 주인이 내야 한다(WXDi-P12-047) · 이 턴에 p가 쓴 아츠·스펠·피스 묶음(WXDi-P12-075) · 「このターン、次に…ライフバーストが発動する場合、代わりに二度」: 한 번 쓰면 사라진다(WXDi-P12-035) |
 | `Duel.GetCoinsPaid(p)` · `Duel.GetRevivedCount(p)` | 이 턴에 p가 낸 《コインアイコン》 수(ベット·コイン技·코인 코스트 모두. WXDi-P09-039) · 이 턴에 트래시에서 p의 시그니 존에 나온 시그니 수(WXDi-P09-045) |
 | `EFFECT_REDUCE_COST` + `EFFECT_FLAG_NEXT_USE`를 루리그에 | 「次にルリグをグロウする場合…減る」: 다음 그로우(어시스트 포함) 한 번에 쓰이고 사라진다. 줄일 기호가 없어도 쓴다(WXDi-P09-001 FAQ 2) |
 | `EFFECT_DAMAGE_SUBSTITUTE`를 장의 시그니에 | 「…アタックによってダメージを受ける場合、代わりにこのシグニを場からトラッシュに置いてもよい」(FIELD `(1,0)`, 값 1이면 어택 데미지만. WXDi-P08-054) |

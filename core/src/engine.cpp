@@ -248,6 +248,8 @@ Task<> Duel::turn(uint32_t from) {
   players[0].arts_used_this_turn = players[1].arts_used_this_turn = 0;
   players[0].spells_used_this_turn = players[1].spells_used_this_turn = 0;
   players[0].pieces_used_this_turn = players[1].pieces_used_this_turn = 0;
+  players[0].used_this_turn.clear();
+  players[1].used_this_turn.clear();
   players[0].coins_paid_this_turn = players[1].coins_paid_this_turn = 0;
   players[0].revived_this_turn = players[1].revived_this_turn = 0;
   under_ena_used_.clear();
@@ -1089,6 +1091,17 @@ bool Duel::prevent_damage(PlayerId p, PlayerId by, CardIdx src) {
     }
     delete_effect(e->id);  // 「次に」: 한 번
     return true;
+  }
+  // 【シグニバリア】·【ルリグバリア】: 효과·어택 데미지 모두, 강제로 1개 소비(WXDi-P12-001 FAQ 1·3).
+  // 다른 「受けない」 효과와 같이 있으면 그것을 먼저 쓴다(어느 것으로 막을지 고르는 것의 근사)
+  if (src != kNoCard) {
+    const uint32_t t = type_of(src);
+    const int k = (t & TYPE_SIGNI) ? 0 : (t & (TYPE_LRIG | TYPE_ASSIST_LRIG)) ? 1 : -1;
+    if (k >= 0 && players[p].barriers[k] > 0) {
+      --players[p].barriers[k];
+      msg_barrier(p);
+      return true;
+    }
   }
   return false;
 }
@@ -2033,6 +2046,7 @@ Task<bool> Duel::use(Action a) {
   if (is_card && (type_of(a.card) & TYPE_ARTS)) ++players[p].arts_used_this_turn;
   if (is_card && (type_of(a.card) & TYPE_SPELL)) ++players[p].spells_used_this_turn;
   if (is_card && (type_of(a.card) & TYPE_PIECE)) ++players[p].pieces_used_this_turn;
+  if (is_card) players[p].used_this_turn.push_back(a.card);
   if (is_card)
     for (Effect* r : cost_reducers(p, a.card))
       if (r->property & EFFECT_FLAG_NEXT_USE) delete_effect(r->id);
@@ -2412,6 +2426,21 @@ Task<> Duel::resolve_trigger(Pending t) {
       Response r = co_await ask(std::move(yn));
       use = r.picks[0] == 1;
     }
+    // 라이프 버스트에 걸린 「…を支払わないかぎり発動しない」: 주인이 내야 발동한다(WXDi-P12-047)
+    if (use && t.burst_card != kNoCard)
+      if (auto tax = burst_tax_.find(t.burst_card); tax != burst_tax_.end()) {
+        const std::string cost = tax->second;
+        burst_tax_.erase(tax);
+        use = false;
+        if (can_pay(t.player, cost)) {
+          Request q = yesno_req(t.player, HINT_SCRIPT);
+          q.source = t.burst_card;
+          if ((co_await ask(std::move(q))).picks[0] == 1) {
+            co_await pay_by_effect(t.player, cost);
+            use = true;
+          }
+        }
+      }
     if (use) {
       // 「…能力が発動したとき」(WX19-066 「【自】の【英知】能力」 등): re로 그 능력을 본다
       {
