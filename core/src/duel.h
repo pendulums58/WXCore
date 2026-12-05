@@ -236,6 +236,9 @@ class Duel {
   uint8_t pay_color(CardIdx c);
   // 에나 지불. for_effect = 지금 코스트를 내는 효과(그 효과의 지불 제한을 본다)
   std::vector<PaySource> pay_sources(PlayerId p, EffectId for_effect = kNoEffect);
+  // EFFECT_UNDER_AS_ENA: 이 턴에 그 시그니(객체 번호)의 아래 카드로 낸 장수. 턴이 바뀌면 비운다
+  std::map<ObjId, uint32_t> under_ena_used_;
+  uint32_t under_ena_left(CardIdx host);
   bool can_pay(PlayerId p, const std::string& cost, EffectId for_effect = kNoEffect);
   ZoneId paid_to(CardIdx c);  // 지불한 카드가 가는 곳(키는 루리그 트래시)
   // 【エナチャージＮ】: 덱 위에서 N장을 에나로(용어집: エナチャージ). 옮긴 장수

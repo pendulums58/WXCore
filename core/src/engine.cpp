@@ -247,6 +247,7 @@ Task<> Duel::turn(uint32_t from) {
   players[0].spells_used_this_turn = players[1].spells_used_this_turn = 0;
   players[0].coins_paid_this_turn = players[1].coins_paid_this_turn = 0;
   players[0].revived_this_turn = players[1].revived_this_turn = 0;
+  under_ena_used_.clear();
   players[0].banished_this_turn = players[1].banished_this_turn = 0;
   players[0].moved_by_opp_this_turn = players[1].moved_by_opp_this_turn = 0;
   players[0].ena_trashed_by_opp = players[1].ena_trashed_by_opp = 0;
@@ -595,11 +596,21 @@ Task<std::vector<CardIdx>> Duel::pay_ena(PlayerId p, const std::string& cost, bo
   const auto n = static_cast<uint32_t>(sym.size());
   Request r = cards_req(p, HINT_PAY_ENA, cands, multi ? 1 : n, n);
   r.cancelable = cancelable;
-  r.check = [sym, srcs](const std::vector<uint32_t>& picks, std::string& why) {
+  std::map<uint32_t, uint32_t> host_left;  // EFFECT_UNDER_AS_ENA: 시그니마다 이 턴에 더 낼 수 있는 장수
+  for (const PaySource& s : srcs)
+    if (s.host != 0xFFFFFFFF) host_left[s.host] = under_ena_left(s.host);
+  r.check = [sym, srcs, host_left](const std::vector<uint32_t>& picks, std::string& why) {
     std::vector<PaySource> picked;
+    std::map<uint32_t, uint32_t> per_host;
     for (uint32_t c : picks)
       for (const PaySource& s : srcs)
-        if (s.card == c) picked.push_back(s);
+        if (s.card == c) {
+          picked.push_back(s);
+          if (s.host != 0xFFFFFFFF && ++per_host[s.host] > host_left.at(s.host)) {
+            why = "시그니 아래 카드로는 한 턴에 정해진 장수까지만 낸다";
+            return false;
+          }
+        }
     if (picked.size() == picks.size() && pay_exact(sym, picked)) return true;
     why = "고른 에나가 비용 색과 맞지 않음";
     return false;
@@ -1428,7 +1439,29 @@ std::vector<PaySource> Duel::pay_sources(PlayerId p, EffectId for_effect) {
       if (finish(s)) out.push_back(s);
     }
   }
+  // 시그니의 아래 카드를 에나 존에 있는 것처럼(EFFECT_UNDER_AS_ENA, WXDi-P10-041). 【マルチエナ】 등 에나 존의 색도 본다(FAQ 1)
+  if (effects.seen(EFFECT_UNDER_AS_ENA))
+    for (ZoneId z : state.zones.zones_of(p, ZoneKind::Signi))
+      if (CardIdx h = occupant(z); h != kNoCard && under_ena_left(h) > 0)
+        for (CardIdx u : state.cards.get(h).under) {
+          bool multi_ena = false;  // 인쇄된 【マルチエナ】(에나 존에서만 걸리는 【常】)도 에나에 있는 것처럼
+          effects.for_each([&](Effect& e) { multi_ena |= e.handler == u && e.printed && e.code == EFFECT_MULTI_ENA; });
+          PaySource s;
+          s.card = u;
+          s.colors = multi_ena ? static_cast<uint8_t>(COLOR_WHITE | COLOR_RED | COLOR_BLUE | COLOR_GREEN | COLOR_BLACK) : pay_color(u);
+          s.host = h;
+          if (finish(s)) out.push_back(s);
+        }
   return out;
+}
+
+uint32_t Duel::under_ena_left(CardIdx host) {
+  uint32_t max = 0;
+  for (Effect* e : affecting(host, EFFECT_UNDER_AS_ENA)) max = std::max(max, static_cast<uint32_t>(eval_value(*e, host)));
+  if (max == 0) return 0;
+  const auto it = under_ena_used_.find(state.cards.get(host).oid);
+  const uint32_t used = it == under_ena_used_.end() ? 0 : it->second;
+  return used >= max ? 0 : max - used;
 }
 
 Task<bool> Duel::rearrange(PlayerId chooser, PlayerId p, bool trap) {
@@ -1487,6 +1520,9 @@ bool Duel::can_pay(PlayerId p, const std::string& cost, EffectId for_effect) {
 }
 
 ZoneId Duel::paid_to(CardIdx c) {
+  // 에나 지불로 옮기는 곳은 모두 여기를 거친다: 시그니 아래 카드로 낸 장수를 센다(EFFECT_UNDER_AS_ENA)
+  if (const CardIdx h = state.cards.get(c).host; h != kNoCard && (location_of(c) & LOCATION_UNDER) && under_ena_left(h) > 0)
+    ++under_ena_used_[state.cards.get(h).oid];
   const bool lrig = (type_of(c) & (TYPE_KEY | TYPE_LRIG | TYPE_ASSIST_LRIG)) != 0;
   return state.zones.find(state.cards.get(c).owner, lrig ? ZoneKind::LrigTrash : ZoneKind::Trash);
 }
