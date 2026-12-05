@@ -1,0 +1,46 @@
+-- WXDi-P09-042 羅菌姫　みこみこ//メモリア
+-- 【常】：このシグニが覚醒状態であるかぎり、このシグニのパワーは＋3000され、このシグニは「【自】：このシグニがバニッシュされたとき、対戦相手が手札を１枚捨てないかぎり、このシグニをエナゾーンからダウン状態で場に出す。」を得る。
+-- 【自】：あなたのアタックフェイズ開始時、対戦相手は手札を１枚捨てる。その後、対戦相手の手札が０枚の場合、このシグニは覚醒する。
+local s,id=GetID()
+function s.initial_effect(c)
+  -- [の間] 【常】 다시 나온 시그니는 새 객체라 覚醒状態가 아니다(FAQ 1)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EFFECT_UPDATE_POWER)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetCondition(function(e) return e:GetHandler():IsAwakened() end)
+  e1:SetValue(3000)
+  c:RegisterEffect(e1)
+  local g=Effect.CreateEffect(c)
+  g:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  g:SetDescription(aux.Ability(id,0))
+  g:SetCode(EVENT_BANISHED)
+  g:SetOperation(function(e,tp)
+    local p=1-tp
+    if Duel.GetMatchingGroup(nil,p,LOCATION_HAND,0,nil):GetCount()>0 and Duel.SelectYesNo(p) and aux.Discard(p,1)>0 then return end
+    local h=e:GetHandler()
+    if h:IsLocation(LOCATION_ENA) then Duel.PutOnField(h,tp,false,true) end
+  end)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_SINGLE)
+  e2:SetDescription(aux.Ability(id,0))
+  e2:SetCode(EFFECT_GRANT)
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetCondition(function(e) return e:GetHandler():IsAwakened() end)
+  e2:SetLabelObject(g)
+  c:RegisterEffect(e2)
+  -- 버리지 못했어도 패가 0장이면 覚醒(FAQ 2)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e3:SetDescription(aux.Ability(id,1))
+  e3:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
+  e3:SetRange(LOCATION_SZONE)
+  e3:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
+  e3:SetOperation(function(e,tp)
+    aux.Discard(1-tp,1)
+    local h=e:GetHandler()
+    if Duel.GetMatchingGroup(nil,tp,0,LOCATION_HAND,nil):GetCount()==0 and h:IsLocation(LOCATION_SZONE) then Duel.Awaken(h) end
+  end)
+  c:RegisterEffect(e3)
+end

@@ -1,0 +1,26 @@
+-- WXDi-P09-003 禍キ目ノ疼キ (ピース)
+-- 【使用条件】【ドリームチーム】合計３種類以上の色を持つ（あなたの場にいるルリグ３体がこの条件を満たす）
+-- 次の対戦相手のターン終了時まで、対戦相手のシグニゾーン１つを消す。（そこにあるすべてをトラッシュに置く。プレイヤーはそこにシグニを配置できない）
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_ACTIVATE)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCondition(function(e,tp) return aux.DreamColors(tp)>=3 end)
+  e1:SetOperation(function(e,tp)
+    local z=Duel.SelectZone(tp,Duel.GetSigniZones(1-tp))
+    if not z then return end
+    Duel.RemoveZone(z)
+    -- [まで] 次の対戦相手のターン終了時まで(메인 페이즈에만 쓰므로 다음 턴의 끝)
+    local now=Duel.GetTurnCount()
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+    e1:SetCode(EVENT_TURN_END)
+    e1:SetCondition(function() return Duel.GetTurnCount()>now end)
+    e1:SetCountLimit(1)
+    e1:SetOperation(function() Duel.RestoreZone(z) end)
+    e1:SetReset(RESET_PHASE+PHASE_END,2)
+    Duel.RegisterEffect(e1,tp)
+  end)
+  c:RegisterEffect(e1)
+end

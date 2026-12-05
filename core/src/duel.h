@@ -51,6 +51,8 @@ struct PlayerState {
   uint32_t skip_turns = 0;             // 건너뛸 다음 턴 수(「次のあなたのターンをスキップする」)
   uint32_t arts_used_this_turn = 0;    // 이 턴에 쓴 아츠 수(WD15-006)
   uint32_t spells_used_this_turn = 0;  // 이 턴에 쓴 스펠 수(WX09-018)
+  uint32_t coins_paid_this_turn = 0;   // 이 턴에 낸 《コインアイコン》 수(WXDi-P09-039)
+  uint32_t revived_this_turn = 0;      // 이 턴에 트래시에서 이 플레이어의 시그니 존에 나온 시그니 수(WXDi-P09-045)
   // 이 턴에 상대 효과로 옮겨진 것(PR-463): 1 장의 시그니가 떠남, 2 에나에서 트래시, 4 패에서 트래시
   uint8_t moved_by_opp_this_turn = 0;
   uint32_t grows_this_turn = 0;  // 이 턴에 이 플레이어의 루리그가 그로우한 횟수(센터·어시스트. WXDi-P03-002)

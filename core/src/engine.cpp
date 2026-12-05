@@ -245,6 +245,8 @@ Task<> Duel::turn(uint32_t from) {
   players[0].crushed_this_turn = players[1].crushed_this_turn = 0;
   players[0].arts_used_this_turn = players[1].arts_used_this_turn = 0;
   players[0].spells_used_this_turn = players[1].spells_used_this_turn = 0;
+  players[0].coins_paid_this_turn = players[1].coins_paid_this_turn = 0;
+  players[0].revived_this_turn = players[1].revived_this_turn = 0;
   players[0].banished_this_turn = players[1].banished_this_turn = 0;
   players[0].moved_by_opp_this_turn = players[1].moved_by_opp_this_turn = 0;
   players[0].ena_trashed_by_opp = players[1].ena_trashed_by_opp = 0;
@@ -552,6 +554,9 @@ Task<bool> Duel::grow(PlayerId p, ZoneId z, CardIdx next, bool cancelable) {
     if (proc) chain.pop_back();
     co_return false;
   }
+  // 「次にルリグをグロウする場合…減る」: 줄일 것이 없었어도 그 그로우에 쓴 것이다(WXDi-P09-001 FAQ 2)
+  for (Effect* r : cost_reducers(p, next))
+    if (r->property & EFFECT_FLAG_NEXT_USE) delete_effect(r->id);
   for (CardIdx e : paid) move_card(e, paid_to(e), REASON_COST, p);
   if (proc) {
     chain.back().cancelable = false;

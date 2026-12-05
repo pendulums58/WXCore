@@ -23,6 +23,9 @@ enum class ZoneKind : uint8_t {
   Signi,
   Cheer,
   Beat,  // 【ビート】(용어집: ビート). 공개, 놓인 턴이 끝나면 트래시로
+  // 루리그 존에 뒷면으로 놓인 카드(「手札を１枚ルリグゾーンに裏向きで置く」 WXDi-P09-066). 루리그도 시그니도 아닌 그냥 카드라
+  // 場의 이동 규칙(【出】·떠남 트리거)은 걸리지 않는다. 비공개 영역에서 뒷면으로 왔으니 주인만 본다(용어집: 公開領域)
+  LrigFaceDown,
 };
 
 enum class ZoneVis : uint8_t {
@@ -36,7 +39,7 @@ enum ZoneGroup : uint32_t {
   ZG_NONE = 0,
   ZG_FIELD = 1u << 0,  // 場 = 시그니 존 + 치어 존 + 루리그 존 (용어집: 場)
   ZG_SIGNI = 1u << 1,
-  ZG_LRIG = 1u << 2,   // 루리그 존(센터·어시스트·키)
+  ZG_LRIG = 1u << 2,   // 루리그 존(센터·어시스트·키·뒷면 카드. 용어집: ルリグゾーン)
 };
 
 // 스크립트용 위치 비트(LOCATION_*). 존 종류 하나가 비트 하나.
@@ -58,6 +61,7 @@ enum Location : uint32_t {
   LOCATION_SIGNI = loc_bit(ZoneKind::Signi),
   LOCATION_CHEER = loc_bit(ZoneKind::Cheer),
   LOCATION_BEAT = loc_bit(ZoneKind::Beat),
+  LOCATION_LRIG_FACEDOWN = loc_bit(ZoneKind::LrigFaceDown),
   // 【アクセ】로 시그니에 붙어 있다(존이 아니라 붙은 카드의 위치). 「これにアクセされているシグニ…」의 SetRange
   LOCATION_ACCE = 1u << 30,
   // 존의 세트 층(【トラップ】). 시그니 존에 있지만 시그니가 아니다
@@ -71,6 +75,8 @@ enum Location : uint32_t {
   LOCATION_SZONE = LOCATION_SIGNI | LOCATION_CHEER,
   // 장 전체. 용어집: 場
   LOCATION_FIELD = LOCATION_SZONE | LOCATION_LRIG | LOCATION_ASSIST | LOCATION_KEY,
+  // 루리그 존 전체(센터·어시스트·키·뒷면 카드). 용어집: ルリグゾーン
+  LOCATION_LRIGZONE = LOCATION_LRIG | LOCATION_ASSIST | LOCATION_KEY | LOCATION_LRIG_FACEDOWN,
 };
 
 struct Zone {

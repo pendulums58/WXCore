@@ -605,6 +605,7 @@ bool Duel::pay_coin(PlayerId p, uint32_t n) {
   if (players[p].coins < n) return false;
   if (n == 0) return true;
   players[p].coins -= n;
+  players[p].coins_paid_this_turn += n;
   msg_coin(p);
   return true;
 }

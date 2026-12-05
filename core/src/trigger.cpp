@@ -241,6 +241,7 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   card.discard_turn = discarded ? static_cast<uint32_t>(turn_count) + 1 : 0;
   const bool to_field = state.zones.has_group(to, ZG_FIELD);
   if (to_field && !from_field) card.enter_turn = static_cast<uint32_t>(turn_count) + 1;
+  if (to_kind == ZoneKind::Signi && (card.prev_loc & LOCATION_TRASH) && (type_of(c) & TYPE_SIGNI)) ++players[card.controller].revived_this_turn;
   if (from_field && state.zones.get(to).kind == ZoneKind::Hand && (type_of(c) & TYPE_SIGNI)) ++bounced_this_turn_;
   if (from_field && to_kind == ZoneKind::Trash && (type_of(c) & TYPE_SIGNI)) ++players[card.controller].field_trashed_phase;
   if (to_kind == ZoneKind::Ena && (from == kNoZone || state.zones.get(from).kind != ZoneKind::Ena)) ena_log_[state.zones.get(to).owner].push_back(c);

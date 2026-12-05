@@ -376,6 +376,8 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
   zone_button(p, "exclude", at(3.6f, y_life));
   // 【ビート】는 그 플레이어가 처음 쓴 뒤부터 보인다
   if (game_.model(viewer_).used(p, FieldModel::kUsedBeat)) zone_button(p, "beat", at(4.8f, y_life));
+  // 루리그 존의 뒷면 카드(WXDi-P09-066)는 그 플레이어가 처음 쓴 뒤부터. 주인만 앞면을 본다
+  if (game_.model(viewer_).used(p, FieldModel::kUsedLrigFaceDown)) zone_button(p, "lrig_facedown", at(5.4f, y_lrig + S * 0.62f));
 
   // 패
   CardOpt ho;
