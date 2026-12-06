@@ -6,6 +6,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <bit>
 #include <cfloat>
 #include <cstring>
 #include <filesystem>
@@ -49,6 +50,20 @@ const struct {
     {wx::COLOR_BLUE, "청", {0.35f, 0.6f, 1.0f, 1}},    {wx::COLOR_GREEN, "녹", {0.35f, 0.85f, 0.45f, 1}},
     {wx::COLOR_BLACK, "흑", {0.7f, 0.5f, 0.85f, 1}},
 };
+constexpr uint8_t kColorMask = 31;
+// 검색 필터 전용 비트(MTG 아레나의 무색·다색 버튼처럼)
+constexpr int kFilterColorless = 32;
+constexpr int kFilterMulti = 64;
+
+// 색 필터. 색은 「하나라도」, 무는 그와 별개로 더하고, 다색을 켜면 2색 이상 + 고른 색을 전부 가진 카드만
+bool color_match(uint8_t color, int filter) {
+  if (!filter) return true;
+  const uint8_t picked = filter & kColorMask;
+  color &= kColorMask;
+  if ((filter & kFilterColorless) && !color) return true;
+  if (filter & kFilterMulti) return std::popcount(color) >= 2 && (color & picked) == picked;
+  return (color & picked) != 0;
+}
 
 // 루리그 덱에 들어가는 종류(용어집: ルリグデッキ 「ルリグ・アーツ・レゾナ・キー」, ピース)
 bool lrig_side(uint32_t type) {
@@ -552,7 +567,7 @@ void App::ed_refresh_results() {
   const bool powered = ed_.power_min >= 0 || ed_.power_max >= 0;
   for (const auto& e : db_.all_cards()) {
     if (tbits && !(e.type & tbits)) continue;
-    if (ed_.colors && !(e.color & ed_.colors)) continue;
+    if (!color_match(e.color, ed_.colors)) continue;
     // 레벨·파워 조건이 있으면 그 값이 없는 종류(아츠·스펠 등)는 뺀다
     if (leveled && (!(e.type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG | wx::TYPE_SIGNI | wx::TYPE_RESONA)) ||
                     !in(e.level, ed_.level_min, ed_.level_max)))
@@ -675,6 +690,26 @@ void App::ed_search_panel() {
       dirty = true;
     }
     ImGui::PopStyleColor();
+    ImGui::SameLine();
+  }
+  const struct {
+    int bit;
+    const char* label;
+    ImVec4 col;
+    const char* tip;
+  } extras[] = {
+      {kFilterColorless, "무", {0.65f, 0.65f, 0.65f, 1}, "색이 없는 카드"},
+      {kFilterMulti, "다색", {0.95f, 0.8f, 0.3f, 1}, "2색 이상인 카드만. 색을 같이 고르면 그 색을 전부 가진 카드"},
+  };
+  for (const auto& x : extras) {
+    ImGui::PushStyleColor(ImGuiCol_Text, x.col);
+    bool on = (ed_.colors & x.bit) != 0;
+    if (ImGui::Checkbox(x.label, &on)) {
+      ed_.colors ^= x.bit;
+      dirty = true;
+    }
+    ImGui::PopStyleColor();
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", x.tip);
     ImGui::SameLine();
   }
   ImGui::NewLine();
