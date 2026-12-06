@@ -76,3 +76,30 @@ case("P3-043: 이 턴 데미지를 받는 경우 대신 업 상태의 어시스�
   t:expect(t:count(0, "life_cloth") == 5, "데미지를 받지 않았다")
   t:expect(t:flags(a) & CF_DOWN ~= 0 and t:flags(b) & CF_DOWN ~= 0, "어시스트 2체 다운")
 end)
+
+-- ── 022 エルドラ×マークⅢ BURST 리퀘스트 ──
+
+case("P3-022: 리퀘스트 뒤 원래 라이프 버스트가 있는 카드가 크러시되면 둘 다 발동할지 묻는다", "WX24-P3-022 FAQ 1", function(t)
+  p3(t)
+  t:fill(FILL, 0, "main_deck", 10)
+  local me = t:put(N["022"], 0, "lrig_center")
+  t:put(N["088"], 0, "life_cloth")  -- ストラス(라이프 버스트 있음)를 맨 위에
+  t:begin(0, PHASE_MAIN)
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:answer(t:action(ACT_ABILITY, me, 0)), "리퀘스트")
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:answer(t:action(ACT_END)))
+  local n = 0
+  for _ = 1, 120 do
+    t:step()
+    local r = t:request()
+    if not r or (r.hint == HINT_MAIN and r.player == 0) then break end
+    if r.hint == HINT_LIFEBURST and r.player == 0 then n = n + 1; t:answer(0)
+    elseif r.hint == HINT_ATTACK_LRIG and r.player == 1 and #r.options > 0 then t:answer(r.options[1])
+    elseif r.hint == HINT_MAIN or r.hint == HINT_PRE_ATTACK or r.hint == HINT_DEFENSE then t:answer(t:action(ACT_END))
+    elseif r.hint == HINT_ATTACK_SIGNI or r.hint == HINT_ATTACK_LRIG then t:answer()
+    elseif r.hint == HINT_SCRIPT or r.hint == HINT_USE_TRIGGER then t:answer(1)
+    else t:answer(table.unpack(r.options, 1, math.max(r.min, 1))) end
+  end
+  t:expect(n == 2, "원래 것과 얻은 것 두 번 묻는다: " .. n)
+end)
