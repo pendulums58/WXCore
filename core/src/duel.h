@@ -223,6 +223,7 @@ class Duel {
   bool limit_cond_ok(CardIdx c, PlayerId p);
   bool can_play_signi(CardIdx c, ZoneId z);
   std::string zone_lock_cost(PlayerId p, ZoneId z);  // 그 존에 놓을 때 낼 에나(EFFECT_ZONE_LOCK + ena_cost)
+  bool zone_locked(CardIdx c, ZoneId z, PlayerId p);  // EFFECT_ZONE_LOCK(코스트 없음)으로 c를 z에 새로 배치할 수 없다
   // 【ライズ】: c를 z의 시그니 위에 낼 수 있는가(ライズ条件). c에 라이즈가 있으면 그런 존에만 낸다
   bool has_rise(CardIdx c) { return c != ignore_rise_ && effects.seen(EFFECT_RISE) && has_keyword(c, EFFECT_RISE); }
   CardIdx ignore_rise_ = kNoCard;  // 「【ライズ】を無視して場に出す」(WXK08-003): 이 카드를 내는 동안 라이즈 조건이 없는 것처럼
@@ -347,6 +348,8 @@ class Duel {
   EffectId trap_ability(CardIdx c, bool printed_only = false);
   // 이 시그니들을 한꺼번에 낼 수 있는가(빈 존·레벨·리미트·한정 조건. 라이즈는 안 된다)
   bool can_put_all(const std::vector<CardIdx>& cards, PlayerId p);
+  // 「…と場所を入れ替える」: 장의 x가 떠나고 y가 그 존에 새로 나올 수 있는가(레벨·리미트(x 제외)·라이즈 불가·배치 금지, WXDi-P14-058 FAQ 1)
+  bool can_put_instead(CardIdx y, CardIdx x);
   bool use_forbidden(PlayerId p, CardIdx c);  // EFFECT_CANNOT_USE_ARTS·EFFECT_CANNOT_USE
   bool banish_immune(CardIdx c, const Effect& src);  // EFFECT_BANISH_IMMUNE
   bool immune_by(CardIdx c, const Effect& src, uint32_t code);

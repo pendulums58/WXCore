@@ -184,8 +184,15 @@ std::string Duel::zone_lock_cost(PlayerId p, ZoneId z) {
   std::string cost;
   if (effects.seen(EFFECT_ZONE_LOCK))
     for (Effect* e : player_effects(p, EFFECT_ZONE_LOCK))
-      if (e->value == static_cast<int64_t>(z)) cost += e->ena_cost;
+      if (!e->value_ref && e->value == static_cast<int64_t>(z)) cost += e->ena_cost;
   return cost;
+}
+
+bool Duel::zone_locked(CardIdx c, ZoneId z, PlayerId p) {
+  if (effects.seen(EFFECT_ZONE_LOCK))
+    for (Effect* e : player_effects(p, EFFECT_ZONE_LOCK))
+      if (e->ena_cost.empty() && eval_value(*e, c) == static_cast<int32_t>(z)) return true;
+  return false;
 }
 
 int32_t Duel::signi_limit(PlayerId p) {
@@ -217,10 +224,10 @@ bool Duel::zone_ok(CardIdx c, ZoneId z, PlayerId p) {
     if (n >= signi_limit(p)) return false;
   }
   // 「…シグニゾーンにシグニを新たに配置することができない」(WX08-032)
-  // ena_cost가 있으면 「…を支払わないかぎり…配置できない」: 낼 수 있으면 놓고 놓을 때 낸다(WXDi-P11-009 FAQ 2)
+  // ena_cost가 있으면 「…を支払わないかぎり…配置できない」: 낼 수 있으면 놓고 놓을 때 낸다(WXDi-P11-009 FAQ 2).
+  // value가 함수면 (e, 놓을 카드) → 막는 존(「中央のシグニゾーンにレベル３以上のシグニを」 WXDi-P14-068, 막지 않으면 -1)
   if (effects.seen(EFFECT_ZONE_LOCK)) {
-    for (Effect* e : player_effects(p, EFFECT_ZONE_LOCK))
-      if (e->value == static_cast<int64_t>(z) && e->ena_cost.empty()) return false;
+    if (zone_locked(c, z, p)) return false;
     if (const std::string cost = zone_lock_cost(p, z); !cost.empty() && !can_pay(p, cost)) return false;
   }
   if (!rise && !play_limit_ok(c, z, p, {})) return false;
@@ -557,6 +564,17 @@ bool Duel::can_put_all(const std::vector<CardIdx>& cards, PlayerId p) {
     sum += limit_cost_of(c);
   }
   return cards.size() <= empty && sum <= total_limit(p);
+}
+
+bool Duel::can_put_instead(CardIdx y, CardIdx x) {
+  const ZoneId z = state.cards.get(x).zone;
+  if (z == kNoZone || state.zones.get(z).kind != ZoneKind::Signi) return false;
+  const PlayerId p = state.zones.get(z).owner;
+  const CardIdx center = center_lrig(p);
+  if (center == kNoCard || !(type_of(y) & TYPE_SIGNI) || has_rise(y) || level_of(y) > level_of(center) ||
+      has_keyword(y, EFFECT_CANNOT_PLAY) || !limit_cond_ok(y, p) || zone_locked(y, z, p))
+    return false;
+  return play_limit_ok(y, z, p, {x});
 }
 
 bool Duel::is_drive(CardIdx c) {

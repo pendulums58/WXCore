@@ -13,7 +13,8 @@ aux.SYS_STRING_CID = 999990
 function aux.SysString(n) return (aux.SYS_STRING_CID + n // 16) * 32 + n % 16 end
 aux.STR = {}
 for i, key in ipairs{"TO_HAND", "TO_FIELD", "TO_ENA", "DRAW1", "ENA_CHARGE1", "WHITE", "RED", "BLUE", "GREEN", "BLACK",
-                      "YOU", "OPPONENT", "DISCARD1", "OPP_DISCARD1", "PAY_C"} do
+                      "YOU", "OPPONENT", "DISCARD1", "OPP_DISCARD1", "PAY_C",
+                      "FEZONE_WHITE", "FEZONE_RED", "FEZONE_BLUE", "FEZONE_GREEN", "FEZONE_BLACK"} do
   aux.STR[key] = aux.SysString(i - 1)
 end
 

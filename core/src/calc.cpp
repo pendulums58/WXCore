@@ -401,11 +401,12 @@ int32_t Duel::power_raw(CardIdx c) {
   if (!g.active) return base;
   int32_t v = base;
   // 「対戦相手の効果によって、シグニのパワーは増減しない」(WX05-024): 그 능력을 가진 플레이어의 상대가 만든 변경은 무시
-  // value 0 = 증감 모두, 1 = 감소만(「減少しない」 WX22-Re04), 2 = 증가만(「＋されない」 WX22-013)
-  uint8_t blocked = 0, block_dec = 0, block_inc = 0;  // 비트 p: p가 만든 변경은 무시
+  // value 0 = 증감 모두, 1 = 감소만(「減少しない」 WX22-Re04), 2 = 증가만(「＋されない」 WX22-013),
+  // 3 = 【常】 능력(얻은 것·チーム常 포함)의 증가만(「対戦相手の【常】能力の効果によって…＋されない」 WXDi-P14-048. 효과가 만든 수정은 그대로, FAQ 1)
+  uint8_t blocked = 0, block_dec = 0, block_inc = 0, block_inc_cont = 0;  // 비트 p: p가 만든 변경은 무시
   auto add_block = [&](int32_t mode, PlayerId by) {
     const uint8_t bit = static_cast<uint8_t>(1u << by);
-    (mode == 1 ? block_dec : mode == 2 ? block_inc : blocked) |= bit;
+    (mode == 1 ? block_dec : mode == 2 ? block_inc : mode == 3 ? block_inc_cont : blocked) |= bit;
   };
   // 플레이어에 걸면 모든 시그니, 카드에 걸면(「対戦相手の効果によって、あなたの＜空獣＞…のパワーは増減しない」 WX12-033) 그 카드의 컨트롤러의 상대가 만든 것을 무시.
   // 카드에 건 것은 value에 4를 더하면 컨트롤러 자신이 만든 변경을 막는다(「対戦相手の効果によって、対戦相手のシグニのパワーは＋されない」 WXK03-018: 6)
@@ -444,10 +445,13 @@ int32_t Duel::power_raw(CardIdx c) {
   for (Effect* e : affecting(c, EFFECT_UPDATE_POWER)) {
     if (!ok(e)) continue;
     int32_t x = eval_value(*e, c);
-    if (block_dec | block_inc) {
+    if (block_dec | block_inc | block_inc_cont) {
       const PlayerId by = e->handler != kNoCard && (e->type & EFFECT_TYPE_FIELD) ? state.cards.get(e->handler).controller : e->owner_player;
       const bool own = e->printed && e->handler == c;
-      if (!own && by < 2 && (((x < 0) && (block_dec & (1u << by))) || ((x > 0) && (block_inc & (1u << by))))) continue;
+      const bool cont = e->is_ability() && ability_type_of(*e) == ABILITY_CONTINUOUS;
+      if (!own && by < 2 && (((x < 0) && (block_dec & (1u << by))) || ((x > 0) && (block_inc & (1u << by))) ||
+                             ((x > 0) && cont && (block_inc_cont & (1u << by)))))
+        continue;
     }
     if (inv_plus | inv_minus) {
       const PlayerId by = e->handler != kNoCard && (e->type & EFFECT_TYPE_FIELD) ? state.cards.get(e->handler).controller : e->owner_player;

@@ -1,0 +1,55 @@
+-- WXDi-P14-045 コードハート　ピルルク//フェゾーネ
+-- 【自】：あなたのアタックフェイズ開始時、このシグニが覚醒状態の場合、対戦相手の手札を見て《ガードアイコン》を持たないカード１枚を選び、捨てさせる。
+-- 【起】《ターン１回》《青×0》：このターン、次にあなたがスペルを使用する場合、そのスペルの使用コストは《青×1》減る。
+-- 【出】アップ状態のルリグ２体をダウンする：このシグニは覚醒する。（シグニは覚醒すると場にあるかぎり覚醒状態になる）
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp and e:GetHandler():IsAwakened() end)
+  e1:SetOperation(function(e,tp)
+    local h=Duel.GetMatchingGroup(nil,tp,0,LOCATION_HAND,nil)
+    if h:GetCount()==0 then return end
+    Duel.ConfirmCards(tp,h)
+    local g=h:Filter(function(x) return not x:HasGuardIcon() end,nil)
+    if g:GetCount()>0 then Duel.SendToTrash(Duel.SelectCards(tp,g,1,1),REASON_EFFECT+REASON_DISCARD) end
+  end)
+  c:RegisterEffect(e1)
+  -- 여럿 쓰면 겹친다(FAQ 2). 《青》만 줄고 《無》는 줄지 않는다(FAQ 3)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_IGNITION)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetCountLimit(1)
+  e2:SetOperation(function(e,tp)
+    -- [まで] このターン、次にあなたがスペルを使用する場合
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetCode(EFFECT_REDUCE_COST)
+    e1:SetProperty(EFFECT_FLAG_NEXT_USE)
+    e1:SetTargetRange(1,0)
+    e1:SetTarget(function(e2,x) return x:IsType(TYPE_SPELL) end)
+    e1:SetEnaCost("{U}")
+    e1:SetValue(1)
+    e1:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(e1,tp)
+  end)
+  c:RegisterEffect(e2)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e3:SetDescription(aux.Ability(id,2))
+  e3:SetCode(EVENT_ON_PLAY)
+  e3:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    local g=Duel.GetMatchingGroup(Card.IsUp,tp,LOCATION_LRIG+LOCATION_ASSIST,0,nil)
+    if chk==0 then return g:GetCount()>=2 end
+    Duel.Down(Duel.SelectCards(tp,g,2,2),REASON_COST)
+  end)
+  e3:SetOperation(function(e)
+    local h=e:GetHandler()
+    if h:IsLocation(LOCATION_SZONE) then Duel.Awaken(h) end
+  end)
+  c:RegisterEffect(e3)
+end

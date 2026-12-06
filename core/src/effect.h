@@ -79,7 +79,8 @@ enum EffectCode : uint32_t {
   EFFECT_SIGNI_LIMIT = 837,
   EFFECT_IGNORE_LIMIT = 844,     // 「あなたが使用するアーツとスペルの限定条件は無視される」(플레이어에)
   EFFECT_NO_HAND_ADD = 845,      // 「自分のターンの間、グロウフェイズとドローフェイズ以外でカードを引いたり手札に加えることができない」(플레이어에)
-  // 「対戦相手の効果によって、…パワーは増減しない」: 플레이어에(모든 시그니) 또는 카드에(그 카드, value+4 = 컨트롤러 자신의 것). value 0 = 증감, 1 = 감소만, 2 = 증가만.
+  // 「対戦相手の効果によって、…パワーは増減しない」: 플레이어에(모든 시그니) 또는 카드에(그 카드, value+4 = 컨트롤러 자신의 것). value 0 = 증감, 1 = 감소만, 2 = 증가만,
+  //   3 = 【常】 능력이 주는 증가만(「対戦相手の【常】能力の効果によって、シグニのパワーは＋されない」).
   //   예전 NO_OPP_POWER_CARD(861)를 합쳤다
   EFFECT_NO_OPP_POWER = 846,
   EFFECT_REVEAL_PLUS = 848,  // 「このターン、…デッキの上から特定の値の枚数のカードを公開する場合、代わりに１枚多く公開してもよい」(플레이어에. aux.RevealCount)
@@ -198,7 +199,7 @@ enum EffectCode : uint32_t {
   // 「ダメージを受けない」: FIELD를 플레이어에. SetTarget = 데미지를 주는 카드 필터, value(e, src, by, attack, p) → 막는가(aux.DAMAGE).
   //   EFFECT_FLAG_NEXT_USE = 「次にダメージを受ける場合、代わりに」(한 번). 예전 PREVENT_DAMAGE(804)·NO_LRIG_DAMAGE(866)를 합쳤다
   EFFECT_NO_DAMAGE = 850,
-  EFFECT_ZONE_LOCK = 851,       // 「…それがあったシグニゾーンにシグニを新たに配置することができない」(플레이어에, value = 존 번호)
+  EFFECT_ZONE_LOCK = 851,       // 「…それがあったシグニゾーンにシグニを新たに配置することができない」(플레이어에, value = 존 번호, 함수면 (e, 놓을 카드) → 존 번호 또는 -1)
   // 「…を支払う際、代わりに…を支払ってもよい」: 그 카드가 value의 색으로도 낸다(SINGLE·FIELD로 카드에, 에나 존·EFFECT_PAY_AS_ENA의 카드).
   //   예: 「《白》を支払う際、代わりにエナゾーンからこのシグニを」(SINGLE, value = 白), 「《赤》か《青》を支払う際、代わりに《白》を」(FIELD (LOCATION_ENA,0), SetTarget = 백, value = 赤|青).
   //   예전 PAY_SUBSTITUTE(897)를 합쳤다

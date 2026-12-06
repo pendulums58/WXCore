@@ -1360,12 +1360,14 @@ std::vector<Action> Duel::usable_actions(PlayerId p, uint32_t timing) {
     for (CardIdx c : state.zones.get(state.zones.find(p, ZoneKind::Hand)).cards)
       if ((type_of(c) & TYPE_SPELL) && (limit_cond_ok(c, p) || player_affected(p, EFFECT_IGNORE_LIMIT)))
         if (EffectId e = activate_of(c)) out.push_back({ActionKind::UseCard, c, kNoZone, e, p});
-  // 아츠: 사용 타이밍이 맞는 것(용어집: アーツ, 使用タイミング). 피스는 루리그가 3체일 때(용어집: ピース)
+  // 아츠: 사용 타이밍이 맞는 것(용어집: アーツ, 使用タイミング). 피스는 루리그가 3체일 때(용어집: ピース).
+  // 스펠/クラフト는 메인 페이즈에 루리그 덱에서 쓴다(WXDi-P14-TK01 「このスペルはあなたのメインフェイズにルリグデッキから使用できる」). 쓴 뒤 트래시 대신 제외는 クラフト 룰
   const bool three = lrig_count(p) == 3;
   for (CardIdx c : state.zones.get(state.zones.find(p, ZoneKind::LrigDeck)).cards) {
     const uint32_t t = type_of(c);
-    if (!(t & TYPE_ARTS) && !((t & TYPE_PIECE) && three)) continue;
-    if ((timing_of(c) & timing) && (limit_cond_ok(c, p) || player_affected(p, EFFECT_IGNORE_LIMIT)))
+    const bool craft_spell = (t & TYPE_SPELL) && (t & TYPE_CRAFT);
+    if (!(t & TYPE_ARTS) && !((t & TYPE_PIECE) && three) && !craft_spell) continue;
+    if (((craft_spell ? TIMING_MAIN : timing_of(c)) & timing) && (limit_cond_ok(c, p) || player_affected(p, EFFECT_IGNORE_LIMIT)))
       if (EffectId e = activate_of(c)) out.push_back({ActionKind::UseCard, c, kNoZone, e, p});
   }
   // 「このターン、それをあなたのルリグデッキにあるかのように使用してもよい」(PR-433): 루리그 트래시의 아츠

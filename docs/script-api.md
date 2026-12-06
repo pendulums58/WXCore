@@ -220,7 +220,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EFFECT_FLAG_LAYER` · `aux.LayerProp(n)` · `aux.HasLayer(c)` · `aux.SelectLayer(tp, src)` · `Duel.GainLayer(c, src, n, reset)` · `c:GetLayerIndices()` | 【レイヤー】로 주는 효과에 `SetProperty(aux.LayerProp(n))`(n = 카드 안의 번호). 「【レイヤー】を持つ」는 이 표시로 본다. 「それの《レイヤーアイコン》能力１つを得る」: SelectLayer로 번호를 고르고 GainLayer(n = 0이면 전부). 둘 이상이면 strings.json에 선택지 문자열 |
 | `EVENT_ABILITY_FIRED` · `e:IsHasProperty(prop)` · `c:GetTriggerDescs(prop, kind)` | 트리거 능력이 발동했다(eg = 그 카드, ep = 그 능력의 플레이어, re = 그 능력). 「【自】の【英知】能力が発動したとき」 = `re:IsHasProperty(EFFECT_FLAG_EICHI) and re:IsAbilityType(ABILITY_AUTO)` |
 | `EFFECT_NO_BURST`(크러시하는 카드에) | 「このシグニによってクラッシュされたカードのライフバーストは発動しない」(가진 시그니가 크러시한 카드) |
-| `EFFECT_NO_OPP_POWER` / `_CARD`의 value | 0 = 증감 모두, 1 = 감소만(「減少しない」), 2 = 증가만(「＋されない」) |
+| `EFFECT_NO_OPP_POWER` / `_CARD`의 value | 0 = 증감 모두, 1 = 감소만(「減少しない」), 2 = 증가만(「＋されない」), 3 = 【常】 능력(얻은 것·【チーム常】 포함)의 증가만(「対戦相手の【常】能力の効果によって…＋されない」 WXDi-P14-048. 효과가 만든 ＋는 그대로) |
 | `EFFECT_GAIN_ABILITIES`의 property | 얻는 쪽에 `EFFECT_FLAG_EICHI`·`LAYER`를 주면 아래 카드의 그 속성 능력만 얻는다(「…の【常】の【英知】能力を得る」) |
 | `EFFECT_NO_MOVE` · `aux.GrantNoMove(e, tc, kind, reset)` · `c:HasNoMove(kind)` · `aux.NoMoveByOpp(c, desc, range, to, filter, cond, extra)` | 「…に移動しない」「バニッシュされない」「手札に戻らない」: 카드에(SINGLE·FIELD). 모든 이동(효과·배틀·룰·코스트)에 묻는다. value = 함수 (e, c, to_loc, reason, rp) → true면 막는다(바니시면 reason에 `REASON_BANISH`. 효과 이동만 막으려면 `reason&REASON_EFFECT`를 본다) 또는 정수 `NOMOVE_BANISH`(「バニッシュされない」: 효과·배틀·파워 0 이하 룰) · `NOMOVE_BOUNCE`(장에서 패로) · `NOMOVE_SELF_TRASH`(자기 효과·코스트로 장에서 트래시, 리무브·출현 조건 포함. 룰 처리는 된다)(합칠 수 있다). 값이 없으면 효과 이동 전부. `EFFECT_FLAG_NEXT_USE`면 한 번 막고 사라진다(「次にバニッシュされる場合」) · `c:HasNoMove(kind)` = 그 정수 값이 걸려 있는가 · 「対戦相手の効果によって」 헬퍼(to = 막을 목적지, 0이면 전부). `aux.LOCATION_NONFIELD` = 「場以外の領域」 |
 | `EFFECT_NO_UP` · `EFFECT_NO_ENCORE_BET` · `EFFECT_NO_PUT_NONHAND` · `EFFECT_GROW_ONLY` · `EFFECT_CRUSH_LIMIT` | 「アップしない」(`SetOperation`이 있으면 업 페이즈에 업하기 직전에 그 처리를 한다: 「…ないかぎりアップしない」, 피했으면 `e:SetLabel(1)`로 그 효과가 지워진다. WXDi-P13-075) · 「アンコールとベットをできない」 · 「自身の効果によって手札以外からシグニを場に出せない」 · 「…にしかグロウできない」(target = 다음 루리그) · 「ライフクロスは１ターンにＮ枚までしかクラッシュされない」 |
@@ -281,7 +281,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `aux.NoCommonClass(g)` | 어느 두 장도 같은 클래스가 없는가(「共通するクラスを持たない」) |
 | `aux.Ability(id, n)` | 효과 설명 번호: 카드 텍스트의 n번째 능력(0부터, 최대 14) |
 | `aux.Stringid(id, n)` | 효과 설명 번호: str n번(0부터, 최대 15). 모드 ①②가 0·1 |
-| `aux.STR.<key>` · `aux.SysString(n)` | 여러 카드가 같이 쓰는 선택지(`tools/strings.json`의 `_common`, 예약 cid 999990부터): `TO_HAND` `TO_FIELD` `TO_ENA` `DRAW1` `ENA_CHARGE1` `WHITE` `RED` `BLUE` `GREEN` `BLACK` `YOU` `OPPONENT` `DISCARD1` `OPP_DISCARD1` `PAY_C`. 카드마다 strings.json에 같은 문장을 넣지 않는다. 예: `Duel.SelectOption(tp, x, aux.STR.TO_HAND, aux.STR.TO_FIELD)` |
+| `aux.STR.<key>` · `aux.SysString(n)` | 여러 카드가 같이 쓰는 선택지(`tools/strings.json`의 `_common`, 예약 cid 999990부터): `TO_HAND` `TO_FIELD` `TO_ENA` `DRAW1` `ENA_CHARGE1` `WHITE` `RED` `BLUE` `GREEN` `BLACK` `YOU` `OPPONENT` `DISCARD1` `OPP_DISCARD1` `PAY_C` `FEZONE_WHITE` `FEZONE_RED` `FEZONE_BLUE` `FEZONE_GREEN` `FEZONE_BLACK`(フェゾーネマジック 5종). 카드마다 strings.json에 같은 문장을 넣지 않는다. 예: `Duel.SelectOption(tp, x, aux.STR.TO_HAND, aux.STR.TO_FIELD)` |
 | `aux.SetCostBy(e, f)` | 사용(그로우) 코스트를 `f(e,tp,base)` → `"{R}{C}"`로 정한다. base = 다른 카드의 감소까지 뺀 코스트. f는 무엇이든 볼 수 있다. `Duel.ReduceCost(base,"{U}",n)`과 함께 |
 | `aux.Discard(p, n)` | 「手札をＮ枚捨てる」: p가 고르고 모자라면 있는 만큼. 버린 장수 |
 | `aux.DiscardCost(n, filter)` | 「手札をＮ枚捨てる」 코스트: `e:SetCost(aux.DiscardCost(1))` |
@@ -340,7 +340,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EVENT_FROZEN` | 효과로 동결 상태가 됐다(eg = 그 카드, ep = 컨트롤러) |
 | `g:Merge(o)` | o의 카드를 g에 더한다(같은 카드는 한 번) |
 | `EFFECT_IMMUNE` 값의 4번째 인자 | 라이프 버스트(가 처리 중에 만든 효과 포함)인가: `function(e,sc,sp,burst)` |
-| `EFFECT_NO_DAMAGE` · `aux.DAMAGE.*` `EFFECT_ZONE_LOCK` `EFFECT_ADD_PAY_COLOR` | 「ダメージを受けない」(FIELD를 플레이어에): `SetTarget(e, c)` = 데미지를 주는 카드 필터, value(e, src, by, attack, p) = 그 밖의 조건, `EFFECT_FLAG_NEXT_USE` = 「次にダメージを受ける場合、代わりに」(한 번), 횟수 제한(【常】)이면 그 횟수. 계속되는 것을 먼저 쓴다. 미리 만든 값: `aux.DAMAGE.OPP_EFFECT`(상대의 효과) · `SIGNI` · `LRIG`(루리그의 효과 데미지도) · `OPP_LRIG` · `OPP_LRIG_ATTACK`(상대 루리그의 어택) / 그 시그니 존에 새로 배치 금지(플레이어에, 값 = 존 번호) / 에나·`EFFECT_PAY_AS_ENA`의 카드가 그 색으로도 낼 수 있다(SINGLE·FIELD로 카드에, 값 = 색. 「《赤》か《青》を支払う際、代わりに《白》」 = FIELD `(LOCATION_ENA,0)` + `SetTarget` 백 + 값 赤\|青) |
+| `EFFECT_NO_DAMAGE` · `aux.DAMAGE.*` `EFFECT_ZONE_LOCK` `EFFECT_ADD_PAY_COLOR` | 「ダメージを受けない」(FIELD를 플레이어에): `SetTarget(e, c)` = 데미지를 주는 카드 필터, value(e, src, by, attack, p) = 그 밖의 조건, `EFFECT_FLAG_NEXT_USE` = 「次にダメージを受ける場合、代わりに」(한 번), 횟수 제한(【常】)이면 그 횟수. 계속되는 것을 먼저 쓴다. 미리 만든 값: `aux.DAMAGE.OPP_EFFECT`(상대의 효과) · `SIGNI` · `LRIG`(루리그의 효과 데미지도) · `OPP_LRIG` · `OPP_LRIG_ATTACK`(상대 루리그의 어택) / 그 시그니 존에 새로 배치 금지(플레이어에, 값 = 존 번호. 함수면 (e, 놓을 카드) → 존 번호 또는 -1: 「中央のシグニゾーンにレベル３以上のシグニを」 WXDi-P14-068. 효과로 내기·`Duel.MoveSigni`·`Duel.SwapSigni`도 막는다) / 에나·`EFFECT_PAY_AS_ENA`의 카드가 그 색으로도 낼 수 있다(SINGLE·FIELD로 카드에, 값 = 색. 「《赤》か《青》を支払う際、代わりに《白》」 = FIELD `(LOCATION_ENA,0)` + `SetTarget` 백 + 값 赤\|青) |
 | `EFFECT_NO_MOVE`(`NOMOVE_SELF_TRASH`) | 「自分でこのシグニを場からトラッシュに置くことができない」(SINGLE): 리무브·자기 코스트·효과·출현 조건을 막는다. 룰 처리(레벨·리밋·체수 제한)는 된다 |
 | `c:GetResonaMaterials()` · `REASON_LANCER` | 레조나가 출현 조건으로 트래시에 둔 카드의 cid 표 · 【ランサー】 크러시의 `EVENT_CRUSHED` r |
 | `aux.RevealTop(tp, n, p)` | 「(p의)デッキの上からカードをＮ枚公開する」·「デッキの一番上を公開する」: 덱 위 n장을 공개한 그룹(p 기본 = tp). 자기 덱이면 《グリッド》 +1. 「それ」는 그룹의 카드마다 처리한다 |
@@ -355,6 +355,9 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `aux.AddDecore(c, desc)` · `EVENT_ACCE` | 【デコレ】 · 「このシグニに【アクセ】が付いたとき」(eg = 붙은 쪽) |
 | `Duel.NegateSpell(true)` `EFFECT_CANNOT_USE` `EFFECT_BANISH_IMMUNE` | 「打ち消し、トラッシュから手札に戻す」 / 「…を使用できない」(플레이어에) / 「…の効果によってバニッシュされない」(값은 `EFFECT_IMMUNE`과 같다) |
 | `Duel.CanPutAll(g, p)` | 이 시그니들을 한꺼번에 낼 수 있는가(빈 묶음은 늘 true) |
+| `Duel.CanPutInstead(y, x)` | 「…と場所を入れ替える」: 장의 x가 떠나고 y가 그 존에 새로 나올 수 있는가(레벨·리미트(x 제외)·【ライズ】는 불가·배치 금지). 되면 x를 옮긴 뒤 `Duel.PutOnField(y, p, true, false, true, zone)` |
+| 스펠/クラフト(TYPE_SPELL + TYPE_CRAFT) | 메인 페이즈에 루리그 덱에서 쓴다(WXDi-P14-TK01~05). 쓴 뒤 트래시 대신 제외는 クラフト 룰. `Duel.AddCraft(cid, tp)`로 루리그 덱에 |
+| `Duel.SetSelectCheck(f)` | 0장도 검증한다: 0장을 포함해 통과하는 조합이 없으면 묻지 않고 빈 선택(「レベルの合計が…と同じになるように好きな数」 WXDi-P14-027 FAQ 1) |
 | `Duel.GetCutinSpell([tp])` `Duel.NegateSpell()` `c:GetCostTotal()` | 스펠 컷인 중인 스펠·피스(tp를 주면 체인 맨 위까지 보고 tp가 아닌 쪽의 것, 컷인 창의 조건에서도) / 그 효과를 打ち消す / 적힌 코스트 합계 |
 | `Duel.AnnounceCard(p)` `c:IsCardName(cid)` | 카드명 선언 / 그 이름인가 |
 | `Duel.GetAttackDrawCount(p)` | 이 턴의 어택 페이즈에 뽑은 장수 |

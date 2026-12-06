@@ -480,7 +480,7 @@ int d_MoveSigni(lua_State* L) {
   const Zone& zone = d.state.zones.get(z);
   // 치어 존 → 시그니 존은 된다(「配置し直す」. 용어집: チアゾーン 2)
   const bool ok = (d.location_of(c) & LOCATION_SZONE) && zone.kind == ZoneKind::Signi && !zone.absent &&
-                  zone.cards.empty() && zone.owner == d.state.zones.get(card.zone).owner;
+                  zone.cards.empty() && zone.owner == d.state.zones.get(card.zone).owner && !d.zone_locked(c, z, zone.owner);
   lua_pushboolean(L, ok && d.move_card(c, z, REASON_EFFECT, reason_player(d), Pos::Top, reason_effect(d)));
   return 1;
 }
@@ -761,7 +761,7 @@ bool has_valid_pick(const Request& r) {
 }
 
 // 걸어 둔 검증 함수를 요청에 붙인다. 요청이 없어질 때 참조를 푼다.
-// 최소 1장 이상인데 검증을 통과하는 조합이 하나도 없으면 false: 묻지 않고 빈 선택으로 한다
+// 검증을 통과하는 조합(0장 포함)이 하나도 없으면 false: 묻지 않고 빈 선택으로 한다
 // (할 수 없는 선택은 하지 않는다. WXK11-023 FAQ 4 「２枚を対象とすることができない場合は１枚も加えることはできません」)
 bool attach_select_check(Duel& d, Request& r) {
   if (!d.select_check_ref) return true;
@@ -785,7 +785,9 @@ bool attach_select_check(Duel& d, Request& r) {
     if (!ok) why = "카드 조건에 맞지 않는 조합";
     return ok;
   };
-  return r.min == 0 || has_valid_pick(r);
+  // 0장도 검증한다(「レベルの合計が…と同じになるように好きな数」은 빈 선택이 맞지 않을 수 있다, WXDi-P14-027)
+  std::string why;
+  return (r.min == 0 && r.check({}, why)) || has_valid_pick(r);
 }
 
 // 카드 하나 또는 Group(카드 표)
@@ -1636,7 +1638,12 @@ int d_SwapSigni(lua_State* L) {
   const bool ok = (d.location_of(a) & LOCATION_SIGNI) && za != zb && d.state.zones.get(zb).kind == ZoneKind::Signi &&
                   d.state.zones.get(zb).owner == d.state.zones.get(za).owner && !d.state.zones.get(zb).absent &&
                   (b == kNoCard ? d.occupant(zb) == kNoCard : d.occupant(zb) == b);
-  if (!ok) {
+  // 「…シグニゾーンに…新たに配置できない」면 바꾸지 못한다(WXDi-P14-068 FAQ 2)
+  auto locked = [&] {
+    const PlayerId zp = d.state.zones.get(za).owner;
+    return d.zone_locked(a, zb, zp) || (b != kNoCard && d.zone_locked(b, za, zp));
+  };
+  if (!ok || locked()) {
     lua_pushboolean(L, false);
     return 1;
   }
@@ -1806,6 +1813,8 @@ int d_PayEna(lua_State* L) {
 }
 // Duel.CanPutAll(g, p) — 이 시그니들을 한꺼번에 장에 낼 수 있는가
 int d_CanPutAll(lua_State* L) { lua_pushboolean(L, D(L).can_put_all(cards_arg(L, 1), check_player(L, 2))); return 1; }
+// Duel.CanPutInstead(y, x) — 장의 x 대신 y를 그 존에 낼 수 있는가(「場所を入れ替える」. 라이즈는 못 낸다)
+int d_CanPutInstead(lua_State* L) { lua_pushboolean(L, D(L).can_put_instead(check_card(L, 1), check_card(L, 2))); return 1; }
 // Duel.GetAttackDrawCount(p) — 이 턴의 어택 페이즈에 p가 뽑은 장수
 int d_GetAttackDrawCount(lua_State* L) {
   lua_pushinteger(L, D(L).players[check_player(L, 1)].drawn_attack_this_turn);
@@ -2541,7 +2550,7 @@ void Duel::init_lua() {
                                         {"MoveSigni", d_MoveSigni}, {"Cheer", d_Cheer}, {"BecomeCopy", d_BecomeCopy}, {"Flip", d_Flip}, {"GetAttackZone", d_GetAttackZone}, {"AnnounceNumber", d_AnnounceNumber},
                                         {"SelectOrder", d_SelectOrder}, {"GetDeckMovedCount", d_GetDeckMovedCount},
                                         {"HasGate", d_HasGate}, {"PlaceGate", d_PlaceGate},
-                                        {"BloodArm", d_BloodArm}, {"GetSpellsUsedCount", d_GetSpellsUsedCount}, {"GetRefreshCount", d_GetRefreshCount}, {"Damage", d_Damage}, {"GetBanishedCount", d_GetBanishedCount}, {"FireLifeBurst", d_FireLifeBurst}, {"IsExtraTurn", d_IsExtraTurn}, {"GetDownLog", d_GetDownLog}, {"ExtraTurn", d_ExtraTurn}, {"EndTurn", d_EndTurn}, {"UseFree", d_UseFree}, {"UseExceedFree", d_UseExceedFree}, {"GetFieldTrashedCount", d_GetFieldTrashedCount}, {"GetEnaPlacedThisTurn", d_GetEnaPlacedThisTurn}, {"SwapSigni", d_SwapSigni}, {"IsPlayerAffected", d_IsPlayerAffected}, {"GetPaidEna", d_GetPaidEna}, {"GrowByEffect", d_GrowByEffect}, {"CenterGrewThisTurn", d_CenterGrewThisTurn}, {"SetSeed", d_SetSeed}, {"Bloom", d_Bloom}, {"GetDeckbottomGroup", d_GetDeckbottomGroup}, {"NegateAttack", d_NegateAttack}, {"PutKey", d_PutKey}, {"Ride", d_Ride}, {"SetTrap", d_SetTrap}, {"OpenTrap", d_OpenTrap}, {"FireTrapIcon", d_FireTrapIcon}, {"GetTrap", d_GetTrap}, {"FireTrapOf", d_FireTrapOf}, {"GetAttacker", d_GetAttacker}, {"Rearrange", d_Rearrange}, {"PayEna", d_PayEna}, {"CanPutAll", d_CanPutAll},
+                                        {"BloodArm", d_BloodArm}, {"GetSpellsUsedCount", d_GetSpellsUsedCount}, {"GetRefreshCount", d_GetRefreshCount}, {"Damage", d_Damage}, {"GetBanishedCount", d_GetBanishedCount}, {"FireLifeBurst", d_FireLifeBurst}, {"IsExtraTurn", d_IsExtraTurn}, {"GetDownLog", d_GetDownLog}, {"ExtraTurn", d_ExtraTurn}, {"EndTurn", d_EndTurn}, {"UseFree", d_UseFree}, {"UseExceedFree", d_UseExceedFree}, {"GetFieldTrashedCount", d_GetFieldTrashedCount}, {"GetEnaPlacedThisTurn", d_GetEnaPlacedThisTurn}, {"SwapSigni", d_SwapSigni}, {"IsPlayerAffected", d_IsPlayerAffected}, {"GetPaidEna", d_GetPaidEna}, {"GrowByEffect", d_GrowByEffect}, {"CenterGrewThisTurn", d_CenterGrewThisTurn}, {"SetSeed", d_SetSeed}, {"Bloom", d_Bloom}, {"GetDeckbottomGroup", d_GetDeckbottomGroup}, {"NegateAttack", d_NegateAttack}, {"PutKey", d_PutKey}, {"Ride", d_Ride}, {"SetTrap", d_SetTrap}, {"OpenTrap", d_OpenTrap}, {"FireTrapIcon", d_FireTrapIcon}, {"GetTrap", d_GetTrap}, {"FireTrapOf", d_FireTrapOf}, {"GetAttacker", d_GetAttacker}, {"Rearrange", d_Rearrange}, {"PayEna", d_PayEna}, {"CanPutAll", d_CanPutAll}, {"CanPutInstead", d_CanPutInstead},
                                         {"GetAttackDrawCount", d_GetAttackDrawCount}, {"GetCutinSpell", d_GetCutinSpell}, {"NegateSpell", d_NegateSpell},
                                         {"AnnounceCard", d_AnnounceCard}, {"GetLeaveGuards", d_GetLeaveGuards}, {"SelectModes", d_SelectModes}, {"ReplaceBanish", d_ReplaceBanish}, {"LoseAbility", d_LoseAbility}, {"NegateCoinTechs", d_NegateCoinTechs}, {"IsAttackGuarded", d_IsAttackGuarded}, {"ModifyCost", d_ModifyCost}, {"IsAttackDamaged", d_IsAttackDamaged}, {"Charm", d_Charm}, {"AttachFaceDown", d_AttachFaceDown}, {"SetLrigType", d_SetLrigType}, {"GetPhase", d_GetPhase}, {"GetCrushedCount", d_GetCrushedCount}, {"Exclude", d_Exclude}, {"Beat", d_Beat}, {"PutLrigFaceDown", d_PutLrigFaceDown}, {"SkipTurn", d_SkipTurn}, {"Acce", d_Acce}, {"Soul", d_Soul}, {"HasGainedCoin", d_HasGainedCoin}, {"PayCoin", d_PayCoin}, {"HasVirus", d_HasVirus}, {"PlaceVirus", d_PlaceVirus}, {"PlaceHastur", d_PlaceHastur}, {"GetHastur", d_GetHastur}, {"Awaken", d_Awaken}, {"RemoveVirus", d_RemoveVirus},
                                         {"GetSigniZones", d_GetSigniZones}, {"SelectZone", d_SelectZone},
