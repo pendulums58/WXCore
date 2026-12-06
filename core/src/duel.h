@@ -247,6 +247,7 @@ class Duel {
   bool can_grow(ZoneId z, CardIdx next);
   // 루리그 3체가 모두 그 팀인가(용어집: チームアイコン). 루리그가 1체뿐이면 거짓
   bool team_ok(PlayerId p, const std::string& team);
+  bool same_team(PlayerId p);  // 루리그 3체가 같은 팀을 함께 가졌는가(「ルリグ３体が同じチームの場合」)
   // 에나 지불에 쓰는 색. 【マルチエナ】면 모든 색(용어집: マルチエナ)
   uint8_t pay_color(CardIdx c);
   // 에나 지불. for_effect = 지금 코스트를 내는 효과(그 효과의 지불 제한을 본다)

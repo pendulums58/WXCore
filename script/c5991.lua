@@ -1,0 +1,50 @@
+-- WXDi-P16-047 羅星姫　サシェ//ディソナ
+-- 【常】：対戦相手は《無》を支払わないかぎり、このシグニの正面にあるシグニでアタックできない。
+-- 【自】：あなたのアタックフェイズ開始時、《白》《無》《無》を支払ってもよい。そうした場合、次の対戦相手のメインフェイズ終了時まで、対戦相手のセンタールリグのリミットを－１する。
+-- ライフバースト：カードを２枚引く。このターン、あなたの手札にあるシグニは《ガードアイコン》を得る。（《ガードアイコン》を持つシグニは【ガード】を得る）
+local s,id=GetID()
+function s.initial_effect(c)
+  -- [の間] 【常】 정면의 시그니로 어택할 때마다
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EFFECT_ATTACK_COST)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetTargetRange(0,LOCATION_SZONE)
+  e1:SetTarget(function(e,x) return x:IsSigni() and e:GetHandler():GetFrontCard()==x end)
+  e1:SetEnaCost("{C}")
+  c:RegisterEffect(e1)
+  -- 그 센터 루리그에 건다: 그로우하면 새 루리그는 영향을 받지 않는다(FAQ 1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
+  e2:SetOperation(function(e,tp)
+    local oc=Duel.GetMatchingGroup(nil,tp,0,LOCATION_LRIG,nil):GetFirst()
+    if not oc or not Duel.CanPayEna(tp,"{W}{C}{C}") or not Duel.SelectYesNo(tp) or not Duel.PayEna(tp,"{W}{C}{C}") then return end
+    -- [まで] 次の対戦相手のメインフェイズ終了時まで
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_SINGLE)
+    e1:SetCode(EFFECT_UPDATE_LIMIT)
+    e1:SetValue(-1)
+    e1:SetReset(RESET_PHASE+PHASE_MAIN,1)
+    oc:GrantEffect(e1)
+  end)
+  c:RegisterEffect(e2)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_LIFEBURST)
+  e3:SetOperation(function(e,tp)
+    Duel.Draw(tp,2)
+    -- [の間] このターン
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetCode(EFFECT_GUARD_ICON)
+    e1:SetTargetRange(LOCATION_HAND,0)
+    e1:SetTarget(function(e2,x) return x:IsSigni() end)
+    e1:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(e1,tp)
+  end)
+  c:RegisterEffect(e3)
+end

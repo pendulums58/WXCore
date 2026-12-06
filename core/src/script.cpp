@@ -328,10 +328,14 @@ int c_HasGuardIcon(lua_State* L) {
   lua_pushboolean(L, d.data(d.text_of(check_card(L, 1))).guard);
   return 1;
 }
-// c:IsTeam(name) — 「＜X＞のルリグ」: 그 팀 표기를 가졌는가
+// c:IsTeam(name) — 「＜X＞のルリグ」: 그 팀 표기를 가졌는가. 이름이 없으면 팀 표기가 있는가(「【チーム】を持つシグニ」, WXDi-P16-094)
 int c_IsTeam(lua_State* L) {
   Duel& d = D(L);
   const auto& teams = d.data(d.text_of(check_card(L, 1))).teams;
+  if (lua_isnoneornil(L, 2)) {
+    lua_pushboolean(L, !teams.empty());
+    return 1;
+  }
   lua_pushboolean(L, std::find(teams.begin(), teams.end(), std::string(luaL_checkstring(L, 2))) != teams.end());
   return 1;
 }
@@ -412,6 +416,11 @@ int d_EnaCharge(lua_State* L) {
 }
 
 // Duel.IsTeam(p, team) — 루리그 3체가 모두 그 팀인가
+// Duel.SameTeam(p) — 루리그 3체가 같은 팀인가(「あなたの場にいるルリグ３体が同じチームの場合」)
+int d_SameTeam(lua_State* L) {
+  lua_pushboolean(L, D(L).same_team(check_player(L, 1)));
+  return 1;
+}
 int d_IsTeam(lua_State* L) {
   lua_pushboolean(L, D(L).team_ok(check_player(L, 1), luaL_checkstring(L, 2)));
   return 1;
@@ -2534,7 +2543,7 @@ void Duel::init_lua() {
       {"IsBloodArmed", c_IsBloodArmed}, {"IsSameName", c_IsSameName}, {"IsCross", c_IsCross}, {"HasCrossIcon", c_HasCrossIcon}, {"HasGuardIcon", c_HasGuardIcon}, {"IsTeam", c_IsTeam}, {"IsPreviousUp", c_IsPreviousUp}, {"IsPreviousFrozen", c_IsPreviousFrozen},
       {nullptr, nullptr}};
   static const luaL_Reg duel_funcs[] = {{"RegisterEffect", d_RegisterEffect}, {"Draw", d_Draw},
-                                        {"EnaCharge", d_EnaCharge}, {"IsTeam", d_IsTeam},
+                                        {"EnaCharge", d_EnaCharge}, {"IsTeam", d_IsTeam}, {"SameTeam", d_SameTeam},
                                         {"SendToTrash", d_SendToTrash}, {"SendToHand", d_SendToHand},
                                         {"SendToEna", d_SendToEna}, {"SendToDeckBottom", d_SendToDeckBottom},
                                         {"Down", d_Down}, {"Freeze", d_Freeze},

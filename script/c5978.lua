@@ -1,0 +1,35 @@
+-- WXDi-P16-034 煌々！！ガブリエラ
+-- 【出】：あなたのデッキの上からカードを５枚見る。その中からカードを２枚まで手札に加え、残りを好きな順番でデッキの一番下に置く。
+-- 【出】：次の対戦相手のターン終了時まで、このルリグは「【常】：対戦相手は《無》を支払わないかぎりシグニでアタックできない。」を得る。（アタックするごとに支払う）
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_ON_PLAY)
+  e1:SetOperation(function(e,tp)
+    local _,rest=aux.ExcavateToHand(tp,5,nil,0,2,true)
+    if rest:GetCount()>0 then Duel.SendToDeckBottom(Duel.SelectOrder(tp,rest),false) end
+  end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EVENT_ON_PLAY)
+  e2:SetOperation(function(e,tp)
+    local h=e:GetHandler()
+    if not h:IsLocation(LOCATION_LRIG+LOCATION_ASSIST) then return end
+    -- [まで] 다음 상대 턴 종료 시까지 「【常】：対戦相手は《無》を支払わないかぎりシグニでアタックできない。」(어택마다)
+    local g=Effect.CreateEffect(h)
+    g:SetType(EFFECT_TYPE_FIELD)
+    g:SetDescription(aux.Stringid(id,0))
+    g:SetCode(EFFECT_ATTACK_COST)
+    g:SetRange(LOCATION_LRIG+LOCATION_ASSIST)
+    g:SetTargetRange(0,LOCATION_SZONE)
+    g:SetTarget(function(e2,x) return x:IsSigni() end)
+    g:SetEnaCost("{C}")
+    g:SetReset(RESET_PHASE+PHASE_END,Duel.GetTurnPlayer()==tp and 2 or 1)
+    h:GrantEffect(g)
+  end)
+  c:RegisterEffect(e2)
+end

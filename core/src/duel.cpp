@@ -268,6 +268,18 @@ int Duel::lrig_count(PlayerId p) const {
   return n;
 }
 
+bool Duel::same_team(PlayerId p) {
+  std::vector<CardIdx> lrigs;
+  for (ZoneId z : state.zones.in_group(p, ZG_LRIG)) {
+    const ZoneKind k = state.zones.get(z).kind;
+    if ((k == ZoneKind::LrigCenter || k == ZoneKind::LrigAssist) && occupant(z) != kNoCard) lrigs.push_back(occupant(z));
+  }
+  if (lrigs.size() != 3) return false;
+  for (const auto& team : data(text_of(lrigs[0])).teams)
+    if (team_ok(p, team)) return true;
+  return false;
+}
+
 bool Duel::team_ok(PlayerId p, const std::string& team) {
   int n = 0;
   for (ZoneId z : state.zones.in_group(p, ZG_LRIG)) {
@@ -944,6 +956,11 @@ bool Duel::double_minus(CardIdx c) {
   if (has_keyword(c, EFFECT_DOUBLE_MINUS)) return true;
   const Effect* re = chain.empty() ? nullptr : effects.get(chain.back().effect);
   if (!re) return false;
+  // value 1 = 「あなたの効果によって」: 시그니가 아닌 효과(루리그·스펠·피스)도(WXDi-P16-007)
+  const PlayerId owner = chain.back().player;
+  if (owner < 2 && owner != state.cards.get(c).controller)
+    for (Effect* e : player_effects(owner, EFFECT_DOUBLE_MINUS))
+      if (e->value == 1) return true;
   const CardIdx src = (re->type & kActionTypes) || re->printed ? re->handler : re->owner_card;
   if (src == kNoCard || !(type_of(src) & TYPE_SIGNI)) return false;
   const PlayerId p = state.cards.get(src).controller;

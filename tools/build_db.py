@@ -547,8 +547,10 @@ def main():
             to_int(d.get("パワー"), "パワー", no),
             cost_ena, json.dumps(cost_other) if cost_other else None,
             json.dumps(classes.lrig(d.get("限定条件"), no, "限定")),
-            # 팀은 인쇄본 합집합(재록본에 팀 표기가 빠진 경우가 있다. system_update 「チーム名の追加」: 팀은 카드 단위)
-            json.dumps(list(dict.fromkeys(t for p in cs for t in split_multi(p["data"].get("チーム")))),
+            # 팀은 인쇄본 합집합(재록본에 팀 표기가 빠진 경우가 있다. system_update 「チーム名の追加」: 팀은 카드 단위).
+            # 시그니는 텍스트의 「【チーム】＜X＞」 줄(「【チーム】を持つシグニ」, WXDi-P16-094)
+            json.dumps(list(dict.fromkeys([t for p in cs for t in split_multi(p["data"].get("チーム"))] +
+                                          [t for p in cs for sk in (p.get("skills") or []) for t in re.findall(r"^【チーム】＜([^＞]+)＞", sk, re.M)])),
                        ensure_ascii=False),
             to_int(d.get("コイン"), "コイン", no),
             1 if guard_v in ("あり", "ガード") else 0,

@@ -1366,7 +1366,8 @@ std::vector<Action> Duel::usable_actions(PlayerId p, uint32_t timing) {
   for (CardIdx c : state.zones.get(state.zones.find(p, ZoneKind::LrigDeck)).cards) {
     const uint32_t t = type_of(c);
     const bool craft_spell = (t & TYPE_SPELL) && (t & TYPE_CRAFT);
-    if (!(t & TYPE_ARTS) && !((t & TYPE_PIECE) && three) && !craft_spell) continue;
+    // 피스/クラフト는 루리그가 3체가 아니어도 쓴다(WXDi-P16-TK01 「このピースはあなたの場にルリグが３体いなくても使用できる」)
+    if (!(t & TYPE_ARTS) && !((t & TYPE_PIECE) && (three || (t & TYPE_CRAFT))) && !craft_spell) continue;
     if (((craft_spell ? TIMING_MAIN : timing_of(c)) & timing) && (limit_cond_ok(c, p) || player_affected(p, EFFECT_IGNORE_LIMIT)))
       if (EffectId e = activate_of(c)) out.push_back({ActionKind::UseCard, c, kNoZone, e, p});
   }

@@ -1,0 +1,57 @@
+-- WXDi-P16-009 導きを集う　ガブリエラ
+-- 【自】：このルリグがアタックしたとき、あなたのシグニ１体を対象とし、次の対戦相手のターン終了時まで、それのパワーを＋10000する。
+-- 【出】：カードを１枚引き【エナチャージ１】をする。
+-- 【起】《ゲーム１回》《白×0》：クラフトの《インビンシブル・ストーリー》１枚をルリグデッキに加える。あなたのライフクロスが２枚以下の場合、このターン、そのピースの使用コストは《無×1》減る。
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_ATTACK)
+  e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_SZONE,0,1,1,nil)
+  end)
+  e1:SetOperation(function(e,tp)
+    local tc=Duel.GetFirstTarget()
+    if not (tc and tc:IsRelateToEffect(e)) then return end
+    -- [まで] 다음 상대 턴 종료 시까지
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_SINGLE)
+    e1:SetCode(EFFECT_UPDATE_POWER)
+    e1:SetValue(10000)
+    e1:SetReset(RESET_PHASE+PHASE_END,2)
+    tc:GrantEffect(e1)
+  end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EVENT_ON_PLAY)
+  e2:SetOperation(function(e,tp)
+    Duel.Draw(tp,1)
+    Duel.EnaCharge(tp,1)
+  end)
+  c:RegisterEffect(e2)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_IGNITION)
+  e3:SetDescription(aux.Ability(id,2))
+  e3:SetRange(LOCATION_LRIG)
+  e3:SetCountLimit(1,true)
+  -- 조건은 넣을 때만 본다(FAQ 1)
+  e3:SetOperation(function(e,tp)
+    local x=Duel.AddCraft(6033,tp)
+    if not x or not (Duel.GetMatchingGroup(nil,tp,LOCATION_LIFE,0,nil):GetCount()<=2) then return end
+    -- [まで] このターン、そのピース
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetCode(EFFECT_REDUCE_COST)
+    e1:SetTargetRange(1,0)
+    e1:SetTarget(function(e2,y) return y==x end)
+    e1:SetEnaCost("{C}")
+    e1:SetValue(1)
+    e1:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(e1,tp)
+  end)
+  c:RegisterEffect(e3)
+end
