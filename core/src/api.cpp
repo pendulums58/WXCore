@@ -331,6 +331,7 @@ int wx_query_card(wx_duel* duel, uint8_t view, uint32_t handle, wx_card_info* ou
   if (d.has_keyword(c, EFFECT_TRIPLE_CRUSH)) out->keywords |= WX_KW_TRIPLE_CRUSH;
   if (d.has_keyword(c, EFFECT_DOUBLE_CRUSH)) out->keywords |= WX_KW_DOUBLE_CRUSH;
   if (d.has_keyword(c, EFFECT_ASSASSIN)) out->keywords |= WX_KW_ASSASSIN;
+  if (d.has_keyword(c, EFFECT_SHOOT)) out->keywords |= WX_KW_SHOOT;
   if (!d.can_attack(c)) out->keywords |= WX_KW_CANNOT_ATTACK;
   const CardData& data = d.data(out->cid);
   if (d.has_guard(c)) out->keywords |= WX_KW_GUARD;
@@ -368,6 +369,7 @@ size_t wx_query_granted(wx_duel* duel, uint8_t view, uint32_t handle, wx_granted
                   : e->code == EFFECT_DOUBLE_CRUSH ? WX_KW_DOUBLE_CRUSH
                   : e->code == EFFECT_TRIPLE_CRUSH ? WX_KW_TRIPLE_CRUSH
                   : e->code == EFFECT_ASSASSIN    ? WX_KW_ASSASSIN
+                  : e->code == EFFECT_SHOOT       ? WX_KW_SHOOT
                                                   : 0;
       g.source_cid = e->owner_card != kNoCard ? d.state.cards.get(e->owner_card).cid : 0;
     }

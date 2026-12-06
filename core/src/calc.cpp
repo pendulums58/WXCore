@@ -144,6 +144,14 @@ bool Duel::shadowed(CardIdx c, PlayerId sel) {
   return list.empty();
 }
 
+// 【ランサー】·【Ｓランサー】가 배틀로 바니시하는 d에 대해 듣는가. 값이 함수면 「【ランサー（パワー5000以下のシグニ）】」(그 시그니가 맞을 때만, WX24-P1-072)
+bool Duel::lancer_hits(CardIdx a, CardIdx d, uint32_t code) {
+  if (!has_keyword(a, code)) return false;
+  for (Effect* e : affecting(a, code))
+    if (!e->value_ref || call_immune(e->value_ref, e->id, d, state.cards.get(a).controller, false)) return true;
+  return false;
+}
+
 std::vector<Effect*> Duel::player_effects(PlayerId p, uint32_t code) {
   std::vector<Effect*> list, out;
   if (!effects.seen(code)) return out;
@@ -311,6 +319,11 @@ int32_t Duel::limit_of(CardIdx c) {
   if (!g.active) return v;
   v = base_value(c, EFFECT_SET_BASE_LIMIT, v);
   for (Effect* e : affecting(c, EFFECT_UPDATE_LIMIT)) v += eval_value(*e, c);
+  // 【リミットアッパー】: 장의 루리그가 1체이고 그 루리그가 레벨 3 이상이면 リミット +2(WX24-P1-031 FAQ 1)
+  const Card& card = state.cards.get(c);
+  if (players[card.controller].limit_upper && card.zone != kNoZone && state.zones.get(card.zone).kind == ZoneKind::LrigCenter &&
+      occupant(card.zone) == c && lrig_count(card.controller) == 1 && level_of(c) >= 3)
+    v += 2;
   return v;
 }
 
@@ -482,7 +495,7 @@ void Duel::lose_gained(CardIdx c) {
   l.type = EFFECT_TYPE_SINGLE;
   l.code = EFFECT_LOSE_GAINED;
   l.reset = RESET_PHASE | PHASE_END;
-  for (uint32_t code : {EFFECT_LANCER, EFFECT_S_LANCER, EFFECT_DOUBLE_CRUSH, EFFECT_TRIPLE_CRUSH, EFFECT_ASSASSIN, EFFECT_SHADOW})
+  for (uint32_t code : {EFFECT_LANCER, EFFECT_S_LANCER, EFFECT_DOUBLE_CRUSH, EFFECT_TRIPLE_CRUSH, EFFECT_ASSASSIN, EFFECT_SHADOW, EFFECT_SHOOT})
     for (Effect* e : affecting(c, code))
       if (!(e->printed && e->handler == c && !e->condition_ref)) effects.get(id)->snapshot.push_back({e->id, kNoObj});
   register_effect(id, c);
@@ -495,7 +508,7 @@ bool Duel::has_keyword(CardIdx c, uint32_t code) {
   // 키워드 능력(【ランサー】 등)을 다른 카드의 【常】(FIELD)으로 얻는 것도 「新たに得られない」로 막는다.
   // 이 카드에 준 것(aux.GrantKeyword)은 abilities_of에서 걸러진다
   static constexpr uint32_t kKeywordAbilities[] = {EFFECT_LANCER, EFFECT_S_LANCER, EFFECT_DOUBLE_CRUSH, EFFECT_TRIPLE_CRUSH,
-                                                  EFFECT_ASSASSIN, EFFECT_SHADOW};
+                                                  EFFECT_ASSASSIN, EFFECT_SHADOW, EFFECT_SHOOT};
   const bool keyword = std::find(std::begin(kKeywordAbilities), std::end(kKeywordAbilities), code) != std::end(kKeywordAbilities);
   // 「効果によって得ている能力を失う」: 그때 주던 효과는 이 카드에 대해 없는 것으로
   if (keyword && effects.seen(EFFECT_LOSE_GAINED))

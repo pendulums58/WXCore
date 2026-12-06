@@ -61,6 +61,7 @@ CONF = {
               ('アイヤイ', ['緑'], 133, 'aiyai'), ('メル', ['緑'], 216, 'mel'), ('ママ', ['緑'], 217, 'mama'), ('ウリス', ['黒'], 41, 'urith'),
               ('イオナ', ['黒', '白'], 43, 'iona'), ('ウムル', ['黒'], 34, 'umr'), ('ミュウ', ['黒'], 114, 'myu'), ('アルフォウ', ['黒'], 168, 'alfou'),
               ('ハナレ', ['黒'], 167, 'hanare'), ('ナナシ', ['黒'], 218, 'nanashi'), ('グズ子', ['黒'], 244, 'guzuko')],
+    'WX24-P1': [('タマ', ['白'], 1, 'tama'), ('花代', ['赤'], 2, 'hanayo'), ('ピルルク', ['青'], 3, 'piruluk'), ('緑子', ['緑'], 4, 'midoriko'), ('ウリス', ['黒'], 41, 'urith')],
     'WXEX2': [('タマ', ['白', '赤'], 1, 'tama'), ('リメンバ', ['白', '青'], 33, 'remember'), ('タウィル', ['白', '黒'], 113, 'tawil'), ('サシェ', ['白'], 87, 'sashe'),
               ('ドーナ', ['白'], 213, 'dona'), ('花代', ['赤'], 2, 'hanayo'), ('ユヅキ', ['赤', '緑'], 25, 'yuzuki'), ('リル', ['赤'], 214, 'ril'),
               ('カーニバル', ['赤'], 240, 'carnival'), ('レイラ', ['赤'], 345, 'layla'), ('ピルルク', ['青'], 3, 'piruluk'), ('エルドラ', ['青'], 42, 'eldora'),
@@ -112,6 +113,14 @@ for (lt, cols, zero, name), rev in [(x, r) for r in (False, True) for x in CONF]
     names = set()
     arts = [no for no in arts if not (base(no) in names or names.add(base(no)))]
     L = [entry(no, 1) for no in lrig[:5 if KEYSET else 9]]  # 번외는 아츠·키 자리를 남긴다
+    if SET.startswith('WX24'):  # 연도식 부스터: 레벨 1~3 한 장씩(구축덱 WX24-D의 루리그 먼저), 나머지는 아츠
+        lv = lambda no: by[no]['data'].get('レベル')
+        line = {}
+        for no in lrig + [c['card_no'] for c in A if c['card_no'].startswith('WX24-D') and c['data']['カード種類'] == 'ルリグ'
+                          and lt in c['data'].get('カードタイプ', '').split('/') and os.path.exists('script/c%d.lua' % nos[c['card_no']][0])]:
+            if lv(no) in ('1', '2', '3') and lv(no) not in line and not (lv(no) == '3' and not no.startswith(SET)):
+                line[lv(no)] = no
+        L = [entry(line[x], 1) for x in sorted(line)]
     L += [[zero, 1]] + [entry(no, 1) for no in arts[:9 - len(L)]]
     main, nlb = [], 0
     for c in order + PREV:

@@ -650,6 +650,14 @@ void Duel::gain_barrier(PlayerId p, int kind, uint32_t n) {
   msg_barrier(p);
 }
 
+void Duel::lose_barrier(PlayerId p, int kind, uint32_t n) {
+  if (kind != 0 && kind != 1) return;
+  uint32_t& b = players[p].barriers[kind];
+  if (n == 0 || b == 0) return;
+  b -= std::min(b, n);
+  msg_barrier(p);
+}
+
 bool Duel::pay_coin(PlayerId p, uint32_t n) {
   if (players[p].coins < n) return false;
   if (n == 0) return true;

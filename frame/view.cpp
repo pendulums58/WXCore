@@ -41,6 +41,7 @@ std::string state_text(const wx_card_info& c) {
   if (c.keywords & WX_KW_TRIPLE_CRUSH) s += "[트리플 크러시]";
   if (c.keywords & WX_KW_DOUBLE_CRUSH) s += "[더블 크러시]";
   if (c.keywords & WX_KW_ASSASSIN) s += "[어새신]";
+  if (c.keywords & WX_KW_SHOOT) s += "[슛]";
   if (c.keywords & WX_KW_CANNOT_ATTACK) s += "[어택 불가]";
   if (c.n_attached) s += "[붙음 " + std::to_string(c.n_attached) + "]";
   if (c.n_under) s += "[아래 " + std::to_string(c.n_under) + "]";
@@ -1125,6 +1126,7 @@ void App::draw_card_info() {
                  : g.keyword == WX_KW_DOUBLE_CRUSH ? "【더블 크러시】"
                  : g.keyword == WX_KW_TRIPLE_CRUSH ? "【트리플 크러시】"
                  : g.keyword == WX_KW_ASSASSIN     ? "【어새신】"
+                 : g.keyword == WX_KW_SHOOT        ? "【슛】"
                                                    : "(설명 없는 능력)";
         }
         rich_text(text, 0, IM_COL32(255, 200, 120, 255));

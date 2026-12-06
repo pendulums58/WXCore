@@ -70,6 +70,10 @@ CONF = {
     'WXDi-P16': [('tawil', 'タウィル', ['ガブリエラ', 'ミカエラ'], ['白', '青']), ('gabriela', 'ガブリエラ', ['アザエラ', 'ミカエラ'], ['白', '赤', '青']),
                  ('azaela', 'アザエラ', ['ガブリエラ', 'ミカエラ'], ['赤', '白', '青']), ('michaela', 'ミカエラ', ['ガブリエラ', 'アザエラ'], ['青', '白', '赤']),
                  ('ato', 'アト', ['アザエラ', 'ミカエラ'], ['緑', '赤', '青']), ('umr', 'ウムル', ['ガブリエラ', 'ミカエラ'], ['黒', '白', '青'])],
+    # WX24부터는 《ディーヴァアイコン》도 붙은 연도식 부스터
+    'WX24-P1': [('tama', 'タマ', ['花代', '緑子'], ['白', '赤', '緑']), ('hanayo', '花代', ['タマ', 'ピルルク'], ['赤', '白', '青']),
+                ('piruluk', 'ピルルク', ['タマ', '花代'], ['青', '白', '赤']), ('midoriko', '緑子', ['タマ', '花代'], ['緑', '白', '赤']),
+                ('urith', 'ウリス', ['花代', '緑子'], ['黒', '赤', '緑'])],
 }[SET]
 SERVANT = 'WXDi-D01-020'  # サーバント ＃
 
@@ -91,7 +95,7 @@ def entry(no, n):
     return [c, n] + ([i] if i > 1 else [])
 
 
-diva = [c for c in A if c['card_no'].startswith(('WXDi-', 'SPDi', 'PR-Di')) and c['card_no'] in nos and usable(c)]
+diva = [c for c in A if c['card_no'].startswith(('WXDi-', 'SPDi', 'PR-Di', 'WX24-')) and c['card_no'] in nos and usable(c)]
 here = [c for c in diva if c['card_no'].startswith(SET + '-')]
 rest = [c for c in diva if not c['card_no'].startswith(SET + '-')]
 rest.sort(key=lambda c: not c['card_no'].startswith('WXDi-'))  # 정규 디바 세트 먼저(프로모는 나중)
@@ -132,6 +136,15 @@ for (name, center, assists, cols), k in [(x, k) for k in range(3) for x in CONF]
             if team and has_team:  # 【チーム】·【ドリームチーム】 피스는 합계 1장까지
                 continue
             has_team |= team
+            seen.add(c['name'])
+            lrig.append(entry(c['card_no'], 1))
+    # 그래도 남는 자리는 이 세트의 아츠(색이 맞는 것). 피스를 뺀 루리그 덱은 10장까지
+    npiece = len(seen)
+    for c in ORDERS[k]:
+        d = c['data']
+        if len(lrig) >= 12 or len(lrig) - npiece >= 10:
+            break
+        if d['カード種類'] == 'アーツ' and all(x in cols + ['無'] for x in re.findall('[白赤青緑黒無]', d['色'])) and c['name'] not in seen:
             seen.add(c['name'])
             lrig.append(entry(c['card_no'], 1))
     main, nlb, names = [], 0, set()

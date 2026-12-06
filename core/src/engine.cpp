@@ -1045,8 +1045,7 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
     const int32_t ap = power_of(a);
     std::vector<std::pair<CardIdx, int32_t>> defs;
     for (CardIdx d : foes) defs.emplace_back(d, power_of(d));
-    const bool s_lancer = has_keyword(a, EFFECT_S_LANCER);
-    const bool lancer = s_lancer || has_keyword(a, EFFECT_LANCER);
+    const bool shoot = has_keyword(a, EFFECT_SHOOT);
     std::vector<CardIdx> lost;
     // 「バトル終了時」: 배틀로 떠나도 그 직전의 능력으로 트리거한다(WX04-099)
     std::vector<std::pair<CardIdx, std::vector<EffectId>>> fought;
@@ -1058,11 +1057,19 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
       if (ap < dp || banish_blocked(d, REASON_BATTLE, state.cards.get(a).controller)) continue;
       if (!co_await replace_banish(d, REASON_BATTLE)) lost.push_back(d);  // 대체하면 바니시가 아니라 【ランサー】도 없다
     }
-    for (CardIdx d : lost) co_await choose_redirect(d, LOCATION_ENA, REASON_BATTLE | REASON_BANISH, tp, a);
+    for (CardIdx d : lost) co_await choose_redirect(d, shoot ? LOCATION_TRASH : LOCATION_ENA, REASON_BATTLE | REASON_BANISH, tp, a);
+    // 【ランサー】의 조건(「パワー5000以下のシグニ」)은 바니시하기 전, 같이 바니시되는 시그니 모두에 대해 본다
+    std::vector<std::pair<bool, bool>> lancers;
     for (CardIdx d : lost) {
+      const bool s = lancer_hits(a, d, EFFECT_S_LANCER);
+      lancers.emplace_back(s, s || lancer_hits(a, d, EFFECT_LANCER));
+    }
+    for (size_t i = 0; i < lost.size(); ++i) {
+      const CardIdx d = lost[i];
+      const auto [s_lancer, lancer] = lancers[i];
       // 【ランサー】는 트리거 능력. 여러 개여도 1장(용어집: ランサー). 「バニッシュされない」로 바니시되지 않으면 트리거하지 않는다(룰 해설 171222)
       // 【Ｓランサー】와 같이 있으면 【Ｓランサー】 1번(용어집: Sランサー). 2체를 바니시하면 2번(WD20-009 FAQ 3)
-      if (banish(d, REASON_BATTLE, tp, kNoEffect, a) && lancer) {
+      if (banish(d, REASON_BATTLE, tp, kNoEffect, a, shoot) && lancer) {
         Pending l;
         l.builtin = s_lancer ? Builtin::SLancer : Builtin::LancerCrush;
         l.handler = a;

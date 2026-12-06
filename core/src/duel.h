@@ -43,6 +43,7 @@ struct PlayerState {
   bool coin_gained_game = false;  // 이 게임에 《コインアイコン》을 얻은 적이 있다(「このゲームの間に…得ていない場合」, WXDi-P07-006)
   uint32_t subscribers = 0;  // 용어집: 登録者数. 만 명 단위, 상한 없음
   uint32_t barriers[2] = {0, 0};  // 【シグニバリア】·【ルリグバリア】 개수(WXDi-P12-001. 게임 끝까지, 능력이 아니다)
+  bool limit_upper = false;  // 【リミットアッパー】: 루리그 존에 1개까지, 게임 끝까지(WX24-P1-031 FAQ 1)
   uint32_t discarded_this_turn = 0;    // 이 턴에 버린 패(룰·코스트·출현 조건 포함. WD16-014 FAQ 1)
   uint32_t drawn_attack_this_turn = 0;  // 이 턴의 어택 페이즈에 뽑은 장수
   uint32_t drawn_nonphase_this_turn = 0;  // 이 턴에 드로 페이즈 이외에 뽑은 장수(WXK02-036)
@@ -163,7 +164,7 @@ class Duel {
                  EffectId re = kNoEffect);
   // 바니시했으면 true. 「バニッシュされない」면 아무것도 하지 않는다
   // by: 배틀로 바니시한 시그니. 효과면 re의 시그니(장에 있을 때)가 바니시한 시그니다
-  bool banish(CardIdx c, uint32_t reason, PlayerId rp, EffectId re = kNoEffect, CardIdx by = kNoCard);
+  bool banish(CardIdx c, uint32_t reason, PlayerId rp, EffectId re = kNoEffect, CardIdx by = kNoCard, bool shoot = false);
   // 지금 트리거를 모으는 바니시를 한 시그니(Duel.GetBanisher). 룰·아츠·스펠·라이프 버스트면 kNoCard
   CardIdx banisher = kNoCard;
   CardIdx crusher = kNoCard;
@@ -356,6 +357,7 @@ class Duel {
   bool immune_by(CardIdx c, const Effect& src, uint32_t code);
   bool effect_source(const Effect& src, CardIdx& from, bool& burst);
   bool shadowed(CardIdx c, PlayerId sel);  // 【シャドウ】·【シャドウ（…）】
+  bool lancer_hits(CardIdx a, CardIdx d, uint32_t code);  // 【ランサー】·【ランサー（…）】가 배틀로 바니시하는 d에 듣는가
   // 바니시되는 대신 【チャーム】을 트래시에 놓을 수 있는가(EFFECT_CHARM_GUARD). 하면 charm_trash
   std::vector<EffectId> leave_guards(CardIdx c);
   bool has_data(Cid cid);  // 카드 데이터가 있는가
@@ -373,6 +375,7 @@ class Duel {
   void gain_coin(PlayerId p, int32_t n);
   void gain_subscribers(PlayerId p, uint32_t n);
   void gain_barrier(PlayerId p, int kind, uint32_t n);  // 【シグニバリア】(0)·【ルリグバリア】(1)를 n개 얻는다
+  void lose_barrier(PlayerId p, int kind, uint32_t n);  // 「【シグニバリア】１つを失う」: 있는 만큼(WX24-P1-043)
   void gain_abilities(CardIdx c, Cid cid);
   // 「それの《レイヤーアイコン》能力１つを得る」: src의 레이어 효과(index가 0이 아니면 그 번호만)를 c가 얻는다
   void gain_layer(CardIdx c, CardIdx src, uint32_t index, uint32_t reset);

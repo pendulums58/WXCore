@@ -385,7 +385,7 @@ Task<> Duel::choose_redirect(CardIdx c, uint32_t to_loc, uint32_t reason, Player
 }
 
 // 바니시: 에나 존으로(용어집: バニッシュ)
-bool Duel::banish(CardIdx c, uint32_t reason, PlayerId rp, EffectId re, CardIdx by) {
+bool Duel::banish(CardIdx c, uint32_t reason, PlayerId rp, EffectId re, CardIdx by, bool shoot) {
   struct Forget { Duel& d; CardIdx c; ~Forget() { d.redirect_first_.erase(c); } } forget{*this, c};  // 막혀도 고른 것을 남기지 않는다
   // 「バニッシュされない」·「次にバニッシュされる場合、バニッシュされない」(EFFECT_NO_MOVE + REASON_BANISH, 「次に」는 한 번 막고 지워진다 WX15-010)
   if (banish_blocked(c, reason, rp)) return false;
@@ -395,7 +395,8 @@ bool Duel::banish(CardIdx c, uint32_t reason, PlayerId rp, EffectId re, CardIdx 
   CardIdx killer = by;
   if (killer == kNoCard)
     if (const Effect* src = effects.get(re)) killer = src->handler;
-  const ZoneKind to = ZoneKind::Ena;
+  // 【シュート】(배틀한 시그니가 가졌다): 에나 대신 트래시. 놓이는 곳만 바뀌고 바니시는 한 것(WX24-P1-039 FAQ 1)
+  const ZoneKind to = shoot ? ZoneKind::Trash : ZoneKind::Ena;
   const Card& card = state.cards.get(c);
   const std::vector<EffectId> before = active_single_triggers(c);
   Event ev;
