@@ -24,22 +24,17 @@ function s.initial_effect(c)
         Duel.ConfirmCards(tp2,h)
         Duel.SendToTrash(Duel.SelectCards(tp2,h,1,1),REASON_EFFECT+REASON_DISCARD)
       end
-      -- [の間] 다음 상대 업 페이즈: 그 개시 시에 《無》《無》《無》를 낼지 묻고, 내지 않으면 그 업 페이즈에 센터 루리그는 업하지 않는다
+      -- [の間] 다음 상대 업 페이즈: 업하기 직전에 《無》《無》《無》를 낼지 묻고, 내지 않으면 그 업 페이즈에 센터 루리그는 업하지 않는다
+      local now=Duel.GetTurnCount()
       local e3=Effect.CreateEffect(e2:GetHandler())
-      e3:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
-      e3:SetCode(EVENT_PHASE_START+PHASE_UP)
-      e3:SetCountLimit(1)
-      e3:SetCondition(function() return Duel.GetTurnPlayer()~=tp2 end)
-      e3:SetOperation(function()
+      e3:SetType(EFFECT_TYPE_FIELD)
+      e3:SetCode(EFFECT_NO_UP)
+      e3:SetTargetRange(0,LOCATION_LRIG)
+      e3:SetValue(1)
+      e3:SetCondition(function() return Duel.GetTurnPlayer()~=tp2 and Duel.GetTurnCount()>now end)
+      e3:SetOperation(function(e4)
         local p=1-tp2
-        if Duel.CanPayEna(p,"{C}{C}{C}") and Duel.SelectYesNo(p) and Duel.PayEna(p,"{C}{C}{C}") then return end
-        local e4=Effect.CreateEffect(e2:GetHandler())
-        e4:SetType(EFFECT_TYPE_FIELD)
-        e4:SetCode(EFFECT_NO_UP)
-        e4:SetTargetRange(0,LOCATION_LRIG)
-        e4:SetValue(1)
-        e4:SetReset(RESET_PHASE+PHASE_UP)
-        Duel.RegisterEffect(e4,tp2)
+        if Duel.CanPayEna(p,"{C}{C}{C}") and Duel.SelectYesNo(p) and Duel.PayEna(p,"{C}{C}{C}") then e4:SetLabel(1) end
       end)
       e3:SetReset(RESET_PHASE+PHASE_END,2)
       Duel.RegisterEffect(e3,tp2)

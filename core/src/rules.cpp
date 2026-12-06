@@ -119,6 +119,8 @@ Task<bool> Duel::rule_processing() {
         }
         cands = b.empty() ? c : b;
       }
+      // 리미트가 음수(「リミットを－２」)여도 트래시에 둘 시그니가 없으면 끝(WXDi-P13-029)
+      if (cands.empty()) break;
       CardIdx pick = cands.front();
       if (cands.size() > 1) {
         Response r = co_await ask(pick_one(p, HINT_RULE_TRASH, cands));

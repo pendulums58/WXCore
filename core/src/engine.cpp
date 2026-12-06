@@ -302,6 +302,28 @@ Task<> Duel::up_phase() {
   std::vector<CardIdx> mine;
   for (ZoneId z : state.zones.in_group(turn_player, ZG_FIELD))
     if (CardIdx c = occupant(z); c != kNoCard) mine.push_back(c);
+  // 「…ないかぎり、…アップしない」(WXDi-P13-075 FAQ 1): SetOperation이 있는 EFFECT_NO_UP은 업하기 전에 그 처리를 한다.
+  // 처리에서 피하면(e:SetLabel(1)) 그 효과를 지운다. 효과마다 따로 묻는다(FAQ 2)
+  if (effects.seen(EFFECT_NO_UP))
+    for (CardIdx c : mine) {
+      if (!(state.cards.get(c).flags & CF_DOWN) || (state.cards.get(c).flags & CF_FROZEN)) continue;
+      std::vector<EffectId> asks;
+      for (Effect* e : affecting(c, EFFECT_NO_UP))
+        if (e->operation_ref) asks.push_back(e->id);
+      for (EffectId id : asks) {
+        Effect* e = effects.get(id);
+        if (!e || e->deleted) continue;
+        Pending t;
+        t.effect = id;
+        t.handler = e->handler;
+        t.player = e->owner_player;
+        t.event.cards = {c};
+        chain.push_back(ActCtx{t.effect, t.player, t.handler, {}, false});
+        co_await run_lua(e->operation_ref, t, false);
+        chain.pop_back();
+        if (Effect* x = effects.get(id); x && x->label == 1) delete_effect(id);
+      }
+    }
   for (CardIdx c : mine)
     if (!(state.cards.get(c).flags & CF_FROZEN) && !has_keyword(c, EFFECT_NO_UP)) set_flags(c, state.cards.get(c).flags & ~CF_DOWN);
   for (CardIdx c : mine) set_flags(c, state.cards.get(c).flags & ~CF_FROZEN);

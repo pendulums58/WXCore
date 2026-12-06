@@ -1,0 +1,51 @@
+-- WXDi-P13-006 狂奏の巫女　リメンバ・テンペスト
+-- 【常】：あなたの場にあるすべてのシグニが《ディソナアイコン》であるかぎり、対戦相手は追加で《無》を支払わないかぎり【ガード】ができない。
+-- 【自】：あなたのメインフェイズ開始時、あなたのデッキの一番上を公開する。そのカードが《ディソナアイコン》の場合、カードを１枚引く。
+-- 【起】エクシード４：このターンと次のターンの間、対戦相手のシグニの【自】能力は発動しない。
+local s,id=GetID()
+-- 「あなたの場にあるすべてのシグニが《ディソナアイコン》」: 1체 이상, 모두(FAQ 1)
+function s.all(tp)
+  local g=Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SIGNI,0,nil)
+  return g:GetCount()>0 and g:Filter(function(x) return not x:IsSetCard(SET_DISSONA) end,nil):GetCount()==0
+end
+function s.initial_effect(c)
+  -- [の間] 【常】
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EFFECT_GUARD_COST)
+  e1:SetRange(LOCATION_LRIG)
+  e1:SetTargetRange(0,1)
+  e1:SetLabel(GUARD_COST_ENA)
+  e1:SetValue(1)
+  e1:SetCondition(function(e) return s.all(e:GetHandlerPlayer()) end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EVENT_PHASE_START+PHASE_MAIN)
+  e2:SetRange(LOCATION_LRIG)
+  e2:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
+  e2:SetOperation(function(e,tp)
+    local x=aux.RevealTop(tp,1):GetFirst()
+    if x and x:IsSetCard(SET_DISSONA) then Duel.Draw(tp,1) end
+  end)
+  c:RegisterEffect(e2)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_IGNITION)
+  e3:SetDescription(aux.Ability(id,2))
+  e3:SetRange(LOCATION_LRIG)
+  e3:SetExceedCost(4)
+  e3:SetOperation(function(e,tp)
+    -- [の間] 이 턴과 다음 턴. 나중에 나온 시그니, 장 밖에서 발동하는 시그니 카드의 【自】도(FAQ 2)
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetCode(EFFECT_DISABLE_ABILITY)
+    e1:SetTargetRange(0,LOCATION_SZONE+aux.LOCATION_NONFIELD)
+    e1:SetTarget(function(e2,x) return x:IsSigni() end)
+    e1:SetValue(ABILITY_AUTO)
+    e1:SetReset(RESET_PHASE+PHASE_END,2)
+    Duel.RegisterEffect(e1,tp)
+  end)
+  c:RegisterEffect(e3)
+end

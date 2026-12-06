@@ -58,12 +58,18 @@ CONF = {
     'WXDi-P12': [('yuki', 'イオナ', ['レイラ', 'エルドラ'], ['白', '赤', '青']), ('hanayo', '花代', ['エルドラ', 'アイヤイ'], ['赤', '青', '緑']),
                  ('mikomiko', 'みこみこ', ['レイラ', 'アイヤイ'], ['青', '赤', '緑']), ('mel', 'メル', ['レイラ', 'エルドラ'], ['緑', '赤', '青']),
                  ('tama', 'タマ', ['レイラ', 'エルドラ'], ['黒', '赤', '青'])],
+    'WXDi-P13': [('remember', 'リメンバ', ['サシェ', 'イオナ'], ['白', '黒']), ('hirana', 'ヒラナ', ['サシェ', 'ミュウ'], ['赤', '白', '黒']),
+                 ('piruluk', 'ピルルク', ['サシェ', 'イオナ'], ['青', '白', '黒']), ('midoriko', '緑子', ['サシェ', 'ミュウ'], ['緑', '白', '黒']),
+                 ('nanashi', 'ナナシ', ['イオナ', 'ミュウ'], ['黒'])],
 }[SET]
 SERVANT = 'WXDi-D01-020'  # サーバント ＃
 
 
 def usable(c):
     cid = nos[c['card_no']][0]
+    # 양면 카드의 뒷면(WXDi-P13-004B 등)은 덱에 넣지 않는다
+    if c['card_no'].endswith('B') and c['card_no'][:-1] + 'A' in nos:
+        return False
     return os.path.exists('script/c%d.lua' % cid) or not any(s.strip() for s in c.get('skills') or [])
 
 

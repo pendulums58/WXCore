@@ -114,7 +114,7 @@ enum EffectCode : uint32_t {
   //   모든 이동(효과·배틀·룰·코스트, 바니시면 reason에 REASON_BANISH)에 묻는다. value가 없으면 효과 이동만 막는다.
   //   EFFECT_FLAG_NEXT_USE면 한 번 막고 사라진다. 예전 CANNOT_BANISH(803)·NO_BOUNCE(864)·BANISH_ONCE(869)·NO_SELF_TRASH(849)를 합쳤다(aux.NOMOVE)
   EFFECT_NO_MOVE = 890,
-  EFFECT_NO_UP = 891,              // 「アップしない」(카드에. 업 페이즈·효과 모두). value 1 = 「アップフェイズにアップしない」(업 페이즈만, WX19-077)
+  EFFECT_NO_UP = 891,              // 「アップしない」(카드에. 업 페이즈·효과 모두). value 1 = 「アップフェイズにアップしない」(업 페이즈만, WX19-077). SetOperation이 있으면 업 페이즈에 업하기 직전에 그 처리(「…ないかぎり」)를 하고, 피했으면(label 1) 효과를 지운다(WXDi-P13-075)
   EFFECT_NO_ENCORE_BET = 892,      // 「アンコールとベットをできない」(FIELD를 플레이어에)
   EFFECT_NO_PUT_NONHAND = 893,     // 「自身の効果によって手札以外からシグニを場に出せない」(FIELD를 플레이어에)
   EFFECT_GROW_ONLY = 894,          // 「このルリグは…にしかグロウできない」(SINGLE, target_ref = (e, 다음 루리그))
