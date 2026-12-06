@@ -355,6 +355,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `aux.AddDecore(c, desc)` · `EVENT_ACCE` | 【デコレ】 · 「このシグニに【アクセ】が付いたとき」(eg = 붙은 쪽) |
 | `Duel.NegateSpell(true)` `EFFECT_CANNOT_USE` `EFFECT_BANISH_IMMUNE` | 「打ち消し、トラッシュから手札に戻す」 / 「…を使用できない」(플레이어에) / 「…の効果によってバニッシュされない」(값은 `EFFECT_IMMUNE`과 같다) |
 | `Duel.CanPutAll(g, p)` | 이 시그니들을 한꺼번에 낼 수 있는가(빈 묶음은 늘 true) |
+| `EVENT_COIN_PAID` · `EFFECT_COIN_USE_LIMIT` · `EFFECT_DAMAGE_SUBSTITUTE`(플레이어에, label) | 《コインアイコン》을 냈다(ep = 낸 플레이어, ev = 장수. 한 번에 낸 것은 1번, WXDi-P15-069 FAQ 1) · 「…《コインアイコン》をスペルとシグニにしか支払えない」(플레이어에, value = 낼 수 있는 카드 종류 `TYPE_*`. 그 밖의 카드의 코인 코스트·ベット·`Duel.PayCoin`에는 코인이 없는 것으로 본다) · 「次にダメージを受ける場合、代わりにデッキの上からカードをN枚トラッシュに置く」(`Duel.RegisterEffect`로 handler 없이, label = N. 반드시·한 번, 덱이 N장 미만이면 대신하지 못하고 걸린 것은 모두 끝난다, WXDi-P15-041 FAQ 2) |
 | `Duel.CanPutInstead(y, x)` | 「…と場所を入れ替える」: 장의 x가 떠나고 y가 그 존에 새로 나올 수 있는가(레벨·리미트(x 제외)·【ライズ】는 불가·배치 금지). 되면 x를 옮긴 뒤 `Duel.PutOnField(y, p, true, false, true, zone)` |
 | 스펠/クラフト(TYPE_SPELL + TYPE_CRAFT) | 메인 페이즈에 루리그 덱에서 쓴다(WXDi-P14-TK01~05). 쓴 뒤 트래시 대신 제외는 クラフト 룰. `Duel.AddCraft(cid, tp)`로 루리그 덱에 |
 | `Duel.SetSelectCheck(f)` | 0장도 검증한다: 0장을 포함해 통과하는 조합이 없으면 묻지 않고 빈 선택(「レベルの合計が…と同じになるように好きな数」 WXDi-P14-027 FAQ 1) |

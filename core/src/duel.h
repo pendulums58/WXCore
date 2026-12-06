@@ -380,6 +380,8 @@ class Duel {
   bool fire_trigger(CardIdx c, uint32_t desc);
   PlayerId lose_request = kNoPlayer;  // 「あなたはゲームに敗北する」: 다음 룰 처리에서 진다  // 登録者数를 n만 명 얻는다
   bool pay_coin(PlayerId p, uint32_t n);
+  // src(코인을 내는 카드)에 낼 수 있는 p의 코인. EFFECT_COIN_USE_LIMIT로 막힌 카드면 0
+  uint32_t coins_for(PlayerId p, CardIdx src);
   // 【ゲート】를 놓는다. 이미 있으면 false
   bool place_gate(ZoneId z);
   // 【ウィルス】(용어집: ウィルス·感染状態). 이미 있거나 시그니 존이 아니면 놓지 않는다(false)

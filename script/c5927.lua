@@ -1,0 +1,35 @@
+-- WXDi-P15-065 幻獣　緑子//THE DOOR
+-- 【出】手札から＜解放派＞のシグニを２枚まで捨てる：この方法で捨てたカード１枚につきカードを１枚引く。
+-- 【常】：このカードの上にある＜解放派＞のシグニは「【自】：あなたのアタックフェイズ開始時、カードを１枚引く。」を得る。
+local s,id=GetID()
+s.kai=aux.ClassFilter(SYS_KAIHOUHA,0)  -- ＜解放派＞のシグニ
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_ON_PLAY)
+  e1:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    local g=Duel.GetMatchingGroup(s.kai,tp,LOCATION_HAND,0,nil)
+    if chk==0 then return g:GetCount()>0 end
+    e:SetLabel(Duel.SendToTrash(Duel.SelectDiscard(tp,1,math.min(2,g:GetCount()),s.kai),REASON_COST+REASON_DISCARD))
+  end)
+  e1:SetOperation(function(e,tp) if e:GetLabel()>0 then Duel.Draw(tp,e:GetLabel()) end end)
+  c:RegisterEffect(e1)
+  local g=Effect.CreateEffect(c)
+  g:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  g:SetDescription(aux.Stringid(id,0))
+  g:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
+  g:SetRange(LOCATION_SZONE)
+  g:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
+  g:SetOperation(function(e,tp) Duel.Draw(tp,1) end)
+  -- [の間] 【常】 이 카드가 ＜解放派＞ 시그니의 아래에 있을 때. 2장이면 둘 다 얻는다(FAQ)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_FIELD)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EFFECT_GRANT)
+  e2:SetRange(LOCATION_UNDER)
+  e2:SetTargetRange(LOCATION_SZONE,0)
+  e2:SetTarget(function(e,x) return x==e:GetHandler():GetHost() and s.kai(x) end)
+  e2:SetLabelObject(g)
+  c:RegisterEffect(e2)
+end

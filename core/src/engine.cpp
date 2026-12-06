@@ -1431,9 +1431,9 @@ bool Duel::can_use(const Action& a) {
   t.player = a.player;
   if (e->condition_ref && !call_trigger_check(e->condition_ref, t, false)) return false;
   if (e->target_ref && !call_trigger_check(e->target_ref, t, true)) return false;
-  if (a.kind == ActionKind::UseAbility && has_keyword(a.card, EFFECT_FREE_IGNITION)) return players[a.player].coins >= coin_cost(a);
+  if (a.kind == ActionKind::UseAbility && has_keyword(a.card, EFFECT_FREE_IGNITION)) return coins_for(a.player, a.card) >= coin_cost(a);
   if (e->cost_ref && !call_trigger_check(e->cost_ref, t, true)) return false;
-  if (players[a.player].coins < coin_cost(a)) return false;
+  if (coins_for(a.player, a.card) < coin_cost(a)) return false;
   if (!exceed_ok(a.player, *e)) return false;
   std::string cost = a.kind == ActionKind::UseCard ? use_cost(a.player, a.card) : ability_cost(a.player, *e);
   if (e->min_cost_ref) cost = call_cost(e->min_cost_ref, e->id, a.player, cost);
@@ -1444,7 +1444,7 @@ bool Duel::can_use(const Action& a) {
 // ベット할 수 있는가: 아츠에 ベット가 있고 코스트 코인 + ベット 코인을 가졌다
 bool Duel::can_bet(const Action& a) {
   const Effect* e = effects.get(a.effect);
-  return a.kind == ActionKind::UseCard && e && e->bet && players[a.player].coins >= coin_cost(a) + e->bet &&
+  return a.kind == ActionKind::UseCard && e && e->bet && coins_for(a.player, a.card) >= coin_cost(a) + e->bet &&
          !player_affected(a.player, EFFECT_NO_ENCORE_BET);
 }
 
@@ -2031,7 +2031,7 @@ Task<bool> Duel::use(Action a) {
         r.hint = HINT_BET;
         r.cancelable = true;
         if (!must) r.options.push_back(0);
-        const uint32_t top = std::min(ue.bet_max, players[p].coins - coins);
+        const uint32_t top = std::min(ue.bet_max, coins_for(p, a.card) - coins);
         for (uint32_t v = ue.bet; v <= top; ++v) r.options.push_back(v);
         n = (co_await ask(std::move(r))).picks[0];
       } else if (!must) {
@@ -2069,7 +2069,7 @@ Task<bool> Duel::use(Action a) {
     // 앙코르 코스트는 카드 코스트와 같이 낸다(WDK09-006 FAQ 2, 용어집: アンコール)
     const uint32_t bet = chain.back().bet_coins;
     if (!free_card && is_card && effects.get(eid)->encore && !player_affected(p, EFFECT_NO_ENCORE_BET) &&
-        players[p].coins >= coins + bet + effects.get(eid)->encore) {
+        coins_for(p, a.card) >= coins + bet + effects.get(eid)->encore) {
       Request r = yesno_req(p, HINT_ENCORE);
       r.cancelable = true;
       Response res = co_await ask(std::move(r));
@@ -2197,6 +2197,24 @@ Task<> Duel::use_window(PlayerId p, uint32_t timing, uint32_t hint) {
 Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
   // 「代わりにダメージを受けない」: 대체는 강제이고, 라이프 클로스가 없을 때의 데미지(패배)도 대체한다(용어집: ダメージ)
   if (prevent_damage(p, by, src)) co_return;
+  // 「このターン、次にあなたがダメージを受ける場合、代わりにあなたのデッキの上からカードを３枚トラッシュに置く」(WXDi-P15-041):
+  // 플레이어에 건 EFFECT_DAMAGE_SUBSTITUTE(handler 없음, label = 장수). 반드시 대신하고 한 번. 덱이 모자라면 대신하지 못하고
+  // 걸린 것은 모두 그 데미지로 끝난다(FAQ 2: 모두에게 「次に」는 그 데미지)
+  {
+    std::vector<EffectId> mills;
+    for (Effect* e : player_effects(p, EFFECT_DAMAGE_SUBSTITUTE))
+      if (e->handler == kNoCard && e->label > 0) mills.push_back(e->id);
+    if (!mills.empty()) {
+      const ZoneId deck = state.zones.find(p, ZoneKind::MainDeck);
+      const size_t n = static_cast<size_t>(effects.get(mills.front())->label);
+      if (state.zones.get(deck).cards.size() >= n) {
+        for (size_t i = 0; i < n; ++i) move_card(top_of(deck), state.zones.find(p, ZoneKind::Trash), REASON_EFFECT, p);
+        delete_effect(mills.front());
+        co_return;
+      }
+      for (EffectId id : mills) delete_effect(id);
+    }
+  }
   // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(PR-K085)
   // 「…アタックによってダメージを受ける場合、代わりにこのシグニを場からトラッシュに置いてもよい」(WXDi-P08-054): 장의 시그니, 값 1이면 어택 데미지만
   for (Effect* e : player_effects(p, EFFECT_DAMAGE_SUBSTITUTE)) {
@@ -2471,7 +2489,7 @@ Task<> Duel::resolve_trigger(Pending t) {
       }
     if (use && has_cost)
       use = can_pay(t.player, ena, e->id) &&
-            players[t.player].coins >= coin_tech_cost(t.player, *e) && exceed_ok(t.player, *e) &&
+            coins_for(t.player, t.handler) >= coin_tech_cost(t.player, *e) && exceed_ok(t.player, *e) &&
             (!e->cost_ref || call_trigger_check(e->cost_ref, t, true));
     if (use && (has_cost || (e->type & EFFECT_TYPE_TRIGGER_O))) {
       Request yn = yesno_req(t.player, HINT_USE_TRIGGER);

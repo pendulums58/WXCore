@@ -1,0 +1,36 @@
+-- WXDi-P15-061 羅星　サシェ//THE DOOR
+-- 【出】手札から＜解放派＞のシグニを１枚捨てる：対戦相手のパワー5000以下のシグニ１体を対象とし、それをバニッシュする。
+-- 【常】：このカードの上にある＜解放派＞のシグニは「【自】：あなたのアタックフェイズ開始時、対戦相手のパワー3000以下のシグニ１体を対象とし、それをバニッシュする。」を得る。
+local s,id=GetID()
+s.kai=aux.ClassFilter(SYS_KAIHOUHA,0)  -- ＜解放派＞のシグニ
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_ON_PLAY)
+  e1:SetCost(aux.DiscardCost(1,s.kai))
+  e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetPower()<=aux.BanishPowerLimit(e,5000) end,tp,0,LOCATION_SZONE,1,1,nil)
+  end)
+  e1:SetOperation(aux.BanishOp)
+  c:RegisterEffect(e1)
+  local g=Effect.CreateEffect(c)
+  g:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  g:SetDescription(aux.Stringid(id,0))
+  g:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
+  g:SetRange(LOCATION_SZONE)
+  g:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
+  g:SetTarget(aux.BanishPowerTarget(3000))
+  g:SetOperation(aux.BanishOp)
+  -- [の間] 【常】 이 카드가 ＜解放派＞ 시그니의 아래에 있을 때. 2장이면 둘 다 얻는다(FAQ)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_FIELD)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EFFECT_GRANT)
+  e2:SetRange(LOCATION_UNDER)
+  e2:SetTargetRange(LOCATION_SZONE,0)
+  e2:SetTarget(function(e,x) return x==e:GetHandler():GetHost() and s.kai(x) end)
+  e2:SetLabelObject(g)
+  c:RegisterEffect(e2)
+end

@@ -644,7 +644,24 @@ bool Duel::pay_coin(PlayerId p, uint32_t n) {
   players[p].coins -= n;
   players[p].coins_paid_this_turn += n;
   msg_coin(p);
+  // 「…《コインアイコン》を１枚以上支払ったとき」: 한 번에 낸 것은 1번(WXDi-P15-069 FAQ 1)
+  Event ev;
+  ev.code = EVENT_COIN_PAID;
+  ev.player = p;
+  ev.value = n;
+  raise(ev);
   return true;
+}
+
+// 「このゲームの間、あなたは《コインアイコン》をスペルとシグニにしか支払えない」(WXDi-P15-008): 그 밖의 카드에는 코인이 없는 것으로 본다.
+// 스펠의 ベット도 스펠에 내는 것(FAQ 2)
+uint32_t Duel::coins_for(PlayerId p, CardIdx src) {
+  const uint32_t have = players[p].coins;
+  if (!have || !effects.seen(EFFECT_COIN_USE_LIMIT)) return have;
+  const uint32_t t = src != kNoCard ? type_of(src) : 0;
+  for (Effect* e : player_effects(p, EFFECT_COIN_USE_LIMIT))
+    if (!(t & static_cast<uint32_t>(e->value))) return 0;
+  return have;
 }
 
 bool Duel::place_gate(ZoneId z) {
@@ -714,7 +731,7 @@ bool Duel::can_play_key(PlayerId p, CardIdx key) {
   if (kz == kNoZone || state.zones.get(kz).absent || !(type_of(key) & TYPE_KEY)) return false;
   const CardData& d = data(text_of(key));
   const uint32_t coin = has_keyword(key, EFFECT_COIN_COST_ZERO) ? 0 : d.cost_coin;
-  return limit_cond_ok(key, p) && !has_keyword(key, EFFECT_CANNOT_PLAY) && players[p].coins >= coin &&
+  return limit_cond_ok(key, p) && !has_keyword(key, EFFECT_CANNOT_PLAY) && coins_for(p, key) >= coin &&
          can_pay(p, d.cost_ena);
 }
 
