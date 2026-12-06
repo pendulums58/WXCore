@@ -67,6 +67,7 @@ enum Location : uint32_t {
   // 존의 세트 층(【トラップ】). 시그니 존에 있지만 시그니가 아니다
   LOCATION_TRAP = 1u << 29,
   LOCATION_SEED = 1u << 28,  // 존의 세트 층(【シード】)
+  LOCATION_MAGICBOX = 1u << 25,  // 존의 세트 층(【マジックボックス】, 용어집. 시그니가 아니다)
   // 다른 카드의 아래에 있다(「このカードの上にある…」의 SetRange)
   LOCATION_UNDER = 1u << 27,
   // 【ソウル】로 시그니에 붙어 있다(「このカードが【ソウル】として付いているシグニは…」의 SetRange)
@@ -100,8 +101,8 @@ struct Zone {
 
   // 들어 있는 객체. 순서 있는 존은 back()이 맨 위.
   std::vector<CardIdx> cards;
-  // 세트 층: 트랩 한 장, 씨앗(【シード】) 한 장
-  CardIdx set_card = kNoCard, seed_card = kNoCard;
+  // 세트 층: 트랩 한 장, 씨앗(【シード】) 한 장, 【マジックボックス】 한 장
+  CardIdx set_card = kNoCard, seed_card = kNoCard, box_card = kNoCard;
   // 장을 떠난 객체가 남긴 아래 카드·붙은 카드. 룰 처리 3이 치운다.
   std::vector<CardIdx> leftovers;
 };

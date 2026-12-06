@@ -322,6 +322,9 @@ class Duel {
   // 【トラップ】(용어집: トラップ). 설치 / 표면으로 하고 《トラップアイコン》을 발동시킨다 / 그 능력(없으면 kNoEffect)
   void set_trap(CardIdx c, ZoneId z);
   void set_seed(CardIdx c, ZoneId z);
+  void set_magicbox(CardIdx c, ZoneId z);  // 【マジックボックス】로 설치(있던 것은 앞면으로 트래시에, 용어집)
+  bool open_magicbox(CardIdx c);           // 「表向きにしてシグニにする」: 그 존의 시그니로(장에 새로 나온 것이 아니다). 시그니가 아니거나 존에 시그니가 있으면 false
+  bool trash_magicbox(CardIdx c, PlayerId rp);  // 「表向きにしトラッシュに置く」
   // 효과로 그로우한다(코스트 없이, 같은 레벨도 된다. 공통 루리그 타입은 필요). WX03-024
   // strict: 통상 그로우 조건(레벨이 하나 위)을 지킨다. 체크 존의 카드(뒤집은 피스)도 된다(WXDi-P16-001A FAQ 2)
   bool grow_by_effect(PlayerId p, CardIdx next, bool strict = false);
@@ -680,6 +683,9 @@ class Duel {
   std::unordered_map<ObjId, int32_t> last_levels_;  // 룰 처리 2의 B 판정용
   std::vector<CardIdx> deck_moved_;  // 지금 효과로 메인 덱에 옮겨진 카드
   std::vector<CardIdx> deck_trashed_;  // 지금 효과로 메인 덱에서 트래시에 옮겨진 카드(EVENT_DECK_TO_TRASH)
+  std::vector<CardIdx> effect_trashed_;  // 지금 효과로 트래시에 옮겨진 카드(EVENT_EFFECT_TO_TRASH)
+  EffectId effect_trashed_effect_ = kNoEffect;
+  PlayerId effect_trashed_player_ = kNoPlayer;
   EffectId deck_moved_effect_ = kNoEffect;
   PlayerId deck_moved_player_ = kNoPlayer;
 };

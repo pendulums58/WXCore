@@ -435,6 +435,34 @@ void Duel::set_seed(CardIdx c, ZoneId z) {
   state.set_face_down(c, z, true);
 }
 
+void Duel::set_magicbox(CardIdx c, ZoneId z) {
+  Zone& zone = state.zones.get(z);
+  if (zone.kind != ZoneKind::Signi || zone.absent || zone.box_card == c) return;
+  // 이미 있던 【マジックボックス】는 앞면으로 해서 트래시에 둔 뒤 설치한다(용어집: マジックボックス)
+  if (const CardIdx old = zone.box_card; old != kNoCard) trash_magicbox(old, kNoPlayer);
+  state.cards.get(c).prev_loc = location_of(c);
+  state.set_face_down(c, z, 2);
+}
+
+bool Duel::trash_magicbox(CardIdx c, PlayerId rp) {
+  if (!state.is_box(c)) return false;
+  Card& card = state.cards.get(c);
+  card.face_up = true;
+  card.known_by = 0b11;
+  msg_reveal(c, true);
+  return move_card(c, state.zones.find(card.owner, ZoneKind::Trash), rp == kNoPlayer ? REASON_RULE : REASON_EFFECT, rp);
+}
+
+bool Duel::open_magicbox(CardIdx c) {
+  if (!state.is_box(c)) return false;
+  Card& card = state.cards.get(c);
+  if (!state.zones.get(card.zone).cards.empty() || !(data(card.cid).type & TYPE_SIGNI)) return false;
+  // 뒷면에서 앞면이 된 것이라 【出】은 발동하지 않는다(WX24-P3-018 FAQ 2)
+  card.prev_loc = LOCATION_MAGICBOX;
+  state.bloom(c);
+  return true;
+}
+
 bool Duel::bloom(CardIdx c) {
   if (!state.is_seed(c)) return false;
   Card& card = state.cards.get(c);
@@ -526,7 +554,7 @@ Task<bool> Duel::fire_trap_of(CardIdx c, CardIdx src) {
 }
 
 void Duel::open_trap(CardIdx c) {
-  if (!state.is_set(c) || state.is_seed(c)) return;
+  if (!state.is_set(c) || state.is_seed(c) || state.is_box(c)) return;
   Card& card = state.cards.get(c);
   card.face_up = true;
   card.known_by = 0b11;
@@ -919,7 +947,7 @@ uint32_t Duel::location_of(CardIdx c) const {
     return std::find(u.begin(), u.end(), c) != u.end() ? static_cast<uint32_t>(LOCATION_UNDER) : 0;
   }
   if (card.zone == kNoZone || state.is_leftover(c)) return 0;
-  if (state.is_set(c)) return static_cast<uint32_t>(state.is_seed(c) ? LOCATION_SEED : LOCATION_TRAP);
+  if (state.is_set(c)) return static_cast<uint32_t>(state.is_seed(c) ? LOCATION_SEED : state.is_box(c) ? LOCATION_MAGICBOX : LOCATION_TRAP);
   return loc_bit(state.zones.get(card.zone).kind);
 }
 

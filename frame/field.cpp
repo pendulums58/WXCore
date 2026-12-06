@@ -475,8 +475,12 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
   const ImVec2 tc(c.x - S / 2 + tw * 0.55f, c.y + S / 2 - tw * kRatio * 0.55f);
   const uint32_t seed = z >= 0 ? game_.model(viewer_).seed(static_cast<uint16_t>(z)) : 0;
   const ImVec2 sc(c.x + S / 2 - tw * 0.55f, tc.y);
+  // 【マジックボックス】: 가운데 아래
+  const uint32_t box = z >= 0 ? game_.model(viewer_).magicbox(static_cast<uint16_t>(z)) : 0;
+  const ImVec2 bxc(c.x, tc.y);
   if (trap) card_widget(trap, tc, tw, CardOpt{});
   if (seed) card_widget(seed, sc, tw, CardOpt{});
+  if (box) card_widget(box, bxc, tw, CardOpt{});
   if (!cards.empty()) card_widget(cards.back(), c, cw, opt);
   // 키를 여러 장 낼 수 있을 때(夢限 -Ｐ-): 맨 위 키만 그리고 장 수 배지를 누르면 모두 펼쳐 본다
   if (cards.size() > 1) {
@@ -500,6 +504,7 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
   };
   set_layer(trap, tc, IM_COL32(230, 180, 60, 255));
   set_layer(seed, sc, IM_COL32(90, 210, 110, 255));
+  set_layer(box, bxc, IM_COL32(200, 90, 200, 255));
   if (gate) badge(dl, fs, ImVec2(c.x, c.y - S / 2 + fs * 0.6f), IM_COL32(120, 60, 170, 230), "ゲート");
   // 【ウィルス】: 칸 위쪽 배지(【ゲート】가 있으면 그 아래). 아래쪽은 파워 표시 자리라 피한다
   if (z >= 0 && game_.model(viewer_).virus(static_cast<uint16_t>(z)))

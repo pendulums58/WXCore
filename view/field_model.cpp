@@ -147,6 +147,12 @@ uint32_t FieldModel::seed(uint16_t z) const {
   return 0;
 }
 
+uint32_t FieldModel::magicbox(uint16_t z) const {
+  for (const auto& [h, c] : cards_)
+    if (c.zone == z && (c.flags & kMagicBoxFlag) && !c.host) return h;
+  return 0;
+}
+
 void FieldModel::remove_handle(uint32_t h) {
   auto it = cards_.find(h);
   if (it == cards_.end()) return;
@@ -243,10 +249,10 @@ void FieldModel::apply(const uint8_t* m, size_t len) {
       c.known = cid != 0;
       c.face_up = face;
       c.flags = 0;
-      if (kind == 4 || kind == 5) {  // 【トラップ】·【シード】: 존 목록이 아니라 세트 층
+      if (kind == 4 || kind == 5 || kind == 6) {  // 【トラップ】·【シード】·【マジックボックス】: 존 목록이 아니라 세트 층
         c.host = 0;
         c.zone = to;
-        c.flags = kind == 5 ? kSeedFlag : kSetFlag;
+        c.flags = kind == 6 ? kMagicBoxFlag : kind == 5 ? kSeedFlag : kSetFlag;
       } else if (kind == 1 || kind == 2) {  // 아래에 놓기·붙이기: 존 목록이 아니라 호스트에 딸린다
         c.host = host;
         if (kind == 2) c.flags = kAttachedFlag;
@@ -393,6 +399,7 @@ std::vector<uint8_t> FieldModel::make_update(wx_duel* duel, uint8_t view, std::v
     }
     if (const uint32_t s = wx_query_set(duel, z)) check_card(s);
     if (const uint32_t s = wx_query_seed(duel, z)) check_card(s);
+    if (const uint32_t s = wx_query_magicbox(duel, z)) check_card(s);
     for (uint32_t h : list) {
       check_card(h);
       // 아래 카드(엑시드로 고르는 등 장에서 안 보이는 후보)

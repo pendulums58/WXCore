@@ -79,6 +79,8 @@ TEST_CASE("frame: 【シード】이 코어와 같고 상대는 모른다", "용
       }
       if (!done && !(r.cancelable && g.cancel())) break;
       for (uint16_t z = 0; z < g.zones().size(); ++z) {
+        const uint32_t box = wx_query_magicbox(g.duel(), z);  // 【マジックボックス】도 같은 세트 층
+        for (int v = 0; v < 3; ++v) ok &= g.model(v).magicbox(z) == box;
         const uint32_t core = wx_query_seed(g.duel(), z);
         for (int v = 0; v < 3; ++v) ok &= g.model(v).seed(z) == core;
         if (!core) continue;

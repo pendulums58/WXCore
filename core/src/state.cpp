@@ -86,6 +86,7 @@ void State::detach_from_source(CardIdx c) {
   erase_one(z.leftovers, c);
   if (z.set_card == c) z.set_card = kNoCard;
   if (z.seed_card == c) z.seed_card = kNoCard;
+  if (z.box_card == c) z.box_card = kNoCard;
 }
 
 void State::move(CardIdx c, ZoneId to, Pos pos) {
@@ -217,13 +218,13 @@ CardIdx State::soul_of(CardIdx host) const {
   return kNoCard;
 }
 
-void State::set_face_down(CardIdx c, ZoneId z, bool seed) {
-  MoveRecord rec = begin_record(c, seed ? MoveKind::Seed : MoveKind::Set);
+void State::set_face_down(CardIdx c, ZoneId z, int layer) {
+  MoveRecord rec = begin_record(c, layer == 2 ? MoveKind::MagicBox : layer == 1 ? MoveKind::Seed : MoveKind::Set);
   Card& card = cards.get(c);
   card.known_by |= viewers(c);
   detach_from_source(c);
   card.acce = card.charm = card.soul = false;
-  (seed ? zones.get(z).seed_card : zones.get(z).set_card) = c;
+  (layer == 2 ? zones.get(z).box_card : layer == 1 ? zones.get(z).seed_card : zones.get(z).set_card) = c;
   card.zone = z;
   card.face_up = false;
   card.flags = 0;
@@ -235,7 +236,14 @@ void State::set_face_down(CardIdx c, ZoneId z, bool seed) {
 
 bool State::is_set(CardIdx c) const {
   const Card& card = cards.get(c);
-  return card.zone != kNoZone && card.host == kNoCard && (zones.get(card.zone).set_card == c || zones.get(card.zone).seed_card == c);
+  if (card.zone == kNoZone || card.host != kNoCard) return false;
+  const Zone& z = zones.get(card.zone);
+  return z.set_card == c || z.seed_card == c || z.box_card == c;
+}
+
+bool State::is_box(CardIdx c) const {
+  const Card& card = cards.get(c);
+  return card.zone != kNoZone && card.host == kNoCard && zones.get(card.zone).box_card == c;
 }
 
 bool State::is_seed(CardIdx c) const {

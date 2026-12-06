@@ -1202,6 +1202,16 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
         for (uint32_t c : d.picks) move_card(c, state.zones.find(tp, ZoneKind::Trash), REASON_COST | REASON_DISCARD, tp);
       }
     }
+    // 「…を場からトラッシュに置かないかぎりアタックできない」를 얻은 루리그(WX24-P3-049): 시그니와 같이 어택 선언에 붙어 먼저
+    if (effects.seen(EFFECT_ATTACK_DECLARE))
+      for (Effect* e : affecting(center, EFFECT_ATTACK_DECLARE))
+        if (e->operation_ref) {
+          Pending t;
+          t.effect = e->id;
+          t.handler = center;
+          t.player = tp;
+          co_await run_lua(e->operation_ref, t, false);
+        }
     {
       const ObjId oid = state.cards.get(center).oid;
       set_flags(center, state.cards.get(center).flags | CF_DOWN);
@@ -1365,6 +1375,7 @@ std::vector<CardIdx> Duel::cards_in(PlayerId p, uint32_t self_loc, uint32_t opp_
     const uint32_t mask = zone.owner == p ? self_loc : opp_loc;
     if (zone.set_card != kNoCard && (mask & LOCATION_TRAP)) out.push_back(zone.set_card);
     if (zone.seed_card != kNoCard && (mask & LOCATION_SEED)) out.push_back(zone.seed_card);
+    if (zone.box_card != kNoCard && (mask & LOCATION_MAGICBOX)) out.push_back(zone.box_card);
   }
   return out;
 }
@@ -2241,10 +2252,26 @@ Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
       for (EffectId id : mills) delete_effect(id);
     }
   }
+  // 「ダメージを受ける場合、代わりに手札を１枚捨ててもよい」(WX24-P3-005)·「代わりにアシストルリグ２体をダウンしてもよい」(WX24-P3-043):
+  // SetCost가 있는 EFFECT_DAMAGE_SUBSTITUTE. 낼 수 있으면 묻고, 내면 대신한다(그 뒤 처리는 코스트 함수가 한다)
+  for (Effect* e : player_effects(p, EFFECT_DAMAGE_SUBSTITUTE)) {
+    if (!e->cost_ref) continue;
+    Pending vt;
+    vt.effect = e->id;
+    vt.handler = e->handler;
+    vt.player = p;
+    if (!call_trigger_check(e->cost_ref, vt, true)) continue;
+    Request r = yesno_req(p, HINT_SCRIPT);
+    r.source = e->handler;
+    r.source_desc = e->desc;
+    if ((co_await ask(std::move(r))).picks[0] != 1) continue;
+    co_await run_lua(e->cost_ref, vt, true);
+    co_return;
+  }
   // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(PR-K085)
   // 「…アタックによってダメージを受ける場合、代わりにこのシグニを場からトラッシュに置いてもよい」(WXDi-P08-054): 장의 시그니, 값 1이면 어택 데미지만
   for (Effect* e : player_effects(p, EFFECT_DAMAGE_SUBSTITUTE)) {
-    if (e->handler == kNoCard) continue;
+    if (e->handler == kNoCard || e->cost_ref) continue;
     const bool key = location_of(e->handler) & LOCATION_KEY;
     const bool signi = (location_of(e->handler) & LOCATION_SIGNI) && (e->value != 1 || (src != kNoCard && src == attacking));
     if (!key && !signi) continue;

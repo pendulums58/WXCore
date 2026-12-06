@@ -10,7 +10,7 @@ namespace wx {
 enum class Pos : uint8_t { Top, Bottom };
 
 // 카드 위치·정체가 바뀔 때마다 훅으로 넘기는 기록. 메시지(가시성)는 이걸로 만든다.
-enum class MoveKind : uint8_t { Move, Under, Attach, FaceDown, Set, Seed };
+enum class MoveKind : uint8_t { Move, Under, Attach, FaceDown, Set, Seed, MagicBox };
 struct MoveRecord {
   CardIdx card = kNoCard;
   MoveKind kind = MoveKind::Move;
@@ -53,9 +53,10 @@ class State {
   // 장을 떠난 시그니에 붙어 있던·아래에 있던 카드(룰 처리 3 전). 장의 시그니가 아니다
   bool is_leftover(CardIdx c) const;
   // 존의 세트 층에 뒷면으로 둔다(【トラップ】). 주인은 언제나 볼 수 있다
-  void set_face_down(CardIdx c, ZoneId z, bool seed = false);
-  bool is_set(CardIdx c) const;   // 세트 층의 카드(【トラップ】·【シード】)
+  void set_face_down(CardIdx c, ZoneId z, int layer = 0);  // layer: 0 【トラップ】, 1 【シード】, 2 【マジックボックス】
+  bool is_set(CardIdx c) const;   // 세트 층의 카드(【トラップ】·【シード】·【マジックボックス】)
   bool is_seed(CardIdx c) const;
+  bool is_box(CardIdx c) const;   // 【マジックボックス】
   void bloom(CardIdx c);
   void swap_field(CardIdx a, CardIdx b);  // 장의 두 카드 자리를 바꾼다(같은 객체, 아래·붙은 카드도 함께)  // 【シード】를 앞면으로 해서 그 존의 시그니로(장에 새로 나온 것이 아니다)
 

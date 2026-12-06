@@ -78,6 +78,8 @@ constexpr uint32_t EVENT_UNDER_LEFT = 1057;
 // 「エナゾーンからカード１枚が他の領域に移動したとき」(WXDi-P06-038): 에나의 카드가 다른 영역으로. eg = 그 카드, ep = 주인, r·rp = 옮긴 이유·플레이어
 constexpr uint32_t EVENT_ENA_LEFT = 1058;
 // 「このカードがシグニの下に置かれたとき」(WXDi-P11-063): 효과로 장의 카드 아래에 놓였다(Duel.PutUnder). eg = 그 카드, ep = 위 카드의 컨트롤러
+// 「対戦相手の効果１つによってあなたのトラッシュにカードが合計１枚以上置かれたとき」(WX24-P3-007): 효과 하나가 끝날 때 그 효과로 트래시에 간 카드를 모아 한 번(eg, rp = 효과의 플레이어)
+constexpr uint32_t EVENT_EFFECT_TO_TRASH = 1061;
 constexpr uint32_t EVENT_COIN_PAID = 1060;  // 《コインアイコン》을 냈다(ep = 낸 플레이어, ev = 장수. 한 번에 낸 것은 1번)
 constexpr uint32_t EVENT_PUT_UNDER = 1059;
 constexpr uint32_t EVENT_ABILITY_FIRED = 1050;  // 트리거 능력이 발동했다(eg = 그 카드, ep = 그 능력의 플레이어, re = 그 능력)
