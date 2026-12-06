@@ -1,0 +1,60 @@
+-- WX24-P4-021 熾式　一衣
+-- 【常】：このルリグはあなたのルリグトラッシュにあるレベル３の＜ひとえ＞と同じカード名としても扱い、そのルリグの【常】能力を得る。
+-- 【出】エクシード４：【エナチャージ３】をする。その後、あなたのエナゾーンからカードを１枚まで対象とし、それを手札に加える。
+-- 【起】《ゲーム１回》本当の気持ち《緑×0》：《リコレクトアイコン》［４枚以上］次の対戦相手のターン終了時まで、このルリグは「【常】：あなたがダメージを受ける場合、代わりに《緑》《無》を支払ってもよい。」を得る。
+local s,id=GetID()
+local function recollect(tp,n) return Duel.GetMatchingGroup(function(x) return x:IsType(TYPE_ARTS) end,tp,LOCATION_LTRASH,0,nil):GetCount()>=n end
+function s.initial_effect(c)
+  -- [の間] 【常】 루리그 트래시에 있는 레벨 3 ＜ひとえ＞의 이름으로도 취급하고, 그 【常】 능력을 얻는다(FAQ 1)
+  local function lv3(e,l) return l:IsType(TYPE_LRIG) and l:GetLevel()==3 and l:IsLrigType(LRIG_HITOE) end
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_SINGLE)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_ADD_NAME)
+  e0:SetRange(LOCATION_LRIG)
+  e0:SetTarget(lv3)
+  c:RegisterEffect(e0)
+  local g0=Effect.CreateEffect(c)
+  g0:SetType(EFFECT_TYPE_SINGLE)
+  g0:SetDescription(aux.Ability(id,0))
+  g0:SetCode(EFFECT_GAIN_ABILITIES)
+  g0:SetRange(LOCATION_LRIG)
+  g0:SetTargetRange(LOCATION_LTRASH,0)
+  g0:SetValue(ABILITY_CONTINUOUS)
+  g0:SetTarget(lv3)
+  c:RegisterEffect(g0)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,1))
+  e1:SetCode(EVENT_ON_PLAY)
+  e1:SetExceedCost(4)
+  e1:SetOperation(function(e,tp)
+    Duel.EnaCharge(tp,3)
+    local x=Duel.SelectTarget(tp,nil,tp,LOCATION_ENA,0,0,1,nil):GetFirst()
+    if x then Duel.SendToHand(x) end
+  end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_IGNITION)
+  e2:SetDescription(aux.Ability(id,2))
+  e2:SetRange(LOCATION_LRIG)
+  e2:SetCountLimit(1,true)
+  e2:SetOperation(function(e,tp)
+    if not recollect(tp,4) then return end
+    local h=e:GetHandler()
+    -- [まで] 次の対戦相手のターン終了時まで 이 루리그가 얻는 【常】
+    local e1=Effect.CreateEffect(h)
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetDescription(aux.Stringid(id,0))
+    e1:SetCode(EFFECT_DAMAGE_SUBSTITUTE)
+    e1:SetRange(LOCATION_LRIG)
+    e1:SetTargetRange(1,0)
+    e1:SetCost(function(e2,tp2,eg,ep,ev,re,r,rp,chk)
+      if chk==0 then return Duel.CanPayEna(tp2,"{G}{C}") end
+      Duel.PayEna(tp2,"{G}{C}")
+    end)
+    e1:SetReset(RESET_PHASE+PHASE_END,2)
+    h:GrantEffect(e1)
+  end)
+  c:RegisterEffect(e2)
+end

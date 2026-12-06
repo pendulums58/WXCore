@@ -1,0 +1,72 @@
+-- WX24-P4-024 フォース/メイデン　イオナ
+-- 【常】：このルリグはあなたのルリグトラッシュにあるレベル３の＜イオナ＞と同じカード名としても扱い、そのルリグの【自】能力を得る。
+-- 【出】エクシード４：あなたのトラッシュからカード１枚を対象とし、それを手札に加える。
+-- 【起】《ゲーム１回》クレイヴ《黒×0》：《リコレクトアイコン》［４枚以上］対戦相手のシグニゾーン１つを指定する。このターン、そのシグニゾーンにあるシグニのパワーを－3000する。次のターンの間、対戦相手はそのシグニゾーンにシグニを新たに配置できない。
+local s,id=GetID()
+local function recollect(tp,n) return Duel.GetMatchingGroup(function(x) return x:IsType(TYPE_ARTS) end,tp,LOCATION_LTRASH,0,nil):GetCount()>=n end
+function s.initial_effect(c)
+  -- [の間] 【常】 루리그 트래시에 있는 레벨 3 ＜イオナ＞의 이름으로도 취급하고, 그 【自】 능력을 얻는다(FAQ 1)
+  local function lv3(e,l) return l:IsType(TYPE_LRIG) and l:GetLevel()==3 and l:IsLrigType(LRIG_IONA) end
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_SINGLE)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_ADD_NAME)
+  e0:SetRange(LOCATION_LRIG)
+  e0:SetTarget(lv3)
+  c:RegisterEffect(e0)
+  local g0=Effect.CreateEffect(c)
+  g0:SetType(EFFECT_TYPE_SINGLE)
+  g0:SetDescription(aux.Ability(id,0))
+  g0:SetCode(EFFECT_GAIN_ABILITIES)
+  g0:SetRange(LOCATION_LRIG)
+  g0:SetTargetRange(LOCATION_LTRASH,0)
+  g0:SetValue(ABILITY_AUTO)
+  g0:SetTarget(lv3)
+  c:RegisterEffect(g0)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,1))
+  e1:SetCode(EVENT_ON_PLAY)
+  e1:SetExceedCost(4)
+  e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,nil,tp,LOCATION_TRASH,0,1,1,nil)
+  end)
+  e1:SetOperation(function(e)
+    local tc=Duel.GetFirstTarget()
+    if tc and tc:IsRelateToEffect(e) then Duel.SendToHand(tc) end
+  end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_IGNITION)
+  e2:SetDescription(aux.Ability(id,2))
+  e2:SetRange(LOCATION_LRIG)
+  e2:SetCountLimit(1,true)
+  -- 원래 있던 시그니는 그대로(FAQ 2)
+  e2:SetOperation(function(e,tp)
+    if not recollect(tp,4) then return end
+    local z=Duel.SelectZone(tp,Duel.GetSigniZones(1-tp))
+    if not z then return end
+    local h=e:GetHandler()
+    local turn=Duel.GetTurnCount()
+    -- [の間] 「このターン」 그 존에 있는 시그니
+    local e1=Effect.CreateEffect(h)
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetCode(EFFECT_UPDATE_POWER)
+    e1:SetTargetRange(0,LOCATION_SIGNI)
+    e1:SetTarget(function(e2,x) return x:GetZone()==z end)
+    e1:SetValue(-3000)
+    e1:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(e1,tp)
+    -- [の間] 「次のターンの間」
+    local e3=Effect.CreateEffect(h)
+    e3:SetType(EFFECT_TYPE_FIELD)
+    e3:SetCode(EFFECT_ZONE_LOCK)
+    e3:SetTargetRange(0,1)
+    e3:SetValue(z)
+    e3:SetCondition(function() return Duel.GetTurnCount()~=turn end)
+    e3:SetReset(RESET_PHASE+PHASE_END,2)
+    Duel.RegisterEffect(e3,tp)
+  end)
+  c:RegisterEffect(e2)
+end

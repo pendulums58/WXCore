@@ -64,6 +64,11 @@ CONF = {
     'WX24-P1': [('タマ', ['白'], 1, 'tama'), ('花代', ['赤'], 2, 'hanayo'), ('ピルルク', ['青'], 3, 'piruluk'), ('緑子', ['緑'], 4, 'midoriko'), ('ウリス', ['黒'], 41, 'urith')],
     'WX24-P2': [('るう子', ['白'], 916, 'ruuko'), ('ユヅキ', ['赤'], 25, 'yuzuki'), ('あきら', ['青'], 917, 'akira'), ('ひとえ', ['緑'], 922, 'hitoe'), ('イオナ', ['黒'], 43, 'iona')],
     'WX24-P3': [('リメンバ', ['白'], 3513, 'remember'), ('ちより', ['赤'], 918, 'chiyori'), ('エルドラ', ['青'], 24, 'eldora'), ('アン', ['緑'], 44, 'an'), ('アルフォウ', ['黒'], 168, 'alfou')],
+    # 2색 아츠·시그니가 들어가게 두 색(MIX)
+    'WX24-P4': [('タマ', ['白', '赤'], 1, 'tama'), ('るう子', ['白', '青'], 916, 'ruuko'), ('リメンバ', ['白', '黒'], 3513, 'remember'), ('花代', ['赤', '青'], 2, 'hanayo'), ('ユヅキ', ['赤', '緑'], 25, 'yuzuki'),
+                ('ちより', ['赤', '黒'], 918, 'chiyori'), ('ピルルク', ['青', '緑'], 3, 'piruluk'), ('あきら', ['青', '黒'], 917, 'akira'), ('エルドラ', ['青', '白'], 24, 'eldora'), ('緑子', ['緑', '白'], 4, 'midoriko'),
+                ('ひとえ', ['緑', '黒'], 922, 'hitoe'), ('アン', ['緑', '青'], 44, 'an'), ('ウリス', ['黒', '白'], 41, 'urith'), ('イオナ', ['黒', '赤'], 43, 'iona'), ('アルフォウ', ['黒', '緑'], 168, 'alfou'),
+                ('タマ', ['白'], 1, 'tama_w')],
     'WXEX2': [('タマ', ['白', '赤'], 1, 'tama'), ('リメンバ', ['白', '青'], 33, 'remember'), ('タウィル', ['白', '黒'], 113, 'tawil'), ('サシェ', ['白'], 87, 'sashe'),
               ('ドーナ', ['白'], 213, 'dona'), ('花代', ['赤'], 2, 'hanayo'), ('ユヅキ', ['赤', '緑'], 25, 'yuzuki'), ('リル', ['赤'], 214, 'ril'),
               ('カーニバル', ['赤'], 240, 'carnival'), ('レイラ', ['赤'], 345, 'layla'), ('ピルルク', ['青'], 3, 'piruluk'), ('エルドラ', ['青'], 42, 'eldora'),
@@ -74,6 +79,7 @@ CONF = {
 }[SET]
 # 키 세트(번외·WXK)는 키도 루리그 덱에 넣고 루리그는 5장까지
 KEYSET = not SET.startswith('WX') or SET.startswith('WXK')
+MIX = SET == 'WX24-P4'  # 카드의 색이 모두 덱 색 안에 있으면 된다(2색 카드)
 FILL = ['WX01-100', 'WX01-051', 'WX01-101', 'WX01-102']
 
 
@@ -108,19 +114,24 @@ for (lt, cols, zero, name), rev in [(x, r) for r in (False, True) for x in CONF]
     seen = {zero}  # 레벨 0은 따로 넣는다
     lrig = [no for no in lrig if not (nos[no][0] in seen or seen.add(nos[no][0]))]
     kinds = ('アーツ', 'キー', 'レゾナ') if KEYSET else ('アーツ', 'レゾナ')
-    arts = [c['card_no'] for c in order if c['data']['カード種類'] in kinds and (c['data']['色'] in cols or c['data']['色'] == '無') and ok_lim(c['data'])
+    fit = lambda s: all(x in cols + ['無'] for x in re.findall('[白赤青緑黒無]', s)) if MIX else (s in cols or s == '無')
+    arts = [c['card_no'] for c in order if c['data']['カード種類'] in kinds and fit(c['data']['色']) and ok_lim(c['data'])
             and not any('使用禁止' in f['q'] + f['a'] for f in c.get('faq', []))]
     # 이름이 같은 판본(프로모 재록 등)은 한 장만
     base = lambda no: re.sub(r'（[^）]*）$', '', by[no]['name'])
     names = set()
     arts = [no for no in arts if not (base(no) in names or names.add(base(no)))]
     L = [entry(no, 1) for no in lrig[:5 if KEYSET else 9]]  # 번외는 아츠·키 자리를 남긴다
-    if SET.startswith('WX24'):  # 연도식 부스터: 레벨 1~3 한 장씩(구축덱 WX24-D의 루리그 먼저), 나머지는 아츠
+    if SET.startswith('WX24'):  # 연도식 부스터: 레벨 1~3(P4부터 4도) 한 장씩, 나머지는 아츠
         lv = lambda no: by[no]['data'].get('レベル')
         line = {}
-        for no in lrig + [c['card_no'] for c in A if c['card_no'].startswith('WX24-D') and c['data']['カード種類'] == 'ルリグ'
-                          and lt in c['data'].get('カードタイプ', '').split('/') and os.path.exists('script/c%d.lua' % nos[c['card_no']][0])]:
-            if lv(no) in ('1', '2', '3') and lv(no) not in line and not (lv(no) == '3' and not no.startswith(SET)):
+        # 다른 WX24 세트의 루리그(스크립트가 있거나 능력이 없는 것). 이 세트에 레벨 3이 있으면 레벨 3은 이 세트 것, 레벨 4는 이 세트 것만
+        other = [c['card_no'] for c in A if re.fullmatch(r'WX24-(P|D)\d-\d{2,3}', c['card_no']) and c['card_no'] in nos and c['data']['カード種類'] == 'ルリグ'
+                 and lt in c['data'].get('カードタイプ', '').split('/')
+                 and (os.path.exists('script/c%d.lua' % nos[c['card_no']][0]) or not any(s.strip() and not s.startswith('（') for s in c.get('skills') or []))]
+        has3 = any(lv(no) == '3' and no.startswith(SET) for no in lrig)
+        for no in [n for n in lrig if n.startswith(SET)] + other + lrig:
+            if lv(no) in ('1', '2', '3', '4') and lv(no) not in line and not (lv(no) == '3' and has3 and not no.startswith(SET))                     and not (lv(no) == '4' and not no.startswith(SET)):
                 line[lv(no)] = no
         L = [entry(line[x], 1) for x in sorted(line)]
     L += [[zero, 1]] + [entry(no, 1) for no in arts[:9 - len(L)]]
@@ -129,7 +140,7 @@ for (lt, cols, zero, name), rev in [(x, r) for r in (False, True) for x in CONF]
         d = c['data']
         if any(m[0] == nos[c['card_no']][0] for m in main):
             continue
-        if d['カード種類'] not in ('シグニ', 'スペル') or d['色'] not in cols or not ok_lim(d):
+        if d['カード種類'] not in ('シグニ', 'スペル') or not (fit(d['色']) if MIX else d['色'] in cols) or not ok_lim(d):
             continue
         if any('使用禁止' in f['q'] + f['a'] for f in c.get('faq', [])) or (lb(c['card_no']) and nlb >= 4):
             continue

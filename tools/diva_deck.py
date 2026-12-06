@@ -80,6 +80,10 @@ CONF = {
     'WX24-P3': [('remember', 'リメンバ', ['エルドラ', 'アン'], ['白', '青', '緑']), ('chiyori', 'ちより', ['エルドラ', 'イオナ'], ['赤', '青', '黒']),
                 ('eldora', 'エルドラ', ['アン', 'イオナ'], ['青', '緑', '黒']), ('an', 'アン', ['エルドラ', 'イオナ'], ['緑', '青', '黒']),
                 ('alfou', 'アルフォウ', ['エルドラ', 'アン'], ['黒', '青', '緑'])],
+    # 레벨 4 센터면 루리그 덱 10장에 맞게 두 번째 어시스트는 레벨 1까지
+    'WX24-P4': [('tama', 'タマ', ['リメンバ', 'ミルルン'], ['白', '青']), ('eldora', 'エルドラ', ['ミルルン', 'アルフォウ'], ['青', '黒']),
+                ('yuzuki', 'ユヅキ', ['ハナレ', 'みこみこ'], ['赤', '黒', '青']), ('urith', 'ウリス', ['アルフォウ', 'みこみこ'], ['黒', '青']),
+                ('midoriko', '緑子', ['みこみこ', 'リメンバ'], ['緑', '青', '白'])],
 }[SET]
 SERVANT = 'WXDi-D01-020'  # サーバント ＃
 
@@ -105,6 +109,8 @@ diva = [c for c in A if c['card_no'].startswith(('WXDi-', 'SPDi', 'PR-Di', 'WX24
 here = [c for c in diva if c['card_no'].startswith(SET + '-')]
 rest = [c for c in diva if not c['card_no'].startswith(SET + '-')]
 rest.sort(key=lambda c: not c['card_no'].startswith('WXDi-'))  # 정규 디바 세트 먼저(프로모는 나중)
+if SET == 'WX24-P4':  # 레벨 4 센터의 아래 레벨은 같은 연도식 루리그(색이 맞는 것)
+    rest.sort(key=lambda c: not c['card_no'].startswith('WX24-'))
 pool = here + rest
 
 
@@ -125,11 +131,12 @@ def pick_lrig(lt, kinds, levels):
 ORDERS = [here, here[::-1], here[len(here) // 2:] + here[:len(here) // 2]]  # 순서대로·거꾸로·가운데부터
 for (name, center, assists, cols), k in [(x, k) for k in range(3) for x in CONF]:
     pool = ORDERS[k] + rest
-    c_line = pick_lrig(center, ('ルリグ',), (0, 1, 2, 3))
+    c_line = pick_lrig(center, ('ルリグ',), (0, 1, 2, 3, 4))
+    lv4 = len(c_line) > 4
     lrig, start = [entry(no, 1) for no in c_line], {'center': nos[c_line[0]][0], 'assist': []}
-    for a in assists:
+    for i, a in enumerate(assists):
         zero = pick_lrig(a, ('ルリグ',), (0,))
-        line = zero + pick_lrig(a, ('アシストルリグ',), (1, 2))
+        line = zero + pick_lrig(a, ('アシストルリグ',), (1,) if lv4 and i == 1 else (1, 2))
         lrig += [entry(no, 1) for no in line]
         start['assist'].append(nos[zero[0]][0])
     seen, has_team = set(), False
