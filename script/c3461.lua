@@ -1,0 +1,23 @@
+-- WX24-P2-046 ウリス・カース
+-- 【出】：ターン終了時まで、このルリグは「【自】：対戦相手のルリグかシグニ１体がアタックしたとき、対戦相手のデッキの上からカードを１０枚トラッシュに置く。」を得る。
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_ON_PLAY)
+  e1:SetOperation(function(e,tp)
+    local h=e:GetHandler()
+    -- [まで] ターン終了時まで. 덱이 10장 이하면 전부 트래시 뒤 리프레시(FAQ 1)
+    local g=Effect.CreateEffect(h)
+    g:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+    g:SetDescription(aux.Stringid(id,0))
+    g:SetCode(EVENT_ATTACK)
+    g:SetRange(LOCATION_LRIG+LOCATION_ASSIST)
+    g:SetCondition(function(e2,tp2,eg) local x=eg:GetFirst() return x and x:GetControler()~=tp2 end)
+    g:SetOperation(function(e2,tp2) Duel.SendToTrash(Duel.GetDecktopGroup(1-tp2,10),REASON_EFFECT) end)
+    g:SetReset(RESET_PHASE+PHASE_END)
+    h:GrantEffect(g)
+  end)
+  c:RegisterEffect(e1)
+end

@@ -843,16 +843,23 @@ Task<> Duel::attack_phase() {
     attack_target_ = kNoZone;
     reset_attack();  // 「そのアタックの間」
   }
-  if (end_attack_requested_) co_return;
-  // 「ルリグアタックステップ開始時」(WXK01-038)
-  if (!skipped(tp, STEP_LRIG_ATTACK)) {
-    Event step;
-    step.code = EVENT_LRIG_ATTACK_STEP;
-    step.player = tp;
-    raise(step);
-    co_await resolve();
+  if (!end_attack_requested_) {
+    // 「ルリグアタックステップ開始時」(WXK01-038)
+    if (!skipped(tp, STEP_LRIG_ATTACK)) {
+      Event step;
+      step.code = EVENT_LRIG_ATTACK_STEP;
+      step.player = tp;
+      raise(step);
+      co_await resolve();
+    }
+    co_await lrig_attack_step(tp, opp);
   }
-  co_await lrig_attack_step(tp, opp);
+  // 「アタックフェイズ終了時」: 「このアタックフェイズを終了する」로 끝나도
+  Event fin;
+  fin.code = EVENT_PHASE_END + PHASE_ATTACK;
+  fin.player = tp;
+  raise(fin);
+  co_await resolve();
 }
 
 // 대신하면 바니시가 아니다: 【ランサー】도 트리거하지 않는다(용어집: ランサー 例１). 여러 개면 컨트롤러가 하나를 고른다
@@ -1244,6 +1251,16 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
             can = true;
             guards.assign(hand.begin(), hand.end());
           }
+          // 「…捨てる代わりにエナゾーンから＜植物＞のシグニ１枚をトラッシュに置いてもよい」(WX24-P2-026): 그 에나 카드도 가드 1번
+          if (extra == 0 && !by_three)
+            for (Effect* e : player_effects(opp, EFFECT_GUARD_COST)) {
+              if (e->label != GUARD_COST_ENA_ALT) continue;
+              for (CardIdx c : state.zones.get(state.zones.find(opp, ZoneKind::Ena)).cards)
+                if ((!e->target_ref || call_filter(e->target_ref, e->id, c)) && std::find(guards.begin(), guards.end(), c) == guards.end()) {
+                  guards.push_back(c);
+                  can = true;
+                }
+            }
           if (!can || guards.size() < per || guard_banned(opp)) guards.clear();
           uint32_t most = std::min<uint32_t>(static_cast<uint32_t>(hits),
                                              by_three ? usable + static_cast<uint32_t>(hand.size() - usable) / 3 : static_cast<uint32_t>(guards.size()) / per);
@@ -1283,7 +1300,8 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
               return false;
             };
             Response g = co_await ask(std::move(gr));
-            for (uint32_t c : g.picks) move_card(c, state.zones.find(opp, ZoneKind::Trash), REASON_DISCARD | REASON_GUARD, opp);
+            for (uint32_t c : g.picks)
+              move_card(c, state.zones.find(opp, ZoneKind::Trash), (location_of(c) & LOCATION_ENA ? REASON_COST : REASON_DISCARD) | REASON_GUARD, opp);
             if (by_three) {
               const auto ok = static_cast<uint32_t>(std::count_if(g.picks.begin(), g.picks.end(), [&](uint32_t c) { return has_guard(c) && !cannot_guard(opp, c); }));
               guarded_hits = ok + (static_cast<uint32_t>(g.picks.size()) - ok) / 3;

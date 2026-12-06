@@ -127,7 +127,11 @@ void Duel::msg_turn() {
 void Duel::enter_phase(uint32_t p) {
   // 「…フェイズ終了時まで」(RESET_PHASE + PHASE_*): 앞 페이즈가 끝났다. 엔드 페이즈는 턴 끝에서 따로
   if (phase && phase != PHASE_END && phase != p) reset_phase(phase);
-  if (phase != p) players[0].field_trashed_phase = players[1].field_trashed_phase = 0;
+  if (phase != p) {
+    players[0].field_trashed_phase = players[1].field_trashed_phase = 0;
+    players[0].left_field_phase.clear();
+    players[1].left_field_phase.clear();
+  }
   phase = p;
   emit(WX_MSG_NEW_PHASE, [&](Writer& w, int) { w.u32(p); });
 }

@@ -1,0 +1,50 @@
+-- WX24-P2-082 羅闘植　ローザリ
+-- 【常】：あなたのエナゾーンに＜植物＞のシグニがあるかぎり、このシグニのパワーは＋3000される。
+-- 【自】：あなたのメインフェイズ開始時、あなたのエナゾーンからレベル２の＜植物＞のシグニを１枚まで対象とし、それと場にあるこのシグニの場所を入れ替える。
+-- ライフバースト：【エナチャージ１】をする。このターン、次にあなたがシグニによってダメージを受ける場合、代わりにダメージを受けない。
+local s,id=GetID()
+function s.initial_effect(c)
+  -- [の間] 【常】
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EFFECT_UPDATE_POWER)
+  e1:SetRange(LOCATION_SIGNI)
+  e1:SetCondition(function(e) return Duel.GetMatchingGroup(aux.ClassFilter(0,RACE_SHOKUBUTSU),e:GetHandlerPlayer(),LOCATION_ENA,0,nil):GetCount()>0 end)
+  e1:SetValue(3000)
+  c:RegisterEffect(e1)
+  -- 둘 다 옮길 수 있어야 바꾼다(FAQ 1). 나온 시그니의 【出】은 발동(FAQ 2)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EVENT_PHASE_START+PHASE_MAIN)
+  e2:SetRange(LOCATION_SIGNI)
+  e2:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
+  e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:IsClass(0,RACE_SHOKUBUTSU) and x:GetLevel()==2 end,tp,LOCATION_ENA,0,0,1,nil)
+  end)
+  e2:SetOperation(function(e,tp)
+    local y,h=Duel.GetFirstTarget(),e:GetHandler()
+    if not (y and y:IsRelateToEffect(e)) or not h:IsLocation(LOCATION_SIGNI) or not Duel.CanPutInstead(y,h) then return end
+    local z=h:GetZone()
+    Duel.SendToEna(h)
+    Duel.PutOnField(y,tp,false,false,true,z)
+  end)
+  c:RegisterEffect(e2)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_LIFEBURST)
+  e3:SetOperation(function(e,tp)
+    Duel.EnaCharge(tp,1)
+    -- [の間] 「このターン、次に」 한 번
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetCode(EFFECT_NO_DAMAGE)
+    e1:SetValue(aux.DAMAGE.SIGNI)
+    e1:SetProperty(EFFECT_FLAG_NEXT_USE)
+    e1:SetTargetRange(1,0)
+    e1:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(e1,tp)
+  end)
+  c:RegisterEffect(e3)
+end

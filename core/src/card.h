@@ -49,6 +49,7 @@ struct Card {
   bool prev_charmed = false;   // 장을 떠날 때 【チャーム】이 붙어 있었다(「【チャーム】が付いているシグニ１体がバニッシュされたとき」, WXK11-041)
   int32_t prev_power = 0;      // 장을 떠나기 직전의 파워(「そのシグニよりパワーの低い」, WXK11-048 FAQ 1)
   uint32_t enter_turn = 0;     // 장에 나온 턴 + 1(「このターンに場に出た」)
+  uint8_t enter_by = 0xFF;     // 장에 나오게 한 효과의 플레이어(효과가 아니면 0xFF. 「あなたの効果によって場に出ていた」 WX24-P2-064)
   uint32_t discard_turn = 0;   // 패에서 버려진 턴 + 1(「このターンに手札から捨てた」). 다른 이동이면 0
   bool face_up = false;
   uint8_t known_by = 0;  // bit p: 플레이어 p가 이 카드가 뭔지 안다. 셔플하면 0

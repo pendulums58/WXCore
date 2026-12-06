@@ -1,0 +1,41 @@
+-- WX24-P2-043 カレイドスコープ
+-- このターン、あなたのルリグが次にアシストルリグにグロウする場合、グロウするためのルリグタイプは無視され、グロウするためのコストは《無×1》減る。
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_ACTIVATE)
+  e1:SetDescription(aux.Ability(id,0))
+  -- 레벨·타이밍 제한과 그로우 코스트는 그대로, 겹친 루리그 타입은 룰 처리로 정리(FAQ 1~3)
+  e1:SetOperation(function(e,tp)
+    local h=e:GetHandler()
+    local done=false
+    -- [の間] 「このターン、次に」: 어시스트 루리그로 한 번 그로우하면 끝
+    for x in Duel.GetMatchingGroup(function(y) return y:IsType(TYPE_ASSIST_LRIG) end,tp,LOCATION_LDECK,0,nil):Iter() do
+      local e1=Effect.CreateEffect(h)
+      e1:SetType(EFFECT_TYPE_SINGLE)
+      e1:SetCode(EFFECT_GROW_ANY_TYPE)
+      e1:SetRange(LOCATION_LDECK)
+      e1:SetCondition(function() return not done end)
+      e1:SetReset(RESET_PHASE+PHASE_END)
+      x:RegisterEffect(e1)
+    end
+    local e2=Effect.CreateEffect(h)
+    e2:SetType(EFFECT_TYPE_FIELD)
+    e2:SetCode(EFFECT_REDUCE_COST)
+    e2:SetProperty(EFFECT_FLAG_NEXT_USE)
+    e2:SetTargetRange(1,0)
+    e2:SetTarget(function(e3,x) return x:IsType(TYPE_ASSIST_LRIG) and x:IsLocation(LOCATION_LDECK) end)
+    e2:SetEnaCost("{C}")
+    e2:SetValue(1)
+    e2:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(e2,tp)
+    local e3=Effect.CreateEffect(h)
+    e3:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+    e3:SetCode(EVENT_GROW)
+    e3:SetCondition(function(e4,tp4,eg,ep) return not done and ep==tp4 and eg:GetFirst():IsType(TYPE_ASSIST_LRIG) end)
+    e3:SetOperation(function() done=true end)
+    e3:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(e3,tp)
+  end)
+  c:RegisterEffect(e1)
+end

@@ -88,6 +88,7 @@ constexpr uint32_t EVENT_SIGNI_MOVED = 1037;  // 장의 시그니가 효과로 �
 constexpr uint32_t REASON_EXCEED = 0x400;    // 엑시드 코스트
 constexpr uint32_t EVENT_TRAP = 1024;  // 《トラップアイコン》이 발동했다(eg = 그 카드, ep = 주인)
 constexpr uint32_t EVENT_PHASE_START = 0x10000;  // + PHASE_* : 그 페이즈 開始時
+constexpr uint32_t EVENT_PHASE_END = 0x20000;    // + PHASE_ATTACK : 「アタックフェイズ終了時」(루리그 어택 스텝·가드 스텝이 끝나고 엔드 페이즈 직전, WX24-P2-075 FAQ 1)
 constexpr uint32_t EVENT_CUSTOM = 0x10000000;    // 스크립트 정의 이벤트
 
 // 능력의 분류(ABILITY_*)
