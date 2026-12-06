@@ -10,7 +10,7 @@ function s.initial_effect(c)
   e1:SetOperation(function(e,tp)
     local x=aux.RevealTop(tp,1):GetFirst()
     if not x then return end
-    local lv1=x:IsSigni() and x:CanBeLevel(1)
+    local lv1=aux.IsLevelSigni(x,1)
     if Duel.SelectYesNo(tp) then Duel.SendToDeckBottom(Group.CreateGroup(x),false) end
     local h=e:GetHandler()
     if not lv1 or not h:IsLocation(LOCATION_SZONE) then return end

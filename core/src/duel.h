@@ -199,8 +199,14 @@ class Duel {
   int32_t power_of(CardIdx c);
   bool has_keyword(CardIdx c, uint32_t code);
   Effect* move_blocked(CardIdx c, uint32_t to_loc, uint32_t reason, PlayerId rp);  // EFFECT_NO_MOVE로 이 이동이 막히는가
-  bool has_no_move(CardIdx c, int32_t kind);
-  bool banish_blocked(CardIdx c, uint32_t reason, PlayerId rp);  // 바니시가 막히는가. 막은 것이 「次に」면 지운다  // 정수 값에 kind 비트가 있는 EFFECT_NO_MOVE가 걸려 있는가
+  bool has_no_move(CardIdx c, int32_t kind);  // 정수 값에 kind 비트가 있는 EFFECT_NO_MOVE가 걸려 있는가
+  bool banish_blocked(CardIdx c, uint32_t reason, PlayerId rp);  // 바니시가 막히는가. 막은 것이 「次に」면 지운다
+  // EFFECT_MOVE_REDIRECT 후보: 카드에 걸린 것(SINGLE·FIELD 대상) → 플레이어에 건 것 순서
+  std::vector<Effect*> redirects_of(CardIdx c);
+  // c가 to_loc로 놓일 때 적용할 수 있는 대체가 둘 이상이면 영향을 받는 쪽(컨트롤러)이 먼저 적용할 것을 고른다(WXDi-P13-045 FAQ 2).
+  // killer: 그동안 Duel.GetBanisher()로 볼 카드
+  Task<> choose_redirect(CardIdx c, uint32_t to_loc, uint32_t reason, PlayerId rp, CardIdx killer = kNoCard);
+  std::unordered_map<CardIdx, EffectId> redirect_first_;  // choose_redirect로 고른 것. 다음 이동에서 쓰고 지운다
   // 「効果によって得ている能力を失う」: 다른 카드의 【常】·생성된 효과·조건이 붙은 인쇄 「…を得る」로 지금 가진 키워드를 이 턴 동안 잃는다(SPK01-13 FAQ 4)
   void lose_gained(CardIdx c);
   // 효과가 참조할 때 c를 다룰 수 있는 레벨 비트(실제 레벨 + EFFECT_ANY_LEVEL. 지금 처리하는 효과가 주인의 것일 때만, WD21-012)

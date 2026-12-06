@@ -16,11 +16,7 @@ function s.initial_effect(c)
   e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EVENT_ON_PLAY)
-  e2:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
-    local g=Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_DISSONA) end,tp,LOCATION_ENA,0,nil)
-    if chk==0 then return g:GetCount()>0 end
-    Duel.SendToTrash(Duel.SelectCards(tp,g,1,1),REASON_COST)
-  end)
+  e2:SetCost(aux.EnaTrashCost(1,aux.IsDissona))
   e2:SetOperation(function(e)
     local h=e:GetHandler()
     if not h:IsLocation(LOCATION_SZONE) then return end

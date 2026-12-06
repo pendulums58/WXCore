@@ -27,11 +27,7 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,2))
   e2:SetRange(LOCATION_LRIG)
   e2:SetEnaCost("{B}")
-  e2:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
-    local g=Duel.GetMatchingGroup(function(x) return x:IsColor(COLOR_BLACK) end,tp,LOCATION_ENA,0,nil)
-    if chk==0 then return g:GetCount()>0 end
-    Duel.SendToTrash(Duel.SelectCards(tp,g,1,1),REASON_COST)
-  end)
+  e2:SetCost(aux.EnaTrashCost(1,function(x) return x:IsColor(COLOR_BLACK) end))
   e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end
     Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil)

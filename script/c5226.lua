@@ -12,7 +12,7 @@ function s.initial_effect(c)
     local g=Duel.GetDecktopGroup(tp,3)
     if g:GetCount()==0 then return end
     Duel.SendToTrash(g,REASON_EFFECT)
-    if g:Filter(function(x) return not (x:IsSigni() and x:CanBeLevel(1)) end,nil):GetCount()>0 then return end
+    if g:Filter(function(x) return not aux.IsLevelSigni(x,1) end,nil):GetCount()>0 then return end
     local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
     if tc and Duel.CanPayEna(tp,"{C}") and Duel.SelectYesNo(tp) and Duel.PayEna(tp,"{C}") then aux.AddPower(e,tc,-10000) end  -- [まで] ターン終了時まで
   end)
@@ -25,7 +25,7 @@ function s.initial_effect(c)
   e2:SetCondition(function(e) return e:GetHandler():IsPreviousLocation(LOCATION_MDECK) end)
   e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end
-    Duel.SelectTarget(tp,function(x) return x:IsSigni() and not x:HasGuardIcon() and x:CanBeLevel(1) end,tp,LOCATION_TRASH,0,1,1,nil)
+    Duel.SelectTarget(tp,function(x) return aux.IsLevelSigni(x,1) and not x:HasGuardIcon() end,tp,LOCATION_TRASH,0,1,1,nil)
   end)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()

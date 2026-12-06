@@ -539,8 +539,10 @@ bool Duel::fire_trap_icon(CardIdx c) {
 }
 
 bool Duel::can_put_all(const std::vector<CardIdx>& cards, PlayerId p) {
+  // 내는 것이 없으면 늘 된다(리미트가 줄어 장의 시그니만으로 넘친 때도 「２枚まで」에서 0장은 고를 수 있다)
+  if (cards.empty()) return true;
   const CardIdx center = center_lrig(p);
-  if (center == kNoCard) return cards.empty();
+  if (center == kNoCard) return false;
   int32_t sum = 0;
   size_t empty = 0;
   for (ZoneId z : state.zones.zones_of(p, ZoneKind::Signi)) {

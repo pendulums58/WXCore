@@ -3,13 +3,6 @@
 -- 【起】《ターン１回》エナゾーンから《ディソナアイコン》のカード２枚をトラッシュに置く：対戦相手のパワー10000以下のシグニ１体を対象とし、それをバニッシュする。
 -- 【起】エクシード４：手札をすべて捨てる。この方法で捨てた《ディソナアイコン》のカード１枚につき対戦相手は自分のエナゾーンからカード１枚を選びトラッシュに置く。このターン、次にこのルリグがアタックしたとき、そのアタックの間、対戦相手は【ガード】ができない。
 local s,id=GetID()
-function s.enacost(n)
-  return function(e,tp,eg,ep,ev,re,r,rp,chk)
-    local g=Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_DISSONA) end,tp,LOCATION_ENA,0,nil)
-    if chk==0 then return g:GetCount()>=n end
-    Duel.SendToTrash(Duel.SelectCards(tp,g,n,n),REASON_COST)
-  end
-end
 function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
@@ -25,7 +18,7 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetRange(LOCATION_LRIG)
   e2:SetCountLimit(1)
-  e2:SetCost(s.enacost(2))
+  e2:SetCost(aux.EnaTrashCost(2,aux.IsDissona))
   e2:SetTarget(aux.BanishPowerTarget(10000))
   e2:SetOperation(aux.BanishOp)
   c:RegisterEffect(e2)

@@ -7,11 +7,7 @@ function s.initial_effect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
-  e1:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
-    local g=Duel.GetMatchingGroup(s.shoku,tp,LOCATION_ENA,0,nil)
-    if chk==0 then return g:GetCount()>=2 end
-    Duel.SendToTrash(Duel.SelectCards(tp,g,2,2),REASON_COST)
-  end)
+  e1:SetCost(aux.EnaTrashCost(2,s.shoku))
   e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end
     Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetLevel()<=3 end,tp,0,LOCATION_SZONE,1,1,nil)

@@ -11,7 +11,7 @@ function s.initial_effect(c)
   e1:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
   e1:SetOperation(function(e,tp)
     local g=aux.RevealTop(tp,5)
-    local n=g:Filter(function(x) return x:IsSigni() and x:CanBeLevel(1) end,nil):GetCount()
+    local n=g:Filter(function(x) return aux.IsLevelSigni(x,1) end,nil):GetCount()
     if g:GetCount()>0 then Duel.SendToDeckBottom(g,true) end
     local cost=string.rep("{C}",math.max(0,6-n))
     if cost~="" and not Duel.CanPayEna(tp,cost) then return end

@@ -89,22 +89,42 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
       phase != PHASE_GROW && from != kNoZone && state.zones.get(from).kind != ZoneKind::Hand &&
       player_affected(turn_player, EFFECT_NO_HAND_ADD))
     return false;
-  // 「…に置かれる / 場を離れる場合、代わりに…」(EFFECT_MOVE_REDIRECT): 카드에 걸린 것(SINGLE·FIELD 대상) → 플레이어에 건 것 순서로
-  // 처음 맞는 하나만. 바니시면 그 바니시를 한 카드를 Duel.GetBanisher()로 본다(「このシグニによってバニッシュされる場合」)
+  // 「…に置かれる / 場を離れる場合、代わりに…」(EFFECT_MOVE_REDIRECT). 바니시면 그 바니시를 한 카드를 Duel.GetBanisher()로 본다
+  // (「このシグニによってバニッシュされる場合」). 맞는 것을 하나 적용하고, 남은 것은 바뀐 곳에 대해 다시 본다.
+  // 겹치면 choose_redirect로 고른 것부터, 아니면 redirects_of 순서로(WXDi-P13-045 FAQ 2: 먼저 손으로 가면 「エナゾーンに置かれる代わりに」는 실질 없음)
   if (from != kNoZone && effects.seen(EFFECT_MOVE_REDIRECT)) {
-    const uint32_t from_loc = location_of(c), to_loc = loc_bit(state.zones.get(to).kind);
-    std::vector<Effect*> list = affecting(c, EFFECT_MOVE_REDIRECT);
-    // 플레이어에 건 것((1,0)·(0,1)처럼 범위가 플레이어 표시)만. 위치 범위·대상 필터가 있으면 카드 대상이라 위에서 본다
-    for (Effect* e : player_effects(card.controller, EFFECT_MOVE_REDIRECT))
-      if (player_form(*e) && std::find(list.begin(), list.end(), e) == list.end())
-        list.push_back(e);
-    for (Effect* e : list) {
-      if (!e->value_ref) continue;
-      const auto [loc, bottom] = call_redirect(e->value_ref, e->id, c, from_loc, to_loc, reason, rp);
-      if (!loc || loc == to_loc || std::popcount(loc) != 1) continue;
-      to = state.zones.find(card.owner, static_cast<ZoneKind>(std::countr_zero(loc)));
-      if (bottom) pos = Pos::Bottom;
-      break;
+    const uint32_t from_loc = location_of(c);
+    uint32_t to_loc = loc_bit(state.zones.get(to).kind);
+    const Pos pos0 = pos;
+    EffectId first = kNoEffect;
+    if (auto it = redirect_first_.find(c); it != redirect_first_.end()) {
+      first = it->second;
+      redirect_first_.erase(it);
+    }
+    const std::vector<Effect*> list = redirects_of(c);
+    std::vector<EffectId> used;
+    for (;;) {
+      Effect* hit = nullptr;
+      uint32_t nloc = 0;
+      bool nbottom = false;
+      auto fits = [&](Effect* e) {
+        if (!e->value_ref || std::find(used.begin(), used.end(), e->id) != used.end()) return false;
+        const auto [loc, bottom] = call_redirect(e->value_ref, e->id, c, from_loc, to_loc, reason, rp);
+        if (!loc || loc == to_loc || std::popcount(loc) != 1) return false;
+        hit = e, nloc = loc, nbottom = bottom;
+        return true;
+      };
+      for (Effect* e : list)
+        if (e->id == first && fits(e)) break;
+      first = kNoEffect;
+      if (!hit)
+        for (Effect* e : list)
+          if (fits(e)) break;
+      if (!hit) break;
+      used.push_back(hit->id);
+      to = state.zones.find(card.owner, static_cast<ZoneKind>(std::countr_zero(nloc)));
+      to_loc = nloc;
+      pos = nbottom ? Pos::Bottom : pos0;
     }
   }
   // 「…に移動しない」「場から手札に戻らない」「自分で…トラッシュに置くことができない」(EFFECT_NO_MOVE, aux.NOMOVE)
@@ -332,8 +352,41 @@ bool Duel::has_no_move(CardIdx c, int32_t kind) {
   return false;
 }
 
+std::vector<Effect*> Duel::redirects_of(CardIdx c) {
+  std::vector<Effect*> list = affecting(c, EFFECT_MOVE_REDIRECT);
+  // 플레이어에 건 것((1,0)·(0,1)처럼 범위가 플레이어 표시)만. 위치 범위·대상 필터가 있으면 카드 대상이라 위에서 본다
+  for (Effect* e : player_effects(state.cards.get(c).controller, EFFECT_MOVE_REDIRECT))
+    if (player_form(*e) && std::find(list.begin(), list.end(), e) == list.end())
+      list.push_back(e);
+  return list;
+}
+
+Task<> Duel::choose_redirect(CardIdx c, uint32_t to_loc, uint32_t reason, PlayerId rp, CardIdx killer) {
+  if (!effects.seen(EFFECT_MOVE_REDIRECT)) co_return;
+  std::vector<EffectId> opts;
+  Request r;
+  const CardIdx saved = banisher;
+  banisher = killer;
+  for (Effect* e : redirects_of(c)) {
+    if (!e->value_ref) continue;
+    const auto [loc, bottom] = call_redirect(e->value_ref, e->id, c, location_of(c), to_loc, reason, rp);
+    if (!loc || loc == to_loc || std::popcount(loc) != 1) continue;
+    opts.push_back(e->id);
+    r.option_descs.push_back(desc_of(e->id));
+  }
+  banisher = saved;
+  if (opts.size() < 2) co_return;
+  r.type = ReqType::SelectOption;
+  r.player = state.cards.get(c).controller;
+  r.hint = HINT_SCRIPT;
+  r.source = c;
+  for (size_t i = 0; i < opts.size(); ++i) r.options.push_back(static_cast<uint32_t>(i));
+  redirect_first_[c] = opts[(co_await ask(std::move(r))).picks[0]];
+}
+
 // 바니시: 에나 존으로(용어집: バニッシュ)
 bool Duel::banish(CardIdx c, uint32_t reason, PlayerId rp, EffectId re, CardIdx by) {
+  struct Forget { Duel& d; CardIdx c; ~Forget() { d.redirect_first_.erase(c); } } forget{*this, c};  // 막혀도 고른 것을 남기지 않는다
   // 「バニッシュされない」·「次にバニッシュされる場合、バニッシュされない」(EFFECT_NO_MOVE + REASON_BANISH, 「次に」는 한 번 막고 지워진다 WX15-010)
   if (banish_blocked(c, reason, rp)) return false;
   if (const Effect* src = effects.get(re); src && (reason & REASON_EFFECT) && (immune(c, *src) || banish_immune(c, *src))) return false;

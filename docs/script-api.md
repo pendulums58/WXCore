@@ -146,7 +146,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.AddAttackPhase()` · `Duel.IsExtraAttackPhase()` · `Duel.EndAttackPhase()` | 「追加のアタックフェイズを加える」(이 턴의 어택 페이즈 뒤에) · 지금 그 추가 어택 페이즈인가 · 「このアタックフェイズを終了する」 |
 | `Duel.Rearrange(chooser, p, trap)` | 「すべてのシグニ / 【トラップ】を好きなように配置し直す」: chooser가 「카드 하나 → 옮길 존」을 그만둘 때까지 고른다(같은 객체, 시그니는 EVENT_SIGNI_MOVED) |
 | `EFFECT_BANISH_REPLACE` · `Duel.ReplaceBanish(c)` | 「（この）シグニがバニッシュされる場合、代わりに…」: 바니시될 카드에(SINGLE 또는 FIELD+대상). SetValue(e, c) = 대신할 수 있는가, SetOperation(e, tp, eg) = 대신하는 행동(eg = 그 카드). 「～てもよい」면 컨트롤러에게 묻고 `EFFECT_FLAG_REPLACE_FORCED`면 반드시. 【チャーム】과 함께 하나를 고른다. 효과·배틀·룰 처리의 바니시 모두(대신하면 【ランサー】 없음). 같은 능력으로 한 바니시를 두 번 대신하지 않는다(WX12-024 FAQ 6). `Duel.Banish`가 부른다 |
-| `EFFECT_MOVE_REDIRECT` · `aux.REDIRECT.*` · `aux.GrantRedirect(e, tc, fn, reset)` | 「…に置かれる / 場を離れる場合、代わりに…に置かれる」: 카드에(SINGLE, 또는 FIELD를 위치 범위·`SetTarget`으로) 또는 옮겨질 카드의 컨트롤러에(FIELD `(1,0)`·`(0,1)`). SetValue(e, c, from_loc, to_loc, reason, rp) → 새 LOCATION_*(그대로면 nil), 둘째 값 true면 덱 맨 아래. 카드에 걸린 것 → 플레이어에 건 것 순서로 처음 맞는 하나만. 바니시면 reason에 `REASON_BANISH`가 있고 `Duel.GetBanisher()`가 바니시한 카드. 미리 만든 값: `aux.REDIRECT.BANISH_TO_TRASH`(바니시 → 트래시) · `ZERO_TO_TRASH`(파워 0 이하 룰 바니시) · `KILL_TO_TRASH`(이 카드가 바니시한 것, FIELD `(0,LOCATION_SZONE)`) · `LEAVE_TO_LTRASH` · `LEAVE_EXCLUDE`(장을 떠나면) · `RESONA_TO_LTRASH` · `CHECK_TO_TRASH` |
+| `EFFECT_MOVE_REDIRECT` · `aux.REDIRECT.*` · `aux.GrantRedirect(e, tc, fn, reset)` | 「…に置かれる / 場を離れる場合、代わりに…に置かれる」: 카드에(SINGLE, 또는 FIELD를 위치 범위·`SetTarget`으로) 또는 옮겨질 카드의 컨트롤러에(FIELD `(1,0)`·`(0,1)`). SetValue(e, c, from_loc, to_loc, reason, rp) → 새 LOCATION_*(그대로면 nil), 둘째 값 true면 덱 맨 아래. 카드에 걸린 것 → 플레이어에 건 것 순서로 맞는 것을 하나 적용하고, 남은 것은 바뀐 곳에 대해 다시 본다(같은 효과는 한 번). 바니시할 때 맞는 것이 둘 이상이면 바니시되는 카드의 컨트롤러가 먼저 적용할 것을 고른다(WXDi-P13-045 FAQ 2, 선택지 이름은 그 효과의 `SetDescription`). 바니시면 reason에 `REASON_BANISH`가 있고 `Duel.GetBanisher()`가 바니시한 카드. 미리 만든 값: `aux.REDIRECT.BANISH_TO_TRASH`(바니시 → 트래시) · `ZERO_TO_TRASH`(파워 0 이하 룰 바니시) · `KILL_TO_TRASH`(이 카드가 바니시한 것, FIELD `(0,LOCATION_SZONE)`) · `LEAVE_TO_LTRASH` · `LEAVE_EXCLUDE`(장을 떠나면) · `RESONA_TO_LTRASH` · `CHECK_TO_TRASH` |
 | `Duel.LoseAbility(e, reset)` | 「（ターン終了時まで、）この能力を失う」: 능력 e를 reset(기본 턴 종료 시)까지 잃는다 |
 | `EFFECT_FLAG_COIN_TECH` · `Duel.NegateCoinTechs(turn, reset)` | コイン技(「オーネスト」처럼 코인을 내는 이름 붙은 능력, WX16-002 FAQ 3)에 SetProperty · 「…前のターンに発動したコイン技を無効にする」: turn에 처리된 コイン技가 만든 효과·얻게 한 능력을 reset(기본 턴 종료 시)까지 멈춘다. 양쪽 플레이어 것, 이미 일어난 일은 그대로(FAQ 4). 효과는 등록될 때 처리 중이던 능력을 기억한다(`made_by`) |
 | `EFFECT_ADD_TIMING` · `EFFECT_RIDE_TIMING` | 「（追加で）《アタックフェイズアイコン》を持つ / 得る」: 아츠·키·레조나(출현 조건)에 value = TIMING_* 비트(`c:HasTiming`도 본다). 키는 메인 페이즈 밖에서도 낼 수 있다 · 「【ライド】を…持つかのように使用できる」(플레이어에) |
@@ -176,6 +176,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EVENT_PUT_UNDER` · `Duel.GetReasonCard()` | 효과로 장의 카드 아래에 놓였다(`Duel.PutUnder`, eg = 그 카드. 「このカードがシグニの下に置かれたとき」는 SINGLE + `SetRange(LOCATION_UNDER)`, WXDi-P11-063) · 지금 처리 중인 효과를 낸 카드(「…の効果によってしか新たに場に出せない」는 `EFFECT_CANNOT_PLAY`의 조건에서 본다, WXDi-P11-050) |
 | `e:SetOwnerPlayer(p)` | 효과를 가진 플레이어를 바꾼다. 「このゲームの間、対戦相手は以下の能力を得る」는 상대에 `RegisterEffect`하기 전에(그 능력의 플레이어·고르는 사람이 상대, WXDi-P11-002) |
 | `EFFECT_ZONE_LOCK` + `SetEnaCost` · `EFFECT_ATTACK_COUNT`(플레이어에) `SetLabel(1)` | 「…を支払わないかぎり指定されたシグニゾーンにシグニを新たに配置できない」: 낼 수 있으면 놓을 때 낸다(메인 페이즈·효과 모두, WXDi-P11-009 FAQ 2) · 「シグニアタックステップにシグニで合計一度しか」를 턴 전체로(추가 어택 페이즈 포함, WXDi-P11-TK02 FAQ 2) |
+| `aux.AllDissona(tp)` · `aux.IsDissona(c)` | 「あなたの場にあるすべてのシグニが《ディソナアイコン》」(1체 이상, 모두) · 《ディソナアイコン》 필터 |
 | `SET_DISSONA` · `Duel.GainBarrier(p, kind, n)` · `Duel.GetBarrier(p, kind)` | 《ディソナアイコン》(`c:IsSetCard(SET_DISSONA)`. 이름에 「//ディソナ」가 든 시그니 + `tools/setcodes.json` cids의 스펠·피스) · 「【シグニバリア】(kind 0)·【ルリグバリア】(kind 1)をＮつ得る」: 그 종류(시그니·루리그)에게서 데미지를 받을 때 강제로 1개 소비(효과 데미지도, 크러시는 아니다. 다른 「受けない」 효과가 먼저, WXDi-P12-001 FAQ) |
 | `Duel.SetBurstCost(c, cost, 주인)` · `Duel.GetUsedCards(p)` · `EFFECT_DOUBLE_BURST` + `EFFECT_FLAG_NEXT_USE` | 「対戦相手が《無》を支払わないかぎり、そのカードのライフバーストは発動しない」: 크러시된 c의 라이프 버스트가 발동할 때 주인이 내야 한다(WXDi-P12-047) · 이 턴에 p가 쓴 아츠·스펠·피스 묶음(WXDi-P12-075) · 「このターン、次に…ライフバーストが発動する場合、代わりに二度」: 한 번 쓰면 사라진다(WXDi-P12-035) |
 | `Duel.GetCoinsPaid(p)` · `Duel.GetRevivedCount(p)` | 이 턴에 p가 낸 《コインアイコン》 수(ベット·コイン技·코인 코스트 모두. WXDi-P09-039) · 이 턴에 트래시에서 p의 시그니 존에 나온 시그니 수(WXDi-P09-045) |
@@ -203,6 +204,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EFFECT_ACCE_LIMIT` · `c:CanAcce()` · `c:GetAcceCount()` · `c:GetAcceGroup()` | 붙일 수 있는 【アクセ】 장수(value 0 = 제한 없음, 기본 1). 넘치면 룰 처리 8로 트래시(WX16-031 FAQ 2) · 하나 더 붙일 수 있나 · 장수 · 그룹. 「アクセされていない」 대신 CanAcce |
 | `EFFECT_ACCE_COST_DOWN` · `aux.AddAcce` | 「このシグニにアクセするための…コストは《緑×1》減る」. AddAcce는 붙일 시그니를 선언 때 고르고 그에 따라 코스트를 정한다 |
 | `EFFECT_ANY_LEVEL`의 value · `c:CanBeLevel(lv)` · `c:GetAnyLevels()` · `aux.AnyLevels(c)` | 다룰 수 있는 레벨 비트(1<<레벨, 0이면 1~4). 「レベル４として」 = `1<<4`, 「１～３」 = `0xE` · 레벨 lv로 다룰 수 있는가 · 비트(실제 레벨 포함) · 목록. 고를 때는 `aux.RefLevel` |
+| `aux.IsLevelSigni(c, lv)` | 「レベルＮのシグニ」인가: 시그니면 `CanBeLevel(lv)`, 《ムーン・バイツ》처럼 `EFFECT_ANY_LEVEL`을 가진 스펠도(덱·트래시에서 주인의 효과가 볼 때). 장에 내는 효과는 `IsSigni()`로 고른다 |
 | `Duel.FireTrapIcon(c)` | 체크 존의 카드도 된다(「チェックゾーンに置き…《トラップアイコン》を発動させる」). 끝난 뒤 체크 존에 남아 있으면 트래시로 |
 | `Duel.FireTrapOf(c, src)` · `c:HasTrapIcon(printed_only)` | 「それのトラップ能力を得て、その能力を発動する」: 바로 처리한다 · 얻은 《トラップアイコン》도 본다(printed_only면 인쇄된 것만) |
 | `Duel.PayEna(p, cost)` | 효과 처리 중에 에나 코스트를 낸다(「《無》を支払ってもよい。そうした場合」). 낼 수 없으면 false |
@@ -283,6 +285,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `aux.SetCostBy(e, f)` | 사용(그로우) 코스트를 `f(e,tp,base)` → `"{R}{C}"`로 정한다. base = 다른 카드의 감소까지 뺀 코스트. f는 무엇이든 볼 수 있다. `Duel.ReduceCost(base,"{U}",n)`과 함께 |
 | `aux.Discard(p, n)` | 「手札をＮ枚捨てる」: p가 고르고 모자라면 있는 만큼. 버린 장수 |
 | `aux.DiscardCost(n, filter)` | 「手札をＮ枚捨てる」 코스트: `e:SetCost(aux.DiscardCost(1))` |
+| `aux.EnaTrashCost(n, filter)` | 「エナゾーンから(…の)カードＮ枚をトラッシュに置く」 코스트: `e:SetCost(aux.EnaTrashCost(2, aux.IsDissona))` |
 | `aux.GrantKeyword(e, tc, code, reset)` | 「ターン終了時まで、…を得る」(키워드·어택 불가 등). reset 기본 = 턴 종료 시 |
 | `aux.ExcavateToHand(tp, n, filter, min, max, hidden)` | 덱 위 n장을 공개(hidden이면 자기만 봄)해 min~max장을 패에. 고른 묶음과 나머지를 돌려준다(나머지는 부른 쪽이 옮긴다) |
 | `aux.BanishPowerTarget(n)` · `aux.BanishOp` · `aux.BanishPowerLimit(e, n)` | 「対戦相手のパワーＮ以下のシグニ１体を対象とし」 대상 지정 · 대상 바니시 처리 · 그 Ｎ(《羅石　オリハルティア》가 있으면 7000 → 15000. 직접 대상을 고르는 스크립트도 이것을 쓴다) |
@@ -351,7 +354,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.SetSeed(c, p, zone)` `Duel.Bloom(c)` | 【シード】로 낸다(존은 p가 고른다. zone을 주면 그 존에) / 開花する(같은 존에 시그니가 있으면 false). 위치는 `LOCATION_SEED`, 개화하면 `EVENT_BLOOM`. 장에 새로 나온 것이 아니다 |
 | `aux.AddDecore(c, desc)` · `EVENT_ACCE` | 【デコレ】 · 「このシグニに【アクセ】が付いたとき」(eg = 붙은 쪽) |
 | `Duel.NegateSpell(true)` `EFFECT_CANNOT_USE` `EFFECT_BANISH_IMMUNE` | 「打ち消し、トラッシュから手札に戻す」 / 「…を使用できない」(플레이어에) / 「…の効果によってバニッシュされない」(값은 `EFFECT_IMMUNE`과 같다) |
-| `Duel.CanPutAll(g, p)` | 이 시그니들을 한꺼번에 낼 수 있는가 |
+| `Duel.CanPutAll(g, p)` | 이 시그니들을 한꺼번에 낼 수 있는가(빈 묶음은 늘 true) |
 | `Duel.GetCutinSpell([tp])` `Duel.NegateSpell()` `c:GetCostTotal()` | 스펠 컷인 중인 스펠·피스(tp를 주면 체인 맨 위까지 보고 tp가 아닌 쪽의 것, 컷인 창의 조건에서도) / 그 효과를 打ち消す / 적힌 코스트 합계 |
 | `Duel.AnnounceCard(p)` `c:IsCardName(cid)` | 카드명 선언 / 그 이름인가 |
 | `Duel.GetAttackDrawCount(p)` | 이 턴의 어택 페이즈에 뽑은 장수 |

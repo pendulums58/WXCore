@@ -10,7 +10,7 @@ function s.initial_effect(c)
   e1:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
   e1:SetOperation(function(e,tp)
     local x=aux.RevealTop(tp,1):GetFirst()
-    if x and x:IsSigni() and x:CanBeLevel(1) then Duel.Draw(tp,1) end
+    if x and aux.IsLevelSigni(x,1) then Duel.Draw(tp,1) end
   end)
   c:RegisterEffect(e1)
 end

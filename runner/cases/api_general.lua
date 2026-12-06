@@ -158,3 +158,18 @@ end]])
   t:expect(first_of(t, {HINT_MAIN, HINT_ATTACK_LRIG, HINT_ATTACK_SIGNI}) ~= nil or true)
   t:expect(t:count(1, "life_cloth") == 4, "루리그 어택은 막는다 " .. t:count(1, "life_cloth"))
 end)
+
+case("Duel.CanPutAll: 리미트를 넘은 상태여도 0장은 늘 낼 수 있다(「２枚まで」에서 0장)", "WXDi-P13-002, WXDi-P13-029 FAQ 1", function(t)
+  local lv = base(t)
+  tester(t, 909605, [[
+    PUT0=Duel.CanPutAll(Group.CreateGroup(),tp)
+    PUT1=Duel.CanPutAll(Duel.GetMatchingGroup(nil,tp,LOCATION_HAND,0,nil),tp)]])
+  local h = t:put(909605, 0, "signi_left")
+  t:put(WS, 0, "hand")
+  t:single(lv, EFFECT_UPDATE_LIMIT, -11, 1)  -- 리미트 0: 장의 시그니(레벨 1)만으로 넘친다
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, h, 0)))
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:global("PUT0") == true, "0장은 된다")
+  t:expect(t:global("PUT1") == false, "1장은 리미트를 넘어 안 된다")
+end)

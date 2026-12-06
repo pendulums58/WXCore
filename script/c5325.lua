@@ -8,7 +8,7 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp)
     local x=Duel.GetDecktopGroup(tp,1):GetFirst()
-    if not x or Duel.SendToTrash(x,REASON_EFFECT)==0 or not (x:IsSigni() and x:CanBeLevel(1)) then return end
+    if not x or Duel.SendToTrash(x,REASON_EFFECT)==0 or not aux.IsLevelSigni(x,1) then return end
     if not Duel.CanPayEna(tp,"{C}") or not Duel.SelectYesNo(tp) or not Duel.PayEna(tp,"{C}") then return end
     local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
     if tc then aux.AddPower(e,tc,-5000) end  -- [まで] ターン終了時まで

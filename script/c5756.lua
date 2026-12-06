@@ -3,11 +3,6 @@
 -- ①あなたの場にあるすべてのシグニが《ディソナアイコン》の場合、対戦相手のパワー5000以下のシグニ１体を対象とし、それをバニッシュする。
 -- ②対戦相手の場に、シグニに付いているカードかシグニの下に置かれているカードがある場合、対戦相手のパワー8000以下のシグニ１体を対象とし、それをバニッシュする。
 local s,id=GetID()
--- 「あなたの場にあるすべてのシグニが《ディソナアイコン》」: 1체 이상, 모두
-function s.all(tp)
-  local g=Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SIGNI,0,nil)
-  return g:GetCount()>0 and g:Filter(function(x) return not x:IsSetCard(SET_DISSONA) end,nil):GetCount()==0
-end
 function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
@@ -20,7 +15,7 @@ function s.initial_effect(c)
     if chk==0 then return true end
     local ok,n
     if e:GetLabel()==0 then
-      ok,n=s.all(tp),5000
+      ok,n=aux.AllDissona(tp),5000
     else
       ok=Duel.GetMatchingGroup(function(x) return x:IsSigni() and (x:GetAttachedGroup():GetCount()>0 or x:GetUnderGroup():GetCount()>0) end,tp,0,LOCATION_SZONE,nil):GetCount()>0
       n=8000

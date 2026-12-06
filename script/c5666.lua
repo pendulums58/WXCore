@@ -3,11 +3,6 @@
 -- 【自】：このシグニが対戦相手のライフクロス１枚をクラッシュしたとき、あなたの場に《炎妖舞　花代・惨》がいる場合、対戦相手が《無》を支払わないかぎり、そのカードのライフバーストは発動しない。
 -- ライフバースト：カードを２枚引き【エナチャージ１】をする。
 local s,id=GetID()
--- 1체만이어도 그것이 ディソナ면 된다(FAQ 1)
-function s.all(tp)
-  local g=Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SIGNI,0,nil)
-  return g:GetCount()>0 and g:Filter(function(x) return not x:IsSetCard(SET_DISSONA) end,nil):GetCount()==0
-end
 function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
@@ -15,7 +10,7 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
   e1:SetRange(LOCATION_SZONE)
   e1:SetCondition(function(e,tp)
-    return Duel.GetTurnPlayer()==tp and s.all(tp) and Duel.GetMatchingGroup(nil,tp,0,LOCATION_ENA,nil):GetCount()>=2
+    return Duel.GetTurnPlayer()==tp and aux.AllDissona(tp) and Duel.GetMatchingGroup(nil,tp,0,LOCATION_ENA,nil):GetCount()>=2
   end)
   e1:SetOperation(function(e,tp)
     local en=Duel.GetMatchingGroup(nil,tp,0,LOCATION_ENA,nil)

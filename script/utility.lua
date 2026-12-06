@@ -451,6 +451,17 @@ function aux.ShareClass(g)
 end
 
 
+-- ── ディソナ ──
+
+-- 「あなたの場にあるすべてのシグニが《ディソナアイコン》の場合」: 1체 이상 있고 모두(WXDi-P12-009 FAQ 2)
+function aux.AllDissona(tp)
+  local g = Duel.GetMatchingGroup(Card.IsSigni, tp, LOCATION_SIGNI, 0, nil)
+  return g:GetCount() > 0 and g:Filter(function(x) return not x:IsSetCard(SET_DISSONA) end, nil):GetCount() == 0
+end
+
+-- 《ディソナアイコン》 카드 필터(aux.EnaTrashCost(2, aux.IsDissona) 등)
+function aux.IsDissona(c) return c:IsSetCard(SET_DISSONA) end
+
 -- ── 크로스(용어집: クロス条件) ──
 
 -- 「《クロスアイコン》《X》の右／左」: cid = 짝(동명이 갈리면 대표 cid), side = CROSS_RIGHT/CROSS_LEFT. 여러 번 부르면 「か」
@@ -509,6 +520,15 @@ function aux.DiscardCost(n, filter)
   return function(e, tp, eg, ep, ev, re, r, rp, chk)
     if chk == 0 then return Duel.GetMatchingGroup(filter, tp, LOCATION_HAND, 0, nil):GetCount() >= n end
     Duel.SendToTrash(Duel.SelectDiscard(tp, n, n, filter), REASON_COST + REASON_DISCARD)
+  end
+end
+
+-- 「エナゾーンから(…の)カードN枚をトラッシュに置く」 코스트. e:SetCost(aux.EnaTrashCost(2,filter)). filter(c)는 없어도 된다
+function aux.EnaTrashCost(n, filter)
+  return function(e, tp, eg, ep, ev, re, r, rp, chk)
+    local g = Duel.GetMatchingGroup(filter, tp, LOCATION_ENA, 0, nil)
+    if chk == 0 then return g:GetCount() >= n end
+    Duel.SendToTrash(Duel.SelectCards(tp, g, n, n), REASON_COST)
   end
 end
 
@@ -786,6 +806,12 @@ function aux.Class(sys, race) return sys * 65536 + race end
 -- aux.ClassFilter(SYS_SEIZOU, 0)은 ＜精像＞(WX20-007, 奏像은 아니다)
 function aux.ClassFilter(sys, race)
   return function(c) return c:IsSigni() and c:IsClass(sys, race) end
+end
+
+-- 「レベル１のシグニの場合」처럼 효과가 레벨 lv의 시그니인지 볼 때. 《ムーン・バイツ》는 덱·트래시에서 주인의 효과에
+-- 레벨 1 시그니로 다뤄질 수 있다(EFFECT_ANY_LEVEL을 가진 스펠, WXDi-P05-086 FAQ 1). 그렇게 다루면 같은 효과에서 스펠은 아니다(WXDi-P13-049 FAQ 2)
+function aux.IsLevelSigni(c, lv)
+  return (c:IsSigni() or c:IsType(TYPE_SPELL)) and c:CanBeLevel(lv)
 end
 
 -- 묶음 안의 서로 다른 클래스 수(「クラスが合計３種類以上」. WXDi-D01-012 FAQ 1: 클래스 2개인 카드는 2종류)

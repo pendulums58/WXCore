@@ -76,6 +76,7 @@ Task<bool> Duel::rule_processing() {
       if (co_await replace_banish(c, REASON_RULE)) any = true;
       else gone.push_back(c);
     }
+    for (CardIdx c : gone) co_await choose_redirect(c, LOCATION_ENA, REASON_RULE | REASON_BANISH, kNoPlayer);
     for (CardIdx c : gone) any |= banish(c, REASON_RULE, kNoPlayer);
   }
 

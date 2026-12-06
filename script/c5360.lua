@@ -26,11 +26,7 @@ function s.initial_effect(c)
   e3:SetType(EFFECT_TYPE_IGNITION)
   e3:SetDescription(aux.Ability(id,2))
   e3:SetRange(LOCATION_SZONE)
-  e3:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
-    local g=Duel.GetMatchingGroup(lv1,tp,LOCATION_ENA,0,nil)
-    if chk==0 then return g:GetCount()>=4 end
-    Duel.SendToTrash(Duel.SelectCards(tp,g,4,4),REASON_COST)
-  end)
+  e3:SetCost(aux.EnaTrashCost(4,lv1))
   e3:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end
     Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil)

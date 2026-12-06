@@ -3,13 +3,6 @@
 -- 【自】《ターン１回》：あなたのターンの間、対戦相手のルリグがグロウしたとき、対戦相手のエナゾーンからカード１枚を対象とし、それをトラッシュに置く。（そのルリグの【出】能力よりも先に発動する）
 -- 【出】エナゾーンから《ディソナアイコン》のカード２枚をトラッシュに置く：対戦相手のパワー12000以下のシグニ１体を対象とし、それをバニッシュする。
 local s,id=GetID()
-function s.enacost(n)
-  return function(e,tp,eg,ep,ev,re,r,rp,chk)
-    local g=Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_DISSONA) end,tp,LOCATION_ENA,0,nil)
-    if chk==0 then return g:GetCount()>=n end
-    Duel.SendToTrash(Duel.SelectCards(tp,g,n,n),REASON_COST)
-  end
-end
 function s.initial_effect(c)
   -- [の間] 【常】
   local e1=Effect.CreateEffect(c)
@@ -43,7 +36,7 @@ function s.initial_effect(c)
   e3:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e3:SetDescription(aux.Ability(id,2))
   e3:SetCode(EVENT_ON_PLAY)
-  e3:SetCost(s.enacost(2))
+  e3:SetCost(aux.EnaTrashCost(2,aux.IsDissona))
   e3:SetTarget(aux.BanishPowerTarget(12000))
   e3:SetOperation(aux.BanishOp)
   c:RegisterEffect(e3)

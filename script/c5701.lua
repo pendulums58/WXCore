@@ -3,11 +3,7 @@
 -- 【自】：あなたのメインフェイズ開始時、あなたのデッキの一番上を公開する。そのカードが《ディソナアイコン》の場合、カードを１枚引く。
 -- 【起】エクシード４：このターンと次のターンの間、対戦相手のシグニの【自】能力は発動しない。
 local s,id=GetID()
--- 「あなたの場にあるすべてのシグニが《ディソナアイコン》」: 1체 이상, 모두(FAQ 1)
-function s.all(tp)
-  local g=Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SIGNI,0,nil)
-  return g:GetCount()>0 and g:Filter(function(x) return not x:IsSetCard(SET_DISSONA) end,nil):GetCount()==0
-end
+-- 「あなたの場にあるすべてのシグニが《ディソナアイコン》」(aux.AllDissona): 1체 이상, 모두(FAQ 1)
 function s.initial_effect(c)
   -- [の間] 【常】
   local e1=Effect.CreateEffect(c)
@@ -18,7 +14,7 @@ function s.initial_effect(c)
   e1:SetTargetRange(0,1)
   e1:SetLabel(GUARD_COST_ENA)
   e1:SetValue(1)
-  e1:SetCondition(function(e) return s.all(e:GetHandlerPlayer()) end)
+  e1:SetCondition(function(e) return aux.AllDissona(e:GetHandlerPlayer()) end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)

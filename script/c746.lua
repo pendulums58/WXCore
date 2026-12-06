@@ -5,11 +5,22 @@
 local s,id=GetID()
 s.col={}  -- [필드 ID] = 【出】로 지정한 색(장을 떠나 다시 나오면 다른 객체)
 s.cnt={}  -- 《ターン２回》: [필드 ID..":"..턴] = 쓴 횟수(두 트리거가 같이 센다)
+-- [필드 ID] = 아직 처리하지 않은 이 능력을 발동시킨 효과. 효과 하나가 패 버리기와 에나 트래시를 같이 해도 1번.
+-- 트리거는 그 효과의 처리가 끝난 바로 뒤에 처리되므로, 같은 효과를 다시 쓰기 전에 지워진다
+s.pend={}
 function s.left(e)
   local k=e:GetHandler():GetFieldID()..":"..Duel.GetTurnCount()
   return (s.cnt[k] or 0)<2, k
 end
+-- 조건: 남은 횟수가 있고, 같은 효과로 이미 발동하지 않았다. 발동하면 그 효과를 적어 둔다
+function s.fresh(e,re)
+  local fid=e:GetHandler():GetFieldID()
+  if not s.left(e) or s.pend[fid]==re then return false end
+  s.pend[fid]=re
+  return true
+end
 function s.op(e,tp)
+  s.pend[e:GetHandler():GetFieldID()]=nil
   local ok,k=s.left(e)
   if not ok then return end
   s.cnt[k]=(s.cnt[k] or 0)+1
@@ -42,7 +53,8 @@ function s.initial_effect(c)
   e2:SetCode(EVENT_TO_TRASH)
   e2:SetRange(LOCATION_SZONE)
   e2:SetCondition(function(e,tp,eg,ep,ev,re,r,rp)
-    return s.left(e) and rp==1-tp and r&REASON_EFFECT~=0 and r&REASON_DISCARD~=0 and eg:Filter(function(x) return x:GetOwner()==tp end,nil):GetCount()>0
+    return rp==1-tp and r&REASON_EFFECT~=0 and r&REASON_DISCARD~=0 and eg:Filter(function(x) return x:GetOwner()==tp end,nil):GetCount()>0
+      and s.fresh(e,re)
   end)
   e2:SetOperation(s.op)
   c:RegisterEffect(e2)
@@ -52,8 +64,8 @@ function s.initial_effect(c)
   e3:SetCode(EVENT_ENA_LEFT)
   e3:SetRange(LOCATION_SZONE)
   e3:SetCondition(function(e,tp,eg,ep,ev,re,r,rp)
-    return s.left(e) and ep==tp and rp==1-tp and r&REASON_EFFECT~=0 and r&REASON_COST==0
-      and eg:Filter(function(x) return x:IsLocation(LOCATION_TRASH) end,nil):GetCount()>0
+    return ep==tp and rp==1-tp and r&REASON_EFFECT~=0 and r&REASON_COST==0
+      and eg:Filter(function(x) return x:IsLocation(LOCATION_TRASH) end,nil):GetCount()>0 and s.fresh(e,re)
   end)
   e3:SetOperation(s.op)
   c:RegisterEffect(e3)

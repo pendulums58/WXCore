@@ -20,7 +20,8 @@ function s.initial_effect(c)
     if x then aux.AddPower(e,x,-2000) end  -- [まで] ターン終了時まで
   end)
   c:RegisterEffect(e1)
-  -- [の間] 【常】 근사: 레벨 1로 다룰 수 있게만 한다(시그니로 다루지는 않는다, FAQ 1)
+  -- [の間] 【常】 레벨 1로 다룰 수 있다. 「レベル１のシグニ」로 보는 쪽은 aux.IsLevelSigni(FAQ 1).
+  -- 장에 내는 효과는 시그니만 고르므로 고르지 않는다(골라도 원래 영역에 남는다)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_SINGLE)
   e2:SetDescription(aux.Ability(id,1))

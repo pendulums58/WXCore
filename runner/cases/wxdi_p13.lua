@@ -25,19 +25,36 @@ local function main(t, p)
   t:expect(t:wait(HINT_MAIN))
 end
 
--- want 힌트까지 다른 요청은 첫 후보·yes로 답한다(메인·어택 전·방어는 끝내기, 어택은 하지 않는다)
-local function drive(t, want)
+-- want 힌트까지 다른 요청은 첫 후보·yes로 답한다(메인·어택 전·방어는 끝내기, 어택은 하지 않는다).
+-- on(r)이 true면 그 요청은 on이 답했다
+local function drive(t, want, on)
   for _ = 1, 80 do
     t:step()
     local r = t:request()
     if not r then return nil end
     if r.hint == want then return r end
+    if on and on(r) then goto next end
     local pass = (r.hint == HINT_MAIN or r.hint == HINT_PRE_ATTACK or r.hint == HINT_DEFENSE) and t:action(ACT_END)
     if pass then t:answer(pass)
     elseif r.hint == HINT_ATTACK_SIGNI or r.hint == HINT_ATTACK_LRIG then t:answer()
     elseif r.hint == HINT_SCRIPT or r.hint == HINT_USE_TRIGGER or r.hint == HINT_LIFEBURST then t:answer(1)
     else t:answer(table.unpack(r.options, 1, math.max(r.min, 1))) end
+    ::next::
   end
+end
+
+-- 시험용 카드: 【起】(코스트 없음)으로 op를 한다. op는 (e,tp) 함수 본문 문자열
+local function tester(t, cid, op)
+  t:card{cid = cid, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(cid, ([[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp) %s end)
+  c:RegisterEffect(e1)
+end]]):format(op))
 end
 
 -- ── 029 サシェ・バラディ ──
@@ -71,6 +88,106 @@ case("P13-045: 【起】 뒤 상대 시그니는 바니시되면 에나 대신 �
   t:expect(drive(t, HINT_ATTACK_SIGNI) and t:answer(a))
   drive(t, HINT_ATTACK_LRIG)
   t:expect(t:is_in(o, 1, "hand"), "바니시되어 패로")
+end)
+
+-- 겹친 대체 고르기: 효과 설명이 desc인 선택지를 고른다
+local function pick_desc(t, desc)
+  return function(r)
+    if not (r.option_descs and #r.option_descs >= 2 and r.player == 1) then return false end
+    for i, d in ipairs(r.option_descs) do
+      if d == desc then return t:answer(r.options[i]) or true end
+    end
+    return false
+  end
+end
+
+local function akino_ookaso(t, desc)
+  p13(t)
+  local a = t:put(N["045"], 0, "signi_left")
+  local k = t:put(N["071"], 0, "signi_center")
+  local o = t:put(OPP, 1, "signi_center")  -- k의 정면. 3000끼리라 어택한 쪽이 이긴다
+  t:set_flags(o, CF_DOWN | CF_FROZEN)
+  t:fill(FILL, 0, "ena", 1)
+  main(t, 0)
+  t:expect(t:answer(t:action(ACT_ABILITY, a, 0)))
+  t:expect(drive(t, HINT_MAIN))
+  t:expect(t:answer(t:action(ACT_END)))
+  t:expect(drive(t, HINT_ATTACK_SIGNI) and t:answer(k))
+  local asked = false
+  local on = pick_desc(t, desc)
+  drive(t, HINT_ATTACK_LRIG, function(r) local ok = on(r) asked = asked or ok return ok end)
+  t:expect(asked, "바니시되는 쪽(상대)이 먼저 적용할 대체를 고른다")
+  return o
+end
+
+case("P13-045·071: 대체가 겹치면 바니시되는 쪽이 고른다. 아키노를 먼저 고르면 패로(오오카소는 실질 없음)", "WXDi-P13-045 FAQ 2, WXDi-P13-071 FAQ 2", function(t)
+  local o = akino_ookaso(t, 5737 * 32 + 16 + 1)
+  t:expect(t:is_in(o, 1, "hand"), "패로")
+end)
+
+case("P13-045·071: 오오카소를 먼저 고르면 덱 맨 아래로", "WXDi-P13-045 FAQ 2, WXDi-P13-071 FAQ 2", function(t)
+  local o = akino_ookaso(t, 5760 * 32 + 16 + 0)
+  t:expect(t:is_in(o, 1, "main_deck"), "덱으로")
+end)
+
+-- ── 049 大罠　あや//ディソナ ──
+
+-- 상대 메인 페이즈에 상대 효과로 あや를 바니시한다. 덱 맨 아래는 《ムーン・バイツ》
+local function aya(t, mode)
+  p13(t)
+  tester(t, 909701, "Duel.Banish(Duel.GetMatchingGroup(Card.IsSigni,tp,0,LOCATION_SZONE,nil))")
+  t:put(N["049"], 0, "signi_left")
+  local moon = t:put(t:no("WXDi-P05-086"), 0, "hand")
+  t:move(moon, 0, "main_deck", true)
+  t:put(BLUE, 0, "ena")
+  local h = t:put(FILL, 1, "hand")
+  local x = t:put(909701, 1, "signi_left")
+  main(t, 1)
+  local n = t:count(0, "hand")
+  t:expect(t:answer(t:action(ACT_ABILITY, x, 0)))
+  local asked = false
+  t:expect(drive(t, HINT_MAIN, function(r)
+    if r.hint ~= HINT_MODE or r.player ~= 0 then return false end
+    asked = true
+    return t:answer(mode) or true
+  end))
+  t:expect(asked, "레벨 1 시그니인지 스펠인지 고른다")
+  t:expect(t:is_in(moon, 0, "trash"))
+  return n, h
+end
+
+case("P13-049: 《ムーン・バイツ》를 레벨 1 시그니로 다루면 3장 뽑는다(스펠 효과는 없다)", "WXDi-P13-049 FAQ 2, WXDi-P05-086 FAQ 1", function(t)
+  local n, h = aya(t, 0)
+  t:expect(t:count(0, "hand") == n + 3, "3장 " .. t:count(0, "hand") - n)
+  t:expect(t:is_in(h, 1, "hand"), "상대 패는 그대로")
+end)
+
+case("P13-049: 《ムーン・バイツ》를 스펠로 다루면 상대 패를 1장 버리게 한다", "WXDi-P13-049 FAQ 2", function(t)
+  local n, h = aya(t, 1)
+  t:expect(t:count(0, "hand") == n, "뽑지 않는다")
+  t:expect(t:is_in(h, 1, "trash"), "상대 패를 버렸다")
+end)
+
+-- ── 051 翠美姫　アン//ディソナ ──
+
+case("P13-051: 상대 효과 하나로 패 버리기와 에나 트래시가 같이 일어나도 1번. 다음 효과에는 다시 발동", "WXDi-P13-051 FAQ 2", function(t)
+  p13(t)
+  tester(t, 909702, [[
+    Duel.SendToTrash(Duel.GetMatchingGroup(nil,tp,0,LOCATION_HAND,nil),REASON_EFFECT+REASON_DISCARD)
+    Duel.SendToTrash(Duel.GetMatchingGroup(nil,tp,0,LOCATION_ENA,nil),REASON_EFFECT)]])
+  t:put(N["051"], 0, "signi_left")
+  t:put(FILL, 0, "hand")
+  t:put(FILL, 0, "hand")
+  t:put(FILL, 0, "ena")
+  local x = t:put(909702, 1, "signi_left")
+  main(t, 1)
+  t:expect(t:answer(t:action(ACT_ABILITY, x, 0)))
+  t:expect(drive(t, HINT_MAIN))
+  t:expect(t:count(0, "hand") == 1, "1번만 뽑았다 " .. t:count(0, "hand"))
+  t:put(FILL, 0, "ena")
+  t:expect(t:answer(t:action(ACT_ABILITY, x, 0)))
+  t:expect(drive(t, HINT_MAIN))
+  t:expect(t:count(0, "hand") == 1, "두 번째 효과로 다시 1장 " .. t:count(0, "hand"))
 end)
 
 -- ── 072 羅原　ミルルン//ディソナ ──

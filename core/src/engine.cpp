@@ -1058,6 +1058,7 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
       if (ap < dp || banish_blocked(d, REASON_BATTLE, state.cards.get(a).controller)) continue;
       if (!co_await replace_banish(d, REASON_BATTLE)) lost.push_back(d);  // 대체하면 바니시가 아니라 【ランサー】도 없다
     }
+    for (CardIdx d : lost) co_await choose_redirect(d, LOCATION_ENA, REASON_BATTLE | REASON_BANISH, tp, a);
     for (CardIdx d : lost) {
       // 【ランサー】는 트리거 능력. 여러 개여도 1장(용어집: ランサー). 「バニッシュされない」로 바니시되지 않으면 트리거하지 않는다(룰 해설 171222)
       // 【Ｓランサー】와 같이 있으면 【Ｓランサー】 1번(용어집: Sランサー). 2체를 바니시하면 2번(WD20-009 FAQ 3)

@@ -21,11 +21,7 @@ function s.initial_effect(c)
   e2:SetType(EFFECT_TYPE_IGNITION)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetRange(LOCATION_SZONE)
-  e2:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
-    local g=Duel.GetMatchingGroup(s.pri,tp,LOCATION_ENA,0,nil)
-    if chk==0 then return g:GetCount()>=3 end
-    Duel.SendToTrash(Duel.SelectCards(tp,g,3,3),REASON_COST)
-  end)
+  e2:SetCost(aux.EnaTrashCost(3,s.pri))
   e2:SetOperation(function(e)
     local h=e:GetHandler()
     if h:IsLocation(LOCATION_SZONE) then aux.GrantKeyword(e,h,EFFECT_LANCER) end  -- [まで] ターン終了時まで

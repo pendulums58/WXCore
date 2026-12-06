@@ -8,11 +8,7 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetRange(LOCATION_SZONE)
   e1:SetCountLimit(1)
-  e1:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
-    local g=Duel.GetMatchingGroup(s.shoku,tp,LOCATION_ENA,0,nil)
-    if chk==0 then return g:GetCount()>=3 end
-    Duel.SendToTrash(Duel.SelectCards(tp,g,3,3),REASON_COST)
-  end)
+  e1:SetCost(aux.EnaTrashCost(3,s.shoku))
   e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end
     Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil)

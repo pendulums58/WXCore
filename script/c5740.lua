@@ -4,7 +4,7 @@
 local s,id=GetID()
 function s.initial_effect(c)
   -- 에나 페이즈에 장에서 에나로 둔 때도. 그 자신으로 《青》를 낼 수 있다(FAQ 1).
-  -- 근사: 《ムーン・バイツ》는 레벨 1 시그니로도 볼 수 있지만(FAQ 2) 여기서는 스펠로만 처리한다
+  -- 《ムーン・バイツ》는 레벨 1 시그니나 스펠 중 하나로 다룬다. 둘 다로는 다루지 않는다(FAQ 2)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,0))
@@ -15,15 +15,17 @@ function s.initial_effect(c)
     if not Duel.PayEna(tp,"{U}") then return end
     local x=Duel.GetDeckbottomGroup(tp,1):GetFirst()
     if not x or Duel.SendToTrash(x,REASON_EFFECT)==0 then return end
-    local lv=x:IsSigni() and x:GetLevel() or -1
-    if x:IsSigni() and lv==1 then
+    local signi=x:IsSigni()
+    if not signi and aux.IsLevelSigni(x,1) and Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 then signi=true end
+    local lv=signi and (x:IsSigni() and x:GetLevel() or 1) or -1
+    if signi and lv==1 then
       Duel.Draw(tp,3)
-    elseif x:IsSigni() and lv==2 then
+    elseif signi and lv==2 then
       aux.Discard(1-tp,3)
-    elseif x:IsSigni() and lv>=3 then
+    elseif signi and lv>=3 then
       local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
       if tc then Duel.Banish(tc) end
-    elseif x:IsType(TYPE_SPELL) then
+    elseif not signi and x:IsType(TYPE_SPELL) then
       local h=Duel.GetMatchingGroup(nil,tp,0,LOCATION_HAND,nil)
       if h:GetCount()>0 then
         Duel.ConfirmCards(tp,h)

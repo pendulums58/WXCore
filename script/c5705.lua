@@ -3,18 +3,14 @@
 -- （【ウィルス】と同じシグニゾーンにあるシグニは感染状態である）
 -- 【起】エクシード４：対戦相手のシグニ１体を対象とし、ターン終了時まで、それのパワーを－10000する。対戦相手のデッキの上からカードを６枚トラッシュに置く。
 local s,id=GetID()
--- 「あなたの場にあるすべてのシグニが《ディソナアイコン》」: 1체 이상, 모두(FAQ 1)
-function s.all(tp)
-  local g=Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SIGNI,0,nil)
-  return g:GetCount()>0 and g:Filter(function(x) return not x:IsSetCard(SET_DISSONA) end,nil):GetCount()==0
-end
+-- 「あなたの場にあるすべてのシグニが《ディソナアイコン》」(aux.AllDissona): 1체 이상, 모두(FAQ 1)
 function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
   e1:SetRange(LOCATION_LRIG)
-  e1:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp and s.all(tp) end)
+  e1:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp and aux.AllDissona(tp) end)
   -- 둔 존의 시그니는 바로 감염 상태라 같이 －3000(FAQ 2)
   e1:SetOperation(function(e,tp)
     local z=Duel.SelectZone(tp,Duel.GetSigniZones(1-tp))

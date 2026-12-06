@@ -2,19 +2,12 @@
 -- 【出】エナゾーンから《ディソナアイコン》のカード２枚をトラッシュに置く：ターン終了時まで、このシグニは「【常】：このシグニは正面のシグニがレベル２以下であるかぎり、【ランサー】を得る。」を得る。
 -- （【ランサー】を持つシグニがバトルでシグニをバニッシュしたとき、対戦相手のライフクロスを１枚クラッシュする）
 local s,id=GetID()
-function s.enacost(n)
-  return function(e,tp,eg,ep,ev,re,r,rp,chk)
-    local g=Duel.GetMatchingGroup(function(x) return x:IsSetCard(SET_DISSONA) end,tp,LOCATION_ENA,0,nil)
-    if chk==0 then return g:GetCount()>=n end
-    Duel.SendToTrash(Duel.SelectCards(tp,g,n,n),REASON_COST)
-  end
-end
 function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
-  e1:SetCost(s.enacost(2))
+  e1:SetCost(aux.EnaTrashCost(2,aux.IsDissona))
   e1:SetOperation(function(e,tp)
     local h=e:GetHandler()
     if not h:IsLocation(LOCATION_SZONE) then return end

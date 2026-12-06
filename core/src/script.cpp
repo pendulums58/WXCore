@@ -1429,7 +1429,8 @@ int c_IsRelateToEffect(lua_State* L) {
 }
 
 // Duel.Banish(c 또는 g) → 바니시한 장수. 시그니 존에 있는 것만(「すべてのシグニをバニッシュする」 WD02-007)
-int d_Banish(lua_State* L) {
+// 겹친 대체(EFFECT_MOVE_REDIRECT)를 고른 뒤 이어서 바니시한다. 1번 인자의 카드·묶음은 스택에 그대로 있다
+int banish_rest(lua_State* L, int, lua_KContext) {
   Duel& d = D(L);
   const PlayerId rp = d.chain.empty() ? d.turn_player : d.chain.back().player;
   int n = 0;
@@ -1440,6 +1441,21 @@ int d_Banish(lua_State* L) {
     if ((d.location_of(c) & LOCATION_SZONE) && d.banish(c, REASON_EFFECT, rp, reason_effect(d))) ++n;
   lua_pushinteger(L, n);
   return 1;
+}
+int d_Banish(lua_State* L) {
+  Duel& d = D(L);
+  if (!lua_isyieldable(L) || !d.effects.seen(EFFECT_MOVE_REDIRECT)) return banish_rest(L, 0, 0);
+  const PlayerId rp = d.chain.empty() ? d.turn_player : d.chain.back().player;
+  const EffectId re = reason_effect(d);
+  const Effect* src = d.effects.get(re);
+  const CardIdx killer = src ? src->handler : kNoCard;
+  std::vector<CardIdx> list = cards_arg(L, 1);
+  std::erase_if(list, [&](CardIdx c) { return !(d.location_of(c) & LOCATION_SZONE); });
+  d.lua_task = [&d, list, rp, killer]() -> Task<bool> {
+    for (CardIdx c : list) co_await d.choose_redirect(c, LOCATION_ENA, REASON_EFFECT | REASON_BANISH, rp, killer);
+    co_return true;
+  };
+  return lua_yieldk(L, 0, 0, banish_rest);
 }
 
 // Duel.GetCrushedCount(p, prev) — 이 턴(prev면 직전 턴)에 크러시된 p의 라이프 클로스 수

@@ -28,11 +28,7 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetRange(LOCATION_SZONE)
   e2:SetCountLimit(1)
-  e2:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
-    local g=Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsClass(0,RACE_SHOKUBUTSU) end,tp,LOCATION_ENA,0,nil)
-    if chk==0 then return g:GetCount()>=2 end
-    Duel.SendToTrash(Duel.SelectCards(tp,g,2,2),REASON_COST)
-  end)
+  e2:SetCost(aux.EnaTrashCost(2,function(x) return x:IsSigni() and x:IsClass(0,RACE_SHOKUBUTSU) end))
   e2:SetOperation(function(e,tp,eg)
     local g=Duel.GetDecktopGroup(tp,3)
     if g:GetCount()==0 then return end
