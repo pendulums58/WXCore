@@ -31,7 +31,8 @@ def main():
             continue
         cid = nos[no][0]
         kinds[cid] = c["data"].get("カード種類", "")
-        has_text[cid] |= any(s.strip() for s in c.get("skills") or [])
+        # 괄호로만 된 줄(「（…として支払える）」 같은 규칙 설명)은 능력이 아니다
+        has_text[cid] |= any(s.strip() and not re.fullmatch(r"（[^（）]*）", s.strip()) for s in c.get("skills") or [])
     skip = re.compile(r"トークン|コイン")
     deck_cids = [cid for cid, k in kinds.items() if not skip.search(k) and k.replace("\n", "") not in ("クラフト", "-")]
     scripts = {int(p.stem[1:]) for p in (ROOT / "script").glob("c*.lua") if p.stem[1:].isdigit()}

@@ -70,6 +70,18 @@ def nfkc(s):
     return unicodedata.normalize("NFKC", s or "")
 
 
+def real_line(s):
+    """능력 줄인가: 비었거나 전체가 괄호인 규칙 설명(「（…として支払える）」)이면 아니다"""
+    s = s.strip()
+    return bool(s) and not re.fullmatch(r"（[^（）]*）", s)
+
+
+def pack_of(no):
+    """카드 번호 → 팩: 'WXDi-P09-019-M01' → 'WXDi-P09', 'WX24-P1-001U' → 'WX24-P1', 'WD22-001' → 'WD22'"""
+    parts = no.split("-")
+    return "-".join(parts[:2]) if len(parts) >= 3 else parts[0]
+
+
 def nil(v):
     v = (v or "").strip()
     return None if v in ("", "-") else v
@@ -389,10 +401,25 @@ def main():
             t = f.read_text(encoding="utf-8")
             for m in re.findall(r"(?:BecomeCopy|Flip)\([^,()]+,\s*(\d+)|AddCraft\((\d+)|SERVANT_ZERO\s*=\s*(\d+)", t):
                 deck_cids |= {int(n) for n in m if n}
-        # 능력이 없는 디바 이전 카드(배포 0레벨 루리그·토큰 등)는 스크립트 없이 돌아가므로 모두 넣는다
+        # 능력이 없는 카드는 스크립트 없이 돌아간다. 괄호로만 된 줄(「（エナコストを支払う際、…として支払える）」 같은 규칙 설명)은 능력이 아니다.
+        # 넣는 것: 디바 이전 카드뿐인 것(배포 0레벨 루리그·토큰 등), 판본 하나라도 디바 이전인 카드(디바 시대에 다시 찍힌 0레벨 루리그, PR-441 リワト＝ノル),
+        # 진행이 끝난 정규 팩(능력 있는 카드의 90% 이상이 스크립트를 가진 팩)에 실린 카드(WXDi-P11-027 夢限 -J- 등)
         pre_diva = lambda no: "Di" not in no and not re.match(r"WX2[4-9]", no)
+        has_rule_text = lambda cs: any(real_line(s) for c in cs for s in c.get("skills", []))
+        promo = lambda no: no.startswith(("PR", "SP"))
+        scripted = {int(f.stem[1:]) for f in (ROOT / "script").glob("c*.lua") if f.stem[1:].isdigit()}
+        pack_cards = defaultdict(set)
+        for k, cs in groups.items():
+            if has_rule_text(cs):
+                for c in cs:
+                    if not promo(c["card_no"]):
+                        pack_cards[pack_of(c["card_no"])].add(cid_map[map_key(k)])
+        done_packs = {p for p, s in pack_cards.items() if len(s) >= 5 and sum(x in scripted for x in s) >= 0.9 * len(s)}
         for k, cs in groups.items():
             if all(pre_diva(c["card_no"]) and not any(s.strip() for s in c.get("skills", [])) for c in cs):
+                deck_cids.add(cid_map[map_key(k)])
+            elif not has_rule_text(cs) and not re.search(r"トークン|コイン", cs[0]["data"].get("カード種類", "")) and (
+                    any(pre_diva(c["card_no"]) for c in cs) or any(pack_of(c["card_no"]) in done_packs for c in cs if not promo(c["card_no"]))):
                 deck_cids.add(cid_map[map_key(k)])
         groups = {k: cs for k, cs in groups.items() if cid_map[map_key(k)] in deck_cids}
         found = {cid_map[map_key(k)] for k in groups}
