@@ -122,6 +122,8 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
           if (fits(e)) break;
       if (!hit) break;
       used.push_back(hit->id);
+      // 「次に…場合、代わりに」(WX24-P4-050): 한 번 쓰면 사라진다
+      if (hit->property & EFFECT_FLAG_NEXT_USE) delete_effect(hit->id);
       to = state.zones.find(card.owner, static_cast<ZoneKind>(std::countr_zero(nloc)));
       to_loc = nloc;
       pos = nbottom ? Pos::Bottom : pos0;
@@ -429,13 +431,28 @@ bool Duel::banish(CardIdx c, uint32_t reason, PlayerId rp, EffectId re, CardIdx 
   return true;
 }
 
-bool Duel::same_name(CardIdx a, CardIdx b) {
-  auto key = [&](CardIdx c) {
-    const Cid t = text_of(c);
+std::vector<Cid> Duel::name_keys(CardIdx c) {
+  auto key = [&](CardIdx x) {
+    const Cid t = text_of(x);
     const Cid alias = data(t).alias;
     return alias ? alias : t;
   };
-  return key(a) == key(b);
+  std::vector<Cid> out{key(c)};
+  // 「…と同じカード名としても扱う」: 자기 루리그 트래시에서 필터에 맞는 카드의 이름도 가진다(WX24-P4-011 FAQ 1)
+  if (effects.seen(EFFECT_ADD_NAME))
+    for (Effect* e : affecting(c, EFFECT_ADD_NAME)) {
+      const EffectId id = e->id;
+      const int ref = e->target_ref;
+      const PlayerId p = state.cards.get(c).controller;
+      for (CardIdx l : state.zones.get(state.zones.find(p, ZoneKind::LrigTrash)).cards)
+        if (l != c && (!ref || call_filter(ref, id, l))) out.push_back(key(l));
+    }
+  return out;
+}
+
+bool Duel::same_name(CardIdx a, CardIdx b) {
+  const auto ka = name_keys(a), kb = name_keys(b);
+  return std::any_of(ka.begin(), ka.end(), [&](Cid k) { return std::find(kb.begin(), kb.end(), k) != kb.end(); });
 }
 
 void Duel::blood_arm(CardIdx host, CardIdx from, PlayerId rp) {

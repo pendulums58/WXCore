@@ -450,7 +450,17 @@ bool Duel::trash_magicbox(CardIdx c, PlayerId rp) {
   card.face_up = true;
   card.known_by = 0b11;
   msg_reveal(c, true);
-  return move_card(c, state.zones.find(card.owner, ZoneKind::Trash), rp == kNoPlayer ? REASON_RULE : REASON_EFFECT, rp);
+  const PlayerId owner = card.owner;
+  const bool ok = move_card(c, state.zones.find(owner, ZoneKind::Trash), rp == kNoPlayer ? REASON_RULE : REASON_EFFECT, rp);
+  if (rp != kNoPlayer) {
+    Event ev;
+    ev.code = EVENT_MAGICBOX_OPENED;
+    ev.cards = {c};
+    ev.player = owner;
+    ev.reason_player = rp;
+    raise(ev);
+  }
+  return ok;
 }
 
 bool Duel::open_magicbox(CardIdx c) {
@@ -460,6 +470,12 @@ bool Duel::open_magicbox(CardIdx c) {
   // 뒷면에서 앞면이 된 것이라 【出】은 발동하지 않는다(WX24-P3-018 FAQ 2)
   card.prev_loc = LOCATION_MAGICBOX;
   state.bloom(c);
+  Event ev;
+  ev.code = EVENT_MAGICBOX_OPENED;
+  ev.cards = {c};
+  ev.player = card.owner;
+  ev.reason_player = card.owner;
+  raise(ev);
   return true;
 }
 

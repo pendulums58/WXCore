@@ -174,7 +174,8 @@ class Duel {
   bool no_play_trigger = false;  // 지금 놓는 시그니의 【出】은 발동하지 않는다(Duel.PutOnField의 세 번째 값)
   // 血晶武装: from을 host 밑에 놓고 host를 血晶武装状態로(이미 그 상태면 이벤트 없음)
   void blood_arm(CardIdx host, CardIdx from, PlayerId rp);
-  bool same_name(CardIdx a, CardIdx b);  // 같은 이름(alias, 없으면 cid. 지금 텍스트 기준)
+  bool same_name(CardIdx a, CardIdx b);  // 같은 이름(alias, 없으면 cid. 지금 텍스트 기준). EFFECT_ADD_NAME의 이름도
+  std::vector<Cid> name_keys(CardIdx c);  // c가 가진 이름들(alias, 없으면 cid)
   uint32_t draw(PlayerId p, uint32_t n, uint32_t reason);
   // 존을 지운다. 안의 카드는 트래시로(WXK03-005 FAQ 1·5·6).
   void remove_zone(ZoneId z, PlayerId rp, EffectId re = kNoEffect);
@@ -555,6 +556,7 @@ class Duel {
   Task<> forced_turn_end();
   void beat_to_trash();  // 【ビート】를 전부 트래시로(턴 끝)
   Task<> damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src = kNoCard);
+  Task<bool> crush_substitute(PlayerId p, CardIdx src);  // EFFECT_CRUSH_SUBSTITUTE를 묻고 대신했으면 true
   Task<std::vector<CardIdx>> pay_ena(PlayerId p, const std::string& cost, bool cancelable = false, EffectId for_effect = kNoEffect);
   // 아츠·스펠·【起】 사용(faq.txt 「スペルの使用手順」「アーツの使用手順」). 취소되면 false
   Task<bool> use(Action a);

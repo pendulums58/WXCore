@@ -80,6 +80,7 @@ constexpr uint32_t EVENT_ENA_LEFT = 1058;
 // 「このカードがシグニの下に置かれたとき」(WXDi-P11-063): 효과로 장의 카드 아래에 놓였다(Duel.PutUnder). eg = 그 카드, ep = 위 카드의 컨트롤러
 // 「対戦相手の効果１つによってあなたのトラッシュにカードが合計１枚以上置かれたとき」(WX24-P3-007): 효과 하나가 끝날 때 그 효과로 트래시에 간 카드를 모아 한 번(eg, rp = 효과의 플레이어)
 constexpr uint32_t EVENT_EFFECT_TO_TRASH = 1061;
+constexpr uint32_t EVENT_MAGICBOX_OPENED = 1062;  // 효과로 【マジックボックス】가 앞면이 됐다(OpenMagicBox·TrashMagicBox, eg = 그 카드, rp = 효과의 플레이어. WX24-P4-016)
 constexpr uint32_t EVENT_COIN_PAID = 1060;  // 《コインアイコン》을 냈다(ep = 낸 플레이어, ev = 장수. 한 번에 낸 것은 1번)
 constexpr uint32_t EVENT_PUT_UNDER = 1059;
 constexpr uint32_t EVENT_ABILITY_FIRED = 1050;  // 트리거 능력이 발동했다(eg = 그 카드, ep = 그 능력의 플레이어, re = 그 능력)

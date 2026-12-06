@@ -1271,6 +1271,13 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
                   can = true;
                 }
             }
+          // 「…捨てる代わりに手札を１枚捨ててもよい」(WX24-P4-026): 패의 아무 카드나 가드 1번
+          if (extra == 0 && !by_three && guard_cost(opp, GUARD_COST_ANY_HAND) > 0)
+            for (CardIdx c : hand)
+              if (std::find(guards.begin(), guards.end(), c) == guards.end()) {
+                guards.push_back(c);
+                can = true;
+              }
           if (!can || guards.size() < per || guard_banned(opp)) guards.clear();
           uint32_t most = std::min<uint32_t>(static_cast<uint32_t>(hits),
                                              by_three ? usable + static_cast<uint32_t>(hand.size() - usable) / 3 : static_cast<uint32_t>(guards.size()) / per);
@@ -2291,13 +2298,35 @@ Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
   // 「このターン、あなたはゲームに敗北しない」(WX12-002)
   if (state.zones.get(life).cards.empty() && !player_affected(p, EFFECT_CANNOT_LOSE)) throw GameEnd{opponent(p)};
   if (state.zones.get(life).cards.empty()) co_return;
-  crush(p, n, by, true, src);
+  if (!co_await crush_substitute(p, src)) crush(p, n, by, true, src);
   Event ev;
   ev.code = EVENT_DAMAGE;
   ev.player = p;
   ev.reason_player = by;
   raise(ev);
   co_return;
+}
+
+// 「このターン、あなたのライフクロスが対戦相手のシグニによってクラッシュされる場合、代わりに…してもよい」(WX24-P4-009):
+// 데미지·【ランサー】의 크러시 직전에 묻는다. 【ダブルクラッシュ】도 크러시 하나라 한 번에 대신한다(FAQ 1)
+Task<bool> Duel::crush_substitute(PlayerId p, CardIdx src) {
+  if (!effects.seen(EFFECT_CRUSH_SUBSTITUTE) || cannot_crush(p, true)) co_return false;
+  for (Effect* e : player_effects(p, EFFECT_CRUSH_SUBSTITUTE)) {
+    if (!e->cost_ref) continue;
+    if (e->target_ref && (src == kNoCard || !call_filter(e->target_ref, e->id, src))) continue;
+    Pending vt;
+    vt.effect = e->id;
+    vt.handler = e->handler;
+    vt.player = p;
+    if (!call_trigger_check(e->cost_ref, vt, true)) continue;
+    Request r = yesno_req(p, HINT_SCRIPT);
+    r.source = e->handler;
+    r.source_desc = e->desc;
+    if ((co_await ask(std::move(r))).picks[0] != 1) continue;
+    co_await run_lua(e->cost_ref, vt, true);
+    co_return true;
+  }
+  co_return false;
 }
 
 void Duel::crush(PlayerId p, uint32_t n, PlayerId by, bool damage, CardIdx src) {
@@ -2509,6 +2538,7 @@ Task<> Duel::resolve_trigger(Pending t) {
   }
   if (t.builtin != Builtin::None) msg_trigger(t);
   if (t.builtin == Builtin::LancerCrush) {
+    if (co_await crush_substitute(opponent(t.player), t.handler)) co_return;
     lancer_crush_ = true;
     crush(opponent(t.player), 1, t.player, false, t.handler);
     lancer_crush_ = false;
@@ -2519,7 +2549,7 @@ Task<> Duel::resolve_trigger(Pending t) {
     const PlayerId opp = opponent(t.player);
     if (state.zones.get(state.zones.find(opp, ZoneKind::LifeCloth)).cards.empty())
       co_await damage(opp, 1, t.player, t.handler);
-    else {
+    else if (!co_await crush_substitute(opp, t.handler)) {
       lancer_crush_ = true;
       crush(opp, 1, t.player, false, t.handler);
       lancer_crush_ = false;

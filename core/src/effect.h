@@ -182,7 +182,10 @@ enum EffectCode : uint32_t {
   EFFECT_GUARD_COST = 929,
   EFFECT_ATTACK_DECLARE = 934,  // 「このシグニがアタックする場合、代わりに…してアタックし」(SINGLE, SetOperation): 어택을 선언할 때(「アタックしたとき」 트리거보다 먼저) 처리한다(WXDi-P05-069)
   EFFECT_COST_RECOLOR = 933,  // 「次に…使用する場合、その使用コストに含まれるエナコスト１つを選んで代わりに《無》として支払ってもよい」(플레이어에, SetTarget = 그 카드, EFFECT_FLAG_NEXT_USE면 한 번. WXDi-P06-066)
-  EFFECT_COIN_USE_LIMIT = 938,  // 「…《コインアイコン》をスペルとシグニにしか支払えない」(플레이어에, value = 낼 수 있는 카드 종류 TYPE_*)
+  EFFECT_COIN_USE_LIMIT = 938,
+  EFFECT_NO_ATTACK_NEGATE = 940,  // 「あなたの効果によってシグニのアタックは無効にならない」(플레이어에. Duel.NegateAttack을 그 플레이어의 효과가 부르면 무시. WX24-P4-016 FAQ 2)
+  EFFECT_ADD_NAME = 939,
+  EFFECT_CRUSH_SUBSTITUTE = 941,  // 「ライフクロスが…によってクラッシュされる場合、代わりに…してもよい」(플레이어에, SetCost = 할 수 있나/대신 하는 것, SetTarget (e, 크러시하는 카드). 【ダブルクラッシュ】도 한 번에 대신. WX24-P4-009)  // 「このルリグはあなたのルリグトラッシュにある…と同じカード名としても扱う」(SINGLE, SetRange = 가진 쪽이 있어야 하는 곳, SetTarget (e,l) = 자기 루리그 트래시의 그 카드. WX24-P4-011)  // 「…《コインアイコン》をスペルとシグニにしか支払えない」(플레이어에, value = 낼 수 있는 카드 종류 TYPE_*)
   EFFECT_NO_COIN_GAIN = 935,  // 「あなたは《コインアイコン》を得られない」(플레이어에. WXDi-P07-006)
   EFFECT_PAY_AS_ENA = 937,      // 「…をエナゾーンにあるかのように…支払える」: 범위(SetTargetRange·SetTarget)의 카드를 에나처럼 낸다(트래시로).
                                 //   value = 이 효과로 한 턴에 낼 수 있는 장수(0 = 제한 없음, 효과·그 카드 객체마다). 예: WXDi-P10-041(자기 아래 카드, 3장)
@@ -258,6 +261,7 @@ constexpr int64_t GUARD_COST_ENA = 0;       // 「追加で《無》を支払わ
 constexpr int64_t GUARD_COST_ICON = 1;      // 「《ガードアイコン》を持つカードを追加でN枚捨てないかぎり」(WDK04-001)
 constexpr int64_t GUARD_COST_TAX = 2;       // 「追加で手札を１枚捨てるか《無》を支払わないかぎり」(WXDi-P05-005)
 constexpr int64_t GUARD_COST_BY_THREE = 3;  // 「《ガードアイコン》を持つカードを１枚捨てる代わりに手札を３枚捨ててもよい」(WXDi-P06-006, value 1)
+constexpr int64_t GUARD_COST_ANY_HAND = 5;  // 「《ガードアイコン》を持つカードを１枚捨てる代わりに手札を１枚捨ててもよい」(WX24-P4-026): 패 아무 카드나 가드 1번
 constexpr int64_t GUARD_COST_ENA_ALT = 4;   // 「《ガードアイコン》を持つカードを１枚捨てる代わりにエナゾーンから…１枚をトラッシュに置いてもよい」(WX24-P2-026, SetTarget = 그 에나 카드)
 // EFFECT_NO_MOVE의 정수 값(value 함수가 없을 때, 비트를 합칠 수 있다). 0이면 효과에 의한 이동 전부
 constexpr int32_t NOMOVE_BANISH = 1;      // 「バニッシュされない」(효과·배틀·룰)
