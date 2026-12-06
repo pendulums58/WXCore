@@ -1,0 +1,42 @@
+-- WX24-P3-056 羅植姫　フラスタ
+-- 【自】：あなたのアタックフェイズ開始時、あなたのエナゾーンにあるカードが４枚以下の場合、【エナチャージ１】をする。
+-- 【出】：あなたのエナゾーンからシグニを１枚まで対象とし、それを場に出す。
+-- ライフバースト：どちらか１つを選ぶ。①対戦相手のアップ状態のシグニ１体を対象とし、それをバニッシュする。②【エナチャージ１】
+local s,id=GetID()
+local function low(tp) return Duel.GetMatchingGroup(nil,tp,LOCATION_ENA,0,nil):GetCount()<=4 end
+function s.initial_effect(c)
+  -- 발동할 때마다 본다(FAQ 1)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
+  e1:SetRange(LOCATION_SIGNI)
+  e1:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp and low(tp) end)
+  e1:SetOperation(function(e,tp) if low(tp) then Duel.EnaCharge(tp,1) end end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EVENT_ON_PLAY)
+  e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_ENA,0,0,1,nil)
+  end)
+  e2:SetOperation(function(e,tp)
+    local tc=Duel.GetFirstTarget()
+    if tc and tc:IsRelateToEffect(e) then Duel.PutOnField(tc,tp) end
+  end)
+  c:RegisterEffect(e2)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_LIFEBURST)
+  e3:SetDeclare(function(e,tp) e:SetLabel(Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))) end)
+  e3:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    if e:GetLabel()==0 then Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:IsUp() end,tp,0,LOCATION_SIGNI,1,1,nil) end
+  end)
+  e3:SetOperation(function(e,tp)
+    if e:GetLabel()==1 then Duel.EnaCharge(tp,1) return end
+    aux.BanishOp(e,tp)
+  end)
+  c:RegisterEffect(e3)
+end
