@@ -17,7 +17,7 @@ function s.initial_effect(c)
   e2:SetTiming(TIMING_ATTACK)
   e2:SetOperation(function(e,tp)
     local h=e:GetHandler()
-    if h:IsLocation(LOCATION_SZONE) then aux.GrantKeyword(e,h,EFFECT_CANNOT_BANISH) end  -- [まで]
+    if h:IsLocation(LOCATION_SZONE) then aux.GrantNoMove(e,h,NOMOVE_BANISH) end  -- [まで]
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)

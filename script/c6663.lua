@@ -16,7 +16,7 @@ function s.initial_effect(c)
     local tc=Duel.GetFirstTarget()
     if tc and tc:IsRelateToEffect(e) then
       aux.AddPower(e,tc,-7000)
-      aux.GrantKeyword(e,tc,EFFECT_BANISH_TO_TRASH)
+      aux.GrantRedirect(e,tc,aux.REDIRECT.BANISH_TO_TRASH)
     end
   end)
   c:RegisterEffect(e1)

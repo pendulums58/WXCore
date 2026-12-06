@@ -322,7 +322,7 @@ case("サンジョウ: 英知=10이면 ＋2000과 【ランサー】, 英知=7�
     t:put(E[c[1]], 0, "signi_center")
     t:put(E[c[2]], 0, "signi_right")
     t:expect(t:power(h) == (c[3] and 10000 or 8000))
-    t:expect(t:keyword(h, EFFECT_LANCER) == c[3] and t:keyword(h, EFFECT_CANNOT_BANISH) == not c[3])
+    t:expect(t:keyword(h, EFFECT_LANCER) == c[3] and t:keyword(h, EFFECT_NO_MOVE) == not c[3])
   end
 end)
 

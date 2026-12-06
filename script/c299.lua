@@ -34,7 +34,8 @@ function s.initial_effect(c)
         local e2=Effect.CreateEffect(e:GetHandler())
         e2:SetType(EFFECT_TYPE_FIELD)
         if m==0 then
-          e2:SetCode(EFFECT_NO_LRIG_DAMAGE)
+          e2:SetCode(EFFECT_NO_DAMAGE)
+          e2:SetValue(aux.DAMAGE.OPP_LRIG_ATTACK)
           e2:SetTargetRange(1,0)
         else
           e2:SetCode(EFFECT_CANNOT_USE)

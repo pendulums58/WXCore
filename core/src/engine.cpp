@@ -329,7 +329,7 @@ Task<> Duel::draw_phase() {
 
 // 용어집: エナフェイズ. 패 1장 또는 장의 시그니 1체, 하지 않아도 된다
 Task<> Duel::ena_phase() {
-  if (player_affected(turn_player, EFFECT_SKIP_ENA)) co_return;
+  if (skipped(turn_player, PHASE_ENA)) co_return;
   enter_phase(PHASE_ENA);
   std::vector<CardIdx> cands = state.zones.get(state.zones.find(turn_player, ZoneKind::Hand)).cards;
   for (ZoneId z : state.zones.in_group(turn_player, ZG_FIELD)) {
@@ -348,7 +348,7 @@ Task<> Duel::ena_phase() {
 // 용어집: グロウ, faq.txt 「グロウの手順」
 // 센터 루리그만 그로우한다. 어시스트 루리그는 그 카드의 사용 타이밍에(faq.txt 「グロウフェイズ」)
 Task<> Duel::grow_phase() {
-  if (player_affected(turn_player, EFFECT_SKIP_GROW)) co_return;
+  if (skipped(turn_player, PHASE_GROW)) co_return;
   enter_phase(PHASE_GROW);
   // 「グロウフェイズ開始時」(WX12-011, WXDi-P11-010A). 그로우하기 전에 처리한다
   Event start;
@@ -629,7 +629,7 @@ Task<std::vector<CardIdx>> Duel::pay_ena(PlayerId p, const std::string& cost, bo
 
 // 용어집: メインフェイズ, リムーブする
 Task<> Duel::main_phase() {
-  if (player_affected(turn_player, EFFECT_SKIP_MAIN)) co_return;
+  if (skipped(turn_player, PHASE_MAIN)) co_return;
   enter_phase(PHASE_MAIN);
   // 「メインフェイズ開始時」
   Event start;
@@ -649,7 +649,8 @@ Task<> Duel::main_phase() {
     for (ZoneId z : state.zones.in_group(turn_player, ZG_FIELD)) {
       const ZoneKind k = state.zones.get(z).kind;
       if (k != ZoneKind::Signi && k != ZoneKind::Cheer) continue;
-      if (CardIdx c = occupant(z); c != kNoCard && !(type_of(c) & TYPE_RESONA) && !has_keyword(c, EFFECT_NO_SELF_TRASH)) removable.push_back(c);
+      if (CardIdx c = occupant(z); c != kNoCard && !(type_of(c) & TYPE_RESONA) && !move_blocked(c, LOCATION_TRASH, REASON_COST, turn_player))
+        removable.push_back(c);
     }
     const auto hand = state.zones.get(state.zones.find(turn_player, ZoneKind::Hand)).cards;
     for (CardIdx c : hand)
@@ -698,7 +699,7 @@ Task<> Duel::main_phase() {
 // 용어집: アタックフェイズ, シグニアタックステップ, バトル, ルリグアタックステップ, ガード
 Task<> Duel::attack_phase() {
   if (turn_player == first_player && turn_count == 1) co_return;  // 선공 1턴째는 건너뛴다
-  if (player_affected(turn_player, EFFECT_SKIP_ATTACK_PHASE)) co_return;
+  if (skipped(turn_player, PHASE_ATTACK)) co_return;
   end_attack_requested_ = false;
   enter_phase(PHASE_ATTACK);
   const PlayerId tp = turn_player, opp = opponent(tp);
@@ -716,13 +717,14 @@ Task<> Duel::attack_phase() {
   // 시그니 어택 스텝(「シグニアタックステップをスキップする」면 없다)
   uint32_t signi_attacks = 0;
   for (;;) {
-    if (end_attack_requested_ || player_affected(tp, EFFECT_SKIP_SIGNI_ATTACK)) break;
-    // 「各シグニアタックステップにシグニで合計一度しかアタックできない」(WX13-005A)
-    // value 1: 「シグニアタックステップにシグニで合計一度しか」는 턴 전체(추가 어택 페이즈 포함, WX25-P2-TK02 FAQ 2)
-    if (effects.seen(EFFECT_SIGNI_ATTACK_ONCE)) {
+    if (end_attack_requested_ || skipped(tp, STEP_SIGNI_ATTACK)) break;
+    // 플레이어에 건 EFFECT_ATTACK_COUNT: 「各シグニアタックステップにシグニで合計N度しかアタックできない」(WX13-005A).
+    // label 1이면 턴 전체(추가 어택 페이즈 포함, WX25-P2-TK02 FAQ 2)
+    if (effects.seen(EFFECT_ATTACK_COUNT)) {
       bool stop = false;
-      for (Effect* e : player_effects(tp, EFFECT_SIGNI_ATTACK_ONCE))
-        stop |= e->value == 1 ? signi_attacks_this_turn_ >= 1 : signi_attacks >= 1;
+      for (Effect* e : player_effects(tp, EFFECT_ATTACK_COUNT))
+        if (player_form(*e))
+          stop |= static_cast<int64_t>(e->label == 1 ? signi_attacks_this_turn_ : signi_attacks) >= eval_value(*e, kNoCard);
       if (stop) break;
     }
     std::vector<CardIdx> attackers;
@@ -821,7 +823,7 @@ Task<> Duel::attack_phase() {
   }
   if (end_attack_requested_) co_return;
   // 「ルリグアタックステップ開始時」(WXK01-038)
-  if (!player_affected(tp, EFFECT_SKIP_LRIG_ATTACK)) {
+  if (!skipped(tp, STEP_LRIG_ATTACK)) {
     Event step;
     step.code = EVENT_LRIG_ATTACK_STEP;
     step.player = tp;
@@ -833,7 +835,9 @@ Task<> Duel::attack_phase() {
 
 // 대신하면 바니시가 아니다: 【ランサー】도 트리거하지 않는다(용어집: ランサー 例１). 여러 개면 컨트롤러가 하나를 고른다
 Task<bool> Duel::replace_banish(CardIdx c, uint32_t reason, EffectId re) {
-  if (!(location_of(c) & LOCATION_SZONE) || has_keyword(c, EFFECT_CANNOT_BANISH)) co_return false;
+  const Effect* rsrc = effects.get(re);
+  if (!(location_of(c) & LOCATION_SZONE) || move_blocked(c, LOCATION_ENA, reason | REASON_BANISH, rsrc ? rsrc->owner_player : kNoPlayer))
+    co_return false;
   if (const Effect* src = effects.get(re); src && (reason & REASON_EFFECT) && (immune(c, *src) || banish_immune(c, *src)))
     co_return false;
   std::vector<EffectId> opts;  // kNoEffect = 【チャーム】
@@ -1029,7 +1033,7 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
     for (auto [d, dp] : defs) {
       msg_battle(a, d, ap, dp);
       // 「バニッシュされない」도 배틀 때 정한다(한쪽이 떠나 조건이 풀려도 동시라 그대로)
-      if (ap < dp || has_keyword(d, EFFECT_CANNOT_BANISH)) continue;
+      if (ap < dp || banish_blocked(d, REASON_BATTLE, state.cards.get(a).controller)) continue;
       if (!co_await replace_banish(d, REASON_BATTLE)) lost.push_back(d);  // 대체하면 바니시가 아니라 【ランサー】도 없다
     }
     for (CardIdx d : lost) {
@@ -1074,27 +1078,21 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
 }
 
 bool Duel::prevent_damage(PlayerId p, PlayerId by, CardIdx src) {
-  // 값 1: 「対戦相手の効果によってダメージを受けない」. 어택·【ランサー】 데미지는 효과가 아니다(SPK01-13 FAQ 3)
-  for (Effect* e : player_effects(p, EFFECT_NO_DAMAGE)) {
-    if (e->value == 2) {
-      if (src != kNoCard && (type_of(src) & TYPE_SIGNI) && (!e->target_ref || call_filter(e->target_ref, e->id, src))) return true;
-      continue;
-    }
-    if (e->value != 1 || (src == kNoCard && by != p)) return true;
-  }
-  // 값 2: 「対戦相手のルリグによってダメージを受ける場合、代わりに」(WXK01-002)만
-  for (Effect* e : player_effects(p, EFFECT_PREVENT_DAMAGE)) {
-    if (e->value == 2 && !(by != p && src != kNoCard && (type_of(src) & TYPE_LRIG))) continue;
-    if (e->value == 3 && !(src != kNoCard && (type_of(src) & TYPE_SIGNI))) continue;  // 「シグニからダメージを受ける場合」(WXDi-P00-039)
-    // 카드의 【常】이면 지우지 않고 횟수를 쓴다(「ターン終了時まで、この能力を失う」)
-    if (e->handler != kNoCard) {
-      if (!count_ok(*e)) continue;
-      count_use(*e);
-      return true;
-    }
-    delete_effect(e->id);  // 「次に」: 한 번
-    return true;
-  }
+  // 「ダメージを受けない」(EFFECT_NO_DAMAGE): SetTarget = 데미지를 주는 카드 필터, value(e, src, by, attack, p) = 그 밖의 조건(aux.DAMAGE).
+  // 계속되는 것을 먼저 쓰고, 「次に」(EFFECT_FLAG_NEXT_USE, 한 번 쓰면 사라진다)·횟수 제한(【常】 「この能力を失う」)은 그 다음
+  const bool attack = src != kNoCard && src == attacking;
+  if (effects.seen(EFFECT_NO_DAMAGE))
+    for (int pass = 0; pass < 2; ++pass)
+      for (Effect* e : player_effects(p, EFFECT_NO_DAMAGE)) {
+        const bool once = (e->property & EFFECT_FLAG_NEXT_USE) || e->count_limit;
+        if (once != (pass == 1)) continue;
+        if (e->target_ref && (src == kNoCard || !call_filter(e->target_ref, e->id, src))) continue;
+        if (e->value_ref && !call_damage_filter(e->value_ref, e->id, src, by, attack, p)) continue;
+        if (!count_ok(*e)) continue;
+        count_use(*e);
+        if (e->property & EFFECT_FLAG_NEXT_USE) delete_effect(e->id);
+        return true;
+      }
   // 【シグニバリア】·【ルリグバリア】: 효과·어택 데미지 모두, 강제로 1개 소비(WXDi-P12-001 FAQ 1·3).
   // 다른 「受けない」 효과와 같이 있으면 그것을 먼저 쓴다(어느 것으로 막을지 고르는 것의 근사)
   if (src != kNoCard) {
@@ -1129,17 +1127,31 @@ void Duel::crushed_to_ena(CardIdx c) {
     move_card(top, state.zones.find(p, ZoneKind::LifeCloth), REASON_EFFECT, p);
 }
 
+// 「…のシグニで【ガード】ができない」: SetTarget(e, c)이 맞는 카드로는 가드할 수 없다. SetTarget이 없으면 가드 자체를 할 수 없다(guard_banned)
 bool Duel::cannot_guard(PlayerId p, CardIdx c) {
-  if (!(type_of(c) & TYPE_SIGNI)) return false;
   for (Effect* e : player_effects(p, EFFECT_CANNOT_GUARD))
-    if (level_of(c) == e->value) return true;
+    if (!e->target_ref || call_filter(e->target_ref, e->id, c)) return true;
   return false;
+}
+
+bool Duel::guard_banned(PlayerId p) {
+  for (Effect* e : player_effects(p, EFFECT_CANNOT_GUARD))
+    if (!e->target_ref) return true;
+  return false;
+}
+
+// EFFECT_GUARD_COST 중 label이 kind인 것의 값 합(겹치면 더한다)
+int32_t Duel::guard_cost(PlayerId p, int64_t kind) {
+  int32_t n = 0;
+  for (Effect* e : player_effects(p, EFFECT_GUARD_COST))
+    if (e->label == kind) n += std::max(0, eval_value(*e, kNoCard));
+  return n;
 }
 
 Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
   // 루리그 어택 스텝 → 가드 스텝. 어택한 뒤 업하면 다시 어택할 수 있다(WD13-024 FAQ 3)
   for (;;) {
-    if (end_attack_requested_ || player_affected(tp, EFFECT_SKIP_LRIG_ATTACK)) co_return;
+    if (end_attack_requested_ || skipped(tp, STEP_LRIG_ATTACK)) co_return;
     const CardIdx center = center_lrig(tp);
     if (center == kNoCard || (state.cards.get(center).flags & CF_DOWN) || !can_attack(center) || !attack_cost_ok(center)) co_return;
     Response r = co_await ask(cards_req(tp, HINT_ATTACK_LRIG, {center}, 0, 1));
@@ -1179,13 +1191,11 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
         if (!asked) {
           asked = true;
           // 추가로 버려야 하는 장수. 추가로 버리는 카드는 가드할 수 없는 레벨이어도 된다(WDK04-001 FAQ 1·2)
-          uint32_t extra = 0;
-          for (Effect* e : player_effects(opp, EFFECT_GUARD_EXTRA)) extra += static_cast<uint32_t>(std::max(0, eval_value(*e, kNoCard)));
+          const uint32_t extra = static_cast<uint32_t>(guard_cost(opp, GUARD_COST_ICON));
           const uint32_t per = 1 + extra;
-          // 「対戦相手は追加で《無》《無》を支払わないかぎり【ガード】ができない」(EFFECT_GUARD_ENA, 겹치면 더한다. WXDi-P01-035 FAQ 2)
+          // 「対戦相手は追加で《無》《無》を支払わないかぎり【ガード】ができない」(EFFECT_GUARD_COST·GUARD_COST_ENA, 겹치면 더한다. WXDi-P01-035 FAQ 2)
           std::string gcost;
-          for (Effect* e : player_effects(opp, EFFECT_GUARD_ENA))
-            for (int32_t i = 0; i < eval_value(*e, kNoCard); ++i) gcost += "{C}";
+          for (int32_t i = guard_cost(opp, GUARD_COST_ENA); i > 0; --i) gcost += "{C}";
           std::vector<CardIdx> guards;
           bool can = false;
           const auto& hand = state.zones.get(state.zones.find(opp, ZoneKind::Hand)).cards;
@@ -1196,7 +1206,7 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
             if (ok || extra) guards.push_back(c);
           }
           // 「《ガードアイコン》を持つカードを１枚捨てる代わりに手札を３枚捨ててもよい」(WXDi-P06-006): 패 전부가 후보, 가드 아이콘 아닌 카드는 3장이 가드 1번
-          const bool by_three = extra == 0 && player_affected(opp, EFFECT_GUARD_BY_THREE);
+          const bool by_three = extra == 0 && guard_cost(opp, GUARD_COST_BY_THREE) > 0;
           uint32_t usable = 0;
           for (CardIdx c : hand)
             if (has_guard(c) && !cannot_guard(opp, c)) ++usable;
@@ -1204,12 +1214,11 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
             can = true;
             guards.assign(hand.begin(), hand.end());
           }
-          if (!can || guards.size() < per || player_affected(opp, EFFECT_NO_GUARD)) guards.clear();
+          if (!can || guards.size() < per || guard_banned(opp)) guards.clear();
           uint32_t most = std::min<uint32_t>(static_cast<uint32_t>(hits),
                                              by_three ? usable + static_cast<uint32_t>(hand.size() - usable) / 3 : static_cast<uint32_t>(guards.size()) / per);
           // 「追加で手札を１枚捨てるか《無》を支払わないかぎり」(WXDi-P05-005): 가드 한 번마다 tax번, 남은 패나 《無》로
-          uint32_t tax = 0;
-          for (Effect* e : player_effects(opp, EFFECT_GUARD_TAX)) tax += static_cast<uint32_t>(std::max(0, eval_value(*e, kNoCard)));
+          const uint32_t tax = static_cast<uint32_t>(guard_cost(opp, GUARD_COST_TAX));
           if (tax) {
             const uint32_t ena = static_cast<uint32_t>(state.zones.get(state.zones.find(opp, ZoneKind::Ena)).cards.size());
             while (most > 0 && static_cast<uint32_t>(hand.size()) - std::min<uint32_t>(static_cast<uint32_t>(hand.size()), most * per) + ena < most * tax) --most;
@@ -1275,8 +1284,8 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
           }
         }
         const bool guarded = static_cast<uint32_t>(hit) < guarded_hits;
-        // 「対戦相手のルリグはあなたにダメージを与えない」(WX14-003)
-        if (!guarded && !player_affected(opp, EFFECT_NO_LRIG_DAMAGE)) co_await damage(opp, crush_count(center), tp, center);
+        // 「対戦相手のルリグはあなたにダメージを与えない」(WX14-003)는 EFFECT_NO_DAMAGE + aux.DAMAGE.OPP_LRIG_ATTACK
+        if (!guarded) co_await damage(opp, crush_count(center), tp, center);
         co_await resolve();
       }
       // 「そのアタックがすべて【ガード】されていた」: 무효가 된 어택은 가드한 것이 아니다(WXK11-006 FAQ 5·6)
@@ -1443,9 +1452,6 @@ std::vector<PaySource> Duel::pay_sources(PlayerId p, EffectId for_effect) {
     PaySource s;
     s.card = c;
     s.colors = pay_color(c);
-    if (effects.seen(EFFECT_PAY_SUBSTITUTE))
-      for (Effect* e : player_effects(p, EFFECT_PAY_SUBSTITUTE))
-        if (s.colors & (e->value & 0xff)) s.colors |= static_cast<uint8_t>((e->value >> 8) & 0xff);
     if (effects.seen(EFFECT_PAY_MULTI))
       for (Effect* e : affecting(c, EFFECT_PAY_MULTI)) decode(s, eval_value(*e, c));
     if (finish(s)) out.push_back(s);
@@ -1784,7 +1790,7 @@ std::vector<CardIdx> Duel::resona_candidates(CardIdx c, Effect& e) {
   const PlayerId p = state.cards.get(c).controller;
   std::vector<CardIdx> out;
   for (CardIdx x : cards_in(p, e.target_self ? e.target_self : LOCATION_SZONE, 0))
-    if (x != c && !((location_of(x) & LOCATION_SZONE) && has_keyword(x, EFFECT_NO_SELF_TRASH)) && (!e.target_ref || call_filter(e.target_ref, e.id, x)))
+    if (x != c && !((location_of(x) & LOCATION_SZONE) && move_blocked(x, LOCATION_TRASH, REASON_COST, p)) && (!e.target_ref || call_filter(e.target_ref, e.id, x)))
       out.push_back(x);
   return out;
 }
@@ -2166,10 +2172,6 @@ Task<> Duel::use_window(PlayerId p, uint32_t timing, uint32_t hint) {
 Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
   // 「代わりにダメージを受けない」: 대체는 강제이고, 라이프 클로스가 없을 때의 데미지(패배)도 대체한다(용어집: ダメージ)
   if (prevent_damage(p, by, src)) co_return;
-  // 「あなたはルリグによってダメージを受けない」(EFFECT_NO_LRIG_DAMAGE value 1): 루리그의 효과 데미지도(WXK03-001 FAQ 11)
-  if (src != kNoCard && (type_of(src) & TYPE_LRIG) && effects.seen(EFFECT_NO_LRIG_DAMAGE))
-    for (Effect* e : player_effects(p, EFFECT_NO_LRIG_DAMAGE))
-      if (e->value == 1) co_return;
   // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(PR-K085)
   // 「…アタックによってダメージを受ける場合、代わりにこのシグニを場からトラッシュに置いてもよい」(WXDi-P08-054): 장의 시그니, 값 1이면 어택 데미지만
   for (Effect* e : player_effects(p, EFFECT_DAMAGE_SUBSTITUTE)) {
@@ -2215,14 +2217,21 @@ void Duel::crush(PlayerId p, uint32_t n, PlayerId by, bool damage, CardIdx src) 
     if (c == kNoCard) break;
     move_card(c, check, REASON_DAMAGE, by);
     crushed_.push_back(c);
-    if (src != kNoCard && has_keyword(src, EFFECT_NO_BURST_CRUSH)) no_burst_.push_back(c);
-    // 「このターン、次にクラッシュされる…一番上のカードのライフバーストは発動しない」(WXEX1-72)
-    if (effects.seen(EFFECT_NEXT_CRUSH_NO_BURST))
-      for (Effect* e : player_effects(p, EFFECT_NEXT_CRUSH_NO_BURST)) {
-        no_burst_.push_back(c);
-        delete_effect(e->id);
-        break;
-      }
+    // 「ライフバーストは発動しない」(EFFECT_NO_BURST): 크러시하는 카드에 걸면 그 카드가 크러시한 것(WX16-067),
+    // 라이프 클로스의 주인에 걸면 그 플레이어의 것(「次にクラッシュされる…」 WXEX1-72는 EFFECT_FLAG_NEXT_USE로 한 장)
+    if (effects.seen(EFFECT_NO_BURST)) {
+      bool no = false;
+      if (src != kNoCard)
+        for (Effect* e : affecting(src, EFFECT_NO_BURST)) no |= !player_form(*e);
+      if (!no)
+        for (Effect* e : player_effects(p, EFFECT_NO_BURST)) {
+          if (!player_form(*e)) continue;
+          no = true;
+          if (e->property & EFFECT_FLAG_NEXT_USE) delete_effect(e->id);
+          break;
+        }
+      if (no) no_burst_.push_back(c);
+    }
     ++players[p].crushed_this_turn;
     Event ev;
     ev.code = EVENT_CRUSHED;

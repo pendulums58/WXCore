@@ -89,14 +89,16 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
       phase != PHASE_GROW && from != kNoZone && state.zones.get(from).kind != ZoneKind::Hand &&
       player_affected(turn_player, EFFECT_NO_HAND_ADD))
     return false;
-  // 「チェックゾーンを離れる場合、代わりにトラッシュに置く」(WX21-Re20)
-  if (from != kNoZone && state.zones.get(from).kind == ZoneKind::Check && state.zones.get(to).kind != ZoneKind::Trash &&
-      effects.seen(EFFECT_CHECK_TO_TRASH) && has_keyword(c, EFFECT_CHECK_TO_TRASH))
-    to = state.zones.find(state.cards.get(c).owner, ZoneKind::Trash);
-  // 「…に置かれる場合、代わりに…に置かれる」(EFFECT_MOVE_REDIRECT): 처음 맞는 하나만
+  // 「…に置かれる / 場を離れる場合、代わりに…」(EFFECT_MOVE_REDIRECT): 카드에 걸린 것(SINGLE·FIELD 대상) → 플레이어에 건 것 순서로
+  // 처음 맞는 하나만. 바니시면 그 바니시를 한 카드를 Duel.GetBanisher()로 본다(「このシグニによってバニッシュされる場合」)
   if (from != kNoZone && effects.seen(EFFECT_MOVE_REDIRECT)) {
     const uint32_t from_loc = location_of(c), to_loc = loc_bit(state.zones.get(to).kind);
-    for (Effect* e : player_effects(card.controller, EFFECT_MOVE_REDIRECT)) {
+    std::vector<Effect*> list = affecting(c, EFFECT_MOVE_REDIRECT);
+    // 플레이어에 건 것((1,0)·(0,1)처럼 범위가 플레이어 표시)만. 위치 범위·대상 필터가 있으면 카드 대상이라 위에서 본다
+    for (Effect* e : player_effects(card.controller, EFFECT_MOVE_REDIRECT))
+      if (player_form(*e) && std::find(list.begin(), list.end(), e) == list.end())
+        list.push_back(e);
+    for (Effect* e : list) {
       if (!e->value_ref) continue;
       const auto [loc, bottom] = call_redirect(e->value_ref, e->id, c, from_loc, to_loc, reason, rp);
       if (!loc || loc == to_loc || std::popcount(loc) != 1) continue;
@@ -105,18 +107,12 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
       break;
     }
   }
-  // 「…によって…に移動しない」(EFFECT_NO_MOVE): 효과에 의한 이동만
-  if ((reason & REASON_EFFECT) && effects.seen(EFFECT_NO_MOVE) && from != kNoZone) {
-    const uint32_t to_loc = loc_bit(state.zones.get(to).kind);
-    for (Effect* e : affecting(c, EFFECT_NO_MOVE))
-      if (!e->value_ref || call_no_move(e->value_ref, e->id, c, to_loc, reason, rp)) return false;
-  }
-  // 「このターン、あなたのシグニは場から手札に戻らない」(WX13-029)
-  if (state.zones.get(to).kind == ZoneKind::Hand && (location_of(c) & LOCATION_SZONE) && has_keyword(c, EFFECT_NO_BOUNCE)) return false;
-  // 「自分でこのシグニを場からトラッシュに置くことができない」(WX07-033): 자기 코스트·효과로
-  if ((reason & (REASON_EFFECT | REASON_COST)) && rp == card.controller && state.zones.get(to).kind == ZoneKind::Trash &&
-      (location_of(c) & LOCATION_SZONE) && has_keyword(c, EFFECT_NO_SELF_TRASH))
-    return false;
+  // 「…に移動しない」「場から手札に戻らない」「自分で…トラッシュに置くことができない」(EFFECT_NO_MOVE, aux.NOMOVE)
+  if (from != kNoZone)
+    if (Effect* b = move_blocked(c, loc_bit(state.zones.get(to).kind), reason, rp)) {
+      if (b->property & EFFECT_FLAG_NEXT_USE) delete_effect(b->id);
+      return false;
+    }
   if ((reason & REASON_EFFECT) && card.host == kNoCard) {
     if (const Effect* src = effects.get(re); src && immune(c, *src)) return false;
     note_arts_hit(c, re);
@@ -128,8 +124,7 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
     const ZoneKind k = state.zones.get(to).kind;
     if (k != ZoneKind::LrigDeck && k != ZoneKind::LrigTrash && k != ZoneKind::Signi && k != ZoneKind::Cheer) {
       // 「バニッシュされる場合、ルリグデッキに戻る代わりにルリグトラッシュ」(WX10-008)
-      const bool lt = (reason & REASON_BANISH) && has_keyword(c, EFFECT_RESONA_TO_LTRASH);
-      to = state.zones.find(card.owner, lt ? ZoneKind::LrigTrash : ZoneKind::LrigDeck);
+      to = state.zones.find(card.owner, ZoneKind::LrigDeck);
       pos = Pos::Top;
     }
   }
@@ -148,14 +143,6 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   // 傀儡状態(주인이 아닌 플레이어의 장)의 시그니가 장을 떠나면 대신 주인의 트래시로(WDK17-007 주석, WDK17-012 FAQ)
   if (from_field && !state.zones.has_group(to, ZG_FIELD) && card.controller != card.owner) {
     to = state.zones.find(card.owner, ZoneKind::Trash);
-    pos = Pos::Top;
-  }
-  if (from_field && !state.zones.has_group(to, ZG_FIELD) && has_keyword(c, EFFECT_LEAVE_TO_LTRASH)) {
-    to = state.zones.find(card.owner, ZoneKind::LrigTrash);
-    pos = Pos::Top;
-  }
-  if (from_field && !state.zones.has_group(to, ZG_FIELD) && has_keyword(c, EFFECT_LEAVE_EXCLUDE)) {
-    to = state.zones.find(card.owner, ZoneKind::Exclude);
     pos = Pos::Top;
   }
   // クラフト: 루리그 덱·체크 존 밖에 놓이는 경우 대신 게임에서 제외(WXK01-TK-01A, 용어집: クラフト).
@@ -315,24 +302,47 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   return true;
 }
 
+// EFFECT_NO_MOVE로 이 이동이 막히는가(막는 효과, 없으면 nullptr). value(e, c, to_loc, reason, rp)가 없으면 효과에 의한 이동만 막는다
+Effect* Duel::move_blocked(CardIdx c, uint32_t to_loc, uint32_t reason, PlayerId rp) {
+  if (!effects.seen(EFFECT_NO_MOVE)) return nullptr;
+  const bool on_field = location_of(c) & LOCATION_SZONE;
+  for (Effect* e : affecting(c, EFFECT_NO_MOVE)) {
+    bool hit;
+    if (e->value_ref) hit = call_no_move(e->value_ref, e->id, c, to_loc, reason, rp);
+    else if (e->value == 0) hit = (reason & REASON_EFFECT) != 0;
+    else
+      hit = ((e->value & NOMOVE_BANISH) && (reason & REASON_BANISH)) || ((e->value & NOMOVE_BOUNCE) && on_field && (to_loc & LOCATION_HAND)) ||
+            ((e->value & NOMOVE_SELF_TRASH) && on_field && (to_loc & LOCATION_TRASH) && (reason & (REASON_EFFECT | REASON_COST)) &&
+             rp == state.cards.get(c).controller);
+    if (hit) return e;
+  }
+  return nullptr;
+}
+
+bool Duel::banish_blocked(CardIdx c, uint32_t reason, PlayerId rp) {
+  Effect* b = move_blocked(c, LOCATION_ENA, reason | REASON_BANISH, rp);
+  if (b && (b->property & EFFECT_FLAG_NEXT_USE)) delete_effect(b->id);
+  return b != nullptr;
+}
+
+bool Duel::has_no_move(CardIdx c, int32_t kind) {
+  if (!effects.seen(EFFECT_NO_MOVE)) return false;
+  for (Effect* e : affecting(c, EFFECT_NO_MOVE))
+    if (!e->value_ref && (e->value & kind)) return true;
+  return false;
+}
+
 // 바니시: 에나 존으로(용어집: バニッシュ)
 bool Duel::banish(CardIdx c, uint32_t reason, PlayerId rp, EffectId re, CardIdx by) {
-  if (has_keyword(c, EFFECT_CANNOT_BANISH)) return false;
+  // 「バニッシュされない」·「次にバニッシュされる場合、バニッシュされない」(EFFECT_NO_MOVE + REASON_BANISH, 「次に」는 한 번 막고 지워진다 WX15-010)
+  if (banish_blocked(c, reason, rp)) return false;
   if (const Effect* src = effects.get(re); src && (reason & REASON_EFFECT) && (immune(c, *src) || banish_immune(c, *src))) return false;
-  // 「次にバニッシュされる場合、バニッシュされない」(WX15-010): 한 번 막고 지워진다
-  if (effects.seen(EFFECT_BANISH_ONCE) && has_keyword(c, EFFECT_BANISH_ONCE)) {
-    delete_effect(affecting(c, EFFECT_BANISH_ONCE).front()->id);
-    return false;
-  }
-  // 파워 0 이하로 룰에 의해 바니시될 때 대신 트래시(WX04-038)
-  const bool zero = (reason & REASON_RULE) && player_affected(state.cards.get(c).controller, EFFECT_ZERO_TO_TRASH);
-  // 「このシグニによってバニッシュされる場合…トラッシュ」(WX09-022): 배틀은 by, 효과는 그 효과의 카드
+  // 놓이는 곳은 에나. 「…代わりにトラッシュ」 등은 EFFECT_MOVE_REDIRECT가 바꾼다(이유에 REASON_BANISH).
+  // 「このシグニによってバニッシュされる場合」(WX09-022)를 위해 이동하는 동안 바니시한 카드(배틀은 by, 효과는 그 효과의 카드)를 둔다
   CardIdx killer = by;
   if (killer == kNoCard)
     if (const Effect* src = effects.get(re)) killer = src->handler;
-  const bool kill = killer != kNoCard && effects.seen(EFFECT_KILL_TO_TRASH) && (location_of(killer) & LOCATION_SZONE) &&
-                    state.cards.get(killer).controller != state.cards.get(c).controller && has_keyword(killer, EFFECT_KILL_TO_TRASH);
-  const ZoneKind to = has_keyword(c, EFFECT_BANISH_TO_TRASH) || zero || kill ? ZoneKind::Trash : ZoneKind::Ena;
+  const ZoneKind to = ZoneKind::Ena;
   const Card& card = state.cards.get(c);
   const std::vector<EffectId> before = active_single_triggers(c);
   Event ev;
@@ -348,6 +358,7 @@ bool Duel::banish(CardIdx c, uint32_t reason, PlayerId rp, EffectId re, CardIdx 
     if (const Effect* e = effects.get(re); e && e->handler != kNoCard && (location_of(e->handler) & LOCATION_SZONE))
       by = e->handler;
   ++players[card.controller].banished_this_turn;
+  banisher = killer;
   move_card(c, state.zones.find(card.owner, to), reason | REASON_BANISH, rp, Pos::Top, re);
   ev.source = banisher = by;
   collect(ev, &before);

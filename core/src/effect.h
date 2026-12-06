@@ -60,9 +60,8 @@ enum EffectCode : uint32_t {
 
   EFFECT_CANNOT_ATTACK = 800,       // 「アタックできない」
   EFFECT_UPDATE_HAND_LIMIT = 801,   // 손패 상한 ±(FIELD, SetTargetRange(1,0)=자기, (0,1)=상대. WDK09-009 FAQ 1)
+  // 「【ガード】ができない」: FIELD를 플레이어에. SetTarget(e, c) = 가드에 못 쓰는 카드(예: 레벨 1 시그니), 없으면 가드 자체를 못 한다. 예전 NO_GUARD(817)를 합쳤다
   EFFECT_CANNOT_GUARD = 802,
-  EFFECT_CANNOT_BANISH = 803,       // 「バニッシュされない」: 효과·배틀·룰 처리(파워 0 이하) 모두(룰 해설 160513_02 問1, WDK08-Y07 FAQ 3)
-  EFFECT_PREVENT_DAMAGE = 804,      // 「次にダメージを受ける場合、代わりにダメージを受けない」(플레이어 효과, 한 번 쓰면 사라진다. WDK08-L06). 값 2 = 상대 루리그에게서만, 3 = 시그니에게서만
   EFFECT_CANNOT_CRUSH = 805,        // 「ライフクロスはクラッシュされない」(플레이어 효과). 어택·효과 모두(WD06-008 FAQ 1)
   EFFECT_MUST_ATTACK = 806,         // 「可能ならばアタックしなければならない」: 시그니 어택 스텝에 어택할 수 있으면 끝낼 수 없다(WD07-004 FAQ 1)
   EFFECT_MUST_FRONT = 807,          // 「対戦相手がシグニを配置する場合、可能ならばこのシグニの正面に」(시그니 자신의 키워드형). 여럿이면 놓는 쪽이 고른다(WD07-009 FAQ 1)
@@ -74,32 +73,29 @@ enum EffectCode : uint32_t {
   EFFECT_CROSS = 810,
   // 「…の効果を受けない」(용어집: 効果を受けない). value = (e, 출처 카드, 출처 플레이어) → bool. 파워·텍스트·색 등의 변경, 이동, 상태 변경을 막는다
   EFFECT_IMMUNE = 811,
-  EFFECT_BANISH_TO_TRASH = 812,  // 「バニッシュされる場合、エナゾーンに置かれる代わりにトラッシュに置かれる」. 놓이는 곳만 바꾼다(WXK11-032 FAQ)
-  EFFECT_SKIP_GROW = 834,
+  // 「…フェイズ / …ステップをスキップする」: FIELD를 플레이어에(SetTargetRange(1,0)=자기, (0,1)=상대). value = PHASE_*·STEP_* 비트(합칠 수 있다).
+  //   예전 SKIP_GROW(834)·SKIP_ENA(813)·SKIP_MAIN(887)·SKIP_ATTACK_PHASE(888)·SKIP_SIGNI_ATTACK(855)·SKIP_LRIG_ATTACK(856)를 합쳤다
+  EFFECT_SKIP_PHASE = 834,
   EFFECT_SIGNI_LIMIT = 837,
-  EFFECT_LTRASH_IGNITION = 843,  // 「このルリグはあなたのルリグトラッシュにあるルリグの【起】能力を持つ」(SINGLE)
   EFFECT_IGNORE_LIMIT = 844,     // 「あなたが使用するアーツとスペルの限定条件は無視される」(플레이어에)
   EFFECT_NO_HAND_ADD = 845,      // 「自分のターンの間、グロウフェイズとドローフェイズ以外でカードを引いたり手札に加えることができない」(플레이어에)
-  EFFECT_NO_OPP_POWER = 846,     // 「対戦相手の効果によって、シグニのパワーは増減しない」(FIELD. 가진 쪽의 상대가 만든 증감을 무시)
-  EFFECT_NO_SELF_TRASH = 849,   // 「あなたは、自分でこのシグニを場からトラッシュに置くことができない」(SINGLE. 리무브·코스트·효과·출현 조건. 룰 처리는 된다)
+  // 「対戦相手の効果によって、…パワーは増減しない」: 플레이어에(모든 시그니) 또는 카드에(그 카드, value+4 = 컨트롤러 자신의 것). value 0 = 증감, 1 = 감소만, 2 = 증가만.
+  //   예전 NO_OPP_POWER_CARD(861)를 합쳤다
+  EFFECT_NO_OPP_POWER = 846,
   EFFECT_REVEAL_PLUS = 848,  // 「このターン、…デッキの上から特定の値の枚数のカードを公開する場合、代わりに１枚多く公開してもよい」(플레이어에. aux.RevealCount)
-  EFFECT_SIGNI_ATTACK_ONCE = 863,  // 「各シグニアタックステップにシグニで合計一度しかアタックできない」(플레이어에)
-  EFFECT_NO_BOUNCE = 864,          // 「場から手札に戻らない」(카드에)
   EFFECT_NO_DOWN_BY_OPP = 865,     // 「対戦相手の効果によってダウンしない」(카드에)
-  EFFECT_NO_LRIG_DAMAGE = 866,     // 「対戦相手のルリグはあなたにダメージを与えない」(플레이어에, 막는 쪽)
   EFFECT_SHADOW = 867,             // 【シャドウ】「対戦相手によって対象にされない」(카드에)
   EFFECT_ATTACK_ZONE = 868,        // 「正面以外の対戦相手のシグニゾーンにもアタックできる」(카드에. value 1이면 정면의 1つ隣만)
-  EFFECT_BANISH_ONCE = 869,        // 「次にバニッシュされる場合、バニッシュされない」(카드에. 한 번 막으면 지워진다)
   EFFECT_IGNITION_COST_UP = 873,   // 루리그의 【起】 사용 코스트가 ena_cost만큼 늘어난다(플레이어에)
-  EFFECT_LEAVE_TO_LTRASH = 874,    // 장을 떠나는 경우 대신 루리그 트래시로(카드에. PR-K065B)
   EFFECT_LOSE_KEYWORD = 876,       // 「…を失い、それらを新たに得られない」: value의 키워드(EFFECT_ASSASSIN 등)를 갖지 않는다(SP27-016)
   EFFECT_NO_ENA_PAY = 877,         // 「１以上のエナコストを支払えない」(플레이어에. SPK01-10): 에나가 없는 것처럼 본다
   EFFECT_MULTI_DAMAGE = 878,       // 「自身のアタックによってダメージを３回与える」(루리그에, value = 횟수. WXK01-004)
   EFFECT_DRAW_PHASE_DOUBLE = 879,  // 「ドローフェイズにカードを１枚引く場合、代わりに２枚引く」(플레이어에. WXK01-002)
   EFFECT_DRIVE_ATTACK = 880,       // 「このルリグはドライブ状態でもアタックできる」(루리그에 SINGLE. WXEX2-11)
-  // 「このシグニはこのカードの下にある…の【常】と【自】と【起】の能力と、限定条件を得る」(SINGLE, WX21-024).
-  // value = 얻는 능력 분류(ABILITY_*), label 1이면 한정 조건도, SetTarget = 아래 카드 필터 (e,c)
-  EFFECT_UNDER_ABILITY = 881,
+  // 「このカードの下にある / ルリグトラッシュにある…の…能力を得る(持つ)」(SINGLE, range = 가진 쪽이 있어야 하는 곳, 기본 루리그 존).
+  // SetTargetRange(LOCATION_UNDER 또는 LOCATION_LTRASH, 0) = 가져오는 곳(기본 아래), value = 능력 분류(ABILITY_*, 0이면 【起】),
+  // SetTarget = 가져오는 카드 필터 (e,c), label 1이면 한정 조건도(WX21-024). 예전 LTRASH_IGNITION(843)·UNDER_IGNITION(859)·UNDER_ABILITY
+  EFFECT_GAIN_ABILITIES = 881,
   // 「あなたはキーを好きな枚数場に出すことができる」(FIELD를 플레이어에. WXK03-003A). value = 최대 장수(0 = 몇 장이든. 「２枚まで」 WXK02-004).
   // 넘거나 없어지면 룰 처리로 그 장수만 남긴다(FAQ 5)
   EFFECT_MULTI_KEY = 882,
@@ -112,28 +108,26 @@ enum EffectCode : uint32_t {
   EFFECT_NO_GAIN_ABILITY = 885,
   // 「対戦相手の効果によって能力を失わない」(value 1 = 상대 효과로만. 0 = 어느 효과로도)
   EFFECT_NO_LOSE_ABILITY = 886,
-  EFFECT_SKIP_MAIN = 887,          // 「メインフェイズをスキップする」(FIELD를 플레이어에)
-  EFFECT_SKIP_ATTACK_PHASE = 888,  // 「アタックフェイズをスキップする」(FIELD를 플레이어에. 개시 시 트리거·아츠 창도 없다)
   // 「カードを合計Ｎ枚までしか引けない」(FIELD를 플레이어에, value = 이 턴에 뽑을 수 있는 장수. 드로 페이즈·효과 모두)
   EFFECT_DRAW_LIMIT = 889,
-  // 「…によって…に移動しない」: 효과에 의한 이동(REASON_EFFECT. 크러시·룰·코스트는 아니다)을 막는다.
-  // FIELD/SINGLE로 카드에. value_ref = (e, c, to_loc, reason, rp) → true면 그 이동은 일어나지 않는다
+  // 「…に移動しない」「バニッシュされない」: FIELD/SINGLE로 카드에. value(e, c, to_loc, reason, rp) → true면 그 이동은 일어나지 않는다.
+  //   모든 이동(효과·배틀·룰·코스트, 바니시면 reason에 REASON_BANISH)에 묻는다. value가 없으면 효과 이동만 막는다.
+  //   EFFECT_FLAG_NEXT_USE면 한 번 막고 사라진다. 예전 CANNOT_BANISH(803)·NO_BOUNCE(864)·BANISH_ONCE(869)·NO_SELF_TRASH(849)를 합쳤다(aux.NOMOVE)
   EFFECT_NO_MOVE = 890,
   EFFECT_NO_UP = 891,              // 「アップしない」(카드에. 업 페이즈·효과 모두). value 1 = 「アップフェイズにアップしない」(업 페이즈만, WX19-077)
   EFFECT_NO_ENCORE_BET = 892,      // 「アンコールとベットをできない」(FIELD를 플레이어에)
   EFFECT_NO_PUT_NONHAND = 893,     // 「自身の効果によって手札以外からシグニを場に出せない」(FIELD를 플레이어에)
   EFFECT_GROW_ONLY = 894,          // 「このルリグは…にしかグロウできない」(SINGLE, target_ref = (e, 다음 루리그))
   EFFECT_CRUSH_LIMIT = 895,       // 「ライフクロスは１ターンに１枚までしかクラッシュされない」(FIELD를 플레이어에, value = 장수)
-  EFFECT_NO_BURST_CRUSH = 896,    // 「このシグニによってクラッシュされたカードのライフバーストは発動しない」(SINGLE, WX16-067)
-  EFFECT_PAY_SUBSTITUTE = 897,     // 「《赤》か《青》を支払う際、代わりに《白》を支払ってもよい」(플레이어에, value = 그 색 비트 | 더 낼 수 있는 색 << 8)
+  // 「…のライフバーストは発動しない」: 크러시하는 카드에(SINGLE·FIELD, 그 카드가 크러시한 것. WX16-067) 또는 라이프 클로스의 주인에(플레이어).
+  //   EFFECT_FLAG_NEXT_USE = 「次にクラッシュされる…」(한 장, WXEX1-72). 예전 NO_BURST_CRUSH(896)·NEXT_CRUSH_NO_BURST(902)
+  EFFECT_NO_BURST = 896,
   // 한 장으로 여러 기호를 낸다. value = 색 | 최소 << 8 | 최대 << 12 | 《無》 가능 << 16.
   // 에나 존 카드에 걸면 「…を支払う際、代わりにエナゾーンから…トラッシュに置いてもよい」(WX09-032),
   // 에나 존 밖의 카드에 SINGLE로 걸면 그 카드가 지불 수단이 된다(WXK02-023: 키 → 루리그 트래시)
   EFFECT_PAY_MULTI = 898,
   EFFECT_PAY_COLORED_ONLY = 899,  // 「無色のカードでエナコストを支払えず」(플레이어에, WXK07-001)
   EFFECT_COIN_COST_ZERO = 900,    // 「このキーを場に出すためのコストは《コインアイコン×0》になる」(SINGLE, 루리그 덱에서. WXK10-015)
-  EFFECT_CHECK_TO_TRASH = 901,     // 「そのカードがチェックゾーンを離れる場合、代わりにトラッシュに置く」(SINGLE, WX21-Re20)
-  EFFECT_NEXT_CRUSH_NO_BURST = 902, // 「次にクラッシュされる…ライフクロスの一番上のカードのライフバーストは発動しない」(플레이어에. 한 번 쓰면 사라진다)
   EFFECT_ACCE_LIMIT = 903,         // 「このシグニには２枚まで / 好きな枚数の【アクセ】を付けることができる」(SINGLE, value = 장수, 0이면 제한 없음)
   EFFECT_ACCE_COST_DOWN = 904,    // 「このシグニにアクセするための…【起】能力の使用コストは《緑×1》減る」(SINGLE 표시, aux.AddAcce가 본다)
   EFFECT_NO_ATTACK_DAMAGE = 905,  // 「それはこのアタックで（あなたに）ダメージを与えない」(SINGLE, 어택하는 카드에. RESET_ATTACK)
@@ -147,15 +141,19 @@ enum EffectCode : uint32_t {
   EFFECT_BANISH_REPLACE = 909,
   // 「…に置かれる場合、代わりに…に置かれる」: 옮겨질 카드의 컨트롤러에 거는 FIELD(SetTargetRange(자신, 상대)).
   // value(e, c, from_loc, to_loc, reason, rp) → 새 영역 LOCATION_*(그대로면 nil), 둘째 값이 true면 덱 맨 아래
+  // 「…に置かれる / 場を離れる場合、代わりに…に置かれる」: SINGLE·FIELD(카드) 또는 플레이어에. value(e, c, from_loc, to_loc, reason, rp) → 새 위치(, 덱 맨 아래).
+  //   예전 BANISH_TO_TRASH(812)·KILL_TO_TRASH(854)·ZERO_TO_TRASH(839)·LEAVE_TO_LTRASH(874)·LEAVE_EXCLUDE(828)·RESONA_TO_LTRASH(857)·CHECK_TO_TRASH(901)를 합쳤다(aux.REDIRECT)
   EFFECT_MOVE_REDIRECT = 910,
   // 「（追加で）《アタックフェイズアイコン》を持つ / 得る」: 카드(아츠·키·레조나의 출현 조건)에. value = TIMING_* 비트
   EFFECT_ADD_TIMING = 911,
-  EFFECT_RIDE_TIMING = 912,
+  EFFECT_RIDE_TIMING = 912,  // 「【ライド】を《メインフェイズアイコン》と《アタックフェイズアイコン》を持つかのように使用できる」(플레이어에, WXK03-059)
   // 「ホログラフの効果によってあなたのデッキの一番上を公開する場合、代わりに…３枚見て…戻してから公開する」(플레이어에, WX16-004. aux.HolographTop이 본다)
   EFFECT_HOLOGRAPH_PEEK = 913,
   EFFECT_ATTACK_DOWN = 914,   // 「このシグニはダウン状態でもアタックできる」(SINGLE 표시, WX22-022)
-  EFFECT_ATTACK_COUNT = 915,  // 「各ターン、…N度までしかアタックできない」: value(e, c) = 이 턴에 어택할 수 있는 횟수
-  EFFECT_POWER_CAP = 916,
+  // 「…N度までしかアタックできない」: 카드에(SINGLE·FIELD) value(e, c) 또는 정수 = 이 턴에 그 카드가 어택할 수 있는 횟수(「一度しか」 = 1).
+  //   플레이어에(SetTargetRange(0,1) 등) 걸면 시그니 어택 스텝마다 시그니 전체의 횟수, label 1이면 턴 전체. 예전 ATTACK_ONCE(814)·SIGNI_ATTACK_ONCE(863)를 합쳤다
+  EFFECT_ATTACK_COUNT = 915,
+  EFFECT_POWER_CAP = 916,  // 「このシグニのパワーはＮより大きくならない」: 다 계산한 뒤 value로 자른다(WX22-022 FAQ 3)
   // 「このターン、次にあなたが【出】能力を発動する場合、それの発動コストは…減る」(플레이어에, ena_cost = 줄일 기호). 다음 【出】을 발동하면 사라진다(WXK04-075 FAQ 2)
   EFFECT_ON_PLAY_COST_DOWN = 917,
   // 「正面に加えてその両隣のシグニゾーンにもアタックする」(SINGLE 표시, WXK04-070)
@@ -176,43 +174,37 @@ enum EffectCode : uint32_t {
   EFFECT_IGNORE_LIMIT_CARD = 924,
   // 「このゲームの間、あなたの＜レイラ＞が持つコイン技の《ゲーム１回》を《ゲーム２回》にし」(플레이어에, target = 그 루리그. SPK06-01)
   EFFECT_COIN_TECH_TWICE = 925,
-  // 「あなたが次に使用するコイン技の使用コストは《コイン×1》減る」(플레이어에, value = 줄이는 코인. 다음 コイン技를 쓰면 사라진다)
-  // 「このシグニのパワーが対戦相手の効果によって－される場合、代わりに＋される」(SINGLE, WXDi-P00-039)
-  EFFECT_INVERT_MINUS = 927,
   // 「あなたのライフクロスはリフレッシュによってトラッシュに移動しない」(플레이어에, WXDi-P00-041)
   EFFECT_NO_REFRESH_LIFE = 928,
-  // 「対戦相手は追加で《無》《無》を支払わないかぎり【ガード】ができない」(FIELD를 플레이어에, value = 추가 《無》 개수. 겹치면 더한다)
-  EFFECT_GUARD_ENA = 929,
-  EFFECT_GUARD_TAX = 931,       // 「追加で手札を１枚捨てるか《無》を支払わないかぎり【ガード】ができない」(플레이어에, value = 가드 한 번마다 그 횟수. WXDi-P05-005)
-  EFFECT_GUARD_BY_THREE = 932,
+  // 【ガード】의 추가·대체 코스트: FIELD를 플레이어에, value = 개수(겹치면 더한다), label = GUARD_COST_*. 예전 GUARD_ENA(929)·GUARD_EXTRA(831)·GUARD_TAX(931)·GUARD_BY_THREE(932)
+  EFFECT_GUARD_COST = 929,
   EFFECT_ATTACK_DECLARE = 934,  // 「このシグニがアタックする場合、代わりに…してアタックし」(SINGLE, SetOperation): 어택을 선언할 때(「アタックしたとき」 트리거보다 먼저) 처리한다(WXDi-P05-069)
-  EFFECT_COST_RECOLOR = 933,
-  EFFECT_NO_COIN_GAIN = 935,
+  EFFECT_COST_RECOLOR = 933,  // 「次に…使用する場合、その使用コストに含まれるエナコスト１つを選んで代わりに《無》として支払ってもよい」(플레이어에, SetTarget = 그 카드, EFFECT_FLAG_NEXT_USE면 한 번. WXDi-P06-066)
+  EFFECT_NO_COIN_GAIN = 935,  // 「あなたは《コインアイコン》を得られない」(플레이어에. WXDi-P07-006)
   EFFECT_PAY_AS_ENA = 937,      // 「…をエナゾーンにあるかのように…支払える」: 범위(SetTargetRange·SetTarget)의 카드를 에나처럼 낸다(트래시로).
                                 //   value = 이 효과로 한 턴에 낼 수 있는 장수(0 = 제한 없음, 효과·그 카드 객체마다). 예: WXDi-P10-041(자기 아래 카드, 3장)
-  EFFECT_ABILITY_VETO = 936,    // 「対戦相手のシグニの【自】【出】【起】能力が発動する場合、…てもよい。そうした場合、代わりに発動したその能力は何もしない」(장의 카드에 SINGLE, SetCost = 대신 하는 것. WXDi-P08-044)    // 「あなたは《コインアイコン》を得られない」(플레이어에. WXDi-P07-006)    // 「次に…使用する場合、その使用コストに含まれるエナコスト１つを選んで代わりに《無》として支払ってもよい」(플레이어에, SetTarget = 그 카드, EFFECT_FLAG_NEXT_USE면 한 번. WXDi-P06-066)  // 「【ガード】する際、《ガードアイコン》を持つカードを１枚捨てる代わりに手札を３枚捨ててもよい」(플레이어에. WXDi-P06-006)
+  EFFECT_ABILITY_VETO = 936,    // 「対戦相手のシグニの【自】【出】【起】能力が発動する場合、…てもよい。そうした場合、代わりに発動したその能力は何もしない」(장의 카드에 SINGLE, SetCost = 대신 하는 것. WXDi-P08-044)
   EFFECT_MUST_TARGET = 930,  // 「対戦相手は、シグニの能力かシグニの効果で対象を選ぶ際、可能ならばこのシグニを対象とする」(WXDi-P03-053). 조건은 SetCondition
-  EFFECT_COIN_TECH_COST_DOWN = 926,     // 「このシグニのパワーはＮより大きくならない」: 다 계산한 뒤 value로 자른다(WX22-022 FAQ 3)  // 「【ライド】を《メインフェイズアイコン》と《アタックフェイズアイコン》を持つかのように使用できる」(플레이어에, WXK03-059)
+  // 「あなたが次に使用するコイン技の使用コストは《コイン×1》減る」(플레이어에, value = 줄이는 코인. 다음 コイン技를 쓰면 사라진다)
+  EFFECT_COIN_TECH_COST_DOWN = 926,
   EFFECT_DAMAGE_SUBSTITUTE = 875,  // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(플레이어에, handler = 그 카드)
   EFFECT_GROW_LEVEL_FREE = 872,    // 레벨 N(value)의 루리그에서 이 루리그로 그로우할 수 있다(SINGLE은 그 루리그에, FIELD는 플레이어에 target = 그 루리그)
   EFFECT_USE_AS_LDECK = 871,       // 「このターン、それをあなたのルリグデッキにあるかのように使用してもよい」(아츠에. value = 쓸 수 있는 플레이어, 색은 무시)
   EFFECT_ADD_LRIG_TYPE = 870,      // 「ルリグタイプを追加で得る」(루리그에. value = 루리그 타입 ID)
-  EFFECT_UNDER_IGNITION = 859,  // 「このルリグはこのカードの下にあるルリグの【起】能力を持つ」(SINGLE)
-  EFFECT_LOSE_GUARD = 860,      // 「手札にあるこのシグニは【ガード】を失う」(SINGLE, 조건으로)
-  EFFECT_NO_OPP_POWER_CARD = 861,  // 「対戦相手の効果によって、あなたの…シグニのパワーは増減しない」(FIELD를 카드에)
   EFFECT_CANNOT_LOSE = 862,     // 「このターン、あなたはゲームに敗北しない」(플레이어에)
   EFFECT_CANNOT_GROW = 858,     // 「あなたはグロウできない」(플레이어에. 효과로 그로우하는 것도. WX10-011 FAQ 1)
-  EFFECT_RESONA_TO_LTRASH = 857,  // 「このシグニがバニッシュされる場合、ルリグデッキに戻る代わりにルリグトラッシュに置かれる」(SINGLE)
-  EFFECT_INVERT_PLUS = 853,     // 「対戦相手のシグニのパワーが対戦相手の効果によって＋される場合、代わりに－される」(FIELD, 플레이어에)
-  EFFECT_KILL_TO_TRASH = 854,   // 「対戦相手のシグニがこのシグニによってバニッシュされる場合、…代わりにトラッシュ」(SINGLE, 배틀·이 카드의 효과)
-  EFFECT_SKIP_SIGNI_ATTACK = 855,  // 「このターン、…シグニアタックステップをスキップする」(플레이어에)
-  EFFECT_SKIP_LRIG_ATTACK = 856,   // 「このターン、…ルリグアタックステップをスキップする」(플레이어에)
-  EFFECT_NO_DAMAGE = 850,       // 「このターン、あなたはダメージを受けない」(플레이어에. 쓰여도 사라지지 않는다). 값 2: 「…のシグニによって」 SetTarget의 시그니가 주는 것만(WXDi-P03-077)
+  // 「…対戦相手の効果によって＋(－)される場合、代わりに－(＋)される」: 플레이어에(상대 시그니) 또는 카드에. value = POWER_INVERT_*. 예전 INVERT_PLUS(853)·INVERT_MINUS(927)
+  EFFECT_INVERT_POWER = 853,
+  // 「ダメージを受けない」: FIELD를 플레이어에. SetTarget = 데미지를 주는 카드 필터, value(e, src, by, attack, p) → 막는가(aux.DAMAGE).
+  //   EFFECT_FLAG_NEXT_USE = 「次にダメージを受ける場合、代わりに」(한 번). 예전 PREVENT_DAMAGE(804)·NO_LRIG_DAMAGE(866)를 합쳤다
+  EFFECT_NO_DAMAGE = 850,
   EFFECT_ZONE_LOCK = 851,       // 「…それがあったシグニゾーンにシグニを新たに配置することができない」(플레이어에, value = 존 번호)
-  EFFECT_ADD_PAY_COLOR = 852,   // 「《白》を支払う際、代わりにエナゾーンからこのシグニをトラッシュに置いてもよい」(SINGLE, value = 색 비트)
+  // 「…を支払う際、代わりに…を支払ってもよい」: 그 카드가 value의 색으로도 낸다(SINGLE·FIELD로 카드에, 에나 존·EFFECT_PAY_AS_ENA의 카드).
+  //   예: 「《白》を支払う際、代わりにエナゾーンからこのシグニを」(SINGLE, value = 白), 「《赤》か《青》を支払う際、代わりに《白》を」(FIELD (LOCATION_ENA,0), SetTarget = 백, value = 赤|青).
+  //   예전 PAY_SUBSTITUTE(897)를 합쳤다
+  EFFECT_ADD_PAY_COLOR = 852,
   EFFECT_NEGATE_NEXT_ATTACK = 847,  // 「次にセンタールリグかシグニがアタックしたとき、そのアタックを無効にする」(플레이어에, 한 번)      // 「シグニを１体しか場に出すことができない」(FIELD를 플레이어에, value = 체수)
   EFFECT_DRAW_PHASE_COUNT = 838,  // 「ドローフェイズにカードを１枚しか引くことができない」(FIELD를 플레이어에, value = 장수)
-  EFFECT_ZERO_TO_TRASH = 839,    // 「パワーが０以下のシグニがバニッシュされる場合、…代わりにトラッシュに」(FIELD를 플레이어에)
   EFFECT_DOUBLE_MINUS = 840,     // 「…パワーが－される場合、代わりに２倍」: 플레이어에 걸면 그 플레이어의 시그니가 상대 시그니에 거는 마이너스, 카드에 걸면 그 카드에 걸리는 마이너스(코어가 등록할 때 2배)
   EFFECT_NO_REMOVE = 841,        // 「カードの効果を除き、自分で自分のシグニを場からトラッシュに置くことができない」(플레이어에)
   EFFECT_NO_NEGATE = 842,        // 「次にスペルを使用する場合…対戦相手の効果によって打ち消されない」(플레이어에, EFFECT_FLAG_NEXT_USE)
@@ -220,12 +212,9 @@ enum EffectCode : uint32_t {
   EFFECT_GROW_COST_ZERO = 835,
   // 「このシグニのパワーがN以上になったとき」를 보게 한다(SINGLE, value = N). 넘으면 EVENT_POWER_REACHED
   EFFECT_POWER_WATCH = 836,        // 「グロウフェイズをスキップする」(FIELD, SetTargetRange(1,0)=자기)
-  EFFECT_SKIP_ENA = 813,         // 「エナフェイズをスキップする」(FIELD, SetTargetRange(1,0)=자기, (0,1)=상대)
-  EFFECT_ATTACK_ONCE = 814,      // 「このターン、…はそれぞれ一度しかアタックできない」
-  EFFECT_GUARD_ICON = 815,       // 《ガードアイコン》を持つ(패)
+  EFFECT_GUARD_ICON = 815,       // 《ガードアイコン》を持つ(패). value -1 = 「【ガード】を失う」(예전 LOSE_GUARD 860)
   // 그로우 절차. SINGLE. cost_ref = 【グロウ】 조건(chk==0: 채울 수 있는가, 아니면 실행), declare_ref·min_cost_ref = 「グロウするためのコストは…減る」
   EFFECT_GROW_PROC = 816,
-  EFFECT_NO_GUARD = 817,          // 「【ガード】ができない」(FIELD, SetTargetRange(0,1)=상대)
   EFFECT_GRANT_LIFEBURST = 818,   // 「あなたのすべての領域にある【ライフバースト】を持たないカードは【ライフバースト】…を得る」(FIELD, SetLabelObject = 라이프 버스트 원형. value 1이면 이미 가진 카드도 하나 더)
   // 「使用コストは…減る」(카드 밖에서). FIELD, SetTargetRange(1,0), target_ref = (e,c) 어느 카드, ena_cost = 빼는 기호, value = 몇 번
   EFFECT_REDUCE_COST = 821,
@@ -241,13 +230,10 @@ enum EffectCode : uint32_t {
   EFFECT_ANY_LEVEL = 826,
   // 「バニッシュされる場合、代わりにそのシグニに付いている【チャーム】１枚をトラッシュに置いてもよい」(FIELD·SINGLE)
   EFFECT_CHARM_GUARD = 827,
-  EFFECT_LEAVE_EXCLUDE = 828,     // 장을 떠나는 경우 대신 게임에서 제외(SINGLE)
   // 「あなたのライフバーストが発動する場合、代わりに…二度発動する」(FIELD를 플레이어에)
   EFFECT_DOUBLE_BURST = 829,
   // 「あなたの他の…シグニ１体が対戦相手の効果によって場を離れる場合、代わりに…このシグニのパワーを－Nしてもよい」(FIELD, value = 파워)
   EFFECT_LEAVE_GUARD = 830,
-  // 「手札から《ガードアイコン》を持つカードを追加でN枚捨てないかぎり【ガード】ができない」(FIELD를 플레이어에, value = N. 겹친다)
-  EFFECT_GUARD_EXTRA = 831,
   // 「…の効果によってバニッシュされない」. value_ref = (e,sc,sp): 그 효과의 카드·플레이어(EFFECT_IMMUNE과 같다). 룰·배틀로는 바니시된다
   EFFECT_BANISH_IMMUNE = 832,
   EFFECT_CANNOT_USE = 833,        // 「…を使用できない」(FIELD를 플레이어에, target_ref = (e,c) 어느 카드. 아츠·스펠)
@@ -261,6 +247,18 @@ constexpr int64_t CROSS_LEFT = 0;   // 「《X》の左」
 constexpr int64_t CROSS_RIGHT = 1;  // 「《X》の右」
 // EFFECT_CANNOT_CRUSH의 value: 「ダメージ以外によってはクラッシュされない」(WD13-010)
 constexpr int32_t CRUSH_NON_DAMAGE = 1;
+// EFFECT_INVERT_POWER의 값
+constexpr int32_t POWER_INVERT_PLUS = 1;   // ＋가 －로
+constexpr int32_t POWER_INVERT_MINUS = 2;  // －가 ＋로
+// EFFECT_GUARD_COST의 label
+constexpr int64_t GUARD_COST_ENA = 0;       // 「追加で《無》を支払わないかぎり」(가드 한 번마다 《無》 value개, WXDi-P01-035)
+constexpr int64_t GUARD_COST_ICON = 1;      // 「《ガードアイコン》を持つカードを追加でN枚捨てないかぎり」(WDK04-001)
+constexpr int64_t GUARD_COST_TAX = 2;       // 「追加で手札を１枚捨てるか《無》を支払わないかぎり」(WXDi-P05-005)
+constexpr int64_t GUARD_COST_BY_THREE = 3;  // 「《ガードアイコン》を持つカードを１枚捨てる代わりに手札を３枚捨ててもよい」(WXDi-P06-006, value 1)
+// EFFECT_NO_MOVE의 정수 값(value 함수가 없을 때, 비트를 합칠 수 있다). 0이면 효과에 의한 이동 전부
+constexpr int32_t NOMOVE_BANISH = 1;      // 「バニッシュされない」(효과·배틀·룰)
+constexpr int32_t NOMOVE_BOUNCE = 2;      // 「場から手札に戻らない」
+constexpr int32_t NOMOVE_SELF_TRASH = 4;  // 「自分でこのシグニを場からトラッシュに置くことができない」(자기 효과·코스트, 레조나 재료·리무브 포함)
 
 // SetProperty. EFFECT_REDUCE_COST: 「次に…を使用する場合」 한 번 쓰면 사라진다
 constexpr uint32_t EFFECT_FLAG_NEXT_USE = 0x1;
@@ -313,6 +311,9 @@ constexpr uint32_t PHASE_GROW = 0x08;
 constexpr uint32_t PHASE_MAIN = 0x10;
 constexpr uint32_t PHASE_ATTACK = 0x20;
 constexpr uint32_t PHASE_END = 0x40;
+// 어택 페이즈 안의 스텝(EFFECT_SKIP_PHASE 값에 쓴다)
+constexpr uint32_t STEP_SIGNI_ATTACK = 0x100;
+constexpr uint32_t STEP_LRIG_ATTACK = 0x200;
 
 struct Effect {
   EffectId id = kNoEffect;

@@ -11,7 +11,7 @@ function s.initial_effect(c)
   e0:SetTargetRange(LOCATION_SZONE,0)
   e0:SetTarget(function(e,x) return x~=e:GetHandler() and x:IsSigni() and x:HasRiseIcon() end)
   -- 이 시그니가 「バニッシュされない」면 대신할 수 없다(FAQ 2)
-  e0:SetValue(function(e) return not e:GetHandler():HasKeyword(EFFECT_CANNOT_BANISH) end)
+  e0:SetValue(function(e) return not e:GetHandler():HasNoMove(NOMOVE_BANISH) end)
   e0:SetOperation(function(e) Duel.Banish(e:GetHandler()) end)
   c:RegisterEffect(e0)
 end

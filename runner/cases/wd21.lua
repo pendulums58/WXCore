@@ -63,14 +63,14 @@ end
 -- ── 루리그 ──
 
 case("カーニバルQA: 공개한 시그니의 레벨대로 얻는다. 레벨 5·스펠이면 아무 일도 없다", "WD21-001 FAQ 1·3·5", function(t)
-  for lv, code in pairs{EFFECT_DOUBLE_CRUSH, EFFECT_ASSASSIN, EFFECT_LANCER, EFFECT_CANNOT_BANISH, 0, 0} do
+  for lv, code in pairs{EFFECT_DOUBLE_CRUSH, EFFECT_ASSASSIN, EFFECT_LANCER, EFFECT_NO_MOVE, 0, 0} do
     wd(t)
     deck(t, lv <= 5 and U[lv] or N["020"])
     local h = t:put(RED, 0, "signi_left")
     t:begin(0, PHASE_ATTACK)
     pick(t, HINT_TARGET, h)
     t:expect(t:wait(HINT_ATTACK_SIGNI))
-    for _, c in ipairs{EFFECT_DOUBLE_CRUSH, EFFECT_ASSASSIN, EFFECT_LANCER, EFFECT_CANNOT_BANISH} do
+    for _, c in ipairs{EFFECT_DOUBLE_CRUSH, EFFECT_ASSASSIN, EFFECT_LANCER, EFFECT_NO_MOVE} do
       t:expect(t:keyword(h, c) == (c == code), lv)
     end
     t:expect(t:count(0, "main_deck") == 12)

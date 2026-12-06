@@ -29,7 +29,7 @@ function s.initial_effect(c)
     g:SetDescription(aux.Stringid(id,m))
     g:SetRange(LOCATION_SZONE)
     if m==1 then
-      g:SetCode(EFFECT_NO_OPP_POWER_CARD)
+      g:SetCode(EFFECT_NO_OPP_POWER)
       g:SetValue(1)
     else
       g:SetCode(EFFECT_NO_DOWN_BY_OPP)

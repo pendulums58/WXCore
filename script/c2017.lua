@@ -8,11 +8,12 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetOperation(function(e,tp)
     -- [の間] 「このターン」 둘 다 겹친다(FAQ 1)
-    for _,code in ipairs{EFFECT_ZERO_TO_TRASH,EFFECT_DOUBLE_MINUS} do
+    for _,code in ipairs{EFFECT_MOVE_REDIRECT,EFFECT_DOUBLE_MINUS} do
       local e1=Effect.CreateEffect(e:GetHandler())
       e1:SetType(EFFECT_TYPE_FIELD)
       e1:SetCode(code)
-      e1:SetTargetRange(1,code==EFFECT_ZERO_TO_TRASH and 1 or 0)
+      if code==EFFECT_MOVE_REDIRECT then e1:SetValue(aux.REDIRECT.ZERO_TO_TRASH) end
+      e1:SetTargetRange(1,code==EFFECT_MOVE_REDIRECT and 1 or 0)
       e1:SetReset(RESET_PHASE+PHASE_END)
       Duel.RegisterEffect(e1,tp)
     end

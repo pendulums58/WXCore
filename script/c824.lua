@@ -3,17 +3,16 @@
 -- 【出】：対戦相手の手札が１枚以下の場合、対戦相手のシグニ１体を対象とし、それを凍結し、ターン終了時まで、このシグニのパワーを＋4000する。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- [の間] 【常】 배틀 상대(어택하면 정면, 어택받으면 어택한 시그니)가 동결 상태일 때
+  -- [の間] 【常】 상대의 동결 시그니가 이 시그니와의 배틀로 바니시될 때
   local e1=Effect.CreateEffect(c)
-  e1:SetType(EFFECT_TYPE_SINGLE)
+  e1:SetType(EFFECT_TYPE_FIELD)
   e1:SetDescription(aux.Ability(id,0))
-  e1:SetCode(EFFECT_KILL_TO_TRASH)
+  e1:SetCode(EFFECT_MOVE_REDIRECT)
   e1:SetRange(LOCATION_SZONE)
-  e1:SetCondition(function(e)
-    local h,a=e:GetHandler(),Duel.GetAttacker()
-    if not a then return false end
-    local o=a==h and h:GetFrontCard() or a
-    return o~=nil and o:IsFrozen()
+  e1:SetTargetRange(0,LOCATION_SZONE)
+  e1:SetTarget(function(e,x) return x:IsFrozen() end)
+  e1:SetValue(function(e,x,from,to,r)
+    if r&REASON_BATTLE~=0 then return aux.REDIRECT.KILL_TO_TRASH(e,x,from,to,r) end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

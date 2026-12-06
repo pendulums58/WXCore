@@ -17,12 +17,13 @@ function s.op(e,tp)
   local tc=Duel.GetFirstTarget()
   if tc and tc:IsRelateToEffect(e) then
     -- [まで] ターン終了時まで 「【常】：バニッシュされない。」를 얻는다
-    aux.GrantKeyword(e,tc,EFFECT_CANNOT_BANISH)
+    aux.GrantNoMove(e,tc,NOMOVE_BANISH)
   end
   -- [まで] このターン. 나에게 건다
   local e2=Effect.CreateEffect(e:GetHandler())
   e2:SetType(EFFECT_TYPE_FIELD)
-  e2:SetCode(EFFECT_PREVENT_DAMAGE)
+  e2:SetCode(EFFECT_NO_DAMAGE)
+  e2:SetProperty(EFFECT_FLAG_NEXT_USE)
   e2:SetTargetRange(1,0)
   e2:SetReset(RESET_PHASE+PHASE_END)
   Duel.RegisterEffect(e2,tp)

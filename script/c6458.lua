@@ -44,11 +44,12 @@ function s.initial_effect(c)
   e3:SetOperation(function(e,tp,eg)
     local tc=Duel.GetFirstTarget()
     if not (tc and tc:IsRelateToEffect(e)) then return end
-    local codes={EFFECT_ASSASSIN,EFFECT_DOUBLE_CRUSH,EFFECT_CANNOT_BANISH,EFFECT_NO_DOWN_BY_OPP,EFFECT_NO_MOVE}
+    local codes={EFFECT_ASSASSIN,EFFECT_DOUBLE_CRUSH,EFFECT_NO_MOVE,EFFECT_NO_DOWN_BY_OPP,EFFECT_NO_MOVE}
     for _,i in ipairs(Duel.SelectModes(tp,2,2,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2),aux.Stringid(id,3),aux.Stringid(id,4))) do
       -- [まで] ターン終了時まで. ⑤ = 상대 효과로 패로 가지 않는다
       local g=aux.GrantKeyword(e,tc,codes[i+1])
-      if i==4 then g:SetValue(function(ef,x,to,r,rp) return to==LOCATION_HAND and rp~=x:GetControler() end) end
+      if i==2 then g:SetValue(NOMOVE_BANISH) end
+      if i==4 then g:SetValue(function(ef,x,to,r,rp) return r&REASON_EFFECT~=0 and to==LOCATION_HAND and rp~=x:GetControler() end) end
     end
   end)
   c:RegisterEffect(e3)

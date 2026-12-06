@@ -11,7 +11,7 @@ function s.initial_effect(c)
   e1:SetCondition(function(e,tp) return Duel.GetTurnPlayer()~=tp and e:GetHandler():GetCharm()~=nil end)
   e1:SetOperation(function(e,tp,eg)
     local h=e:GetHandler()
-    if h:IsLocation(LOCATION_SZONE) then aux.GrantKeyword(e,h,EFFECT_CANNOT_BANISH) end
+    if h:IsLocation(LOCATION_SZONE) then aux.GrantNoMove(e,h,NOMOVE_BANISH) end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

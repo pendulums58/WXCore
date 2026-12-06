@@ -11,7 +11,7 @@ function s.initial_effect(c)
   e1:SetRange(LOCATION_SZONE)
   e1:SetTargetRange(0,LOCATION_MDECK)
   e1:SetCondition(function(e) return Duel.GetTurnPlayer()~=e:GetHandlerPlayer() end)
-  e1:SetValue(function(e,x,to_loc,reason,rp) return rp~=e:GetHandlerPlayer() and to_loc&LOCATION_ENA~=0 end)
+  e1:SetValue(function(e,x,to_loc,reason,rp) return reason&REASON_EFFECT~=0 and rp~=e:GetHandlerPlayer() and to_loc&LOCATION_ENA~=0 end)
   c:RegisterEffect(e1)
   -- 「バニッシュされない」로 막지 못한다(FAQ 3). 0장이어도 코스트는 낸 것
   local e2=Effect.CreateEffect(c)

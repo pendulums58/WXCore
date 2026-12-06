@@ -76,7 +76,7 @@ case("羅星宙姫 ノーザンセブン ②: 이 턴 내 시그니는 장에서
   t:expect(t:wait(HINT_MODE))
   t:expect(t:answer(t:request().options[2]))  -- ②
   t:expect(t:wait(HINT_ATTACK_SIGNI))
-  t:expect(t:keyword(w, EFFECT_NO_BOUNCE), "얻었다")
+  t:expect(t:keyword(w, EFFECT_NO_MOVE), "얻었다")
 end)
 
 case("ネクスト・パニッシュ: 이 턴에 상대 시그니가 바니시됐으면 《黒》×3 준다", "WX13-026", function(t)

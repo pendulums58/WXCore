@@ -279,9 +279,9 @@ case("EFFECT_DRAW_LIMIT: 그 턴에 뽑는 장수 합계(드로 페이즈 포함
   t:expect(t:count(1, "hand") == before + 1, "드로 페이즈 2장 대신 1장 " .. t:count(1, "hand") - before)
 end)
 
-case("EFFECT_SKIP_MAIN: 메인 페이즈를 건너뛰고 어택 페이즈로", "WXEX2-19", function(t)
+case("EFFECT_SKIP_PHASE(PHASE_MAIN): 메인 페이즈를 건너뛰고 어택 페이즈로", "WXEX2-19", function(t)
   base(t)
-  t:field(EFFECT_SKIP_MAIN, 0, 0, 0, 1)
+  t:field(EFFECT_SKIP_PHASE, PHASE_MAIN, 0, 0, 1)
   t:begin(1, PHASE_GROW)
   t:step()
   local r = t:request()
@@ -582,12 +582,24 @@ local function count_hint(t, want, stop)
   return n
 end
 
-case("EFFECT_NEXT_CRUSH_NO_BURST: 다음에 크러시되는 맨 위 1장만 버스트가 발동하지 않는다", "WXEX1-72", function(t)
+case("EFFECT_NO_BURST + NEXT_USE: 다음에 크러시되는 맨 위 1장만 버스트가 발동하지 않는다", "WXEX1-72", function(t)
   local c = base(t)
   t:put(t:no("WX19-025"), 1, "life_cloth")
   t:put(t:no("WX19-025"), 1, "life_cloth")
   t:grant(c, EFFECT_DOUBLE_CRUSH, 0, 0)
-  t:field(EFFECT_NEXT_CRUSH_NO_BURST, 0, 0, 0, 1)
+  t:card{cid = 909502, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(909502, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD)
+  e1:SetCode(EFFECT_NO_BURST)
+  e1:SetProperty(EFFECT_FLAG_NEXT_USE)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetTargetRange(0,1)
+  c:RegisterEffect(e1)
+end]])
+  t:put(909502, 0, "signi_right")
   t:begin(0, PHASE_ATTACK)
   t:expect(until_hint(t, HINT_ATTACK_LRIG) and t:answer(c))
   t:expect(count_hint(t, HINT_LIFEBURST, HINT_ATTACK_LRIG) == 1, "2장 중 1장만 묻는다")
@@ -679,7 +691,7 @@ case("コードイート　ダイフク: 이 시그니에 아크세하는 【起
   t:expect(t:wait(HINT_TARGET) and t:answer(d))
   t:expect(t:wait(HINT_PAY_ENA) and t:request().min == 1, "코스트 1")
   t:expect(t:answer(g) and until_hint(t, HINT_MAIN))
-  t:expect(t:keyword(d, EFFECT_CANNOT_BANISH), "아크세되어 바니시되지 않는다")
+  t:expect(t:keyword(d, EFFECT_NO_MOVE), "아크세되어 바니시되지 않는다")
 end)
 
 case("コードオーダー　ウェディング: 【アクセ】 2장, 한도를 잃으면 룰로 넘치는 것을 트래시에", "WX16-031 FAQ 2", function(t)
@@ -1603,11 +1615,11 @@ local function lrig_attack(t)
   t:expect(until_hint(t, HINT_ATTACK_LRIG) and t:answer(t:center(0)))
 end
 
-case("EFFECT_GUARD_TAX: 가드하면 패 1장을 더 버리거나 《無》를 낸다", "WXDi-P05-005", function(t)
+case("EFFECT_GUARD_COST(GUARD_COST_TAX): 가드하면 패 1장을 더 버리거나 《無》를 낸다", "WXDi-P05-005", function(t)
   for _, pay in ipairs{false, true} do
     base(t)
     t:card{cid = GUARDER, power = 1000, level = 1, color = COLOR_RED, guard = 1}
-    ruler(t, EFFECT_GUARD_TAX)
+    ruler(t, EFFECT_GUARD_COST, "e1:SetLabel(GUARD_COST_TAX)")
     t:put(RULER, 1, "signi_left")
     local g = t:put(GUARDER, 1, "hand")
     local x = t:put(OPP, 1, "hand")
@@ -1623,19 +1635,19 @@ case("EFFECT_GUARD_TAX: 가드하면 패 1장을 더 버리거나 《無》를 �
   end
 end)
 
-case("EFFECT_GUARD_TAX: 더 버릴 패도 《無》도 없으면 가드할 수 없다", "WXDi-P05-005", function(t)
+case("EFFECT_GUARD_COST(GUARD_COST_TAX): 더 버릴 패도 《無》도 없으면 가드할 수 없다", "WXDi-P05-005", function(t)
   base(t)
   t:card{cid = GUARDER, power = 1000, level = 1, color = COLOR_RED, guard = 1}
-  ruler(t, EFFECT_GUARD_TAX)
+  ruler(t, EFFECT_GUARD_COST, "e1:SetLabel(GUARD_COST_TAX)")
   t:put(RULER, 1, "signi_left")
   t:put(GUARDER, 1, "hand")
   lrig_attack(t)
   t:expect(until_hint(t, HINT_MAIN) and t:count(1, "life_cloth") == 4, "가드 없이 크러시 " .. t:count(1, "life_cloth"))
 end)
 
-case("EFFECT_GUARD_BY_THREE: 가드 아이콘 대신 패 3장으로 가드한다(2장은 안 된다)", "WXDi-P06-006 FAQ 1", function(t)
+case("EFFECT_GUARD_COST(GUARD_COST_BY_THREE): 가드 아이콘 대신 패 3장으로 가드한다(2장은 안 된다)", "WXDi-P06-006 FAQ 1", function(t)
   base(t)
-  ruler(t, EFFECT_GUARD_BY_THREE)
+  ruler(t, EFFECT_GUARD_COST, "e1:SetLabel(GUARD_COST_BY_THREE)")
   t:put(RULER, 1, "signi_left")
   local h = {t:put(OPP, 1, "hand"), t:put(OPP, 1, "hand"), t:put(OPP, 1, "hand")}
   lrig_attack(t)
@@ -1678,7 +1690,7 @@ end)
 
 local ATT, BURST, MOVER, PIECE1, CUT = 909903, 909904, 909905, 909906, 909907
 
-case("Duel.SetBurstVeto: 상대가 라이프 버스트를 쓰겠다고 고른 뒤 《無》《無》를 내면 발동하지 않는다", "WXDi-P06-001 FAQ 2", function(t)
+case("Duel.SetBurstCost(상대가 낸다): 상대가 라이프 버스트를 쓰겠다고 고른 뒤 《無》《無》를 내면 발동하지 않는다", "WXDi-P06-001 FAQ 2", function(t)
   for _, veto in ipairs{false, true} do
     base(t)
     t:card{cid = ATT, power = 5000, level = 1, color = COLOR_WHITE}
@@ -1688,7 +1700,7 @@ function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e1:SetCode(EVENT_ATTACK)
-  e1:SetOperation(function(e,tp) Duel.SetBurstVeto(Duel.GetLifetopGroup(1-tp,1):GetFirst(),"{C}{C}") end)
+  e1:SetOperation(function(e,tp) Duel.SetBurstCost(Duel.GetLifetopGroup(1-tp,1):GetFirst(),"{C}{C}",tp) end)
   c:RegisterEffect(e1)
 end]])
     t:card{cid = BURST, power = 1000, level = 1, color = COLOR_RED, burst = 1}

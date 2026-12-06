@@ -23,7 +23,7 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp,eg)
     local m=Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))
     local tc=Duel.SelectTarget(tp,function(x) return (function(x) return x:IsSigni() and x:IsClass(0,RACE_DENKI) end)(x) and x:GetPower()>x:GetBasePower() end,tp,LOCATION_SZONE,0,1,1,nil):GetFirst()
-    if tc then aux.GrantKeyword(e,tc,m==0 and EFFECT_NO_DOWN_BY_OPP or EFFECT_NO_BOUNCE) end
+    if tc and m==0 then aux.GrantKeyword(e,tc,EFFECT_NO_DOWN_BY_OPP) elseif tc then aux.GrantNoMove(e,tc,NOMOVE_BOUNCE) end
   end)
   c:RegisterEffect(e2)
 end

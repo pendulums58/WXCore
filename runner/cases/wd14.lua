@@ -196,7 +196,7 @@ case("デモン・トゥーム: 바니시하면 라이프 1장, 「バニッシ�
     local arts = t:put(N["007"], 0, "lrig_deck")
     local a = t:put(200, 0, "signi_left")
     t:put(201, 0, "signi_center")
-    if guard then t:grant(a, EFFECT_CANNOT_BANISH, 0, 0) end
+    if guard then t:grant(a, EFFECT_NO_MOVE, NOMOVE_BANISH, 0) end
     ena(t, 3)
     main(t)
     use(t, arts, 3)
@@ -650,7 +650,7 @@ case("デス・バイ・デス: 자기 시그니를 바니시하면 －8000", "W
     wd(t, "002")
     local sp = t:put(N["024"], 0, "hand")
     local a, x = t:put(200, 0, "signi_left"), t:put(102, 1, "signi_left")
-    if guard then t:grant(a, EFFECT_CANNOT_BANISH, 0, 0) end
+    if guard then t:grant(a, EFFECT_NO_MOVE, NOMOVE_BANISH, 0) end
     main(t)
     use(t, sp)
     t:expect(t:wait(HINT_TARGET))

@@ -19,7 +19,7 @@ function s.initial_effect(c)
     g:SetCountLimit(1)
     g:SetReset(RESET_PHASE+PHASE_END)
     g:SetOperation(function(e2,tp2)
-      for x in Duel.Crush(1-tp2,1):Iter() do Duel.SetBurstVeto(x,"{C}{C}") end
+      for x in Duel.Crush(1-tp2,1):Iter() do Duel.SetBurstCost(x,"{C}{C}",tp2) end
     end)
     tc:GrantEffect(g)
   end)

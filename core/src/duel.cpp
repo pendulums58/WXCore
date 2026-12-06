@@ -107,10 +107,10 @@ bool Duel::limit_cond_ok(CardIdx c, PlayerId p) {
       if (!e->target_ref || call_filter(e->target_ref, e->id, c)) return true;
   if (!ok(data(text_of(c)).limit_cond)) return false;
   // 「…の能力と、限定条件を得る」(WX21-024 FAQ 2): 얻은 한정 조건도 각각 맞아야 한다
-  if (effects.seen(EFFECT_UNDER_ABILITY)) {
+  if (effects.seen(EFFECT_GAIN_ABILITIES)) {
     std::vector<EffectId> holds;
     effects.for_each([&](Effect& e) {
-      if (e.code == EFFECT_UNDER_ABILITY && e.handler == c && e.label && effect_live(e)) holds.push_back(e.id);
+      if (e.code == EFFECT_GAIN_ABILITIES && e.handler == c && e.label && !(e.target_self & LOCATION_LTRASH) && effect_live(e)) holds.push_back(e.id);
     });
     for (EffectId id : holds) {
       Effect& e = *effects.get(id);
@@ -385,8 +385,8 @@ std::vector<EffectId> Duel::leave_guards(CardIdx c) {
 
 bool Duel::can_charm_guard(CardIdx c, uint32_t reason, EffectId re) {
   if (!effects.seen(EFFECT_CHARM_GUARD) || !(location_of(c) & LOCATION_SZONE) || state.charm_of(c) == kNoCard) return false;
-  if (has_keyword(c, EFFECT_CANNOT_BANISH) || !has_keyword(c, EFFECT_CHARM_GUARD)) return false;
   const Effect* src = effects.get(re);
+  if (move_blocked(c, LOCATION_ENA, reason | REASON_BANISH, src ? src->owner_player : kNoPlayer) || !has_keyword(c, EFFECT_CHARM_GUARD)) return false;
   return !(src && (reason & REASON_EFFECT) && immune(c, *src));
 }
 
@@ -703,7 +703,7 @@ bool Duel::grant_source_ok(const Effect& x) {
   const Effect* src = effects.get(x.grant_src);
   const Effect* parent = effects.get(x.grant_parent);
   if (!src || !parent) return false;
-  if (parent->code == EFFECT_UNDER_IGNITION || parent->code == EFFECT_UNDER_ABILITY) {
+  if (!(parent->target_self & LOCATION_LTRASH)) {
     const auto& u = state.cards.get(x.handler).under;
     return std::find(u.begin(), u.end(), src->handler) != u.end();
   }
@@ -721,12 +721,10 @@ void Duel::sync_grants() {
   // 「ルリグトラッシュにあるルリグの【起】能力を持つ」(WX05-002 등): 루리그 트래시 루리그의 인쇄된 【起】를 복제한다
   // 「このカードの下にあるルリグの【起】能力を持つ」(WX12-001)도 같은 방법으로 한다.
   // 「このカードの下にある…の【常】と【自】と【起】の能力…を得る」(WX21-024)는 시그니가 아래 카드의 그 분류 능력을 복제한다
-  if (effects.seen(EFFECT_LTRASH_IGNITION) || effects.seen(EFFECT_UNDER_IGNITION) || effects.seen(EFFECT_UNDER_ABILITY)) {
+  if (effects.seen(EFFECT_GAIN_ABILITIES)) {
     std::vector<std::pair<EffectId, CardIdx>> holders;
     effects.for_each([&](Effect& e) {
-      if ((e.code == EFFECT_LTRASH_IGNITION || e.code == EFFECT_UNDER_IGNITION || e.code == EFFECT_UNDER_ABILITY) &&
-          e.handler != kNoCard && effect_live(e) &&
-          (location_of(e.handler) & (e.code == EFFECT_UNDER_ABILITY && e.range ? e.range : LOCATION_LRIG)) &&
+      if (e.code == EFFECT_GAIN_ABILITIES && e.handler != kNoCard && effect_live(e) && (location_of(e.handler) & (e.range ? e.range : LOCATION_LRIG)) &&
           (!e.condition_ref || call_condition(e.condition_ref, e.id)))
         holders.emplace_back(e.id, e.handler);
     });
@@ -743,13 +741,12 @@ void Duel::sync_grants() {
       const ObjId oid = state.cards.get(c).oid;
       const PlayerId p = state.cards.get(c).controller;
       std::vector<EffectId> srcs;
-      const uint32_t code = effects.get(pid)->code;
-      const bool under = code != EFFECT_LTRASH_IGNITION;
-      // 얻는 능력 분류. 루리그의 【起】만이 기본
-      const uint32_t kinds = code == EFFECT_UNDER_ABILITY ? static_cast<uint32_t>(effects.get(pid)->value) : ABILITY_IGNITION;
+      // 가져오는 곳: SetTargetRange(LOCATION_LTRASH) = 자기 루리그 트래시, 그 밖(LOCATION_UNDER) = 이 카드 아래
+      const bool under = !(effects.get(pid)->target_self & LOCATION_LTRASH);
+      // 얻는 능력 분류(값 0이면 【起】)
+      const uint32_t kinds = effects.get(pid)->value ? static_cast<uint32_t>(effects.get(pid)->value) : ABILITY_IGNITION;
       for (CardIdx l : under ? state.cards.get(c).under : state.zones.get(state.zones.find(p, ZoneKind::LrigTrash)).cards) {
-        if (code != EFFECT_UNDER_ABILITY && !(type_of(l) & TYPE_LRIG)) continue;
-        // SetTarget이 있으면 그 루리그만(「カード名に《ピルルク》を含むルリグ」, WXEX2-12)
+        // SetTarget이 있으면 그 카드만(「ルリグの」, 「カード名に《ピルルク》を含むルリグ」 WXEX2-12)
         if (const Effect* pe = effects.get(pid); pe->target_ref && !call_filter(pe->target_ref, pe->id, l)) continue;
         // 얻는 쪽이 속성 플래그를 가졌으면 그 속성의 능력만(「…の【常】の【英知】能力を得る」 WX19-027)
         const uint32_t prop = effects.get(pid)->property & (EFFECT_FLAG_EICHI | EFFECT_FLAG_LAYER);

@@ -16,11 +16,12 @@ function s.initial_effect(c)
   e1:SetOperation(function(e,tp)
     local m=Duel.SelectModes(tp,1,1,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2),aux.Stringid(id,3))[1]
     -- ③ 「新たに能力を得られない」. 다른 모드의 효과는 각 시그니가 능력을 얻는 것이 아니다(FAQ 1)
-    local code=({EFFECT_CANNOT_BANISH,EFFECT_NO_BOUNCE,EFFECT_NO_GAIN_ABILITY,EFFECT_NO_DOWN_BY_OPP})[m+1]
+    local code=({EFFECT_NO_MOVE,EFFECT_NO_MOVE,EFFECT_NO_GAIN_ABILITY,EFFECT_NO_DOWN_BY_OPP})[m+1]
     -- [の間] 「このターン」
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_FIELD)
     e1:SetCode(code)
+    if m<2 then e1:SetValue(m==0 and NOMOVE_BANISH or NOMOVE_BOUNCE) end
     e1:SetTargetRange(LOCATION_SZONE,0)
     e1:SetTarget(function(e,x) return x:IsSigni() end)
     e1:SetReset(RESET_PHASE+PHASE_END)

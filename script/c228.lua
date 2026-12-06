@@ -14,7 +14,7 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp)
     local m=Duel.SelectModes(tp,1,1,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2))[1]
-    local code=({EFFECT_NO_OPP_POWER_CARD,EFFECT_NO_MOVE,EFFECT_BANISH_IMMUNE})[m+1]
+    local code=({EFFECT_NO_OPP_POWER,EFFECT_NO_MOVE,EFFECT_BANISH_IMMUNE})[m+1]
     local h=e:GetHandler()
     local e1=Effect.CreateEffect(h)
     e1:SetType(EFFECT_TYPE_FIELD)
@@ -24,8 +24,8 @@ function s.initial_effect(c)
     e1:SetTargetRange(LOCATION_SZONE,0)
     e1:SetTarget(function(e2,x) return (function(x) return x:IsSigni() and (x:IsClass(0,RACE_EICHI)) end)(x) and x~=h end)
     -- ① 「減少しない」(증가는 된다), ② 「対戦相手の効果によって場から手札に移動しない」
-    if code==EFFECT_NO_OPP_POWER_CARD then e1:SetValue(1) end
-    if code==EFFECT_NO_MOVE then e1:SetValue(function(e2,x,to_loc,reason,rp) return rp~=tp and to_loc&LOCATION_HAND~=0 end) end
+    if code==EFFECT_NO_OPP_POWER then e1:SetValue(1) end
+    if code==EFFECT_NO_MOVE then e1:SetValue(function(e2,x,to_loc,reason,rp) return reason&REASON_EFFECT~=0 and rp~=tp and to_loc&LOCATION_HAND~=0 end) end
     if code==EFFECT_BANISH_IMMUNE then e1:SetValue(function(e2,sc,sp) return sp~=tp end) end
     e1:SetReset(RESET_PHASE+PHASE_END)
     h:RegisterEffect(e1)

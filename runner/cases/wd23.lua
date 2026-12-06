@@ -493,7 +493,7 @@ case("ナマコズ: 라이프 1장당 −2000, 0장이면 파워 0이어도 남�
   t:expect(t:wait(HINT_MAIN))
   t:expect(t:count(0, "life_cloth") == 4 and t:power(h) == 10000)
   for _, x in ipairs(t:cards(0, "life_cloth")) do t:move(x, 0, "exclude") end
-  t:expect(t:power(h) == 18000 and t:keyword(h, EFFECT_CANNOT_BANISH))
+  t:expect(t:power(h) == 18000 and t:keyword(h, EFFECT_NO_MOVE))
 end)
 
 case("キス: 효과로 나오면 상대 라이프를 트래시에. LB 아이콘이면 더한 뒤에 【自】", "WD23-023 FAQ 1", function(t)

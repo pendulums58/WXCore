@@ -407,16 +407,18 @@ int32_t Duel::power_raw(CardIdx c) {
     const uint8_t bit = static_cast<uint8_t>(1u << by);
     (mode == 1 ? block_dec : mode == 2 ? block_inc : blocked) |= bit;
   };
-  if (effects.seen(EFFECT_NO_OPP_POWER))
+  // 플레이어에 걸면 모든 시그니, 카드에 걸면(「対戦相手の効果によって、あなたの＜空獣＞…のパワーは増減しない」 WX12-033) 그 카드의 컨트롤러의 상대가 만든 것을 무시.
+  // 카드에 건 것은 value에 4를 더하면 컨트롤러 자신이 만든 변경을 막는다(「対戦相手の効果によって、対戦相手のシグニのパワーは＋されない」 WXK03-018: 6)
+  if (effects.seen(EFFECT_NO_OPP_POWER)) {
     for (PlayerId p = 0; p < 2; ++p)
-      for (Effect* e : player_effects(p, EFFECT_NO_OPP_POWER)) add_block(e->value, opponent(p));
-  // 「対戦相手の効果によって、あなたの＜空獣＞…のパワーは増減しない」(WX12-033): 이 카드에 걸렸으면 컨트롤러의 상대가 만든 것은 무시
-  // value에 4를 더하면 컨트롤러 자신이 만든 변경을 막는다(「対戦相手の効果によって、対戦相手のシグニのパワーは＋されない」 WXK03-018: 6)
-  if (effects.seen(EFFECT_NO_OPP_POWER_CARD))
-    for (Effect* e : affecting(c, EFFECT_NO_OPP_POWER_CARD)) {
+      for (Effect* e : player_effects(p, EFFECT_NO_OPP_POWER))
+        if (player_form(*e)) add_block(e->value, opponent(p));
+    for (Effect* e : affecting(c, EFFECT_NO_OPP_POWER)) {
+      if (player_form(*e)) continue;
       const PlayerId ctrl = state.cards.get(c).controller;
       add_block(e->value & 3, (e->value & 4) ? ctrl : opponent(ctrl));
     }
+  }
   auto ok = [&](const Effect* e) {
     if (!blocked) return true;
     const PlayerId by = e->handler != kNoCard && (e->type & EFFECT_TYPE_FIELD) ? state.cards.get(e->handler).controller : e->owner_player;
@@ -425,13 +427,20 @@ int32_t Duel::power_raw(CardIdx c) {
   for (Effect* e : affecting(c, EFFECT_SET_BASE_POWER)) v = eval_value(*e, c);
   for (Effect* e : affecting(c, EFFECT_SET_POWER))
     if (ok(e)) v = eval_value(*e, c);
-  // 「対戦相手のシグニのパワーが対戦相手の効果によって＋される場合、代わりに－」(WX09-021)
-  uint8_t invert = 0;  // 비트 p: p의 시그니에 p가 만든 ＋는 －
-  if (effects.seen(EFFECT_INVERT_PLUS))
-    for (PlayerId p = 0; p < 2; ++p)
-      if (player_affected(p, EFFECT_INVERT_PLUS)) invert |= static_cast<uint8_t>(1u << opponent(p));
+  // 「…のパワーが対戦相手の効果によって＋(－)される場合、代わりに－(＋)される」(EFFECT_INVERT_POWER, value = POWER_INVERT_*):
+  // 효과를 가진 쪽의 상대가 만든 증감을 뒤집는다. 플레이어에 걸면 상대 시그니(WX09-021), 카드에 걸면 그 카드(WXDi-P00-039)
   const PlayerId owner_c = state.cards.get(c).controller;
-  const bool invert_minus = effects.seen(EFFECT_INVERT_MINUS) && has_keyword(c, EFFECT_INVERT_MINUS);
+  uint8_t inv_plus = 0, inv_minus = 0;  // 비트 by: by가 만든 ＋/－를 뒤집는다
+  if (effects.seen(EFFECT_INVERT_POWER) && owner_c < 2) {
+    auto add_inv = [&](int32_t v, PlayerId by) {
+      if (v & POWER_INVERT_PLUS) inv_plus |= static_cast<uint8_t>(1u << by);
+      if (v & POWER_INVERT_MINUS) inv_minus |= static_cast<uint8_t>(1u << by);
+    };
+    for (Effect* e : player_effects(opponent(owner_c), EFFECT_INVERT_POWER))
+      if (player_form(*e)) add_inv(e->value, owner_c);
+    for (Effect* e : affecting(c, EFFECT_INVERT_POWER))
+      if (!player_form(*e)) add_inv(e->value, opponent(owner_c));
+  }
   for (Effect* e : affecting(c, EFFECT_UPDATE_POWER)) {
     if (!ok(e)) continue;
     int32_t x = eval_value(*e, c);
@@ -440,13 +449,9 @@ int32_t Duel::power_raw(CardIdx c) {
       const bool own = e->printed && e->handler == c;
       if (!own && by < 2 && (((x < 0) && (block_dec & (1u << by))) || ((x > 0) && (block_inc & (1u << by))))) continue;
     }
-    if (x > 0 && owner_c < 2 && (invert & (1u << owner_c))) {
+    if (inv_plus | inv_minus) {
       const PlayerId by = e->handler != kNoCard && (e->type & EFFECT_TYPE_FIELD) ? state.cards.get(e->handler).controller : e->owner_player;
-      if (by == owner_c) x = -x;
-    }
-    if (x < 0 && invert_minus) {
-      const PlayerId by = e->handler != kNoCard && (e->type & EFFECT_TYPE_FIELD) ? state.cards.get(e->handler).controller : e->owner_player;
-      if (by < 2 && by != owner_c) x = -x;
+      if (by < 2 && (((x > 0) && (inv_plus & (1u << by))) || ((x < 0) && (inv_minus & (1u << by))))) x = -x;
     }
     v += x;
   }

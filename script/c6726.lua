@@ -20,7 +20,7 @@ function s.initial_effect(c)
         if tc then aux.AddPower(e,tc,3000) aux.GrantKeyword(e,tc,EFFECT_LANCER) end
       elseif m==1 then
         local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_SZONE,LOCATION_SZONE,1,1,nil):GetFirst()
-        if tc then aux.GrantKeyword(e,tc,EFFECT_CANNOT_BANISH) end
+        if tc then aux.GrantNoMove(e,tc,NOMOVE_BANISH) end
       else
         local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
         if tc and (function() local n=0 for x in Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SZONE,0,nil):Iter() do if x:GetCharm() then n=n+1 end end return n end)()>=3 then Duel.Banish(tc) end

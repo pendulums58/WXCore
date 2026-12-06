@@ -32,7 +32,7 @@ function s.initial_effect(c)
     return ep~=tp and Duel.GetCrusher()==e:GetHandler() and Duel.GetMatchingGroup(function(x) return x:IsCardName(5634) end,tp,LOCATION_LRIG+LOCATION_ASSIST,0,nil):GetCount()>0
   end)
   e2:SetOperation(function(e,tp,eg)
-    for x in eg:Iter() do Duel.SetBurstTax(x,"{C}") end
+    for x in eg:Iter() do Duel.SetBurstCost(x,"{C}",1-tp) end
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)

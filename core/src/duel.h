@@ -198,6 +198,9 @@ class Duel {
   int32_t power_raw(CardIdx c);
   int32_t power_of(CardIdx c);
   bool has_keyword(CardIdx c, uint32_t code);
+  Effect* move_blocked(CardIdx c, uint32_t to_loc, uint32_t reason, PlayerId rp);  // EFFECT_NO_MOVE로 이 이동이 막히는가
+  bool has_no_move(CardIdx c, int32_t kind);
+  bool banish_blocked(CardIdx c, uint32_t reason, PlayerId rp);  // 바니시가 막히는가. 막은 것이 「次に」면 지운다  // 정수 값에 kind 비트가 있는 EFFECT_NO_MOVE가 걸려 있는가
   // 「効果によって得ている能力を失う」: 다른 카드의 【常】·생성된 효과·조건이 붙은 인쇄 「…を得る」로 지금 가진 키워드를 이 턴 동안 잃는다(SPK01-13 FAQ 4)
   void lose_gained(CardIdx c);
   // 효과가 참조할 때 c를 다룰 수 있는 레벨 비트(실제 레벨 + EFFECT_ANY_LEVEL. 지금 처리하는 효과가 주인의 것일 때만, WD21-012)
@@ -259,6 +262,13 @@ class Duel {
   bool cannot_crush(PlayerId p, bool damage);  // EFFECT_CANNOT_CRUSH
   // 플레이어에게 걸리는 FIELD 효과(SetTargetRange(1,0)=자기, (0,1)=상대)가 지금 적용되는가
   bool player_affected(PlayerId p, uint32_t code) { return player_effect(p, code) != nullptr; }
+  // 플레이어에 건 FIELD 효과인가(SetTargetRange(1,0)·(0,1)·(1,1), 대상 필터 없음). 아니면 카드에 건 것
+  static bool player_form(const Effect& e) { return (e.type & EFFECT_TYPE_FIELD) && !e.target_ref && e.target_self <= 1 && e.target_opp <= 1; }
+  bool skipped(PlayerId p, uint32_t phase) {  // EFFECT_SKIP_PHASE: p의 그 페이즈·스텝을 건너뛰는가
+    for (Effect* e : player_effects(p, EFFECT_SKIP_PHASE))
+      if (static_cast<uint32_t>(e->value) & phase) return true;
+    return false;
+  }
   Effect* player_effect(PlayerId p, uint32_t code) {
     const auto list = player_effects(p, code);
     return list.empty() ? nullptr : list.front();
@@ -292,8 +302,8 @@ class Duel {
   bool attack_damaged = false;  // 이 어택으로 상대에게 데미지를 줬다(「そのアタックによって対戦相手にダメージが与えられていない」, WXK11-018). 어택이 끝나면 지운다
   bool attack_all_guarded = false;  // 이 루리그 어택의 대미지를 모두 【ガード】했다(「そのアタックがすべて【ガード】されていた」, WXK11-006). 어택이 끝나면 지운다
   ZoneId attack_target_ = kNoZone;  // 정면 대신 어택한 존(치어 존·EFFECT_ATTACK_ZONE). Duel.GetAttackZone
-  std::map<CardIdx, std::string> burst_tax_;  // 크러시된 카드 → 주인이 내야 발동하는 코스트. Duel.SetBurstTax
-  std::map<CardIdx, std::pair<PlayerId, std::string>> burst_veto_;  // 크러시된 카드 → (막을 수 있는 플레이어, 코스트). Duel.SetBurstVeto
+  std::map<CardIdx, std::string> burst_tax_;  // 크러시된 카드 → 주인이 내야 발동하는 코스트. Duel.SetBurstCost(c, cost, 주인)
+  std::map<CardIdx, std::pair<PlayerId, std::string>> burst_veto_;  // 크러시된 카드 → (막을 수 있는 플레이어, 코스트). Duel.SetBurstCost(c, cost, 상대)
   std::vector<CardIdx> no_burst_;  // 「この効果でクラッシュされたカードのライフバーストは発動しない」  // 지금 어택이 무효가 됐다(「そのアタックを無効にする」)
   bool put_key(PlayerId p, CardIdx key, uint32_t reason, EffectId re);  // 키를 키 존에. 있던 키는 루리그 트래시로
   // ドライブ状態(용어집). 센터 루리그는 타고 있는 시그니가 있으면, 시그니는 루리그가 타고 있으면
@@ -389,8 +399,7 @@ class Duel {
   bool can_attack(CardIdx c) {
     // ドライブ状態의 루리그는 어택할 수 없다. 시그니는 할 수 있다
     if ((location_of(c) & LOCATION_LRIG) && is_drive(c) && !has_keyword(c, EFFECT_DRIVE_ATTACK)) return false;
-    if (has_keyword(c, EFFECT_CANNOT_ATTACK) || (attacked_.count(state.cards.get(c).oid) && has_keyword(c, EFFECT_ATTACK_ONCE)))
-      return false;
+    if (has_keyword(c, EFFECT_CANNOT_ATTACK)) return false;
     if (effects.seen(EFFECT_ATTACK_COUNT)) {
       const auto it = attacked_.find(state.cards.get(c).oid);
       const uint32_t done = it == attacked_.end() ? 0 : it->second;
@@ -399,7 +408,16 @@ class Duel {
     }
     return true;
   }
-  bool has_guard(CardIdx c) { return (data(text_of(c)).guard || has_keyword(c, EFFECT_GUARD_ICON)) && !has_keyword(c, EFFECT_LOSE_GUARD); }
+  // 《ガードアイコン》: EFFECT_GUARD_ICON 값 0 = 얻는다, -1 = 「【ガード】を失う」(이쪽이 이긴다)
+  bool has_guard(CardIdx c) {
+    bool has = data(text_of(c)).guard;
+    if (effects.seen(EFFECT_GUARD_ICON))
+      for (Effect* e : affecting(c, EFFECT_GUARD_ICON)) {
+        if (e->value < 0) return false;
+        has = true;
+      }
+    return has;
+  }
   // 효과 처리 하나가 끝날 때: 그 사이 덱으로 옮겨진 카드로 EVENT_MOVED_TO_DECK을 한 번 낸다
   void flush_deck_moves();
   // 《ターン1回》 등 횟수 제한
@@ -511,7 +529,9 @@ class Duel {
   Task<ZoneId> attack_zone(CardIdx a, PlayerId tp);  // EFFECT_ATTACK_ZONE: 정면 대신 어택할 존
   Task<> lrig_attack_step(PlayerId tp, PlayerId opp);
   bool cannot_guard(PlayerId p, CardIdx c);
-  bool prevent_damage(PlayerId p, PlayerId by, CardIdx src);  // EFFECT_PREVENT_DAMAGE가 있으면 하나를 쓰고 true     // EFFECT_CANNOT_GUARD
+  bool guard_banned(PlayerId p);
+  int32_t guard_cost(PlayerId p, int64_t kind);
+  bool prevent_damage(PlayerId p, PlayerId by, CardIdx src);  // EFFECT_NO_DAMAGE·배리어로 막으면 true(「次に」면 그것을 쓴다)     // EFFECT_CANNOT_GUARD
   Task<> end_phase();
   Task<> forced_turn_end();
   void beat_to_trash();  // 【ビート】를 전부 트래시로(턴 끝)
@@ -599,6 +619,7 @@ class Duel {
   int32_t call_value(int ref, EffectId e, CardIdx c);
   bool call_immune(int ref, EffectId e, CardIdx src, PlayerId p, bool burst = false);
   bool call_no_move(int ref, EffectId e, CardIdx c, uint32_t to_loc, uint32_t reason, PlayerId rp);
+  bool call_damage_filter(int ref, EffectId e, CardIdx src, PlayerId by, bool attack, PlayerId p);
   // EFFECT_MOVE_REDIRECT의 value: 새 영역(0 = 그대로)과 덱 맨 아래인가
   std::pair<uint32_t, bool> call_redirect(int ref, EffectId e, CardIdx c, uint32_t from_loc, uint32_t to_loc, uint32_t reason, PlayerId rp);
   bool call_group_check(int ref, const std::vector<CardIdx>& g);

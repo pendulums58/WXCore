@@ -21,11 +21,12 @@ function s.initial_effect(c)
     local tc=Duel.GetRiser()
     if not (tc and tc:IsLocation(LOCATION_SZONE) and tc:IsSetCard(SET_ODANOBU)) then return end
     -- [まで] 「対戦相手の効果によって、手札に戻らずダウンせず新たに能力を得られない」
-    for _,code in ipairs({EFFECT_NO_BOUNCE,EFFECT_NO_DOWN_BY_OPP,EFFECT_NO_GAIN_ABILITY}) do
+    for _,code in ipairs({EFFECT_NO_MOVE,EFFECT_NO_DOWN_BY_OPP,EFFECT_NO_GAIN_ABILITY}) do
       local e1=Effect.CreateEffect(e:GetHandler())
       e1:SetType(EFFECT_TYPE_SINGLE)
       e1:SetCode(code)
       if code==EFFECT_NO_GAIN_ABILITY then e1:SetValue(1) end
+      if code==EFFECT_NO_MOVE then e1:SetValue(function(ef,x,to,r,rp) return r&REASON_EFFECT~=0 and to&LOCATION_HAND~=0 and rp~=x:GetControler() end) end
       e1:SetReset(RESET_PHASE+PHASE_END)
       tc:RegisterEffect(e1)
     end

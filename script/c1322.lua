@@ -18,16 +18,19 @@ function s.initial_effect(c)
   end)
   e1:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then aux.GrantKeyword(e,tc,s.codes[e:GetLabel()+1]) end  -- [まで] ターン終了時まで
+    if tc and tc:IsRelateToEffect(e) then s.grant(e,tc,s.codes[e:GetLabel()+1]) end  -- [まで] ターン終了時まで
     if not Duel.IsBet() then return end
     -- 「１回繰り返す」: 다른 선택지, 다른 시그니(상대 것도)를 골라도 된다(FAQ 1·2)
     local code=s.codes[s.mode(tp)+1]
     tc=s.target(tp):GetFirst()
-    if tc then aux.GrantKeyword(e,tc,code) end  -- [まで] ターン終了時まで
+    if tc then s.grant(e,tc,code) end  -- [まで] ターン終了時まで
   end)
   c:RegisterEffect(e1)
 end
-s.codes={EFFECT_ASSASSIN,EFFECT_LANCER,EFFECT_DOUBLE_CRUSH,EFFECT_CANNOT_BANISH,EFFECT_CANNOT_ATTACK}
+s.codes={EFFECT_ASSASSIN,EFFECT_LANCER,EFFECT_DOUBLE_CRUSH,EFFECT_NO_MOVE,EFFECT_CANNOT_ATTACK}  -- EFFECT_NO_MOVE = 「バニッシュされない」
+function s.grant(e,tc,code)
+  if code==EFFECT_NO_MOVE then aux.GrantNoMove(e,tc,NOMOVE_BANISH) else aux.GrantKeyword(e,tc,code) end
+end
 function s.mode(tp)
   return Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2),aux.Stringid(id,3),aux.Stringid(id,4))
 end

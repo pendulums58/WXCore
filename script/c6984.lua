@@ -17,7 +17,7 @@ function s.initial_effect(c)
       e1:SetType(EFFECT_TYPE_FIELD)
       e1:SetCode(EFFECT_NO_MOVE)
       e1:SetTargetRange(0,aux.LOCATION_NONFIELD-LOCATION_HAND+LOCATION_SZONE)
-      e1:SetValue(function(ef,x,to_loc,reason,rp) return rp==1-tp and to_loc&LOCATION_HAND~=0 end)
+      e1:SetValue(function(ef,x,to_loc,reason,rp) return reason&REASON_EFFECT~=0 and rp==1-tp and to_loc&LOCATION_HAND~=0 end)
       e1:SetReset(RESET_PHASE+PHASE_END)
       Duel.RegisterEffect(e1,tp)
     else

@@ -16,7 +16,8 @@ function s.initial_effect(c)
     -- 체크 존을 떠날 때는 대신 트래시로
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_SINGLE)
-    e1:SetCode(EFFECT_CHECK_TO_TRASH)
+    e1:SetCode(EFFECT_MOVE_REDIRECT)
+    e1:SetValue(aux.REDIRECT.CHECK_TO_TRASH)
     x:RegisterEffect(e1)
     if x:IsLifeBurst() then Duel.FireLifeBurst(x) else Duel.SendToTrash(x,REASON_RULE) end
   end)

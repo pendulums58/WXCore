@@ -142,11 +142,11 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.BecomeCopy(c, cid, reset)` | 「…と同じカードになる」·「《サーバント　ＺＥＲＯ》にする」: c가 cid의 카드가 된다(이름·색·레벨·파워·클래스·인쇄된 능력). 걸려 있던 수정·얻은 능력은 이어받지 않는다. 원래 정보는 `c:GetOriginalCode()`. `aux.SERVANT_ZERO` = 5409 |
 | `EVENT_UP` · `EVENT_POWER_DOWN` · `EVENT_POWER_ZERO` · `EVENT_TRAP_SET` · `EVENT_ON_PLAY_FIRED` · `EVENT_LIFE_LEFT` | 업 상태가 됐다(업 페이즈·효과) · 효과로 파워가 줄었다(ev = 줄어든 값, rp = 효과의 플레이어) · 파워가 0 이하가 됐다(룰 바니시 전) · 【トラップ】 설치 · 【出】 능력 발동 · 라이프 클로스가 다른 영역으로. ep = 그 카드의 컨트롤러(주인). `c:IsUpByEffectThisTurn()` |
 | `RESET_ATTACK` · `RESET_PHASE + PHASE_*` | 「そのアタックの間」(그 어택이 끝나면) · 그 페이즈가 끝나면(엔드 페이즈뿐 아니라 모든 페이즈). 「次のあなたのターン終了時まで」는 `RESET_PHASE+PHASE_END`에 횟수(내 턴이면 3, 상대 턴이면 2) |
-| `EFFECT_SKIP_MAIN` · `EFFECT_SKIP_ATTACK_PHASE` · `EFFECT_DRAW_LIMIT` · `EVENT_LRIG_ATTACK_STEP` | 메인 페이즈 스킵 · 어택 페이즈 스킵 · 「カードを合計Ｎ枚までしか引けない」(그 턴 합계) · 「ルリグアタックステップ開始時」 |
+| `EFFECT_SKIP_PHASE`(`PHASE_MAIN`) · `EFFECT_SKIP_PHASE`(`PHASE_ATTACK`) · `EFFECT_DRAW_LIMIT` · `EVENT_LRIG_ATTACK_STEP` | 메인 페이즈 스킵 · 어택 페이즈 스킵 · 「カードを合計Ｎ枚までしか引けない」(그 턴 합계) · 「ルリグアタックステップ開始時」 |
 | `Duel.AddAttackPhase()` · `Duel.IsExtraAttackPhase()` · `Duel.EndAttackPhase()` | 「追加のアタックフェイズを加える」(이 턴의 어택 페이즈 뒤에) · 지금 그 추가 어택 페이즈인가 · 「このアタックフェイズを終了する」 |
 | `Duel.Rearrange(chooser, p, trap)` | 「すべてのシグニ / 【トラップ】を好きなように配置し直す」: chooser가 「카드 하나 → 옮길 존」을 그만둘 때까지 고른다(같은 객체, 시그니는 EVENT_SIGNI_MOVED) |
 | `EFFECT_BANISH_REPLACE` · `Duel.ReplaceBanish(c)` | 「（この）シグニがバニッシュされる場合、代わりに…」: 바니시될 카드에(SINGLE 또는 FIELD+대상). SetValue(e, c) = 대신할 수 있는가, SetOperation(e, tp, eg) = 대신하는 행동(eg = 그 카드). 「～てもよい」면 컨트롤러에게 묻고 `EFFECT_FLAG_REPLACE_FORCED`면 반드시. 【チャーム】과 함께 하나를 고른다. 효과·배틀·룰 처리의 바니시 모두(대신하면 【ランサー】 없음). 같은 능력으로 한 바니시를 두 번 대신하지 않는다(WX12-024 FAQ 6). `Duel.Banish`가 부른다 |
-| `EFFECT_MOVE_REDIRECT` | 「…に置かれる / 場を離れる場合、代わりに…に置かれる」: 옮겨질 카드의 컨트롤러에 거는 FIELD(SetTargetRange(자신, 상대)). SetValue(e, c, from_loc, to_loc, reason, rp) → 새 LOCATION_*(그대로면 nil), 둘째 값 true면 덱 맨 아래. 처음 맞는 하나만 |
+| `EFFECT_MOVE_REDIRECT` · `aux.REDIRECT.*` · `aux.GrantRedirect(e, tc, fn, reset)` | 「…に置かれる / 場を離れる場合、代わりに…に置かれる」: 카드에(SINGLE, 또는 FIELD를 위치 범위·`SetTarget`으로) 또는 옮겨질 카드의 컨트롤러에(FIELD `(1,0)`·`(0,1)`). SetValue(e, c, from_loc, to_loc, reason, rp) → 새 LOCATION_*(그대로면 nil), 둘째 값 true면 덱 맨 아래. 카드에 걸린 것 → 플레이어에 건 것 순서로 처음 맞는 하나만. 바니시면 reason에 `REASON_BANISH`가 있고 `Duel.GetBanisher()`가 바니시한 카드. 미리 만든 값: `aux.REDIRECT.BANISH_TO_TRASH`(바니시 → 트래시) · `ZERO_TO_TRASH`(파워 0 이하 룰 바니시) · `KILL_TO_TRASH`(이 카드가 바니시한 것, FIELD `(0,LOCATION_SZONE)`) · `LEAVE_TO_LTRASH` · `LEAVE_EXCLUDE`(장을 떠나면) · `RESONA_TO_LTRASH` · `CHECK_TO_TRASH` |
 | `Duel.LoseAbility(e, reset)` | 「（ターン終了時まで、）この能力を失う」: 능력 e를 reset(기본 턴 종료 시)까지 잃는다 |
 | `EFFECT_FLAG_COIN_TECH` · `Duel.NegateCoinTechs(turn, reset)` | コイン技(「オーネスト」처럼 코인을 내는 이름 붙은 능력, WX16-002 FAQ 3)에 SetProperty · 「…前のターンに発動したコイン技を無効にする」: turn에 처리된 コイン技가 만든 효과·얻게 한 능력을 reset(기본 턴 종료 시)까지 멈춘다. 양쪽 플레이어 것, 이미 일어난 일은 그대로(FAQ 4). 효과는 등록될 때 처리 중이던 능력을 기억한다(`made_by`) |
 | `EFFECT_ADD_TIMING` · `EFFECT_RIDE_TIMING` | 「（追加で）《アタックフェイズアイコン》を持つ / 得る」: 아츠·키·레조나(출현 조건)에 value = TIMING_* 비트(`c:HasTiming`도 본다). 키는 메인 페이즈 밖에서도 낼 수 있다 · 「【ライド】を…持つかのように使用できる」(플레이어에) |
@@ -158,14 +158,14 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `c:IsPreviousCross()` · `c:GetPreviousControler()` | 장을 떠날 때 크로스 상태였는가 · 직전에 있던 존의 주인(붙어 있던 카드는 붙은 시그니 쪽) |
 | `Duel.GetFieldTrashedCount(p)` | 이 페이즈에 장에서 트래시에 놓인 p의 시그니 수 |
 | `EFFECT_FLAG_RESONA_LTRASH` · `EFFECT_FLAG_RULE_TRASH` · `EFFECT_FLAG_LOSE_TIMED` | 출현 조건의 레조나는 루리그 트래시에 · `EFFECT_CANNOT_PLAY`를 장의 시그니에도 걸어 룰 처리로 트래시 · `EFFECT_LOSE_KEYWORD`를 나온 순서로(그 카드 자신의 것은 늘 잃는다) |
-| `EFFECT_GUARD_ENA` | 「対戦相手は追加で《無》《無》を支払わないかぎり【ガード】ができない」(FIELD `(0,1)`, value = 추가 《無》 개수, 겹치면 더한다) |
-| `EFFECT_GUARD_TAX` | 「追加で手札を１枚捨てるか《無》を支払わないかぎり【ガード】ができない」(FIELD, 그 플레이어에. 가드 한 번마다 value번 패 1장 또는 《無》. WXDi-P05-005) |
-| `EFFECT_GUARD_BY_THREE` | 「《ガードアイコン》を持つカードを１枚捨てる代わりに手札を３枚捨ててもよい」(FIELD, 그 플레이어에. WXDi-P06-006) |
+| `EFFECT_GUARD_COST`(`GUARD_COST_ENA`) | 「対戦相手は追加で《無》《無》を支払わないかぎり【ガード】ができない」(FIELD `(0,1)`, value = 추가 《無》 개수, 겹치면 더한다) |
+| `EFFECT_GUARD_COST`(`GUARD_COST_TAX`) | 「追加で手札を１枚捨てるか《無》を支払わないかぎり【ガード】ができない」(FIELD, 그 플레이어에. 가드 한 번마다 value번 패 1장 또는 《無》. WXDi-P05-005) |
+| `EFFECT_GUARD_COST`(`GUARD_COST_BY_THREE`, 값 1) | 「《ガードアイコン》を持つカードを１枚捨てる代わりに手札を３枚捨ててもよい」(FIELD, 그 플레이어에. WXDi-P06-006) |
 | `EFFECT_COST_RECOLOR` | 「使用コストに含まれるエナコスト１つを選んで代わりに《無》として支払ってもよい」(FIELD, SetTarget = 그 카드, `EFFECT_FLAG_NEXT_USE`면 한 번 쓰고 사라짐. WXDi-P06-066) |
 | `EFFECT_ATTACK_DECLARE` | 「このシグニがアタックする場合、代わりに…してアタックし」(SINGLE, SetOperation이 어택 선언 때 「アタックしたとき」보다 먼저 돈다. WXDi-P05-069) |
 | `EVENT_ENA_LEFT` | 「エナゾーンからカード１枚が他の領域に移動したとき」(카드마다. ep = 주인, r = 이유. WXDi-P06-038) |
 | `TIMING_PIECE_CUTIN` | 상대가 피스를 쓸 때 컷인(`EFFECT_ADD_TIMING`으로 준다). 【チーム】 피스는 `aux.TEAM_PIECES[cid]` (WXDi-P05-006) |
-| `Duel.SetBurstVeto(c, cost)` | 크러시된 c의 라이프 버스트를 상대가 쓰겠다고 고르면 이 효과의 플레이어가 cost를 내고 발동하지 않게 할 수 있다(WXDi-P06-001) |
+| `Duel.SetBurstCost(c, cost, 상대)` | 크러시된 c의 라이프 버스트를 상대가 쓰겠다고 고르면 이 효과의 플레이어가 cost를 내고 발동하지 않게 할 수 있다(WXDi-P06-001) |
 | `Duel.PayCoin(p, n)` | 처리 중의 「《コインアイコン》を支払ってもよい」: 코인이 n장 이상이면 내고 true(모자라면 내지 않고 false) |
 | `Duel.HasGainedCoin(p)` · `EFFECT_NO_COIN_GAIN` | 이 게임에 《コインアイコン》을 얻은 적이 있는가(상한으로 늘지 않은 것은 아니다) · 「あなたは《コインアイコン》を得られない」(플레이어에. WXDi-P07-006) |
 | `aux.HARMONY[cid]` | 【ハーモニー】를 가진 카드(`aux.AddHarmony`가 표시. 「【　　】アイコンを持たない」) |
@@ -175,19 +175,19 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.GetCrushedCount(p, true)` · `Duel.GetPiecesUsedCount(p)` | 직전 턴에 크러시된 p의 라이프 클로스 수(「直前のターンに…クラッシュされていた」 WXDi-P11-001) · 이 턴에 p가 쓴 피스 수(WXDi-P11-046) |
 | `EVENT_PUT_UNDER` · `Duel.GetReasonCard()` | 효과로 장의 카드 아래에 놓였다(`Duel.PutUnder`, eg = 그 카드. 「このカードがシグニの下に置かれたとき」는 SINGLE + `SetRange(LOCATION_UNDER)`, WXDi-P11-063) · 지금 처리 중인 효과를 낸 카드(「…の効果によってしか新たに場に出せない」는 `EFFECT_CANNOT_PLAY`의 조건에서 본다, WXDi-P11-050) |
 | `e:SetOwnerPlayer(p)` | 효과를 가진 플레이어를 바꾼다. 「このゲームの間、対戦相手は以下の能力を得る」는 상대에 `RegisterEffect`하기 전에(그 능력의 플레이어·고르는 사람이 상대, WXDi-P11-002) |
-| `EFFECT_ZONE_LOCK` + `SetEnaCost` · `EFFECT_SIGNI_ATTACK_ONCE` value 1 | 「…を支払わないかぎり指定されたシグニゾーンにシグニを新たに配置できない」: 낼 수 있으면 놓을 때 낸다(메인 페이즈·효과 모두, WXDi-P11-009 FAQ 2) · 「シグニアタックステップにシグニで合計一度しか」를 턴 전체로(추가 어택 페이즈 포함, WXDi-P11-TK02 FAQ 2) |
+| `EFFECT_ZONE_LOCK` + `SetEnaCost` · `EFFECT_ATTACK_COUNT`(플레이어에) `SetLabel(1)` | 「…を支払わないかぎり指定されたシグニゾーンにシグニを新たに配置できない」: 낼 수 있으면 놓을 때 낸다(메인 페이즈·효과 모두, WXDi-P11-009 FAQ 2) · 「シグニアタックステップにシグニで合計一度しか」를 턴 전체로(추가 어택 페이즈 포함, WXDi-P11-TK02 FAQ 2) |
 | `SET_DISSONA` · `Duel.GainBarrier(p, kind, n)` · `Duel.GetBarrier(p, kind)` | 《ディソナアイコン》(`c:IsSetCard(SET_DISSONA)`. 이름에 「//ディソナ」가 든 시그니 + `tools/setcodes.json` cids의 스펠·피스) · 「【シグニバリア】(kind 0)·【ルリグバリア】(kind 1)をＮつ得る」: 그 종류(시그니·루리그)에게서 데미지를 받을 때 강제로 1개 소비(효과 데미지도, 크러시는 아니다. 다른 「受けない」 효과가 먼저, WXDi-P12-001 FAQ) |
-| `Duel.SetBurstTax(c, cost)` · `Duel.GetUsedCards(p)` · `EFFECT_DOUBLE_BURST` + `EFFECT_FLAG_NEXT_USE` | 「対戦相手が《無》を支払わないかぎり、そのカードのライフバーストは発動しない」: 크러시된 c의 라이프 버스트가 발동할 때 주인이 내야 한다(WXDi-P12-047) · 이 턴에 p가 쓴 아츠·스펠·피스 묶음(WXDi-P12-075) · 「このターン、次に…ライフバーストが発動する場合、代わりに二度」: 한 번 쓰면 사라진다(WXDi-P12-035) |
+| `Duel.SetBurstCost(c, cost, 주인)` · `Duel.GetUsedCards(p)` · `EFFECT_DOUBLE_BURST` + `EFFECT_FLAG_NEXT_USE` | 「対戦相手が《無》を支払わないかぎり、そのカードのライフバーストは発動しない」: 크러시된 c의 라이프 버스트가 발동할 때 주인이 내야 한다(WXDi-P12-047) · 이 턴에 p가 쓴 아츠·스펠·피스 묶음(WXDi-P12-075) · 「このターン、次に…ライフバーストが発動する場合、代わりに二度」: 한 번 쓰면 사라진다(WXDi-P12-035) |
 | `Duel.GetCoinsPaid(p)` · `Duel.GetRevivedCount(p)` | 이 턴에 p가 낸 《コインアイコン》 수(ベット·コイン技·코인 코스트 모두. WXDi-P09-039) · 이 턴에 트래시에서 p의 시그니 존에 나온 시그니 수(WXDi-P09-045) |
 | `EFFECT_REDUCE_COST` + `EFFECT_FLAG_NEXT_USE`를 루리그에 | 「次にルリグをグロウする場合…減る」: 다음 그로우(어시스트 포함) 한 번에 쓰이고 사라진다. 줄일 기호가 없어도 쓴다(WXDi-P09-001 FAQ 2) |
 | `EFFECT_DAMAGE_SUBSTITUTE`를 장의 시그니에 | 「…アタックによってダメージを受ける場合、代わりにこのシグニを場からトラッシュに置いてもよい」(FIELD `(1,0)`, 값 1이면 어택 데미지만. WXDi-P08-054) |
-| `EFFECT_INVERT_MINUS` · `EFFECT_NO_REFRESH_LIFE` · `EFFECT_PREVENT_DAMAGE` 값 3 | 「このシグニのパワーが対戦相手の効果によって－される場合、代わりに＋」(SINGLE) · 「ライフクロスはリフレッシュによってトラッシュに移動しない」(FIELD를 플레이어에) · 「次にシグニからダメージを受ける場合」(시그니에게서만) |
+| `EFFECT_INVERT_POWER`(`POWER_INVERT_MINUS`, 카드에) · `EFFECT_NO_REFRESH_LIFE` · `EFFECT_NO_DAMAGE` + `aux.DAMAGE.SIGNI` + `EFFECT_FLAG_NEXT_USE` | 「このシグニのパワーが対戦相手の効果によって－される場合、代わりに＋」(SINGLE) · 「ライフクロスはリフレッシュによってトラッシュに移動しない」(FIELD를 플레이어에) · 「次にシグニからダメージを受ける場合」(시그니에게서만) |
 | `EFFECT_LEAVE_GUARD`를 SINGLE로 | 자기 자신의 「場を離れる場合、代わりに…」(상대 효과로 옮겨질 때. 대신하는 행동은 `aux.LEAVE_GUARD_OPS[cid]`, WXDi-P00-038) |
 | `c:GetOriginalPower()` | 카드에 표기된 파워(「表記されているパワーと異なるパワー」) |
 | `c:GetOriginalLevel()` | 카드에 표기된 레벨(「基本レベルは…になる」의 대상을 고를 때) |
 | `aux.DistinctClasses(g, n)` | n을 주면 「g에서 서로 다른 클래스를 가진 n장을 고를 수 있는가」(트래시·에나에서 고를 때) |
-| `EFFECT_NO_UP` value 1 · `EFFECT_NO_LRIG_DAMAGE` value 1 · `EFFECT_NO_OPP_POWER_CARD` value +4 | 「アップフェイズにアップしない」(효과로는 업한다) · 루리그의 효과 데미지도 막는다 · 컨트롤러 자신의 효과로 바뀌는 것을 막는다 |
-| `EFFECT_ATTACK_DOWN` · `EFFECT_ATTACK_COUNT` · `EFFECT_POWER_CAP` | 「ダウン状態でもアタックできる」 · 이 턴에 어택할 수 있는 횟수(value 함수) · 「パワーはＮより大きくならない」(마지막에 자른다) |
+| `EFFECT_NO_UP` value 1 · `EFFECT_NO_DAMAGE` + `aux.DAMAGE.LRIG` · `EFFECT_NO_OPP_POWER`(카드에) value +4 | 「アップフェイズにアップしない」(효과로는 업한다) · 루리그의 효과 데미지도 막는다 · 컨트롤러 자신의 효과로 바뀌는 것을 막는다 |
+| `EFFECT_ATTACK_DOWN` · `EFFECT_ATTACK_COUNT` · `EFFECT_POWER_CAP` | 「ダウン状態でもアタックできる」 · 카드에 걸면 이 턴에 그 카드가 어택할 수 있는 횟수(정수·함수, 「一度しか」 = 1), 플레이어에 걸면 시그니 어택 스텝마다 시그니 전체 횟수(`SetLabel(1)`이면 턴 전체) · 「パワーはＮより大きくならない」(마지막에 자른다) |
 | `EFFECT_ON_PLAY_COST_DOWN` · `EFFECT_ATTACK_BOTH_SIDES` · `EFFECT_EMPTY_ZONE_DAMAGE` | 「次に【出】能力を発動する場合…減る」(플레이어에, ena_cost. 다음 【出】을 발동하면 사라진다) · 「正面に加えてその両隣にもアタック」 · 「シグニのないシグニゾーンにアタックする場合…ダメージを与える」(플레이어에, target = 시그니) |
 | `Duel.PutOnField(c, p, no_play, down, no_rise)` · `Duel.Grow(c, p, no_play)` | 5번째: 「【ライズ】を無視して」(빈 존에만) · 3번째: 그로우한 루리그의 【出】은 발동하지 않는다 |
 | `Duel.GetEnaPlacedThisTurn(p)` · `c:GetFieldID()` | 이 턴에 p의 에나 존에 놓인 카드(지금 어디 있든) · 지금 객체 번호(영역을 옮기면 바뀐다) |
@@ -206,21 +206,21 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.FireTrapIcon(c)` | 체크 존의 카드도 된다(「チェックゾーンに置き…《トラップアイコン》を発動させる」). 끝난 뒤 체크 존에 남아 있으면 트래시로 |
 | `Duel.FireTrapOf(c, src)` · `c:HasTrapIcon(printed_only)` | 「それのトラップ能力を得て、その能力を発動する」: 바로 처리한다 · 얻은 《トラップアイコン》도 본다(printed_only면 인쇄된 것만) |
 | `Duel.PayEna(p, cost)` | 효과 처리 중에 에나 코스트를 낸다(「《無》を支払ってもよい。そうした場合」). 낼 수 없으면 false |
-| `EFFECT_CHECK_TO_TRASH` · `EFFECT_NEXT_CRUSH_NO_BURST` | 「チェックゾーンを離れる場合、代わりにトラッシュ」(카드에) · 「次にクラッシュされる…一番上のカードのライフバーストは発動しない」(플레이어에, 한 번) |
+| `EFFECT_MOVE_REDIRECT` + `aux.REDIRECT.CHECK_TO_TRASH` · `EFFECT_NO_BURST`(플레이어에) + `EFFECT_FLAG_NEXT_USE` | 「チェックゾーンを離れる場合、代わりにトラッシュ」(카드에) · 「次にクラッシュされる…一番上のカードのライフバーストは発動しない」(플레이어에, 한 번) |
 | `LOCATION_UNDER` · `c:GetHost()` | 다른 카드의 아래에 있다. 「このカードの上にある…」는 SetRange(LOCATION_UNDER)로 걸고 target에서 `x==e:GetHandler():GetHost()` |
 | `Duel.SelectTargetGroup(p, g, min, max)` | 그룹에서 대상을 고른다(아래 카드처럼 위치로 모을 수 없는 카드). 그 밖은 SelectTarget과 같다 |
 | `c:WasUnder(h)` | h가 마지막으로 장을 떠날 때 c가 그 아래에 있었다(「このシグニの下にあった」) |
 | `EFFECT_PAY_MULTI` | 한 장으로 여러 기호를 낸다. value = 색 \| 최소<<8 \| 최대<<12 \| 《無》 가능<<16. 에나 존 카드에 FIELD로(「《緑》《緑》を支払う際、代わりに…」), 에나 존 밖의 카드에 SINGLE로 걸면 그 카드가 지불 수단(키는 루리그 트래시로) |
-| `EFFECT_PAY_SUBSTITUTE` | 「《赤》か《青》を支払う際、代わりに《白》」: 플레이어에. value = 그 색 \| 더 낼 수 있는 색<<8 |
+| `EFFECT_ADD_PAY_COLOR`(FIELD `(LOCATION_ENA,0)`) | 「《赤》か《青》を支払う際、代わりに《白》」: 플레이어에. value = 그 색 \| 더 낼 수 있는 색<<8 |
 | `e:SetPayLimit(f)` · `EFFECT_FLAG_PAY_COLORED` · `EFFECT_PAY_COLORED_ONLY` | 「《無》コストは…でしか支払えない」(f(e, c) → 색 비트) · 「この能力の使用コストは無色ではないカードでしか」(효과 속성) · 「無色のカードでエナコストを支払えず」(플레이어에) |
 | `EFFECT_COIN_COST_ZERO` · `aux.CenterColor(p)` | 키를 낼 코인 코스트 0(루리그 덱에서 SINGLE) · 센터 루리그의 색 |
 | `EFFECT_FLAG_EICHI` · `aux.EichiCon(n)` · `aux.eichi_level[cid]` | 【英知】 능력 표시. `SetCondition(aux.EichiCon(n))`이면 저절로 붙는다(함수로 감싸면 `SetProperty`를 직접). 【英知】 조건이 레벨을 다르게 볼 때는 `aux.eichi_level[cid] = function(x, atk) return lo, hi end` |
 | `EFFECT_FLAG_LAYER` · `aux.LayerProp(n)` · `aux.HasLayer(c)` · `aux.SelectLayer(tp, src)` · `Duel.GainLayer(c, src, n, reset)` · `c:GetLayerIndices()` | 【レイヤー】로 주는 효과에 `SetProperty(aux.LayerProp(n))`(n = 카드 안의 번호). 「【レイヤー】を持つ」는 이 표시로 본다. 「それの《レイヤーアイコン》能力１つを得る」: SelectLayer로 번호를 고르고 GainLayer(n = 0이면 전부). 둘 이상이면 strings.json에 선택지 문자열 |
 | `EVENT_ABILITY_FIRED` · `e:IsHasProperty(prop)` · `c:GetTriggerDescs(prop, kind)` | 트리거 능력이 발동했다(eg = 그 카드, ep = 그 능력의 플레이어, re = 그 능력). 「【自】の【英知】能力が発動したとき」 = `re:IsHasProperty(EFFECT_FLAG_EICHI) and re:IsAbilityType(ABILITY_AUTO)` |
-| `EFFECT_NO_BURST_CRUSH` | 「このシグニによってクラッシュされたカードのライフバーストは発動しない」(가진 시그니가 크러시한 카드) |
+| `EFFECT_NO_BURST`(크러시하는 카드에) | 「このシグニによってクラッシュされたカードのライフバーストは発動しない」(가진 시그니가 크러시한 카드) |
 | `EFFECT_NO_OPP_POWER` / `_CARD`의 value | 0 = 증감 모두, 1 = 감소만(「減少しない」), 2 = 증가만(「＋されない」) |
-| `EFFECT_UNDER_ABILITY`의 property | 얻는 쪽에 `EFFECT_FLAG_EICHI`·`LAYER`를 주면 아래 카드의 그 속성 능력만 얻는다(「…の【常】の【英知】能力を得る」) |
-| `EFFECT_NO_MOVE` · `aux.NoMoveByOpp(c, desc, range, to, filter, cond, extra)` | 「…によって…に移動しない」: 효과에 의한 이동만(크러시·룰·코스트는 아니다). value = (e, c, to_loc, reason, rp) → true면 막는다 · 「対戦相手の効果によって」 헬퍼(to = 막을 목적지, 0이면 전부). `aux.LOCATION_NONFIELD` = 「場以外の領域」 |
+| `EFFECT_GAIN_ABILITIES`의 property | 얻는 쪽에 `EFFECT_FLAG_EICHI`·`LAYER`를 주면 아래 카드의 그 속성 능력만 얻는다(「…の【常】の【英知】能力を得る」) |
+| `EFFECT_NO_MOVE` · `aux.GrantNoMove(e, tc, kind, reset)` · `c:HasNoMove(kind)` · `aux.NoMoveByOpp(c, desc, range, to, filter, cond, extra)` | 「…に移動しない」「バニッシュされない」「手札に戻らない」: 카드에(SINGLE·FIELD). 모든 이동(효과·배틀·룰·코스트)에 묻는다. value = 함수 (e, c, to_loc, reason, rp) → true면 막는다(바니시면 reason에 `REASON_BANISH`. 효과 이동만 막으려면 `reason&REASON_EFFECT`를 본다) 또는 정수 `NOMOVE_BANISH`(「バニッシュされない」: 효과·배틀·파워 0 이하 룰) · `NOMOVE_BOUNCE`(장에서 패로) · `NOMOVE_SELF_TRASH`(자기 효과·코스트로 장에서 트래시, 리무브·출현 조건 포함. 룰 처리는 된다)(합칠 수 있다). 값이 없으면 효과 이동 전부. `EFFECT_FLAG_NEXT_USE`면 한 번 막고 사라진다(「次にバニッシュされる場合」) · `c:HasNoMove(kind)` = 그 정수 값이 걸려 있는가 · 「対戦相手の効果によって」 헬퍼(to = 막을 목적지, 0이면 전부). `aux.LOCATION_NONFIELD` = 「場以外の領域」 |
 | `EFFECT_NO_UP` · `EFFECT_NO_ENCORE_BET` · `EFFECT_NO_PUT_NONHAND` · `EFFECT_GROW_ONLY` · `EFFECT_CRUSH_LIMIT` | 「アップしない」 · 「アンコールとベットをできない」 · 「自身の効果によって手札以外からシグニを場に出せない」 · 「…にしかグロウできない」(target = 다음 루리그) · 「ライフクロスは１ターンにＮ枚までしかクラッシュされない」 |
 | `Duel.Flip(c, cid)` | 「このルリグを裏返す」: 양면 카드 c가 다른 면 cid가 된다(같은 핸들·자리·밑의 카드). 이 카드에 걸린 효과는 인쇄된 능력까지 모두 사라지고 그 면의 능력을 새로 얻는다(rule_240419). `EVENT_FLIPPED`(ev = 전의 cid). 됐으면 true |
 | `Duel.Cheer(c)` · `aux.AddCheer(c, desc, cost)` | 「このシグニをチアガールにする」: 시그니 존 → 빈 치어 존(같은 객체). 옮겼으면 true · 「【出】(cost)：このシグニをチアガールにする。」 |
@@ -317,34 +317,34 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.SetTrap(c, p, zone)` `Duel.OpenTrap(c)` `Duel.GetTrap(zone)` `c:HasTrapIcon()` | 【トラップ】 설치(존은 p가 고른다. zone을 주면 그 존에: 「それがあったシグニゾーンに」) / 표면으로 하고 발동 / 그 존의 것 / 《トラップアイコン》를 가졌다. 능력은 `SetType(EFFECT_TYPE_TRAP)`, 위치는 `LOCATION_TRAP`, 발동하면 `EVENT_TRAP` |
 | `Duel.UseFree(c, p)` | 「コストを支払わずに(…手札にあるかのように)使用する」: 상대 패·덱의 스펠, 루리그 덱의 아츠도. 왼쪽 위 코스트·베트·앙코르 없음, 한정 조건은 보지 않는다. 사용하면 true |
 | `Duel.SwapSigni(a, b또는zone)` · `Duel.GetPaidEna()` · `Duel.IsPlayerAffected(p, code)` · `Duel.GetBattleOpponent()` · `c:HasTiming(t)` | 두 시그니 자리 바꾸기(같은 객체) · 사용 코스트로 낸 에나 · 플레이어에 걸린 효과 |
-| `EFFECT_SIGNI_LIMIT` `EFFECT_DRAW_PHASE_COUNT` `EFFECT_ZERO_TO_TRASH` `EFFECT_DOUBLE_MINUS` `EFFECT_NO_REMOVE` `EFFECT_NO_NEGATE` | WX04 플레이어 효과(값은 effect.h). `EFFECT_DOUBLE_MINUS`는 플레이어(그 플레이어의 시그니가 상대 시그니에 거는 것)나 카드(그 카드에 걸리는 것)에 걸고, 코어가 파워 마이너스를 등록할 때 2배로 한다 |
-| `EFFECT_SIGNI_ATTACK_ONCE` `EFFECT_NO_BOUNCE` `EFFECT_NO_DOWN_BY_OPP` `EFFECT_NO_LRIG_DAMAGE` | 시그니 어택 스텝에 합계 1번 / 장에서 패로 돌아가지 않는다 / 상대 효과로 다운하지 않는다 / 상대 루리그가 대미지를 주지 않는다 |
+| `EFFECT_SIGNI_LIMIT` `EFFECT_DRAW_PHASE_COUNT` `EFFECT_MOVE_REDIRECT` + `aux.REDIRECT.ZERO_TO_TRASH` `EFFECT_DOUBLE_MINUS` `EFFECT_NO_REMOVE` `EFFECT_NO_NEGATE` | WX04 플레이어 효과(값은 effect.h). `EFFECT_DOUBLE_MINUS`는 플레이어(그 플레이어의 시그니가 상대 시그니에 거는 것)나 카드(그 카드에 걸리는 것)에 걸고, 코어가 파워 마이너스를 등록할 때 2배로 한다 |
+| `EFFECT_ATTACK_COUNT`(플레이어에, 값 1) `EFFECT_NO_MOVE`(`NOMOVE_BOUNCE`) `EFFECT_NO_DOWN_BY_OPP` `EFFECT_NO_DAMAGE` + `aux.DAMAGE.OPP_LRIG_ATTACK` | 시그니 어택 스텝에 합계 1번 / 장에서 패로 돌아가지 않는다 / 상대 효과로 다운하지 않는다 / 상대 루리그가 대미지를 주지 않는다 |
 | `Duel.GetBanishedCount(p)` `Duel.FireLifeBurst(c, p)` `c:GetCrossPartners()` | 이 턴에 바니시된 p의 시그니 수 / 그 카드의 라이프 버스트를 p가 발동(p 기본 = 주인. 「あなたは…発動させる」면 tp) / 크로스 짝 cid 표 |
-| `EFFECT_DRIVE_ATTACK` `EFFECT_IGNITION_COST_UP` 값 `EFFECT_LTRASH_IGNITION` + `SetTarget` `c:IsPreviousAcceCard()` | 드라이브 상태의 루리그도 어택한다 / 값(함수)이 있으면 그 횟수만큼 더한다 / 그 루리그의 【起】만 / 직전에 【アクセ】로 붙어 있었다 |
+| `EFFECT_DRIVE_ATTACK` `EFFECT_IGNITION_COST_UP` 값 `EFFECT_GAIN_ABILITIES`(`LOCATION_LTRASH`) + `SetTarget` `c:IsPreviousAcceCard()` | 드라이브 상태의 루리그도 어택한다 / 값(함수)이 있으면 그 횟수만큼 더한다 / 그 루리그의 【起】만 / 직전에 【アクセ】로 붙어 있었다 |
 | `aux.LEAVE_GUARD_OPS[cid]` | `EFFECT_LEAVE_GUARD`의 대체 행동이 파워 －가 아닐 때 `function(ge, c)` |
 | `EVENT_TO_LTRASH`(엑시드 코스트면 r에 `REASON_EXCEED`) `EVENT_SIGNI_MOVED` | 루리그 트래시에 놓였다 / 장의 시그니가 효과로 다른 존으로(`Duel.SwapSigni`) |
-| `EFFECT_UNDER_IGNITION` `EFFECT_LOSE_GUARD` `EFFECT_NO_OPP_POWER_CARD` `EFFECT_CANNOT_LOSE` | 아래 루리그의 【起】를 가진다 / 【ガード】를 잃는다 / 그 카드에 상대가 주는 파워 증감 무시 / 이 턴 패배하지 않는다 |
+| `EFFECT_GAIN_ABILITIES`(아래 루리그) `EFFECT_GUARD_ICON` 값 -1 `EFFECT_NO_OPP_POWER`(카드에) `EFFECT_CANNOT_LOSE` | 아래 루리그의 【起】를 가진다 / 【ガード】를 잃는다 / 그 카드에 상대가 주는 파워 증감 무시 / 이 턴 패배하지 않는다 |
 | `EFFECT_SET_BASE_LEVEL` · `EFFECT_SET_BASE_LIMIT` | 「基本レベル・基本リミットは…になる」: 인쇄된 값 대신 value를 바탕으로 하고 다른 수정은 그 위에(여럿이면 나중 것). WXK03-003A |
 | `EFFECT_NO_GAIN_ABILITY` · `EFFECT_NO_LOSE_ABILITY` | 「能力を新たに得られない」(용어집): 계속 주는 부여는 막고, 한 번 준 것은 이 효과보다 나중 것만 막는다(「効果を受けない」로 막지 못한다) · 「能力を失わない」. value 1 = 「対戦相手の効果によって」 |
 | `EFFECT_MULTI_KEY` | 「あなたはキーを好きな枚数場に出すことができる」(FIELD를 플레이어에, `SetTargetRange(1,0)`). value = 최대 장수(0 = 몇 장이든, 「２枚まで」면 2). 없으면 새 키를 낼 때 먼저 것을 치우고, 효과가 사라져 키가 여러 장이면 룰 처리로 1장만 남긴다 |
-| `EFFECT_UNDER_ABILITY` | 「このカードの下にある…の【常】と【自】と【起】の能力と、限定条件を得る」(SINGLE). 값 = 얻는 `ABILITY_*`, `SetLabel(1)`이면 한정 조건도(각각 맞아야 한다), `SetTarget` (e,c) = 아래 카드 필터. 【出】은 얻지 않는다 |
+| `EFFECT_GAIN_ABILITIES` | 「このカードの下にある / ルリグトラッシュにある…の…能力を得る(持つ)」(SINGLE, `SetRange` = 가진 쪽이 있어야 하는 곳, 기본 루리그 존). `SetTargetRange(LOCATION_LTRASH,0)`이면 자기 루리그 트래시에서, 아니면 이 카드 아래에서 가져온다. 값 = 얻는 `ABILITY_*`(0이면 【起】), `SetLabel(1)`이면 한정 조건도(각각 맞아야 한다), `SetTarget` (e,c) = 가져오는 카드 필터(「ルリグの」면 `x:IsType(TYPE_LRIG)`). 【出】은 얻지 않는다 |
 | `Duel.UseFree(c, p, pay)` | `pay`면 코스트를 내고 쓴다(타이밍은 무시) |
 | `EFFECT_CANNOT_GROW` | 「グロウできない」(플레이어에, 효과로 그로우하는 것도) |
-| `EFFECT_RESONA_TO_LTRASH` `Duel.IsExtraTurn()` | 바니시되는 레조나가 루리그 덱 대신 루리그 트래시로 / 지금 턴이 추가 턴인가 |
+| `EFFECT_MOVE_REDIRECT` + `aux.REDIRECT.RESONA_TO_LTRASH` `Duel.IsExtraTurn()` | 바니시되는 레조나가 루리그 덱 대신 루리그 트래시로 / 지금 턴이 추가 턴인가 |
 | `e:SetCheck(f)` + `SetExceedCost(n)` | 「エクシード１（白のカード）」: 아래 카드 n장 조합 `(g) → bool`. `EFFECT_REDUCE_COST`는 그로우 코스트에도 걸린다 |
 | `Duel.NegateSpell(false, true)` | 打ち消した 스펠이 트래시에 놓인 뒤 이 효과의 플레이어가 코스트 없이(한정 무시) 써도 된다(WX07-014) |
-| `EFFECT_INVERT_PLUS` `EFFECT_KILL_TO_TRASH` `EFFECT_SKIP_SIGNI_ATTACK` `EFFECT_SKIP_LRIG_ATTACK` | 상대 시그니에 상대가 주는 ＋를 －로 / 이 시그니가 바니시하면 트래시로 / 시그니·루리그 어택 스텝 스킵(플레이어에). `EFFECT_REDUCE_COST`의 값이 음수면 코스트 증가 |
+| `EFFECT_INVERT_POWER`(`POWER_INVERT_PLUS`, 플레이어에) `EFFECT_MOVE_REDIRECT` + `aux.REDIRECT.KILL_TO_TRASH` `EFFECT_SKIP_PHASE`(`STEP_SIGNI_ATTACK`) `EFFECT_SKIP_PHASE`(`STEP_LRIG_ATTACK`) | 상대 시그니에 상대가 주는 ＋를 －로 / 이 시그니가 바니시하면 트래시로 / 시그니·루리그 어택 스텝 스킵(플레이어에). `EFFECT_REDUCE_COST`의 값이 음수면 코스트 증가 |
 | `EVENT_FROZEN` | 효과로 동결 상태가 됐다(eg = 그 카드, ep = 컨트롤러) |
 | `g:Merge(o)` | o의 카드를 g에 더한다(같은 카드는 한 번) |
 | `EFFECT_IMMUNE` 값의 4번째 인자 | 라이프 버스트(가 처리 중에 만든 효과 포함)인가: `function(e,sc,sp,burst)` |
-| `EFFECT_NO_DAMAGE` `EFFECT_ZONE_LOCK` `EFFECT_ADD_PAY_COLOR` | 「このターン、ダメージを受けない」(플레이어에) / 그 시그니 존에 새로 배치 금지(플레이어에, 값 = 존 번호) / 에나에서 그 색으로도 낼 수 있다(SINGLE, 값 = 색) |
-| `EFFECT_NO_SELF_TRASH` | 「自分でこのシグニを場からトラッシュに置くことができない」(SINGLE): 리무브·자기 코스트·효과·출현 조건을 막는다. 룰 처리(레벨·리밋·체수 제한)는 된다 |
+| `EFFECT_NO_DAMAGE` · `aux.DAMAGE.*` `EFFECT_ZONE_LOCK` `EFFECT_ADD_PAY_COLOR` | 「ダメージを受けない」(FIELD를 플레이어에): `SetTarget(e, c)` = 데미지를 주는 카드 필터, value(e, src, by, attack, p) = 그 밖의 조건, `EFFECT_FLAG_NEXT_USE` = 「次にダメージを受ける場合、代わりに」(한 번), 횟수 제한(【常】)이면 그 횟수. 계속되는 것을 먼저 쓴다. 미리 만든 값: `aux.DAMAGE.OPP_EFFECT`(상대의 효과) · `SIGNI` · `LRIG`(루리그의 효과 데미지도) · `OPP_LRIG` · `OPP_LRIG_ATTACK`(상대 루리그의 어택) / 그 시그니 존에 새로 배치 금지(플레이어에, 값 = 존 번호) / 에나·`EFFECT_PAY_AS_ENA`의 카드가 그 색으로도 낼 수 있다(SINGLE·FIELD로 카드에, 값 = 색. 「《赤》か《青》を支払う際、代わりに《白》」 = FIELD `(LOCATION_ENA,0)` + `SetTarget` 백 + 값 赤\|青) |
+| `EFFECT_NO_MOVE`(`NOMOVE_SELF_TRASH`) | 「自分でこのシグニを場からトラッシュに置くことができない」(SINGLE): 리무브·자기 코스트·효과·출현 조건을 막는다. 룰 처리(레벨·리밋·체수 제한)는 된다 |
 | `c:GetResonaMaterials()` · `REASON_LANCER` | 레조나가 출현 조건으로 트래시에 둔 카드의 cid 표 · 【ランサー】 크러시의 `EVENT_CRUSHED` r |
 | `aux.RevealTop(tp, n, p)` | 「(p의)デッキの上からカードをＮ枚公開する」·「デッキの一番上を公開する」: 덱 위 n장을 공개한 그룹(p 기본 = tp). 자기 덱이면 《グリッド》 +1. 「それ」는 그룹의 카드마다 처리한다 |
 | `aux.RevealCount(tp, n)` · `EFFECT_REVEAL_PLUS` | 덱 위 n장 공개 장수(「１枚多く公開してもよい」면 묻는다). 덱 위 1장 공개 스크립트는 아직 안 쓴다 |
 | `Duel.Damage(p)` `Duel.GetDownLog(p)` · `EVENT_ARTS_HIT` | 효과로 대미지 / 이 턴 메인 페이즈에 다운된 카드 표 · 장의 시그니가 상대 아츠의 효과를 받았다 |
 | `Duel.ExtraTurn(p)` `Duel.EndTurn()` `c:HasAbility()` `Duel.Crush(p, n, refill, no_burst)` `Duel.Down(c, reason)` | 추가 턴 / 턴 종료 / 능력을 가졌나 / 버스트 없는 크러시 / 다운(`EVENT_DOWN`. 코스트면 r에 `REASON_COST`) |
-| `EFFECT_LTRASH_IGNITION` `EFFECT_IGNORE_LIMIT` `EFFECT_NO_HAND_ADD` `EFFECT_NO_OPP_POWER` `EFFECT_NEGATE_NEXT_ATTACK` · `EVENT_DOWN` `EVENT_GUARDED` `EVENT_NEGATED` | WX05(값은 effect.h·event.h) |
+| `EFFECT_GAIN_ABILITIES`(`LOCATION_LTRASH`) `EFFECT_IGNORE_LIMIT` `EFFECT_NO_HAND_ADD` `EFFECT_NO_OPP_POWER` `EFFECT_NEGATE_NEXT_ATTACK` · `EVENT_DOWN` `EVENT_GUARDED` `EVENT_NEGATED` | WX05(값은 effect.h·event.h) |
 | `Duel.GrowByEffect(c, p, no_play, strict)` | 「グロウコストを支払わず…グロウする」: 센터를 c로(같은 레벨도, 공통 루리그 타입은 필요, 다운이면 다운으로). no_play면 【出】이 발동하지 않는다. strict면 통상 그로우 조건(레벨이 하나 위)을 지키고 체크 존의 뒤집은 카드로도 된다(WXDi-P16-001A FAQ 2) |
 | `EFFECT_GROW_COST_ZERO` · `EFFECT_POWER_WATCH`·`EVENT_POWER_REACHED` | 그로우 코스트 《無×0》(플레이어에, target = 그 루리그) · 「パワーがN以上になったとき」(SINGLE 값 N, 넘을 때 이벤트) |
 | `Duel.GetTurnCount()` | 게임의 몇 번째 턴인가(「次のあなたのターン」을 셀 때) |
@@ -357,7 +357,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.GetAttackDrawCount(p)` | 이 턴의 어택 페이즈에 뽑은 장수 |
 | `aux.AddRide(c, desc)` `Duel.Ride(c)` `c:IsDrive()` | 【ライド】 / 센터 루리그가 c에 탄다(턴 종료 시까지, 갈아탄다) / ドライブ状態. 그렇게 되면 `EVENT_DRIVE` |
 | `Duel.PutKey(c, p)` | 효과로 키를 장에(코스트 없이). 「アーツ·スペルを使用したとき」는 `EVENT_USE_CARD`(eg = 그 카드, ep) |
-| `Duel.NegateAttack()` | 「そのアタックを無効にする」. 가드에 추가로 버리게 하는 것은 `EFFECT_GUARD_EXTRA`(플레이어에, 값 = 장수) |
+| `Duel.NegateAttack()` | 「そのアタックを無効にする」. 가드에 추가로 버리게 하는 것은 `EFFECT_GUARD_COST`(`GUARD_COST_ICON`)(플레이어에, 값 = 장수) |
 | `Duel.GetDeckbottomGroup(p, n)` | 덱 아래 n장(맨 아래가 첫째) |
 | `aux.AddAcce(c, desc, cost)` | 《アクセアイコン》와 에나 존에서 붙이는 【起】. cost가 없으면 《緑×0》 |
 | `aux.AddRise(c, filter, count, check, from)` | 라이즈 조건 「あなたの…のシグニＮ体の上に置く」(`EFFECT_RISE` 키워드 효과. value = count, `SetCheck` = check). filter는 소재 하나, check(g)는 소재 전체(「レベルの異なる」면 `aux.DistinctLevels`). 2체 이상이면 낼 존을 고른 뒤 나머지 소재를 고르고(손에서 낼 때·`Duel.PutOnField` 모두), 모두 한 존에 겹친다. from이면 나머지 소재를 그 위치에서(「トラッシュにある…３枚を重ね」면 `LOCATION_TRASH`. 트래시에서 깐 카드는 트리거하지 않는다, WXEX1-35) |
@@ -374,9 +374,28 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 
 ## 상수
 
+### 합친 효과 코드(API 3.12)
+
+한 가지 경우만 받던 코드를 범위(SINGLE / FIELD 카드 / FIELD 플레이어)와 값으로 고르는 코드로 합쳤다. 예전 이름은 없다.
+플레이어에 건다 = FIELD `SetTargetRange(1,0)`·`(0,1)`(대상 필터 없음), 카드에 건다 = SINGLE 또는 FIELD에 위치 범위·`SetTarget`.
+
+| 예전 | 지금 |
+|---|---|
+| `BANISH_TO_TRASH` `ZERO_TO_TRASH` `KILL_TO_TRASH` `LEAVE_TO_LTRASH` `LEAVE_EXCLUDE` `RESONA_TO_LTRASH` `CHECK_TO_TRASH` | `EFFECT_MOVE_REDIRECT` + `SetValue(aux.REDIRECT.<같은 이름>)`. 효과로 주면 `aux.GrantRedirect(e, tc, fn)`. `KILL_TO_TRASH`는 이 카드에 FIELD `(0,LOCATION_SZONE)` |
+| `CANNOT_BANISH` `NO_BOUNCE` `NO_SELF_TRASH` `BANISH_ONCE` | `EFFECT_NO_MOVE` + `SetValue(NOMOVE_BANISH / NOMOVE_BOUNCE / NOMOVE_SELF_TRASH)`, 「次に」는 `EFFECT_FLAG_NEXT_USE`. 효과로 주면 `aux.GrantNoMove(e, tc, kind)`, 확인은 `c:HasNoMove(kind)` |
+| `SKIP_GROW` `SKIP_ENA` `SKIP_MAIN` `SKIP_ATTACK_PHASE` `SKIP_SIGNI_ATTACK` `SKIP_LRIG_ATTACK` | `EFFECT_SKIP_PHASE` + `SetValue(PHASE_* / STEP_SIGNI_ATTACK / STEP_LRIG_ATTACK)`(합칠 수 있다) |
+| `PREVENT_DAMAGE`(값 2·3) `NO_LRIG_DAMAGE`(값 1) `NO_DAMAGE`(값 1·2) | `EFFECT_NO_DAMAGE` + `SetValue(aux.DAMAGE.*)`, 「次に」는 `EFFECT_FLAG_NEXT_USE`, 「…のシグニによって」는 `SetTarget` |
+| `ATTACK_ONCE` `SIGNI_ATTACK_ONCE`(값 1) | `EFFECT_ATTACK_COUNT` 값 1(카드에 = 그 카드, 플레이어에 = 시그니 어택 스텝 합계, `SetLabel(1)` = 턴 전체) |
+| `GUARD_ENA` `GUARD_EXTRA` `GUARD_TAX` `GUARD_BY_THREE` | `EFFECT_GUARD_COST` + `SetLabel(GUARD_COST_ENA / ICON / TAX / BY_THREE)` |
+| `NO_GUARD` · `CANNOT_GUARD`(값 = 레벨) · `LOSE_GUARD` | `EFFECT_CANNOT_GUARD`(`SetTarget` 없음 = 가드 자체 금지, 있으면 그 카드로만 금지) · `EFFECT_GUARD_ICON` 값 -1 |
+| `NO_OPP_POWER_CARD` · `INVERT_PLUS` `INVERT_MINUS` | `EFFECT_NO_OPP_POWER`(카드에) · `EFFECT_INVERT_POWER` + `SetValue(POWER_INVERT_PLUS / POWER_INVERT_MINUS)` |
+| `LTRASH_IGNITION` `UNDER_IGNITION` `UNDER_ABILITY` | `EFFECT_GAIN_ABILITIES`(`SetTargetRange(LOCATION_LTRASH,0)`면 루리그 트래시, `SetTarget` = 「ルリグの」 등) |
+| `PAY_SUBSTITUTE` | `EFFECT_ADD_PAY_COLOR` FIELD `(LOCATION_ENA,0)` + `SetTarget` |
+| `NO_BURST_CRUSH` `NEXT_CRUSH_NO_BURST` · `Duel.SetBurstTax` `Duel.SetBurstVeto` | `EFFECT_NO_BURST`(크러시하는 카드에 / 플레이어에 + `EFFECT_FLAG_NEXT_USE`) · `Duel.SetBurstCost(c, cost, 내는 플레이어)` |
+
 - 지속 효과 코드: `EFFECT_SET_POWER` `EFFECT_UPDATE_POWER` `EFFECT_CHANGE_COLOR` `EFFECT_ADD_COLOR` `EFFECT_ADD_CLASS` `EFFECT_CHANGE_LEVEL` `EFFECT_UPDATE_LEVEL` `EFFECT_UPDATE_LIMIT` `EFFECT_LOSE_ABILITY` `EFFECT_COPY` `EFFECT_MULTI_ENA`
 - 부여: `EFFECT_GRANT`
-- 금지·상한: `EFFECT_CANNOT_ATTACK`, `EFFECT_UPDATE_HAND_LIMIT`(FIELD, `SetTargetRange(1,0)` 자기 / `(0,1)` 상대, 값 ±), `EFFECT_SKIP_GROW`(「グロウフェイズをスキップする」, FIELD를 플레이어에), `EFFECT_CANNOT_GUARD`(FIELD를 `Duel.RegisterEffect`로 플레이어에, 값 = 가드할 수 없는 시그니 레벨), `EFFECT_CANNOT_BANISH`(「バニッシュされない」: 효과·배틀·파워 0 이하 룰 처리 모두. 바니시가 아닌 이동은 막지 않는다), `EFFECT_PREVENT_DAMAGE`(「次にダメージを受ける場合、代わりにダメージを受けない」: FIELD를 플레이어에, 한 번 쓰면 사라진다), `EFFECT_CANNOT_CRUSH`(「ライフクロスはクラッシュされない」: FIELD를 플레이어에. 어택·효과 모두), `EFFECT_MUST_ATTACK`(「可能ならばアタックしなければならない」: 이걸 가진 시그니가 어택할 수 있는 동안 시그니 어택 스텝을 끝낼 수 없다), `EFFECT_MUST_FRONT`(「対戦相手がシグニを配置する場合、可能ならばこのシグニの正面に」: SINGLE. 메인 페이즈·효과로 놓기 모두), `EFFECT_FREE_IGNITION`(「【起】能力を…コストを支払わずに使用できる」: SINGLE을 카드에. 그 카드의 【起】을 한 번 에나·코스트 없이 쓰고 사라진다. 코인은 낸다), `EFFECT_SET_BASE_POWER`(「基本パワーは…になる」: SET_POWER·UPDATE_POWER보다 먼저), `EFFECT_RESONA`(출현 조건. 값 = 재료 수. `aux.AddResonaProc`로 만든다), `EFFECT_CROSS`(크로스 조건. SINGLE, 값 = 짝의 cid(동명이 갈리면 대표 cid), label = `CROSS_RIGHT`「《X》の右」/ `CROSS_LEFT`「《X》の左」. 여러 개 등록하면 「か」. 3체 크로스의 「かつ」는 아직), `EFFECT_IMMUNE`(「…の効果を受けない」. 값 = `(e, 출처 카드, 출처 플레이어)` → bool. 파워·텍스트 변경, 이동, 상태 변경을 막는다. 이동·바니시 함수의 반환값으로 됐는지 안다), `EFFECT_SHADOW`(【シャドウ】「対戦相手によって対象にされない」. 값이 없으면 상대의 모든 대상 지정을 막고, 값 = `(e, 출처 카드, 출처 플레이어, 라이프 버스트인가)` → bool이면 「【シャドウ（…）】」로 맞는 출처만 막는다. 예: 【シャドウ（スペル）】 = `SetValue(function(e,x) return x:IsType(TYPE_SPELL) end)`), `EFFECT_BANISH_TO_TRASH`(바니시되면 에나 대신 트래시. 플레이어에 등록하면 「このターン」), `EFFECT_SKIP_ENA`(FIELD, `SetTargetRange(0,1)` = 상대), `EFFECT_ATTACK_ONCE`, `EFFECT_GUARD_ICON`(패의 시그니가 《ガードアイコン》を持つ), `EFFECT_GROW_PROC`(루리그에 SINGLE: `SetCost` = 【グロウ】 조건, `SetMinCost`·`SetDeclare`+`Duel.SetUseCost` = 그로우 코스트 감소). `EFFECT_CANNOT_CRUSH`의 값이 `CRUSH_NON_DAMAGE`면 데미지 외의 크러시만 막는다. `EFFECT_NO_GUARD`(FIELD, `(0,1)` = 상대가 가드할 수 없다), `EFFECT_GRANT_LIFEBURST`(FIELD, `(1,0)` = 자기의 모든 영역에서 LB 없는 카드가 `SetLabelObject`의 LB를 얻는다), `EFFECT_REDUCE_COST`(다른 카드의 사용 코스트를 줄인다: FIELD, `(1,0)`, `SetTarget(function(e,c))` = 어느 카드, `SetEnaCost("{C}")` = 빼는 기호, `SetValue` = 몇 번. 늘어난 코스트가 아니라 인쇄된 코스트에서 뺀다. 자기 코스트를 정하는 카드는 이 결과를 base로 받는다. 「次に…を使用する場合」는 `SetProperty(EFFECT_FLAG_NEXT_USE)`), `EFFECT_CANNOT_PLAY`(SINGLE: 조건이 맞는 동안 이 시그니를 새로 장에 낼 수 없다. 효과로도), `EFFECT_CANNOT_USE_ARTS`(FIELD, `(1,0)` = 자기는 아츠를 쓸 수 없다), `EFFECT_DISABLE_ABILITY`(그 분류의 능력을 쓸 수 없다·발동하지 않는다·적용되지 않는다. 값 = `ABILITY_*` 비트. 예: 「【出】能力は発動しない」 = `ABILITY_ON_PLAY`). `EVENT_BANISHED`의 `ev` = 바니시되기 직전의 레벨
+- 금지·상한: `EFFECT_CANNOT_ATTACK`, `EFFECT_UPDATE_HAND_LIMIT`(FIELD, `SetTargetRange(1,0)` 자기 / `(0,1)` 상대, 값 ±), `EFFECT_SKIP_PHASE`(`PHASE_GROW`)(「グロウフェイズをスキップする」, FIELD를 플레이어에), `EFFECT_CANNOT_GUARD`(FIELD를 플레이어에. `SetTarget(e, c)` = 가드에 못 쓰는 카드(예: `x:IsSigni() and x:GetLevel()==1`), `SetTarget`이 없으면 가드 자체를 못 한다), `EFFECT_NO_MOVE`(`NOMOVE_BANISH`)(「バニッシュされない」: 효과·배틀·파워 0 이하 룰 처리 모두. 바니시가 아닌 이동은 막지 않는다), `EFFECT_NO_DAMAGE` + `EFFECT_FLAG_NEXT_USE`(「次にダメージを受ける場合、代わりにダメージを受けない」: FIELD를 플레이어에, 한 번 쓰면 사라진다), `EFFECT_CANNOT_CRUSH`(「ライフクロスはクラッシュされない」: FIELD를 플레이어에. 어택·효과 모두), `EFFECT_MUST_ATTACK`(「可能ならばアタックしなければならない」: 이걸 가진 시그니가 어택할 수 있는 동안 시그니 어택 스텝을 끝낼 수 없다), `EFFECT_MUST_FRONT`(「対戦相手がシグニを配置する場合、可能ならばこのシグニの正面に」: SINGLE. 메인 페이즈·효과로 놓기 모두), `EFFECT_FREE_IGNITION`(「【起】能力を…コストを支払わずに使用できる」: SINGLE을 카드에. 그 카드의 【起】을 한 번 에나·코스트 없이 쓰고 사라진다. 코인은 낸다), `EFFECT_SET_BASE_POWER`(「基本パワーは…になる」: SET_POWER·UPDATE_POWER보다 먼저), `EFFECT_RESONA`(출현 조건. 값 = 재료 수. `aux.AddResonaProc`로 만든다), `EFFECT_CROSS`(크로스 조건. SINGLE, 값 = 짝의 cid(동명이 갈리면 대표 cid), label = `CROSS_RIGHT`「《X》の右」/ `CROSS_LEFT`「《X》の左」. 여러 개 등록하면 「か」. 3체 크로스의 「かつ」는 아직), `EFFECT_IMMUNE`(「…の効果を受けない」. 값 = `(e, 출처 카드, 출처 플레이어)` → bool. 파워·텍스트 변경, 이동, 상태 변경을 막는다. 이동·바니시 함수의 반환값으로 됐는지 안다), `EFFECT_SHADOW`(【シャドウ】「対戦相手によって対象にされない」. 값이 없으면 상대의 모든 대상 지정을 막고, 값 = `(e, 출처 카드, 출처 플레이어, 라이프 버스트인가)` → bool이면 「【シャドウ（…）】」로 맞는 출처만 막는다. 예: 【シャドウ（スペル）】 = `SetValue(function(e,x) return x:IsType(TYPE_SPELL) end)`), `EFFECT_MOVE_REDIRECT` + `aux.REDIRECT.BANISH_TO_TRASH`(바니시되면 에나 대신 트래시. 플레이어에 등록하면 「このターン」), `EFFECT_SKIP_PHASE`(`PHASE_ENA`)(FIELD, `SetTargetRange(0,1)` = 상대), `EFFECT_ATTACK_COUNT` 값 1, `EFFECT_GUARD_ICON`(패의 시그니가 《ガードアイコン》を持つ), `EFFECT_GROW_PROC`(루리그에 SINGLE: `SetCost` = 【グロウ】 조건, `SetMinCost`·`SetDeclare`+`Duel.SetUseCost` = 그로우 코스트 감소). `EFFECT_CANNOT_CRUSH`의 값이 `CRUSH_NON_DAMAGE`면 데미지 외의 크러시만 막는다. `EFFECT_CANNOT_GUARD`(`SetTarget` 없음)(FIELD, `(0,1)` = 상대가 가드할 수 없다), `EFFECT_GRANT_LIFEBURST`(FIELD, `(1,0)` = 자기의 모든 영역에서 LB 없는 카드가 `SetLabelObject`의 LB를 얻는다), `EFFECT_REDUCE_COST`(다른 카드의 사용 코스트를 줄인다: FIELD, `(1,0)`, `SetTarget(function(e,c))` = 어느 카드, `SetEnaCost("{C}")` = 빼는 기호, `SetValue` = 몇 번. 늘어난 코스트가 아니라 인쇄된 코스트에서 뺀다. 자기 코스트를 정하는 카드는 이 결과를 base로 받는다. 「次に…を使用する場合」는 `SetProperty(EFFECT_FLAG_NEXT_USE)`), `EFFECT_CANNOT_PLAY`(SINGLE: 조건이 맞는 동안 이 시그니를 새로 장에 낼 수 없다. 효과로도), `EFFECT_CANNOT_USE_ARTS`(FIELD, `(1,0)` = 자기는 아츠를 쓸 수 없다), `EFFECT_DISABLE_ABILITY`(그 분류의 능력을 쓸 수 없다·발동하지 않는다·적용되지 않는다. 값 = `ABILITY_*` 비트. 예: 「【出】能力は発動しない」 = `ABILITY_ON_PLAY`). `EVENT_BANISHED`의 `ev` = 바니시되기 직전의 레벨
 - 옆 존까지 어택: `EFFECT_ATTACK_NEIGHBOR`(SINGLE. 어택할 때 묻는다)
 - 키워드: `EFFECT_LANCER` `EFFECT_S_LANCER` `EFFECT_DOUBLE_CRUSH` `EFFECT_TRIPLE_CRUSH` `EFFECT_ASSASSIN` (인쇄는 `SINGLE` + `SetRange(LOCATION_SZONE)`, 부여는 `c:GrantEffect`)
 - 이벤트: `EVENT_ON_PLAY` `EVENT_LEAVE_FIELD` `EVENT_BANISHED` `EVENT_TO_TRASH` `EVENT_TO_ENA` `EVENT_TO_HAND` `EVENT_DRAW` `EVENT_ATTACK` `EVENT_CRUSHED` `EVENT_DAMAGE` `EVENT_GROW` `EVENT_REFRESH` `EVENT_TURN_END` `EVENT_MOVED_TO_DECK`(효과 하나에 한 번, eg = 옮겨진 카드, rp = 효과의 플레이어) `EVENT_VIRUS_REMOVED`(【ウィルス】 하나마다, ep = 그 존의 주인, ev = 존 번호) `EVENT_BLOOD_ARMED`(血晶武装状態가 됐을 때만, eg = 그 시그니, ep = 컨트롤러) `EVENT_REVEALED_FROM_HAND`(효과로 패를 공개, 공개 한 번에 한 번. eg = 공개한 카드, ep = 패 주인, rp = 효과의 플레이어. 패의 카드 자신의 【自】는 `SetRange(LOCATION_HAND)`) `EVENT_LIFE_ADDED`(라이프 클로스에 1장 더해질 때마다, ep = 그 라이프의 주인) `EVENT_LIFEBURST`(라이프 버스트를 발동했다, ep = 주인) `EVENT_RISEN`(이 시그니가 라이즈됐다. eg = 밑이 된 시그니, `Duel.GetRiser()` = 위에 놓인 시그니) `EVENT_HEAVEN`(《ヘブン》した. eg = 크로스한 시그니 전부, ep = 컨트롤러. 「このシグニが《ヘブン》したとき」는 SINGLE) `EVENT_PHASE_START+PHASE_*` `EVENT_CUSTOM`

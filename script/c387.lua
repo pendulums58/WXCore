@@ -55,7 +55,7 @@ function s.initial_effect(c)
       if v then e1:SetValue(v) end
       r:RegisterEffect(e1)
     end
-    add(EFFECT_LEAVE_TO_LTRASH)
+    add(EFFECT_MOVE_REDIRECT,aux.REDIRECT.LEAVE_TO_LTRASH)
     local lv,pw=0,0
     for _,cid in ipairs(s.excluded and s.excluded[tp] or {}) do
       local x=Duel.GetMatchingGroup(function(c) return c:GetCode()==cid end,tp,LOCATION_EXCLUDE,0,nil):GetFirst()

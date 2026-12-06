@@ -394,7 +394,7 @@ function aux.NoMoveByOpp(c, desc, range, to, filter, cond, extra)
   if filter then e1:SetTarget(function(e, x) return filter(x) end) end
   if cond then e1:SetCondition(cond) end
   e1:SetValue(function(e, x, to_loc, reason, rp)
-    return rp ~= e:GetHandlerPlayer() and (to == 0 or to_loc & to ~= 0) and (not extra or extra(e, x, to_loc, reason, rp))
+    return reason & REASON_EFFECT ~= 0 and rp ~= e:GetHandlerPlayer() and (to == 0 or to_loc & to ~= 0) and (not extra or extra(e, x, to_loc, reason, rp))
   end)
   return e1
 end
@@ -517,6 +517,63 @@ end
 -- 「ターン終了時まで、それは【…】を得る」·「アタックできない」: 카드가 얻는 능력. 대상 고정([まで]). reset 기본 = 턴 종료 시
 -- 「…を得たとき」(WXDi-P04-035): 장의 시그니가 이것으로 키워드를 얻으면 aux.EVENT_KEYWORD_GAINED + code(eg = 그 시그니, ep = 컨트롤러)
 aux.EVENT_KEYWORD_GAINED = EVENT_CUSTOM + 0x4000000
+-- ── 놓이는 곳 바꾸기(EFFECT_MOVE_REDIRECT의 value) ──
+-- value(e, c, from_loc, to_loc, reason, rp) → 새 위치(그대로면 nil). 자주 쓰는 것
+aux.REDIRECT = {
+  -- 「バニッシュされる場合、エナゾーンに置かれる代わりにトラッシュに置かれる」
+  BANISH_TO_TRASH = function(e, c, from, to, r) if r & REASON_BANISH ~= 0 and to == LOCATION_ENA then return LOCATION_TRASH end end,
+  -- 「パワーが０以下のシグニがバニッシュされる場合、…トラッシュに」(룰 처리의 바니시)
+  ZERO_TO_TRASH = function(e, c, from, to, r) if r & REASON_BANISH ~= 0 and r & REASON_RULE ~= 0 and to == LOCATION_ENA then return LOCATION_TRASH end end,
+  -- 「対戦相手のシグニがこのシグニによってバニッシュされる場合、…トラッシュに」: 이 카드에 FIELD로(SetTargetRange(0,LOCATION_SZONE))
+  KILL_TO_TRASH = function(e, c, from, to, r)
+    if r & REASON_BANISH ~= 0 and to == LOCATION_ENA and Duel.GetBanisher() == e:GetHandler() then return LOCATION_TRASH end
+  end,
+  -- 「場を離れる場合、代わりにルリグトラッシュに / ゲームから除外される」
+  LEAVE_TO_LTRASH = function(e, c, from, to) if from & LOCATION_FIELD ~= 0 and to & LOCATION_FIELD == 0 then return LOCATION_LTRASH end end,
+  LEAVE_EXCLUDE = function(e, c, from, to) if from & LOCATION_FIELD ~= 0 and to & LOCATION_FIELD == 0 then return LOCATION_EXCLUDE end end,
+  -- 레조나: 「バニッシュされる場合、ルリグデッキに戻る代わりにルリグトラッシュに」
+  RESONA_TO_LTRASH = function(e, c, from, to, r) if r & REASON_BANISH ~= 0 then return LOCATION_LTRASH end end,
+  -- 「そのカードがチェックゾーンを離れる場合、代わりにトラッシュに置く」
+  CHECK_TO_TRASH = function(e, c, from, to) if from & LOCATION_CHECK ~= 0 and to ~= LOCATION_TRASH then return LOCATION_TRASH end end,
+}
+
+-- ── 데미지를 막는 조건(EFFECT_NO_DAMAGE의 value) ──
+-- value(e, src, by, attack, p): src = 데미지를 주는 카드(없으면 nil), by = 주는 플레이어, attack = 어택에 의한 데미지인가, p = 받는 플레이어
+aux.DAMAGE = {
+  -- 「対戦相手の効果によってダメージを受けない」(어택·【ランサー】 데미지는 효과가 아니다 SPK01-13 FAQ 3)
+  OPP_EFFECT = function(e, src, by, atk, p) return src == nil and by ~= p end,
+  -- 「シグニによって / シグニからダメージを受ける場合」(…のシグニ면 SetTarget으로 좁힌다)
+  SIGNI = function(e, src) return src ~= nil and src:IsSigni() end,
+  -- 「ルリグによってダメージを受けない」: 루리그의 효과 데미지도(WXK03-001 FAQ 11)
+  LRIG = function(e, src) return src ~= nil and src:IsType(TYPE_LRIG) end,
+  -- 「対戦相手のルリグによってダメージを受ける場合」(WXK01-002)
+  OPP_LRIG = function(e, src, by, atk, p) return src ~= nil and by ~= p and src:IsType(TYPE_LRIG) end,
+  -- 「対戦相手のルリグはあなたにダメージを与えない」(WX14-003): 루리그 어택
+  OPP_LRIG_ATTACK = function(e, src, by, atk, p) return atk and src ~= nil and by ~= p and src:IsType(TYPE_LRIG) end,
+}
+
+-- 「ターン終了時まで、それは…の場合、代わりに…に置かれる」: tc에 SINGLE EFFECT_MOVE_REDIRECT를 준다. fn은 aux.REDIRECT의 것 등
+function aux.GrantRedirect(e, tc, fn, reset)
+  local e1 = Effect.CreateEffect(e:GetHandler())
+  e1:SetType(EFFECT_TYPE_SINGLE)
+  e1:SetCode(EFFECT_MOVE_REDIRECT)
+  e1:SetValue(fn)
+  e1:SetReset(reset or RESET_PHASE + PHASE_END)
+  tc:GrantEffect(e1)
+  return e1
+end
+
+-- 「ターン終了時まで、バニッシュされない / 場から手札に戻らない」: tc에 SINGLE EFFECT_NO_MOVE(값 = NOMOVE_* 또는 함수)를 준다
+function aux.GrantNoMove(e, tc, kind, reset)
+  local e1 = Effect.CreateEffect(e:GetHandler())
+  e1:SetType(EFFECT_TYPE_SINGLE)
+  e1:SetCode(EFFECT_NO_MOVE)
+  e1:SetValue(kind)
+  e1:SetReset(reset or RESET_PHASE + PHASE_END)
+  tc:GrantEffect(e1)
+  return e1
+end
+
 function aux.GrantKeyword(e, tc, code, reset)
   local e1 = Effect.CreateEffect(e:GetHandler())
   e1:SetType(EFFECT_TYPE_SINGLE)

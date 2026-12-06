@@ -12,7 +12,7 @@ function s.initial_effect(c)
   e1:SetOperation(function(e,tp,eg)
     local h=e:GetHandler()
     if h:IsLocation(LOCATION_SZONE) and (function(p) for lv=1,4 do if Duel.GetMatchingGroup(function(x) return (function(x) return x:IsSigni() and x:IsClass(0,RACE_DENKI) end)(x) and x:GetLevel()==lv end,p,LOCATION_ENA,0,nil):GetCount()<2 then return false end end return true end)(tp) then
-      aux.GrantKeyword(e,h,EFFECT_CANNOT_BANISH)
+      aux.GrantNoMove(e,h,NOMOVE_BANISH)
       aux.GrantKeyword(e,h,EFFECT_IMMUNE):SetValue(function(e2,sc,sp) return sp~=e2:GetHandlerPlayer() and sc:IsType(TYPE_ARTS) and sc:GetCostTotal()<=1 end)
     end
   end)

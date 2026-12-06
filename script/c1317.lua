@@ -23,7 +23,7 @@ function s.initial_effect(c)
   end)
   c:RegisterEffect(e2)
 end
-s.grants={EFFECT_DOUBLE_CRUSH,EFFECT_ASSASSIN,EFFECT_LANCER,EFFECT_CANNOT_BANISH}
+s.grants={EFFECT_DOUBLE_CRUSH,EFFECT_ASSASSIN,EFFECT_LANCER,EFFECT_NO_MOVE}  -- EFFECT_NO_MOVE = 「バニッシュされない」
 -- 대상은 공개한 카드를 보고 고른다(FAQ 1). 시그니가 없어도 공개한다(FAQ 4)
 function s.op(e,tp)
   aux.ShuffleDeck(tp)
@@ -34,6 +34,6 @@ function s.op(e,tp)
   -- 공개한 시그니마다 그 레벨의 능력(《グリッド》로 2장, WX06-033 FAQ 4)
   for top in g:Iter() do
     local code=top:IsSigni() and s.grants[aux.RefLevel(tp,top)]
-    if code then aux.GrantKeyword(e,tc,code) end  -- [まで] ターン終了時まで
+    if code==EFFECT_NO_MOVE then aux.GrantNoMove(e,tc,NOMOVE_BANISH) elseif code then aux.GrantKeyword(e,tc,code) end  -- [まで] ターン終了時まで
   end
 end

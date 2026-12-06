@@ -6,11 +6,12 @@ local s,id=GetID()
 s.houseki=aux.ClassFilter(0,RACE_HOUSEKI)
 function s.initial_effect(c)
   -- [の間] 【常】 ＜宝石＞인지는 계속 본다(FAQ 2)
-  for _,code in ipairs{EFFECT_DOUBLE_CRUSH,EFFECT_CANNOT_BANISH} do
+  for _,code in ipairs{EFFECT_DOUBLE_CRUSH,EFFECT_NO_MOVE} do
     local e1=Effect.CreateEffect(c)
     e1:SetType(EFFECT_TYPE_FIELD)
     e1:SetDescription(aux.Ability(id,0))
     e1:SetCode(code)
+    if code==EFFECT_NO_MOVE then e1:SetValue(NOMOVE_BANISH) end
     e1:SetRange(LOCATION_LRIG)
     e1:SetTargetRange(LOCATION_SZONE,0)
     e1:SetTarget(function(e,x) return s.houseki(x) end)

@@ -17,7 +17,8 @@ function s.initial_effect(c)
       -- [の間] 「このターン」 추가 어택 페이즈도(FAQ 2)
       local e1=Effect.CreateEffect(e:GetHandler())
       e1:SetType(EFFECT_TYPE_FIELD)
-      e1:SetCode(EFFECT_SKIP_SIGNI_ATTACK)
+      e1:SetCode(EFFECT_SKIP_PHASE)
+      e1:SetValue(STEP_SIGNI_ATTACK)
       e1:SetTargetRange(1,1)
       e1:SetReset(RESET_PHASE+PHASE_END)
       Duel.RegisterEffect(e1,tp)
@@ -43,7 +44,8 @@ function s.initial_effect(c)
       -- [の間] 「このターン」
       local e1=Effect.CreateEffect(e:GetHandler())
       e1:SetType(EFFECT_TYPE_FIELD)
-      e1:SetCode(EFFECT_SKIP_LRIG_ATTACK)
+      e1:SetCode(EFFECT_SKIP_PHASE)
+      e1:SetValue(STEP_LRIG_ATTACK)
       e1:SetTargetRange(1,1)
       e1:SetReset(RESET_PHASE+PHASE_END)
       Duel.RegisterEffect(e1,tp)
@@ -69,7 +71,7 @@ function s.initial_effect(c)
   e3:SetOperation(function(e,tp,eg)
     local tc=Duel.GetFirstTarget()
     if tc and tc:IsRelateToEffect(e) then
-      aux.GrantKeyword(e,tc,EFFECT_CANNOT_BANISH)  -- [まで] ターン終了時まで
+      aux.GrantNoMove(e,tc,NOMOVE_BANISH)  -- [まで] ターン終了時まで
     end
   end)
   c:RegisterEffect(e3)

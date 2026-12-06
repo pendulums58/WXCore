@@ -9,7 +9,7 @@ function s.initial_effect(c)
   e1:SetType(EFFECT_TYPE_FIELD)
   -- [の間] 【常】
   e1:SetDescription(aux.Ability(id,0))
-  e1:SetCode(EFFECT_NO_OPP_POWER_CARD)
+  e1:SetCode(EFFECT_NO_OPP_POWER)
   e1:SetRange(LOCATION_SZONE)
   e1:SetTargetRange(LOCATION_SZONE,0)
   e1:SetTarget(function(e,x) return x~=e:GetHandler() end)

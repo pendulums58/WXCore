@@ -27,7 +27,7 @@ function s.initial_effect(c)
   end)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then aux.GrantKeyword(e,tc,EFFECT_CANNOT_BANISH) end  -- [まで] ターン終了時まで
+    if tc and tc:IsRelateToEffect(e) then aux.GrantNoMove(e,tc,NOMOVE_BANISH) end  -- [まで] ターン終了時まで
   end)
   c:RegisterEffect(e2)
 end

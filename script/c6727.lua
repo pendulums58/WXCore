@@ -23,7 +23,7 @@ function s.initial_effect(c)
       e1:SetValue(function(e,sc,sp) return sp~=tc:GetControler() end)
       e1:SetReset(RESET_PHASE+PHASE_END)
       tc:GrantEffect(e1)
-      aux.GrantKeyword(e,tc,EFFECT_NO_BOUNCE)
+      aux.GrantNoMove(e,tc,NOMOVE_BOUNCE)
     end
   end)
   c:RegisterEffect(e1)

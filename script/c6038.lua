@@ -36,7 +36,8 @@ function s.initial_effect(c)
         -- [まで] 「【常】：バニッシュされない。」を得る
         local g=Effect.CreateEffect(e:GetHandler())
         g:SetType(EFFECT_TYPE_SINGLE)
-        g:SetCode(EFFECT_CANNOT_BANISH)
+        g:SetCode(EFFECT_NO_MOVE)
+        g:SetValue(NOMOVE_BANISH)
         g:SetReset(RESET_PHASE+PHASE_END)
         rc:GrantEffect(g)
       end

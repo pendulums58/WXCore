@@ -18,7 +18,7 @@ function s.initial_effect(c)
   e2:SetCode(EFFECT_NO_MOVE)
   e2:SetRange(LOCATION_SZONE)
   e2:SetCondition(function(e) return Duel.GetTurnPlayer()==e:GetHandlerPlayer() end)
-  e2:SetValue(function(ef,x,to,r,rp) return x:IsLocation(LOCATION_SZONE) and to~=LOCATION_ENA and rp~=x:GetControler() end)
+  e2:SetValue(function(ef,x,to,r,rp) return r&REASON_EFFECT~=0 and x:IsLocation(LOCATION_SZONE) and to~=LOCATION_ENA and rp~=x:GetControler() end)
   c:RegisterEffect(e2)
   for _,code in ipairs({EVENT_ON_PLAY,EVENT_SIGNI_MOVED}) do
     local e3=Effect.CreateEffect(c)

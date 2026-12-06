@@ -10,7 +10,9 @@ function s.initial_effect(c)
     for tc in Duel.GetMatchingGroup(function(x) return x:IsSigni() and (x:IsClass(0,RACE_BUYU)) end,tp,LOCATION_SZONE,0,nil):Iter() do
       local e1=Effect.CreateEffect(e:GetHandler())
       e1:SetType(EFFECT_TYPE_SINGLE)
-      e1:SetCode(EFFECT_BANISH_ONCE)
+      e1:SetCode(EFFECT_NO_MOVE)
+      e1:SetValue(NOMOVE_BANISH)
+      e1:SetProperty(EFFECT_FLAG_NEXT_USE)
       e1:SetReset(RESET_PHASE+PHASE_END)
       tc:RegisterEffect(e1)
     end

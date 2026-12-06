@@ -18,7 +18,7 @@ function s.initial_effect(c)
     -- [まで] 「そのアタックの間」
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_FIELD)
-    e1:SetCode(EFFECT_NO_GUARD)
+    e1:SetCode(EFFECT_CANNOT_GUARD)
     e1:SetTargetRange(0,1)
     e1:SetReset(RESET_ATTACK)
     Duel.RegisterEffect(e1,tp)

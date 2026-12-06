@@ -124,7 +124,7 @@ case("難攻不落: ベット하면 둘 다. ①로 붙인 시그니도 바니�
   pick(t, HINT_TARGET, ch)
   pick(t, HINT_TARGET, h)
   t:expect(t:wait(HINT_DEFENSE))
-  t:expect(t:coins(0) == 0 and t:keyword(h, EFFECT_CANNOT_BANISH) and not t:keyword(other, EFFECT_CANNOT_BANISH), "상대 턴 동안")
+  t:expect(t:coins(0) == 0 and t:keyword(h, EFFECT_NO_MOVE) and not t:keyword(other, EFFECT_NO_MOVE), "상대 턴 동안")
   t:expect(t:is_in(ch, 0, "trash") and t:count(0, "hand") == 1, "②로 방금 붙인 【チャーム】을 트래시에 두고 1장")
 end)
 

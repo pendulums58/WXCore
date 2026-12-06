@@ -18,7 +18,8 @@ function s.initial_effect(c)
       e1:SetTargetRange(1,0)
       e1:SetValue(CRUSH_NON_DAMAGE)
     else
-      e1:SetCode(EFFECT_ATTACK_ONCE)
+      e1:SetCode(EFFECT_ATTACK_COUNT)
+      e1:SetValue(1)
       e1:SetTargetRange(0,LOCATION_LRIG+LOCATION_SZONE)
     end
     Duel.RegisterEffect(e1,tp)

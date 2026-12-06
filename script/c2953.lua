@@ -13,7 +13,8 @@ function s.initial_effect(c)
     if tc:IsLocation(LOCATION_SZONE) then
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_SINGLE)
-    e1:SetCode(EFFECT_CANNOT_BANISH)
+    e1:SetCode(EFFECT_NO_MOVE)
+    e1:SetValue(NOMOVE_BANISH)
     e1:SetReset(RESET_PHASE+PHASE_END)
     tc:RegisterEffect(e1)
     end
