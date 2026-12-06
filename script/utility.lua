@@ -533,6 +533,30 @@ function aux.EnaTrashCost(n, filter)
   end
 end
 
+-- 「このアーツを使用する際、あなたのルリグデッキから＜色＞のアーツ１枚をルリグトラッシュに置いてもよい。
+--  そうした場合、このアーツの使用コストは《色×3》減る」(WX24-P2 ウィッシュ): e에 SetMinCost·SetDeclare·SetCost를 건다.
+-- col = COLOR_*, sym = 줄일 기호("{W}{W}{W}"). 원래 코스트를 낼 수 없으면 묻지 않고 놓는다
+function aux.ArtsDiscount(e, col, sym)
+  local art = nil
+  local function arts(e1, tp)
+    local h = e1:GetHandler()
+    return Duel.GetMatchingGroup(function(x) return x ~= h and x:IsType(TYPE_ARTS) and x:IsColor(col) end, tp, LOCATION_LDECK, 0, nil)
+  end
+  e:SetMinCost(function(e1, tp, base) return arts(e1, tp):GetCount() > 0 and Duel.ReduceCost(base, sym, 1) or base end)
+  e:SetDeclare(function(e1, tp)
+    art = nil
+    local base, g = Duel.GetUseCost(), arts(e1, tp)
+    if g:GetCount() > 0 and (not Duel.CanPayEna(tp, base) or Duel.SelectYesNo(tp)) then
+      art = Duel.SelectCards(tp, g, 1, 1):GetFirst()
+      Duel.SetUseCost(Duel.ReduceCost(base, sym, 1))
+    end
+  end)
+  e:SetCost(function(e1, tp, eg, ep, ev, re, r, rp, chk)
+    if chk == 0 then return true end
+    if art then Duel.SendToLrigTrash(art, REASON_COST) end
+  end)
+end
+
 -- ── 능력 부여 ──
 
 -- 「ターン終了時まで、それは【…】を得る」·「アタックできない」: 카드가 얻는 능력. 대상 고정([まで]). reset 기본 = 턴 종료 시

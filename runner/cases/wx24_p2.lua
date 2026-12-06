@@ -100,3 +100,18 @@ case("P2-026: 【ガード】할 때 가드 카드 대신 에나의 ＜植物＞
   t:expect(t:is_in(plant, 0, "trash"), "트래시로")
   t:expect(t:count(0, "life_cloth") == 5, "데미지를 막았다")
 end)
+
+-- ── aux.ArtsDiscount 008 加持祈禱 ──
+
+case("P2-008: 루리그 덱의 녹색 아츠를 루리그 트래시에 두면 《緑×3》 줄어 에나 없이 쓴다", "WX24-P2-008", function(t)
+  p2(t)
+  local w = t:put(N["008"], 0, "lrig_deck")
+  local g = t:put(N["037"], 0, "lrig_deck")  -- 蔓巻発条(녹색 아츠)
+  main(t, 0)
+  t:expect(t:answer(t:action(ACT_END)))
+  local r = drive(t, HINT_PRE_ATTACK, 0)
+  t:expect(r and t:answer(t:action(ACT_USE, w)), "에나 0장이어도 쓸 수 있다")
+  drive(t, HINT_ATTACK_LRIG, 0)
+  t:expect(t:is_in(g, 0, "lrig_trash"), "코스트로 루리그 트래시에")
+  t:expect(t:is_in(w, 0, "lrig_trash"), "가지기도도 썼다")
+end)

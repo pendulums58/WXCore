@@ -285,6 +285,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `aux.SetCostBy(e, f)` | 사용(그로우) 코스트를 `f(e,tp,base)` → `"{R}{C}"`로 정한다. base = 다른 카드의 감소까지 뺀 코스트. f는 무엇이든 볼 수 있다. `Duel.ReduceCost(base,"{U}",n)`과 함께 |
 | `aux.Discard(p, n)` | 「手札をＮ枚捨てる」: p가 고르고 모자라면 있는 만큼. 버린 장수 |
 | `aux.DiscardCost(n, filter)` | 「手札をＮ枚捨てる」 코스트: `e:SetCost(aux.DiscardCost(1))` |
+| `aux.ArtsDiscount(e, col, sym)` | 「このアーツを使用する際、あなたのルリグデッキから＜色＞のアーツ１枚をルリグトラッシュに置いてもよい。そうした場合、このアーツの使用コストは《色×3》減る」: e에 SetMinCost·SetDeclare·SetCost를 건다. `aux.ArtsDiscount(e1, COLOR_WHITE, "{W}{W}{W}")`(WX24-P2 ウィッシュ) |
 | `aux.EnaTrashCost(n, filter)` | 「エナゾーンから(…の)カードＮ枚をトラッシュに置く」 코스트: `e:SetCost(aux.EnaTrashCost(2, aux.IsDissona))` |
 | `aux.GrantKeyword(e, tc, code, reset)` | 「ターン終了時まで、…を得る」(키워드·어택 불가 등). reset 기본 = 턴 종료 시 |
 | `aux.ExcavateToHand(tp, n, filter, min, max, hidden)` | 덱 위 n장을 공개(hidden이면 자기만 봄)해 min~max장을 패에. 고른 묶음과 나머지를 돌려준다(나머지는 부른 쪽이 옮긴다) |
