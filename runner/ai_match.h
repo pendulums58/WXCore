@@ -74,6 +74,8 @@ void set_card_values_path(const std::string& path);
 
 // 덱 풀(덱 파일 이름): prefix로 시작하는 것, built_only면 시험 덱 제외. 못 읽은 덱 수를 skipped에
 std::vector<std::string> deck_pool(const std::string& prefix, bool built_only, int* skipped = nullptr);
+// 덱 목록 파일(한 줄에 덱 파일 이름 하나, 학습 앱이 쓴다). 못 읽은 덱은 빼고 skipped에
+std::vector<std::string> deck_list(const std::string& path, int* skipped = nullptr);
 
 Summary run(const Options& opt);
 

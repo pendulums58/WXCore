@@ -35,6 +35,7 @@ static void print_stack() {
 #include "ai_match.h"
 #include "card_db.h"
 #include "fuzz.h"
+#include "job.h"
 #include "train.h"
 #include "value.h"
 #include "lua_cases.h"
@@ -50,6 +51,7 @@ static void print_stack() {
 //         wx_runner --learn-cards [판 수] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 카드 점수표(V 고정)
 //         wx_runner --branch [판 수] [--horizon 2] [--picks] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N] [--pick-stats 파일]  — 갈라 보기(판마다 결정 하나를 후보별로 다시 둔다)
 //         wx_runner --fit-picks 표.json 통계.json... [--report 파일]  — 고르기 모델(A5k): --pick-stats 합계를 더해 회귀하고 표의 "pick_model"에 쓴다
+//         --train·--learn-value·--learn-cards·--branch는 --deck-list 파일(한 줄에 덱 하나)로 덱 풀을 줄 수 있다. --progress-json: 진행 한 줄 JSON(학습 앱 wx_trainer)
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 // 리플레이 파일을 다시 돌린다: 응답이 모두 받아들여지고 기록된 승자와 같으면 0(A5a)
 static int run_replay(const char* path) {
@@ -125,6 +127,14 @@ int main(int argc, char** argv) {
   });
 #endif
 #endif
+  // --progress-json(어느 자리든): 학습 앱이 읽는 진행 한 줄 JSON을 표준 출력에 낸다(docs/ai-tools.md 1절)
+  for (int i = 1; i < argc; ++i)
+    if (std::strcmp(argv[i], "--progress-json") == 0) {
+      wxjob::set_enabled(true);
+      for (int j = i; j + 1 < argc; ++j) argv[j] = argv[j + 1];
+      --argc;
+      --i;
+    }
   if (argc > 2 && std::strcmp(argv[1], "--replay") == 0) return run_replay(argv[2]);
   if (argc > 1 && std::strcmp(argv[1], "--fuzz") == 0) {
     wxfuzz::Options o;
@@ -164,6 +174,7 @@ int main(int argc, char** argv) {
       else if (a == "--lambda" && i + 1 < argc) o.lambda = std::atof(argv[++i]);
       else if (a == "--alpha" && i + 1 < argc) o.alpha = std::atof(argv[++i]);
       else if (a == "--pool" && i + 1 < argc) o.pool = argv[++i];
+      else if (a == "--deck-list" && i + 1 < argc) o.deck_list = argv[++i];
       else if (a == "--built") o.pool.clear();
       else if (a == "--horizon" && i + 1 < argc) o.horizon = std::atoi(argv[++i]);
       else if (a == "--picks") o.picks = true;
@@ -178,10 +189,12 @@ int main(int argc, char** argv) {
       else if (a == "--seed" && i + 1 < argc) o.seed = std::strtoull(argv[++i], nullptr, 10);
       else if (pos++ == 0) o.games = std::atoi(argv[i]);
     }
-    if (stats) wxvalue::run_stats(o);
-    else if (branch) wxvalue::run_branch(o);
-    else if (cards) wxvalue::run_cards(o);
-    else wxvalue::run(o);
+    int n = 0;
+    if (stats) n = wxvalue::run_stats(o);
+    else if (branch) n = wxvalue::run_branch(o);
+    else if (cards) n = wxvalue::run_cards(o);
+    else n = wxvalue::run(o);
+    wxjob::emit(wxjob::Out("end").num("ok", n > 0).num("games", n));
     return 0;
   }
   if (argc > 2 && std::strcmp(argv[1], "--fit-picks") == 0) {
@@ -203,12 +216,14 @@ int main(int argc, char** argv) {
       else if (a == "--validate" && i + 1 < argc) o.validate = std::atoi(argv[++i]);
       else if (a == "--adopt-z" && i + 1 < argc) o.adopt_z = std::atof(argv[++i]);
       else if (a == "--pool" && i + 1 < argc) o.pool = argv[++i];
+      else if (a == "--deck-list" && i + 1 < argc) o.deck_list = argv[++i];
       else if (a == "--weights" && i + 1 < argc) o.weights = argv[++i];
       else if (a == "--reports" && i + 1 < argc) o.reports = argv[++i];
       else if (a == "--seed" && i + 1 < argc) o.seed = std::strtoull(argv[++i], nullptr, 10);
       else if (pos++ == 0) o.generations = std::atoi(argv[i]);
     }
     const int adopted = wxtrain::run(o);
+    wxjob::emit(wxjob::Out("end").num("ok", 1).num("adopted", adopted));
     std::printf("학습 %d세대: 채택 %d\n", o.generations, adopted);
     return 0;
   }

@@ -15,6 +15,7 @@
 
 #include "ai_match.h"
 #include "card_db.h"
+#include "job.h"
 #include "wx_ai.h"
 
 namespace wxtrain {
@@ -142,6 +143,16 @@ struct Progress {
   std::string deck0, deck1;
   int a_seat = 0;
 
+  // 학습 앱(--progress-json): 이번 실행 전체의 판 수·남은 시간과 지금 대전의 승률
+  void emit(double rate) const {
+    if (!wxjob::enabled()) return;
+    const long long all = total * (last - first + 1), now = total * (generation - first) + done;
+    const double elapsed = static_cast<double>(std::time(nullptr) - started);
+    wxjob::emit(wxjob::Out("progress").num("gen", generation).num("first", first).num("last", last).str("stage", stage)
+                    .num("done", static_cast<double>(now)).num("total", static_cast<double>(all)).num("rate", rate)
+                    .num("eta", now > 0 ? elapsed / now * (all - now) : -1));
+  }
+
   void write() const {
     if (path.empty()) return;
     std::ostringstream s;
@@ -208,6 +219,7 @@ Rate match(const Weights& a, const Weights& b, int games, uint64_t seed0, const 
     }
     if (a_seat == 1 && pair_played == 2) pair_scores.push_back(pair_wins / 2.0);  // 두 판 다 끝난 쌍만
     ++g_progress.done;
+    g_progress.emit(played ? static_cast<double>(wins) / played : 0.5);
   }
   Rate r;
   r.rate = played ? static_cast<double>(wins) / played : 0.5;
@@ -228,10 +240,11 @@ int run(const Options& opt) {
   const std::string path = opt.weights.empty() ? wxtest::data_dir() + "/ai/data/weights.json" : opt.weights;
   const std::string rdir = opt.reports.empty() ? wxtest::data_dir() + "/ai/reports" : opt.reports;
   std::filesystem::create_directories(rdir);
-  const std::vector<std::string> pool = wxaimatch::deck_pool(opt.pool, false);
+  const std::vector<std::string> pool = opt.deck_list.empty() ? wxaimatch::deck_pool(opt.pool, false) : wxaimatch::deck_list(opt.deck_list);
   const std::vector<std::string> built = wxaimatch::deck_pool("", true);
+  const std::string pool_name = opt.deck_list.empty() ? "`" + opt.pool + "*`" : "목록";
   if (pool.empty()) {
-    std::printf("FAIL train: 덱 풀(%s)이 비었음\n", opt.pool.c_str());
+    std::printf("FAIL train: 덱 풀(%s)이 비었음\n", opt.deck_list.empty() ? opt.pool.c_str() : opt.deck_list.c_str());
     return 0;
   }
   // 챔피언: 기본값 위에 파일 값, 거기에 executor 규칙 가산점
@@ -278,6 +291,7 @@ int run(const Options& opt) {
       rates.emplace_back(rp, rm);
       g_progress.pairs.emplace_back(rp, rm);
       if (!opt.quiet) std::printf("  세대 %d 후보 쌍 %d: + %.1f%%  - %.1f%%\n", gen, p + 1, rp * 100, rm * 100), std::fflush(stdout);
+      wxjob::emit(wxjob::Out("pair").num("gen", gen).num("pair", p + 1).num("plus", rp).num("minus", rm));
     }
     // 승률 차 방향으로 옮긴다(± 쌍의 차가 10%면 σ의 절반만큼). 한 세대에 σ보다 많이 옮기지 않는다
     Weights next = champ;
@@ -307,7 +321,7 @@ int run(const Options& opt) {
     std::sort(moved.rbegin(), moved.rend());
     std::ofstream rep(rdir + "/gen-" + std::to_string(gen) + ".md", std::ios::binary);
     rep << "# 학습 세대 " << gen << "\n\n";
-    rep << "- 덱 풀: `" << opt.pool << "*` " << pool.size() << "개, 후보 쌍 " << opt.pairs << "개 × 챔피언과 " << opt.games
+    rep << "- 덱 풀: " << pool_name << " " << pool.size() << "개, 후보 쌍 " << opt.pairs << "개 × 챔피언과 " << opt.games
         << "판, 실패 " << failed << "판\n";
     rep << "- 검증(새 대 옛, 처음 보는 시드): 학습 덱 풀 " << opt.validate << "판 **" << std::lround(rv * 1000) / 10.0
         << "%**, 구축덱 풀 " << opt.validate / 2 << "판 " << std::lround(rb * 1000) / 10.0 << "%\n";
@@ -331,6 +345,7 @@ int run(const Options& opt) {
     std::fflush(stdout);
     generation = gen;
     g_progress.history.push_back({gen, rv, rb, ok, v.lower(opt.adopt_z)});
+    wxjob::emit(wxjob::Out("gen").num("gen", gen).num("validate", rv).num("built", rb).num("lower", v.lower(opt.adopt_z)).num("adopted", ok));
     g_progress.stage = gen == g_progress.last ? "끝" : "다음 세대";
     g_progress.write();
     if (ok) {

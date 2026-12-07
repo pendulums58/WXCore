@@ -35,6 +35,7 @@
 | `wx_runner --train` | 가중치 학습(진화 전략, 자리 바꿔 두 번 두기, 신뢰 하한으로 채택) |
 | `wx_runner --learn-value` | 판 평가 함수 V 학습(TD) |
 | `python tools/train_monitor.py` | 학습 진행 창 |
+| `wx_trainer` | AI 학습 앱(덱 고르기 → 종류·설정 → 시작, 채택·백업·되돌리기, `docs/ai-tools.md` 1절) |
 | 프레임 「AI와 대전」 | AI와 대전, 관전(양쪽 AI) |
 | `wx_runner --arts-report` | AI가 읽은 아츠 효과 프로필 표(`ai/reports/arts_profiles.md`) |
 

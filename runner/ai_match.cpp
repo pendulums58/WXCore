@@ -389,6 +389,22 @@ std::vector<std::string> deck_pool(const std::string& prefix, bool built_only, i
   return pool;
 }
 
+std::vector<std::string> deck_list(const std::string& path, int* skipped) {
+  std::vector<std::string> pool;
+  std::ifstream f(path, std::ios::binary);
+  for (std::string name; std::getline(f, name);) {
+    if (!name.empty() && name.back() == '\r') name.pop_back();
+    if (name.empty()) continue;
+    wxtest::DeckFile d;
+    std::string why;
+    if (load(name, d, why)) pool.push_back(name);
+    else if (skipped) ++*skipped;
+  }
+  std::sort(pool.begin(), pool.end());
+  pool.erase(std::unique(pool.begin(), pool.end()), pool.end());
+  return pool;
+}
+
 Summary run(const Options& opt) {
   g_trace = opt.trace;
   g_weights_path = opt.weights;

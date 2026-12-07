@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -17,11 +18,25 @@
 #include "ai_match.h"
 #include "card_db.h"
 #include "fuzz.h"
+#include "job.h"
 #include "wx_ai.h"
 
 namespace wxvalue {
 
 namespace {
+
+// 덱 풀: 덱 목록 파일(학습 앱) > 접두어 > 구축덱(pool이 비면, 시험 덱 제외)
+std::vector<std::string> pool_of(const Options& opt) {
+  return opt.deck_list.empty() ? wxaimatch::deck_pool(opt.pool, opt.pool.empty()) : wxaimatch::deck_list(opt.deck_list);
+}
+
+// 학습 앱(--progress-json): 이번 실행의 판 수와 남은 시간
+void emit_progress(const char* stage, int done, int total, std::chrono::steady_clock::time_point started) {
+  if (!wxjob::enabled()) return;
+  const double elapsed = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+  wxjob::emit(wxjob::Out("progress").str("stage", stage).num("done", done).num("total", total)
+                  .num("eta", done > 0 ? elapsed / done * (total - done) : -1));
+}
 
 struct State {
   std::vector<float> x;
@@ -232,7 +247,7 @@ int run_cards(const Options& opt) {
   const std::string vpath = opt.value.empty() ? wxtest::data_dir() + "/ai/data/value.json" : opt.value;
   const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/card_values_td.json" : opt.out;
   const std::string rep = opt.report.empty() ? wxtest::data_dir() + "/ai/reports/card_values.md" : opt.report;
-  const std::vector<std::string> pool = wxaimatch::deck_pool(opt.pool, opt.pool.empty());
+  const std::vector<std::string> pool = pool_of(opt);
   if (pool.empty()) {
     std::printf("FAIL cards: 덱 풀(%s)이 비었음\n", opt.pool.c_str());
     return 0;
@@ -512,7 +527,7 @@ int run_branch(const Options& opt) {
   const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/card_values.json" : opt.out;
   const std::string rep =
       opt.report.empty() ? wxtest::data_dir() + (opt.picks ? "/ai/reports/branch_picks.md" : "/ai/reports/branch.md") : opt.report;
-  const std::vector<std::string> pool = wxaimatch::deck_pool(opt.pool, opt.pool.empty());
+  const std::vector<std::string> pool = pool_of(opt);
   if (pool.empty()) {
     std::printf("FAIL branch: 덱 풀(%s)이 비었음\n", opt.pool.c_str());
     return 0;
@@ -562,7 +577,9 @@ int run_branch(const Options& opt) {
   // 결정 종류(요청 힌트 × 고른 행동 종류)별 후회 합·횟수
   std::map<std::pair<uint32_t, uint32_t>, std::pair<double, int>> regret;
   int trained = 0, failed = 0, points_seen = 0, branches = 0, rejected = 0, flat = 0;
+  const auto started = std::chrono::steady_clock::now();
   for (int g = 0; g < opt.games; ++g) {
+    emit_progress("갈라 보기", g, opt.games, started);
     const uint64_t seed = mix(opt.seed * 2147483647ull + games + g);
     const uint64_t h = mix(seed);
     const std::string& d0 = pool[h % pool.size()];
@@ -730,6 +747,8 @@ int run_branch(const Options& opt) {
     if ((g + 1) % 100 == 0) {
       std::printf("  %d판: 갈래 %d개(거부 %d), 칸 %zu개\n", g + 1, branches, rejected, cells.size());
       std::fflush(stdout);
+      wxjob::emit(wxjob::Out("metric").num("games", static_cast<double>(games + trained)).num("branches", branches)
+                      .num("cells", static_cast<double>(cells.size())));
     }
     if ((g + 1) % 1000 == 0) {  // 중간 저장(오래 돌다 죽어도 남게)
       save_cells(cells, games + trained, kShrink, out, kNote, &combos, end_table);
@@ -808,7 +827,7 @@ int run_branch(const Options& opt) {
 int run(const Options& opt) {
   const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/value.json" : opt.out;
   const std::string rep = opt.report.empty() ? wxtest::data_dir() + "/ai/reports/value.md" : opt.report;
-  const std::vector<std::string> pool = wxaimatch::deck_pool(opt.pool, opt.pool.empty());  // --built: 시험 덱 뺀 구축덱
+  const std::vector<std::string> pool = pool_of(opt);  // --built: 시험 덱 뺀 구축덱
   if (pool.empty()) {
     std::printf("FAIL value: 덱 풀(%s)이 비었음\n", opt.pool.c_str());
     return 0;
@@ -828,7 +847,10 @@ int run(const Options& opt) {
   // 검증 판: 학습과 다른 시드. AI는 아직 V를 쓰지 않으므로 상태는 V와 상관없다(한 번만 모은다)
   std::vector<Sample> holdout;
   int failed = 0;
+  const auto started = std::chrono::steady_clock::now();
+  const int all = opt.holdout + opt.games;
   for (int i = 0; i < opt.holdout; ++i) {
+    emit_progress("검증 판", i, all, started);
     std::vector<State> st[2];
     int winner = 0;
     if (!play_game(mix(opt.seed * 7919 + 900000000ull + i), pool, st, winner)) {
@@ -841,9 +863,11 @@ int run(const Options& opt) {
   const Metrics before = evaluate(m, holdout);
   std::printf("검증 %zu상태: 학습 전 로그 손실 %.4f, 정확도 %.1f%%\n", holdout.size(), before.logloss, before.acc * 100);
   std::fflush(stdout);
+  wxjob::emit(wxjob::Out("metric").num("games", static_cast<double>(m.games)).num("logloss", before.logloss).num("acc", before.acc));
 
   int trained = 0;
   for (int g = 0; g < opt.games; ++g) {
+    emit_progress("학습", opt.holdout + g, all, started);
     std::vector<State> st[2];
     int winner = 0;
     if (!play_game(mix(opt.seed * 104729 + m.games + g), pool, st, winner)) {
@@ -856,12 +880,14 @@ int run(const Options& opt) {
       const Metrics now = evaluate(m, holdout);
       std::printf("  %d판: 검증 로그 손실 %.4f, 정확도 %.1f%%\n", g + 1, now.logloss, now.acc * 100);
       std::fflush(stdout);
+      wxjob::emit(wxjob::Out("metric").num("games", static_cast<double>(m.games + trained)).num("logloss", now.logloss).num("acc", now.acc));
     }
   }
   m.games += trained;
   save(m, out, opt.lambda);
 
   const Metrics after = evaluate(m, holdout);
+  wxjob::emit(wxjob::Out("metric").num("games", static_cast<double>(m.games)).num("logloss", after.logloss).num("acc", after.acc));
   std::ofstream r(rep, std::ios::binary);
   r << "# 판 평가 함수 V\n\n";
   r << "- 학습: 셀프 플레이(AI 대 AI, 덱 풀 `" << opt.pool << "*` " << pool.size() << "개) " << trained << "판(누적 " << m.games
@@ -889,7 +915,7 @@ int run(const Options& opt) {
 }
 
 int run_stats(const Options& opt) {
-  const std::vector<std::string> pool = wxaimatch::deck_pool(opt.pool, opt.pool.empty());
+  const std::vector<std::string> pool = pool_of(opt);
   if (pool.empty()) return 0;
   const size_t n = wxai_features(nullptr, nullptr, 0);
   size_t ia = 0, ie = 0, it = 0;

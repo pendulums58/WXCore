@@ -41,3 +41,7 @@ tools/card_nos.json
 ai/reports/progress.json
 ai/reports/progress.json.tmp
 ai/reports/gen-*-next.json
+
+# AI 학습 앱(wx_trainer)의 학습 결과(채택 전)·백업. 사람마다 다르다
+ai/data/staging/
+ai/data/backup/

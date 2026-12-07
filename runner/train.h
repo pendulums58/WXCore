@@ -14,6 +14,7 @@ struct Options {
   double adopt_z = 1.64;   // 채택: 검증 승률 − z×표준오차(자리 바꾼 쌍 단위)가 50%를 넘을 때(z 1.64 = 한쪽 95%)
   uint64_t seed = 1;
   std::string pool = "AI_";  // 학습 덱 풀(파일 이름 접두어)
+  std::string deck_list;     // 덱 목록 파일(있으면 pool 대신. 학습 앱이 쓴다)
   std::string weights;       // 가중치 파일(읽고 쓴다). 비우면 ai/data/weights.json
   std::string reports;       // 보고서 폴더. 비우면 ai/reports
   bool quiet = false;

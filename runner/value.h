@@ -15,6 +15,7 @@ struct Options {
   double alpha = 0.05;   // 학습률
   uint64_t seed = 1;
   std::string pool = "AI_";
+  std::string deck_list;  // 덱 목록 파일(있으면 pool 대신. 학습 앱이 쓴다)
   std::string out;       // V 파일. 비우면 ai/data/value.json(있으면 이어서 학습)
   std::string report;    // 보고서. 비우면 ai/reports/value.md
   std::string value;     // run_cards·run_branch가 쓰는 V 파일. 비우면 ai/data/value.json
