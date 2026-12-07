@@ -23,6 +23,7 @@ namespace {
 
 constexpr int kMaxSteps = 200000;
 constexpr uint32_t kMaxTurns = 400;
+constexpr int kMaxTurnRequests = 3000;  // 한 턴의 요청 수(능력이 끝없이 반복되는 판. 효과가 쌓여 걸음이 점점 느려진다)
 constexpr int kMaxAnswers = 50000;  // 요청 하나에 낼 수 있는 응답 수(wxai의 후보 한도보다 크게)
 bool g_trace = false;               // 전체 뷰 메시지·응답을 찍는다(실패한 시드를 볼 때)
 
@@ -152,6 +153,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
   wx_start(duel);
 
   uint32_t turns = 0;
+  int turn_requests = 0;
   int decisions = 0;             // 판단 자리의 행동 선택 수(갈라 보기 번호)
   uint32_t branch_turn = 0;      // 갈라진 턴
   bool won = false;
@@ -185,7 +187,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
           std::printf("  %s\n", line);
           std::fflush(stdout);
         }
-        if (type == WX_MSG_NEW_TURN) ++turns;
+        if (type == WX_MSG_NEW_TURN) ++turns, turn_requests = 0;
         if (type == WX_MSG_WIN) {
           won = true;
           winner = m[6];
@@ -226,6 +228,10 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
       return true;
     }
     if (r != WX_NEED_RESPONSE) continue;
+    if (++turn_requests > kMaxTurnRequests) {
+      why = "끝나지 않음(한 턴에 요청 " + std::to_string(kMaxTurnRequests) + "개 초과)";
+      return false;
+    }
     if (!has_req) {
       why = "NEED_RESPONSE인데 요청 메시지가 없음";
       return false;

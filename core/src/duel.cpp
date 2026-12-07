@@ -1115,6 +1115,14 @@ bool Duel::effect_live(const Effect& e) const {
 // ── 조작 ──
 
 EffectId Duel::become_copy(CardIdx c, Cid cid, PlayerId by, uint32_t reset) {
+  // 이번 턴에 쓴 《ターン１回》 능력(설명 번호로 같은 능력을 찾는다). 같은 카드가 되어 같은 능력이 다시 붙어도 횟수는 이어진다
+  // (사용자 결정 2026-12-07: WXDi-P07-041이 자기 자신과 같은 카드가 되어 【起】를 끝없이 쓰던 것)
+  const ObjId oid = state.cards.get(c).oid;
+  std::map<uint32_t, uint32_t> used;
+  effects.for_each([&](Effect& e) {
+    if (e.handler == c && e.count_limit && e.desc && e.count_used && (e.count_game || e.count_oid == oid))
+      used[e.desc] = std::max(used[e.desc], e.count_used);
+  });
   // 제거: 그 객체에 걸린 고정 효과(수정·얻은 능력·이전 복사). 상태 플래그는 남는다(FAQ 8)
   effects.for_each([&](Effect& e) {
     if (e.handler == c && !e.printed && (e.type & EFFECT_TYPE_SINGLE) && effect_live(e))
@@ -1129,6 +1137,14 @@ EffectId Duel::become_copy(CardIdx c, Cid cid, PlayerId by, uint32_t reset) {
   e.reset = reset;
   register_effect(id, c);
   run_initial_effect(c, cid, id);
+  if (!used.empty())
+    effects.for_each([&](Effect& x) {
+      if (x.copy_of != id || x.handler != c || !x.count_limit) return;
+      const auto it = used.find(x.desc);
+      if (it == used.end()) return;
+      x.count_used = it->second;
+      x.count_oid = oid;
+    });
   return id;
 }
 

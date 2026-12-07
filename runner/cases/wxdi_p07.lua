@@ -133,3 +133,13 @@ case("P07-039: 어택 페이즈에 정면의 시그니가 배틀로 바니시되
   end
   t:expect(t:is_in(o, 1, "trash"), "트래시에 " .. tostring(t:at(o)))
 end)
+
+-- ── 041 羅星姫　カーニバル//メモリア ──
+
+case("P07-041: 【起】으로 자기 자신과 같은 카드가 되어도 《ターン１回》는 이어진다(같은 턴에 다시 못 쓴다)", "용어집: ターン１回, 사용자 결정 2026-12-07", function(t)
+  p07(t)
+  local x = t:put(N["041"], 0, "signi_left")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, x, 0)) and drive(t))
+  t:expect(t:action(ACT_ABILITY, x, 0) == nil, "다시 쓸 수 있음")
+end)
