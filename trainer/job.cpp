@@ -291,6 +291,7 @@ std::vector<std::string> runner_args(const Paths& p, const Job& j) {
     return {};
   }
   a.insert(a.end(), {"--seed", std::to_string(j.seed), "--deck-list", (dir / "decks.txt").string(), "--progress-json"});
+  if (opt("threads", 1) > 1) a.insert(a.end(), {"--threads", num_arg(opt("threads", 1))});
   return a;
 }
 

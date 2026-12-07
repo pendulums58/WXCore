@@ -73,7 +73,7 @@ struct Job {
   int done_units = 0;   // value·branch: 끝낸 묶음. train은 결과 파일의 generation − start_gen으로 센다
   int start_gen = 0;    // train: 시작할 때 결과 파일의 generation
   uint64_t seed = 1;
-  // 종류별 옵션(이름 → 값). 이름은 러너 옵션과 같다(pairs·games·validate·adopt_z·holdout·lambda·alpha·horizon·picks·vs_end)
+  // 종류별 옵션(이름 → 값). 이름은 러너 옵션과 같다(pairs·games·validate·adopt_z·holdout·lambda·alpha·horizon·picks·vs_end·threads)
   std::map<std::string, double> opt;
   std::vector<std::string> decks;  // staging/<종류>/decks.txt(러너 --deck-list)
 };

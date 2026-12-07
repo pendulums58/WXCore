@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <thread>
 
 #define NOMINMAX
 #include <windows.h>
@@ -67,6 +68,9 @@ App::App(const std::string& root) {
   paths_.root = fs::path(root);
   set_[1].units = 5, set_[1].games = 2000;
   set_[2].units = 5, set_[2].games = 1000;
+  // 대전 스레드: CPU 하나는 화면·다른 일에 남긴다
+  const int cpus = static_cast<int>(std::thread::hardware_concurrency());
+  for (auto& s : set_) s.threads = std::max(1, cpus - 1);
   load_decks();
   backups_ = wxjob::backups(paths_);
   for (const auto& k : wxjob::kinds()) load_history(k.id);
@@ -133,6 +137,7 @@ void App::load_staged(const std::string& kind) {
   s.alpha = static_cast<float>(o("alpha", s.alpha));
   s.horizon = static_cast<int>(o("horizon", s.horizon));
   s.picks = o("picks", 0) != 0;
+  s.threads = static_cast<int>(o("threads", s.threads));
   s.vs_end = o("vs_end", 0) != 0;
   if (!j.decks.empty()) {
     for (auto& d : decks_) d.on = std::find(j.decks.begin(), j.decks.end(), d.stem) != j.decks.end();
@@ -168,6 +173,7 @@ void App::start_new() {
   j.units = std::max(1, s.units);
   j.seed = static_cast<uint64_t>(std::max(1, s.seed));
   j.opt["games"] = s.games;
+  j.opt["threads"] = std::max(1, s.threads);
   if (j.kind == "train") {
     j.opt["pairs"] = s.pairs;
     j.opt["validate"] = s.validate;
@@ -201,6 +207,12 @@ void App::start_new() {
 void App::resume_job() {
   std::string err;
   if (!wxjob::load_job(paths_, kind_id(), job_, err)) {
+    error_ = err;
+    return;
+  }
+  // 스레드 수는 결과에 영향이 없어 이어 할 때 바꿀 수 있다
+  job_.opt["threads"] = std::max(1, set_[static_cast<size_t>(kind_)].threads);
+  if (!wxjob::save_job(paths_, job_, err)) {
     error_ = err;
     return;
   }
@@ -456,6 +468,9 @@ void App::draw_settings() {
       ImGui::TextColored(kDimText, "V는 ai/data/value.json(채택된 것)을 쓴다");
     }
   }
+  ImGui::InputInt("스레드", &s.threads);
+  help("대전을 동시에 두는 스레드 수(CPU 수까지). 결과는 스레드 수와 상관없이 같아 이어 할 때 바꿔도 된다");
+  ImGui::SameLine();
   ImGui::InputInt("시드", &s.seed);
   ImGui::SameLine();
   ImGui::Checkbox("처음부터(지금 결과 파일 없이)", &s.fresh);

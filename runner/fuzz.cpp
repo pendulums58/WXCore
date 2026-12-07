@@ -310,8 +310,9 @@ void on_log(void* user, const char* msg) { static_cast<std::vector<std::string>*
 
 // ── 실제 DB ──
 
+// 스레드마다 따로 연다(캐시·콜백 버퍼가 있어 나눠 쓰지 못한다. 학습 --threads)
 wxtest::CardDb& real_db() {
-  static wxtest::CardDb db;
+  thread_local wxtest::CardDb db;
   if (!db.is_open()) db.open(wxtest::data_dir() + "/wixoss.db");
   return db;
 }
@@ -319,7 +320,7 @@ wxtest::CardDb& real_db() {
 int read_real_card(void*, uint32_t cid, wx_card_data* out) { return real_db().fill(cid, out) ? 1 : 0; }
 
 const char* read_real_script(void*, const char* name, size_t* len) {
-  static std::string code;
+  thread_local std::string code;
   if (!real_db().read_script(name, code)) return nullptr;
   *len = code.size();
   return code.c_str();

@@ -10,12 +10,14 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <mutex>
 #include <sstream>
 #include <vector>
 
 #include "ai_match.h"
 #include "card_db.h"
 #include "job.h"
+#include "parallel.h"
 #include "wx_ai.h"
 
 namespace wxtrain {
@@ -188,38 +190,51 @@ struct Rate {
 // 덱 유불리·선후공·뽑기 운이 쌍 안에서 상쇄되고, 가중치 차이가 결과를 바꾼 쌍만 남는다(사용자 지적 2026-12-03)
 Rate match(const Weights& a, const Weights& b, int games, uint64_t seed0, const std::vector<std::string>& pool, int* failed) {
   const std::string ja = to_json(a, 0, ""), jb = to_json(b, 0, "");
-  int wins = 0, played = 0;
-  std::vector<double> pair_scores;  // 쌍마다 a의 승수 / 2
-  int pair_wins = 0, pair_played = 0;
-  for (int i = 0; i < games; ++i) {
+  // 판은 여러 스레드로 두고(--threads), 합계는 판 번호 순서대로 낸다(스레드 수와 상관없이 같은 결과)
+  std::vector<int> result(static_cast<size_t>(games), -1);  // a의 승수, 실패면 -1
+  std::mutex mu;
+  int live_wins = 0, live_played = 0;
+  wxpar::run(games, [&](int i) {
     const uint64_t seed = seed0 + static_cast<uint64_t>(i / 2);
     const uint64_t h = mix(seed);
     const std::string& d0 = pool[h % pool.size()];
     const std::string& d1 = pool[(h >> 32) % pool.size()];
     const int a_seat = i % 2;
-    if (a_seat == 0) pair_wins = pair_played = 0;
     std::string sw[2];
     sw[a_seat] = ja;
     sw[1 - a_seat] = jb;
     wxaimatch::Summary sum;
     std::string why;
-    // 판마다 지금 두는 판을 남긴다(판 하나가 끝나지 않으면 어느 판인지 알 수 있게)
-    g_progress.game_seed = seed;
-    g_progress.deck0 = d0;
-    g_progress.deck1 = d1;
-    g_progress.a_seat = a_seat;
-    g_progress.write();
-    if (wxaimatch::play(seed, d0, d1, true, a_seat, why, sum, nullptr, wxaimatch::Exec::On, sw)) {
+    {  // 판마다 지금 두는 판을 남긴다(판 하나가 끝나지 않으면 어느 판인지 알 수 있게. 여러 스레드면 마지막으로 시작한 판)
+      std::lock_guard<std::mutex> l(mu);
+      g_progress.game_seed = seed;
+      g_progress.deck0 = d0;
+      g_progress.deck1 = d1;
+      g_progress.a_seat = a_seat;
+      g_progress.write();
+    }
+    const bool ok = wxaimatch::play(seed, d0, d1, true, a_seat, why, sum, nullptr, wxaimatch::Exec::On, sw);
+    std::lock_guard<std::mutex> l(mu);
+    result[static_cast<size_t>(i)] = ok ? sum.ai_wins : -1;
+    if (ok) live_wins += sum.ai_wins, ++live_played;
+    ++g_progress.done;
+    g_progress.emit(live_played ? static_cast<double>(live_wins) / live_played : 0.5);
+  });
+  int wins = 0, played = 0;
+  std::vector<double> pair_scores;  // 쌍마다 a의 승수 / 2
+  int pair_wins = 0, pair_played = 0;
+  for (int i = 0; i < games; ++i) {
+    if (i % 2 == 0) pair_wins = pair_played = 0;
+    const int w = result[static_cast<size_t>(i)];
+    if (w >= 0) {
       ++played;
-      wins += sum.ai_wins;
+      wins += w;
       ++pair_played;
-      pair_wins += sum.ai_wins;
+      pair_wins += w;
     } else if (failed) {
       ++*failed;
     }
-    if (a_seat == 1 && pair_played == 2) pair_scores.push_back(pair_wins / 2.0);  // 두 판 다 끝난 쌍만
-    ++g_progress.done;
-    g_progress.emit(played ? static_cast<double>(wins) / played : 0.5);
+    if (i % 2 == 1 && pair_played == 2) pair_scores.push_back(pair_wins / 2.0);  // 두 판 다 끝난 쌍만
   }
   Rate r;
   r.rate = played ? static_cast<double>(wins) / played : 0.5;

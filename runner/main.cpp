@@ -36,6 +36,7 @@ static void print_stack() {
 #include "card_db.h"
 #include "fuzz.h"
 #include "job.h"
+#include "parallel.h"
 #include "train.h"
 #include "value.h"
 #include "lua_cases.h"
@@ -51,7 +52,7 @@ static void print_stack() {
 //         wx_runner --learn-cards [판 수] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 카드 점수표(V 고정)
 //         wx_runner --branch [판 수] [--horizon 2] [--picks] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N] [--pick-stats 파일]  — 갈라 보기(판마다 결정 하나를 후보별로 다시 둔다)
 //         wx_runner --fit-picks 표.json 통계.json... [--report 파일]  — 고르기 모델(A5k): --pick-stats 합계를 더해 회귀하고 표의 "pick_model"에 쓴다
-//         --train·--learn-value·--learn-cards·--branch는 --deck-list 파일(한 줄에 덱 하나)로 덱 풀을 줄 수 있다. --progress-json: 진행 한 줄 JSON(학습 앱 wx_trainer)
+//         --train·--learn-value·--learn-cards·--branch는 --deck-list 파일(한 줄에 덱 하나)로 덱 풀을 줄 수 있다. --progress-json: 진행 한 줄 JSON(학습 앱 wx_trainer), --threads N: 대전을 N개 스레드로(결과는 같다)
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 // 리플레이 파일을 다시 돌린다: 응답이 모두 받아들여지고 기록된 승자와 같으면 0(A5a)
 static int run_replay(const char* path) {
@@ -133,6 +134,14 @@ int main(int argc, char** argv) {
       wxjob::set_enabled(true);
       for (int j = i; j + 1 < argc; ++j) argv[j] = argv[j + 1];
       --argc;
+      --i;
+    }
+  // --threads N(어느 자리든): 학습 대전을 N개 스레드로(--train·--learn-value·--learn-cards·--branch). 결과는 스레드 수와 상관없이 같다
+  for (int i = 1; i + 1 < argc; ++i)
+    if (std::strcmp(argv[i], "--threads") == 0) {
+      wxpar::set_threads(std::atoi(argv[i + 1]));
+      for (int j = i; j + 2 < argc; ++j) argv[j] = argv[j + 2];
+      argc -= 2;
       --i;
     }
   if (argc > 2 && std::strcmp(argv[1], "--replay") == 0) return run_replay(argv[2]);

@@ -1,4 +1,4 @@
-// AI 학습 앱의 화면 없는 부품(trainer/job.h): 러너 진행 JSON, 세대 단위 이어 하기, 채택·백업·되돌리기, 잠금
+// AI 학습 앱의 화면 없는 부품(trainer/job.h): 러너 진행 JSON, 세대 단위 이어 하기, 채택·백업·되돌리기, 잠금, 스레드 실행기
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -10,6 +10,7 @@
 #endif
 
 #include "job.h"
+#include "parallel.h"
 #include "test.h"
 
 namespace {
@@ -181,5 +182,26 @@ TEST_CASE("trainer: 같은 데이터 파일을 쓰는 학습은 한 번에 하�
   CHECK(!wxjob::locked(p, "value"));
   CHECK(wxjob::lock(p, "value", me));
   wxjob::unlock(p, "value");
+  fs::remove_all(p.root);
+}
+
+TEST_CASE("trainer: 스레드 실행기는 모든 판을 한 번씩 두고 끝까지 기다린다", "docs/ai-tools.md 1절(스레드 수)") {
+  wxpar::set_threads(4);
+  std::vector<int> hit(1000, 0);
+  for (int round = 0; round < 3; ++round) wxpar::run(static_cast<int>(hit.size()), [&](int i) { ++hit[static_cast<size_t>(i)]; });
+  wxpar::set_threads(1);
+  CHECK(std::all_of(hit.begin(), hit.end(), [](int h) { return h == 3; }));
+  // 스레드 수는 러너 인자로(1이면 붙이지 않는다)
+  const wxjob::Paths p = temp_root("wx_trainer_case_threads");
+  wxjob::Job j;
+  j.kind = "value";
+  j.units = 1;
+  j.opt["threads"] = 6;
+  std::string err;
+  CHECK(wxjob::start_job(p, j, true, err));
+  CHECK(has_arg(wxjob::runner_args(p, j), "--threads", "6"));
+  j.opt["threads"] = 1;
+  const auto a = wxjob::runner_args(p, j);
+  CHECK(std::find(a.begin(), a.end(), "--threads") == a.end());
   fs::remove_all(p.root);
 }

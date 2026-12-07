@@ -33,6 +33,7 @@ class App {
     float adopt_z = 1.64f, lambda = 0.7f, alpha = 0.05f;
     bool picks = false, vs_end = false, fresh = false;
     int seed = 1;
+    int threads = 1;  // 생성자에서 CPU 수 − 1
   };
   struct Point {
     double x, y;

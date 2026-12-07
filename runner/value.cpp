@@ -19,6 +19,7 @@
 #include "card_db.h"
 #include "fuzz.h"
 #include "job.h"
+#include "parallel.h"
 #include "wx_ai.h"
 
 namespace wxvalue {
@@ -28,6 +29,19 @@ namespace {
 // 덱 풀: 덱 목록 파일(학습 앱) > 접두어 > 구축덱(pool이 비면, 시험 덱 제외)
 std::vector<std::string> pool_of(const Options& opt) {
   return opt.deck_list.empty() ? wxaimatch::deck_pool(opt.pool, opt.pool.empty()) : wxaimatch::deck_list(opt.deck_list);
+}
+
+// 판 n개를 묶음(스레드 수 × 4)으로 나눠 play(i, 결과)를 여러 스레드로 부르고, 묶음마다 apply(i, 결과)를 i 순서대로 부른다.
+// play는 공유 상태를 바꾸지 않는다. 합치는 순서가 늘 같아 스레드 수와 상관없이 같은 결과(--threads)
+template <class R, class Play, class Apply>
+void in_batches(int n, Play play, Apply apply) {
+  const int batch = std::max(1, wxpar::threads() * 4);
+  for (int b = 0; b < n; b += batch) {
+    const int k = std::min(batch, n - b);
+    std::vector<R> res(static_cast<size_t>(k));
+    wxpar::run(k, [&](int j) { play(b + j, res[static_cast<size_t>(j)]); });
+    for (int j = 0; j < k; ++j) apply(b + j, res[static_cast<size_t>(j)]);
+  }
 }
 
 // 학습 앱(--progress-json): 이번 실행의 판 수와 남은 시간
@@ -74,6 +88,13 @@ uint64_t mix(uint64_t z) {
   z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
   return z ^ (z >> 31);
 }
+
+// 셀프 플레이 한 판(V 학습·카드 점수표)
+struct Game {
+  bool ok = false;
+  std::vector<State> st[2];
+  int winner = 0;
+};
 
 // 한 판(AI 대 AI)을 두고 자리마다 판 특징 순서와 승패. 실패하면 false
 bool play_game(uint64_t seed, const std::vector<std::string>& pool, std::vector<State> states[2], int& winner) {
@@ -263,20 +284,20 @@ int run_cards(const Options& opt) {
   long long games = 0;
   load_cells(cells, games, read_file(out));
   int trained = 0, failed = 0;
-  for (int g = 0; g < opt.games; ++g) {
-    std::vector<State> st[2];
-    int winner = 0;
-    if (!play_game(mix(opt.seed * 15485863 + games + g), pool, st, winner)) {
-      ++failed;
-      continue;
-    }
-    for (int p = 0; p < 2; ++p) add_cells(m, st[p], p == winner ? 1.0 : 0.0, cells);
-    ++trained;
-    if ((g + 1) % 500 == 0) {
-      std::printf("  %d판: 칸 %zu개\n", g + 1, cells.size());
-      std::fflush(stdout);
-    }
-  }
+  in_batches<Game>(
+      opt.games, [&](int g, Game& r) { r.ok = play_game(mix(opt.seed * 15485863 + games + g), pool, r.st, r.winner); },
+      [&](int g, Game& r) {
+        if (!r.ok) {
+          ++failed;
+          return;
+        }
+        for (int p = 0; p < 2; ++p) add_cells(m, r.st[p], p == r.winner ? 1.0 : 0.0, cells);
+        ++trained;
+        if ((g + 1) % 500 == 0) {
+          std::printf("  %d판: 칸 %zu개\n", g + 1, cells.size());
+          std::fflush(stdout);
+        }
+      });
   games += trained;
   constexpr double kShrink = 30;  // Brain 기본값과 같게
   {
@@ -578,8 +599,15 @@ int run_branch(const Options& opt) {
   std::map<std::pair<uint32_t, uint32_t>, std::pair<double, int>> regret;
   int trained = 0, failed = 0, points_seen = 0, branches = 0, rejected = 0, flat = 0;
   const auto started = std::chrono::steady_clock::now();
-  for (int g = 0; g < opt.games; ++g) {
-    emit_progress("갈라 보기", g, opt.games, started);
+  // 판 하나의 계산(대전·갈래). 공유 상태(V·카드 점수)는 읽기만 한다. 표에 더하기는 아래 apply가 판 순서대로
+  struct Res {
+    bool failed = false, point = false, flat = false;
+    int branches = 0, rejected = 0;
+    wxaimatch::Branch::Point pt;
+    std::vector<std::pair<uint32_t, double>> q;
+    uint32_t chosen_opt = 0, end_opt = 0, prev_cid = 0, prev_kind = 0;
+  };
+  auto compute = [&](int g, Res& res) {
     const uint64_t seed = mix(opt.seed * 2147483647ull + games + g);
     const uint64_t h = mix(seed);
     const std::string& d0 = pool[h % pool.size()];
@@ -595,8 +623,8 @@ int run_branch(const Options& opt) {
     wxaimatch::Summary sum;
     std::string why;
     if (!wxaimatch::play(seed, d0, d1, true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &base)) {
-      ++failed;
-      continue;
+      res.failed = true;
+      return;
     }
     std::vector<size_t> cand;
     for (size_t i = 0; i < pts.size(); ++i) {
@@ -608,20 +636,19 @@ int run_branch(const Options& opt) {
         if (!use_end || std::find(p.kinds.begin(), p.kinds.end(), static_cast<uint8_t>(WX_ACT_END)) != p.kinds.end())
           cand.push_back(i);
     }
-    if (cand.empty()) continue;
+    if (cand.empty()) return;
     uint64_t r = mix(h ^ 0x5bd1e995);
     const size_t pi = cand[r % cand.size()];
     const auto& pt = pts[pi];
     // 같은 턴에 같은 자리가 마지막으로 고른 행동(끝 제외). Brain의 「직전 행동」과 같다
-    uint32_t prev_cid = 0, prev_kind = 0;
     for (size_t j = pi; !opt.picks && j-- > 0 && pts[j].turn == pt.turn;) {
       const auto& pj = pts[j];
       if (pj.type != WX_REQ_SELECT_ACTION || pj.seat != pt.seat || pj.chosen >= pj.kinds.size() || pj.kinds[pj.chosen] == WX_ACT_END || !pj.cids[pj.chosen]) continue;
-      prev_cid = pj.cids[pj.chosen];
-      prev_kind = pj.kinds[pj.chosen];
+      res.prev_cid = pj.cids[pj.chosen];
+      res.prev_kind = pj.kinds[pj.chosen];
       break;
     }
-    ++points_seen;
+    res.point = true;
     // 갈라 볼 후보: 고른 것 + 나머지(많으면 무작위로). 카드 고르기는 AI가 고른 카드 중 하나(swap_out)를 고르지 않은 카드로 바꾼 답
     std::vector<uint32_t> alts;
     size_t swap_out = 0;
@@ -649,7 +676,7 @@ int run_branch(const Options& opt) {
       if (alts.size() >= kMaxAlts) alts.back() = end_opt;
       else alts.push_back(end_opt);
     }
-    std::vector<std::pair<uint32_t, double>> q;
+    auto& q = res.q;
     for (uint32_t a : alts) {
       wxaimatch::Branch br;
       br.at = pt.index;
@@ -662,14 +689,14 @@ int run_branch(const Options& opt) {
       br.horizon = opt.horizon;
       wxaimatch::Summary s2;
       std::string w2;
-      ++branches;
+      ++res.branches;
       if (std::getenv("WX_BRANCH_DEBUG")) {
         std::printf("  갈래 %u(결정 %d)…\n", a, pt.index);
         std::fflush(stdout);
       }
       const bool ok = wxaimatch::play(seed, d0, d1, true, 0, w2, s2, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &br);
       if (br.rejected) {
-        ++rejected;
+        ++res.rejected;
         continue;
       }
       if (!ok && !br.stopped) continue;
@@ -682,19 +709,37 @@ int run_branch(const Options& opt) {
       for (const auto& [a, v] : q) std::printf(" %u(종류 %u)=%.4f", a, pt.kinds[a], v);
       std::printf("\n");
     }
-    if (q.size() < 2) continue;
-    {
+    if (q.size() >= 2) {
       // 모든 갈래가 같으면(이미 진 판의 방어 창 등) 정보가 없다
       double lo = 2, hi = -1;
       for (const auto& e : q) {
         lo = std::min(lo, e.second);
         hi = std::max(hi, e.second);
       }
-      if (hi - lo < 1e-9) {
-        ++flat;
-        continue;
-      }
+      res.flat = hi - lo < 1e-9;
     }
+    res.pt = pt;
+    res.chosen_opt = chosen_opt;
+    res.end_opt = end_opt;
+  };
+  auto apply = [&](int g, Res& res) {
+    emit_progress("갈라 보기", g + 1, opt.games, started);
+    if (res.failed) {
+      ++failed;
+      return;
+    }
+    branches += res.branches;
+    rejected += res.rejected;
+    if (!res.point) return;
+    ++points_seen;
+    const auto& q = res.q;
+    if (q.size() < 2) return;
+    if (res.flat) {
+      ++flat;
+      return;
+    }
+    const auto& pt = res.pt;
+    const uint32_t chosen_opt = res.chosen_opt, end_opt = res.end_opt, prev_cid = res.prev_cid, prev_kind = res.prev_kind;
     double mean = 0, best = -1, chosen_q = -1;
     for (const auto& [a, v] : q) {
       mean += v;
@@ -704,7 +749,7 @@ int run_branch(const Options& opt) {
     mean /= q.size();
     if (use_end) {  // 기준 = 끝내기 갈래
       const auto e = std::find_if(q.begin(), q.end(), [&](const auto& x) { return x.first == end_opt; });
-      if (e == q.end()) continue;
+      if (e == q.end()) return;
       mean = e->second;
     }
     const uint32_t sit = situation(pt.turn, pt.x.size() > 22 && pt.x[22] > 0.5f);
@@ -754,7 +799,9 @@ int run_branch(const Options& opt) {
       save_cells(cells, games + trained, kShrink, out, kNote, &combos, end_table);
       if (want_pstats) save_pick_stats(pstats, opt.pick_stats);
     }
-  }
+  };
+  // 판은 여러 스레드로(--threads), 표에 더하기는 판 순서대로: 스레드 수와 상관없이 같은 결과
+  in_batches<Res>(opt.games, compute, apply);
   games += trained;
   save_cells(cells, games, kShrink, out, kNote, &combos, end_table);
   if (want_pstats) save_pick_stats(pstats, opt.pick_stats);
@@ -849,40 +896,42 @@ int run(const Options& opt) {
   int failed = 0;
   const auto started = std::chrono::steady_clock::now();
   const int all = opt.holdout + opt.games;
-  for (int i = 0; i < opt.holdout; ++i) {
-    emit_progress("검증 판", i, all, started);
-    std::vector<State> st[2];
-    int winner = 0;
-    if (!play_game(mix(opt.seed * 7919 + 900000000ull + i), pool, st, winner)) {
-      ++failed;
-      continue;
-    }
-    for (int p = 0; p < 2; ++p)
-      for (auto& s : st[p]) holdout.push_back({std::move(s.x), p == winner ? 1.0f : 0.0f, s.turn});
-  }
+  in_batches<Game>(
+      opt.holdout, [&](int i, Game& r) { r.ok = play_game(mix(opt.seed * 7919 + 900000000ull + i), pool, r.st, r.winner); },
+      [&](int i, Game& r) {
+        emit_progress("검증 판", i + 1, all, started);
+        if (!r.ok) {
+          ++failed;
+          return;
+        }
+        for (int p = 0; p < 2; ++p)
+          for (auto& s : r.st[p]) holdout.push_back({std::move(s.x), p == r.winner ? 1.0f : 0.0f, s.turn});
+      });
   const Metrics before = evaluate(m, holdout);
   std::printf("검증 %zu상태: 학습 전 로그 손실 %.4f, 정확도 %.1f%%\n", holdout.size(), before.logloss, before.acc * 100);
   std::fflush(stdout);
   wxjob::emit(wxjob::Out("metric").num("games", static_cast<double>(m.games)).num("logloss", before.logloss).num("acc", before.acc));
 
   int trained = 0;
-  for (int g = 0; g < opt.games; ++g) {
-    emit_progress("학습", opt.holdout + g, all, started);
-    std::vector<State> st[2];
-    int winner = 0;
-    if (!play_game(mix(opt.seed * 104729 + m.games + g), pool, st, winner)) {
-      ++failed;
-      continue;
-    }
-    for (int p = 0; p < 2; ++p) td_update(m, st[p], p == winner ? 1.0 : 0.0, opt.lambda, opt.alpha);
-    ++trained;
-    if ((g + 1) % 200 == 0) {
-      const Metrics now = evaluate(m, holdout);
-      std::printf("  %d판: 검증 로그 손실 %.4f, 정확도 %.1f%%\n", g + 1, now.logloss, now.acc * 100);
-      std::fflush(stdout);
-      wxjob::emit(wxjob::Out("metric").num("games", static_cast<double>(m.games + trained)).num("logloss", now.logloss).num("acc", now.acc));
-    }
-  }
+  // 판은 여러 스레드로 두고 TD 갱신은 판 순서대로(AI가 V를 쓰지 않아 판은 V와 상관없다: 스레드 수와 상관없이 같은 결과)
+  const long long games0 = m.games;
+  in_batches<Game>(
+      opt.games, [&](int g, Game& r) { r.ok = play_game(mix(opt.seed * 104729 + games0 + g), pool, r.st, r.winner); },
+      [&](int g, Game& r) {
+        emit_progress("학습", opt.holdout + g + 1, all, started);
+        if (!r.ok) {
+          ++failed;
+          return;
+        }
+        for (int p = 0; p < 2; ++p) td_update(m, r.st[p], p == r.winner ? 1.0 : 0.0, opt.lambda, opt.alpha);
+        ++trained;
+        if ((g + 1) % 200 == 0) {
+          const Metrics now = evaluate(m, holdout);
+          std::printf("  %d판: 검증 로그 손실 %.4f, 정확도 %.1f%%\n", g + 1, now.logloss, now.acc * 100);
+          std::fflush(stdout);
+          wxjob::emit(wxjob::Out("metric").num("games", static_cast<double>(m.games + trained)).num("logloss", now.logloss).num("acc", now.acc));
+        }
+      });
   m.games += trained;
   save(m, out, opt.lambda);
 
