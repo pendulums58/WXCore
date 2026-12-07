@@ -85,6 +85,7 @@ end)
 | `t:move(c, p, zone, bottom)` `t:attach(c, host)` `t:put_under(c, host)` `t:set_flags(c, f)` | 상태 직접 조작 |
 | `t:remove_zone(p, zone, by)` | 존 지우기 |
 | `t:add_coin(p, n)` `t:place_gate(p, zone)` | 코인 얻기 / 【ゲート】 놓기 |
+| `t:bonds(p)` `t:gain_bond(p, cid)` | 絆을 얻은 카드명 cid 표 / 그 카드명의 絆 얻기 |
 | `t:single(c, code, value, by, reset)` | 「～まで」 고정 대상 효과 |
 | `t:field(code, value, by, self_loc, opp_loc, reset)` | 「～の間」「このターン」 동적 효과 |
 | `t:grant(c, code, value, by)` | 능력 부여 |

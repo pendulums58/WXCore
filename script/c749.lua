@@ -10,6 +10,7 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EFFECT_MUST_TARGET)
   e1:SetRange(LOCATION_SZONE)
+  e1:SetValue(1)  -- 시그니가 아닌 능력·효과도
   e1:SetCondition(function(e) return Duel.GetTurnPlayer()~=e:GetHandlerPlayer() end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

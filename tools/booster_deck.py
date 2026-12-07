@@ -75,6 +75,8 @@ CONF = {
                 ('ミュウ', ['黒'], 114, 'myu'), ('ピルルク', ['青', '黒'], 3, 'piruluk')],
     'WX25-P3': [('イオナ', ['白'], 140, 'yuki'), ('ヒラナ', ['赤'], 308, 'hirana'), ('みこみこ', ['青'], 689, 'mikomiko'), ('ウリス', ['黒'], 41, 'urith'),
                 ('ハナレ', ['黒'], 167, 'hanare'), ('ユヅキ', ['赤', '緑'], 25, 'yuzuki')],
+    'WX25-CP1': [('サオリ', ['白'], 3723, 'key_saori'), ('ミヤコ', ['青'], 3727, 'key_miyako'), ('ユカリ', ['緑'], 3731, 'key_yukari'),
+                 ('シュン', ['黒'], 3735, 'key_shun')],
     'WXEX2': [('タマ', ['白', '赤'], 1, 'tama'), ('リメンバ', ['白', '青'], 33, 'remember'), ('タウィル', ['白', '黒'], 113, 'tawil'), ('サシェ', ['白'], 87, 'sashe'),
               ('ドーナ', ['白'], 213, 'dona'), ('花代', ['赤'], 2, 'hanayo'), ('ユヅキ', ['赤', '緑'], 25, 'yuzuki'), ('リル', ['赤'], 214, 'ril'),
               ('カーニバル', ['赤'], 240, 'carnival'), ('レイラ', ['赤'], 345, 'layla'), ('ピルルク', ['青'], 3, 'piruluk'), ('エルドラ', ['青'], 42, 'eldora'),
@@ -146,7 +148,8 @@ for (lt, cols, zero, name), rev in [(x, r) for r in (False, True) for x in CONF]
         d = c['data']
         if any(m[0] == nos[c['card_no']][0] for m in main):
             continue
-        if d['カード種類'] not in ('シグニ', 'スペル') or not (fit(d['色']) if MIX else d['色'] in cols) or not ok_lim(d):
+        # WX25-CP1은 무색 스펠(《物語の起動》, 絆을 얻는다)도
+        if d['カード種類'] not in ('シグニ', 'スペル') or not (fit(d['色']) if MIX else d['色'] in cols + (['無'] if SET == 'WX25-CP1' else [])) or not ok_lim(d):
             continue
         if any('使用禁止' in f['q'] + f['a'] for f in c.get('faq', [])) or (lb(c['card_no']) and nlb >= 4):
             continue

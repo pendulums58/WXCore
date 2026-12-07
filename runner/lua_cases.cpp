@@ -415,6 +415,23 @@ int t_is_in(lua_State* L) {
 
 int t_coins(lua_State* L) { lua_pushinteger(L, D(L).players[player_arg(L, 2)].coins); return 1; }
 int t_subscribers(lua_State* L) { lua_pushinteger(L, D(L).players[player_arg(L, 2)].subscribers); return 1; }
+// t:bonds(p) — 絆을 얻은 카드명 cid 표 · t:gain_bond(p, cid) — 그 카드명의 絆을 얻는다(용어집: 絆)
+int t_bonds(lua_State* L) {
+  const auto& b = D(L).players[player_arg(L, 2)].bonds;
+  lua_createtable(L, static_cast<int>(b.size()), 0);
+  for (size_t i = 0; i < b.size(); ++i) {
+    lua_pushinteger(L, b[i]);
+    lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+  }
+  return 1;
+}
+int t_gain_bond(lua_State* L) {
+  const PlayerId p = player_arg(L, 2);
+  const uint32_t cid = static_cast<uint32_t>(luaL_checkinteger(L, 3));
+  D(L);
+  T(L).f.session->command([=](Duel& d) { d.gain_bond(p, cid); });
+  return 0;
+}
 int t_add_coin(lua_State* L) {
   const PlayerId p = player_arg(L, 2);
   const int32_t n = static_cast<int32_t>(luaL_checkinteger(L, 3));
@@ -755,7 +772,7 @@ const luaL_Reg kMethods[] = {
     {"remove_zone", t_remove_zone}, {"reset_phase", t_reset_phase}, {"single", t_single}, {"grant", t_grant},
     {"field", t_field}, {"suppress", t_suppress}, {"copy", t_copy}, {"expect", t_expect},
     {"allow_logs", t_allow_logs}, {"undo", t_undo}, {"keyword", t_keyword}, {"cross", t_cross}, {"abilities", t_abilities}, {"granted", t_granted}, {"desc_text", t_desc_text}, {"has_script", t_has_script}, {"step", t_step}, {"script_cids", t_script_cids},
-    {"coins", t_coins}, {"subscribers", t_subscribers}, {"add_subscribers", t_add_subscribers}, {"hand_limit", t_hand_limit}, {"add_coin", t_add_coin}, {"gate", t_gate}, {"place_gate", t_place_gate}, {"virus", t_virus}, {"place_virus", t_place_virus}, {"infected", t_infected}, {"remove_virus", t_remove_virus}, {"no", t_no}, {"deck_file", t_deck_file},
+    {"coins", t_coins}, {"bonds", t_bonds}, {"gain_bond", t_gain_bond}, {"subscribers", t_subscribers}, {"add_subscribers", t_add_subscribers}, {"hand_limit", t_hand_limit}, {"add_coin", t_add_coin}, {"gate", t_gate}, {"place_gate", t_place_gate}, {"virus", t_virus}, {"place_virus", t_place_virus}, {"infected", t_infected}, {"remove_virus", t_remove_virus}, {"no", t_no}, {"deck_file", t_deck_file},
     {nullptr, nullptr}};
 
 struct Const {
@@ -791,7 +808,7 @@ const Const kConstants[] = {
     WX_C(HINT_PAY_ENA), WX_C(HINT_MAIN), WX_C(HINT_REMOVE), WX_C(HINT_ATTACK_SIGNI), WX_C(HINT_ATTACK_LRIG),
     WX_C(HINT_GUARD), WX_C(HINT_DISCARD), WX_C(HINT_TRIGGER_ORDER), WX_C(HINT_USE_TRIGGER),
     WX_C(HINT_LIFEBURST), WX_C(HINT_RULE_TRASH), WX_C(HINT_SCRIPT), WX_C(HINT_PRE_ATTACK), WX_C(HINT_DEFENSE),
-    WX_C(HINT_CUTIN), WX_C(HINT_TARGET), WX_C(HINT_MODE), WX_C(HINT_SELECT), WX_C(HINT_ZONE), WX_C(HINT_EXCEED), WX_C(HINT_ENCORE), WX_C(HINT_DECLARE), WX_C(HINT_ORDER), WX_C(HINT_BET), WX_C(ABILITY_TRAP), WX_C(HINT_RESONA), WX_C(HINT_TRAP), WX_C(HINT_ANNOUNCE), WX_C(HINT_PILE),
+    WX_C(HINT_CUTIN), WX_C(HINT_TARGET), WX_C(HINT_MODE), WX_C(HINT_SELECT), WX_C(HINT_ZONE), WX_C(HINT_EXCEED), WX_C(HINT_ENCORE), WX_C(HINT_DECLARE), WX_C(HINT_ORDER), WX_C(HINT_BET), WX_C(ABILITY_TRAP), WX_C(HINT_RESONA), WX_C(HINT_TRAP), WX_C(HINT_ANNOUNCE), WX_C(HINT_PILE), WX_C(HINT_BOND),
     {"ACT_END", static_cast<lua_Integer>(ActionKind::EndPhase)},
     {"ACT_PLAY", static_cast<lua_Integer>(ActionKind::PlaySigni)},
     {"ACT_REMOVE", static_cast<lua_Integer>(ActionKind::Remove)},

@@ -1,0 +1,61 @@
+-- WX25-CP1-044 桐生キキョウ
+-- 【自】：あなたのアタックフェイズ開始時、あなたの場にあるすべてのシグニが＜ブルアカ＞の場合、【エナチャージ１】をする。
+-- 【自】：あなたのアタックフェイズ開始時、あなたの他の緑の＜ブルアカ＞のシグニ１体を対象とし、ターン終了時まで、それのパワーを＋5000し、それは「【常】：対戦相手の効果によって新たに能力を得られない。」を得る。
+-- 【絆起】《ダウン》：【エナチャージ１】
+-- ライフバースト：対戦相手のパワー7000以上のシグニ１体を対象とし、それをバニッシュする。
+local s,id=GetID()
+local function ba(x) return x:IsClass(0,RACE_BLUEARCHIVE) end  -- ＜ブルアカ＞
+-- 「あなたの場にあるすべてのシグニが＜ブルアカ＞の場合」: 이 시그니 혼자여도 된다(FAQ 1)
+local function all_ba(tp) return Duel.GetMatchingGroup(function(x) return x:IsSigni() and not ba(x) end,tp,LOCATION_SZONE,0,nil):GetCount()==0 end
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
+  e1:SetRange(LOCATION_SIGNI)
+  e1:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp and all_ba(tp) end)
+  e1:SetOperation(function(e,tp)
+    Duel.EnaCharge(tp,1)
+  end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
+  e2:SetRange(LOCATION_SIGNI)
+  e2:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
+  e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:IsColor(COLOR_GREEN) and ba(x) end,tp,LOCATION_SZONE,0,1,1,e:GetHandler())
+  end)
+  e2:SetOperation(function(e,tp)
+    local tc=Duel.GetFirstTarget()
+    if not (tc and tc:IsRelateToEffect(e)) then return end
+    -- [まで] ターン終了時まで. 능력을 얻게 하는 것만 막는다(FAQ 2)
+    aux.AddPower(e,tc,5000)
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_SINGLE)
+    e1:SetDescription(aux.Stringid(id,0))
+    e1:SetCode(EFFECT_NO_GAIN_ABILITY)
+    e1:SetValue(1)
+    e1:SetReset(RESET_PHASE+PHASE_END)
+    tc:GrantEffect(e1)
+  end)
+  c:RegisterEffect(e2)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_IGNITION)
+  e3:SetDescription(aux.Ability(id,2))
+  e3:SetRange(LOCATION_SIGNI)
+  e3:SetCondition(aux.BondCon())
+  e3:SetCost(aux.SelfDownCost)
+  e3:SetOperation(aux.EnaChargeOp(1))
+  c:RegisterEffect(e3)
+  local e4=Effect.CreateEffect(c)
+  e4:SetType(EFFECT_TYPE_LIFEBURST)
+  e4:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:GetPower()>=7000 end,tp,0,LOCATION_SIGNI,1,1,nil)
+  end)
+  e4:SetOperation(aux.BanishOp)
+  c:RegisterEffect(e4)
+end

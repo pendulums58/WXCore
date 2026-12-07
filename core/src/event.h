@@ -122,6 +122,7 @@ constexpr uint32_t REASON_DAMAGE = 0x20;
 constexpr uint32_t REASON_RESONA = 0x40;  // レゾナの出現条件
 constexpr uint32_t REASON_GUARD = 0x100;  // 【ガード】로 버렸다(ガードステップ)
 constexpr uint32_t REASON_LANCER = 0x200;  // 【ランサー】·【Ｓランサー】로 크러시했다(EVENT_CRUSHED의 r)
+constexpr uint32_t REASON_ATTACK = 0x400;  // 어택 자체의 데미지로 크러시했다(EVENT_CRUSHED의 r. 「アタックによって…クラッシュしたとき」 WX25-CP1-012 FAQ 2)
 constexpr uint32_t REASON_BANISH = 0x80;  // 바니시로 옮겨졌다(바니시 대신 트래시에 놓여도)
 
 struct Event {

@@ -270,6 +270,12 @@ std::vector<uint32_t> Duel::classes_of(CardIdx c) {
   return v;
 }
 
+bool Duel::must_target_any(CardIdx c) {
+  for (Effect* e : affecting(c, EFFECT_MUST_TARGET))
+    if (e->value == 1) return true;
+  return false;
+}
+
 bool Duel::has_class(CardIdx c, uint32_t sys, uint32_t race) {
   // 「すべてのクラスを持つ」(WX21-021)
   if ((sys || race) && effects.seen(EFFECT_ALL_CLASS) && has_keyword(c, EFFECT_ALL_CLASS)) return true;

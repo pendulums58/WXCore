@@ -82,6 +82,13 @@ void Duel::msg_barrier(PlayerId p) {
   });
 }
 
+void Duel::msg_bond(PlayerId p, Cid cid) {
+  emit(WX_MSG_BOND, [&](Writer& w, int) {
+    w.u8(p);
+    w.u32(cid);
+  });
+}
+
 void Duel::msg_marker(ZoneId z, uint8_t kind) {
   const Zone& zone = state.zones.get(z);
   emit(WX_MSG_MARKER, [&](Writer& w, int) {

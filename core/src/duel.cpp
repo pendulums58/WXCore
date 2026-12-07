@@ -500,6 +500,16 @@ bool Duel::bloom(CardIdx c) {
   return true;
 }
 
+// 「このシグニを裏向きにし、表向きにする」(WX25-CP1-060): 그 자리에서 다른 시그니가 된다. 받던 효과·파워 수정이 없어지고(FAQ 2),
+// 장에 새로 나온 것이 아니라 【出】은 발동하지 않는다(WXDi-P01-040 FAQ 3). 뒷면인 동안 붙은 카드는 룰 처리로 트래시(용어집: 付けられているカード)
+bool Duel::reface(CardIdx c) {
+  const Card& card = state.cards.get(c);
+  if (!card.face_up || card.zone == kNoZone || card.host != kNoCard || state.zones.get(card.zone).kind != ZoneKind::Signi) return false;
+  state.turn_face_down(c);
+  state.turn_face_up(c);
+  return true;
+}
+
 void Duel::set_trap(CardIdx c, ZoneId z) {
   Zone& zone = state.zones.get(z);
   if (zone.kind != ZoneKind::Signi || zone.absent || zone.set_card == c) return;
@@ -692,6 +702,13 @@ void Duel::gain_barrier(PlayerId p, int kind, uint32_t n) {
   if (n == 0 || (kind != 0 && kind != 1)) return;
   players[p].barriers[kind] += n;
   msg_barrier(p);
+}
+
+void Duel::gain_bond(PlayerId p, Cid cid) {
+  auto& b = players[p].bonds;
+  if (std::find(b.begin(), b.end(), cid) != b.end()) return;
+  b.push_back(cid);
+  msg_bond(p, cid);
 }
 
 void Duel::lose_barrier(PlayerId p, int kind, uint32_t n) {
@@ -1003,27 +1020,35 @@ void Duel::note_down(CardIdx c) {
 
 // 「…のパワーが－される場合、代わりに２倍－される」: 지금 처리 중인 효과가 c(시그니)에 거는 마이너스를 2배로 하는가.
 // 카드에 걸린 것(WX22-023·WXK08-049)은 출처를 가리지 않고, 플레이어에 걸린 것은 그 플레이어의 시그니가 상대 시그니에 거는 것(WX04-038)
-// 돌려주는 값은 배수(1 = 그대로). 카드에 걸린 것의 값 3은 3배, label 1은 그 효과를 건 플레이어의 효과만(「あなたの効果によって…代わりに３倍」 WX25-P2-103)
+// 돌려주는 값은 배수(1 = 그대로). 카드에 걸린 것의 값 3은 3배, label 1은 그 효과를 건 플레이어의 효과만(「あなたの効果によって…代わりに３倍」 WX25-P2-103).
+// 출처 시그니에 건 label 2는 그 시그니의 효과가 상대 시그니에 거는 것(「それの効果によって対戦相手のシグニのパワーが－される場合」 WX25-CP1-089).
+// 따로 걸린 것은 겹친다(곱한다. 2배 둘이면 4배, WX25-CP1-070 FAQ 1)
 int32_t Duel::double_minus(CardIdx c) {
   if (!effects.seen(EFFECT_DOUBLE_MINUS) || !(type_of(c) & TYPE_SIGNI) || !(location_of(c) & LOCATION_SZONE)) return 1;
   int32_t mult = 1;
   const PlayerId by = chain.empty() ? kNoPlayer : chain.back().player;
   for (Effect* e : affecting(c, EFFECT_DOUBLE_MINUS)) {
-    if (e->label == 1 && (by >= 2 || by != e->owner_player)) continue;
-    mult = std::max<int32_t>(mult, e->value == 3 ? 3 : 2);
+    if (e->label == 2 || (e->label == 1 && (by >= 2 || by != e->owner_player))) continue;
+    mult *= e->value == 3 ? 3 : 2;
   }
-  if (mult > 1) return mult;
   const Effect* re = chain.empty() ? nullptr : effects.get(chain.back().effect);
-  if (!re) return 1;
+  if (!re) return mult;
   // value 1 = 「あなたの効果によって」: 시그니가 아닌 효과(루리그·스펠·피스)도(WXDi-P16-007)
   const PlayerId owner = chain.back().player;
+  bool player_double = false;
   if (owner < 2 && owner != state.cards.get(c).controller)
     for (Effect* e : player_effects(owner, EFFECT_DOUBLE_MINUS))
-      if (e->value == 1) return 2;
+      player_double |= e->value == 1;
   const CardIdx src = (re->type & kActionTypes) || re->printed ? re->handler : re->owner_card;
-  if (src == kNoCard || !(type_of(src) & TYPE_SIGNI)) return 1;
-  const PlayerId p = state.cards.get(src).controller;
-  return p != state.cards.get(c).controller && player_affected(p, EFFECT_DOUBLE_MINUS) ? 2 : 1;
+  if (src != kNoCard && (type_of(src) & TYPE_SIGNI)) {
+    const PlayerId p = state.cards.get(src).controller;
+    if (p != state.cards.get(c).controller) {
+      player_double |= player_affected(p, EFFECT_DOUBLE_MINUS);
+      for (Effect* e : affecting(src, EFFECT_DOUBLE_MINUS))
+        if (e->label == 2) mult *= 2;
+    }
+  }
+  return player_double ? mult * 2 : mult;
 }
 
 void Duel::note_maker(Effect& e) {

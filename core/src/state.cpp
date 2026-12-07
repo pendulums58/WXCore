@@ -332,6 +332,16 @@ void State::turn_face_down(CardIdx c) {
   finish_record(rec);
 }
 
+void State::turn_face_up(CardIdx c) {
+  Card& card = cards.get(c);
+  if (card.face_up) return;
+  MoveRecord rec = begin_record(c, MoveKind::Move);
+  card.face_up = true;
+  card.known_by = 0b11;
+  cards.renew(c);
+  finish_record(rec);
+}
+
 void State::shuffle_bottom(ZoneId zone, size_t n) {
   Zone& z = zones.get(zone);
   n = std::min(n, z.cards.size());

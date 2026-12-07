@@ -14,7 +14,8 @@ function aux.SysString(n) return (aux.SYS_STRING_CID + n // 16) * 32 + n % 16 en
 aux.STR = {}
 for i, key in ipairs{"TO_HAND", "TO_FIELD", "TO_ENA", "DRAW1", "ENA_CHARGE1", "WHITE", "RED", "BLUE", "GREEN", "BLACK",
                       "YOU", "OPPONENT", "DISCARD1", "OPP_DISCARD1", "PAY_C",
-                      "FEZONE_WHITE", "FEZONE_RED", "FEZONE_BLUE", "FEZONE_GREEN", "FEZONE_BLACK", "SHINSEITAI"} do
+                      "FEZONE_WHITE", "FEZONE_RED", "FEZONE_BLUE", "FEZONE_GREEN", "FEZONE_BLACK", "SHINSEITAI",
+                      "SIGNI_BARRIER", "LRIG_BARRIER"} do  -- 21·22는 코어도 쓴다(데미지를 막을 것 고르기, engine.cpp sys_string)
   aux.STR[key] = aux.SysString(i - 1)
 end
 
@@ -597,6 +598,32 @@ function aux.RemoveShinseitai(p, n)
   for _, m in ipairs(aux.SHINSEITAI[p]) do
     if n <= 0 then break end
     if not m.gone then m.gone = true n = n - 1 end
+  end
+end
+
+-- ── 【絆】 ──
+-- 「好きな生徒１人との絆を獲得する」: 카드명 하나를 선언한다(2025-04-26 변경, 용어집: 絆). 공개, 잃지 않는다, 여럿 가질 수 있다.
+-- 그 카드명의 카드는 【絆常】【絆自】【絆起】【絆出】이 유효(【絆出】은 장에 나올 때 絆이 있어야 한다, WX25-CP1 룰 가이드).
+-- 후보는 【絆】 능력을 가진 생도 카드명(능력이 없는 이름을 선언해도 아무 일도 없다)
+aux.BOND_NAMES = {
+  -- WX25-CP1 루리그
+  3726, 3730, 3734, 3738,
+  -- WX25-CP1 시그니
+  3747, 3748, 3749, 3750, 3751, 3752, 3753, 3754, 3755, 3756, 3757, 3758, 3759, 3760, 3761, 3762, 3763, 3764, 3765, 3766,
+  3767, 3768, 3769, 3770, 3771, 3772, 3773, 3774, 3775, 3776, 3777, 3778, 3779, 3780, 3781, 3782, 3783, 3784, 3785, 3786,
+  3787, 3788, 3789, 3790, 3791, 3792, 3793, 3794, 3795, 3796, 3797, 3798, 3799, 3800, 3801, 3802,
+}
+function aux.GainBond(tp) return Duel.GainBond(tp, aux.BOND_NAMES) end
+-- c가 p가 絆을 얻은 카드명인가
+function aux.HasBond(c, p)
+  for _, b in ipairs(Duel.GetBonds(p)) do if c:IsCardName(b) then return true end end
+  return false
+end
+-- 【絆…】 능력의 조건: 핸들러의 컨트롤러가 그 카드명의 絆을 가졌을 때만(f가 있으면 그것도). `e:SetCondition(aux.BondCon(f))`
+function aux.BondCon(f)
+  return function(e, ...)
+    local c = e:GetHandler()
+    return aux.HasBond(c, c:GetControler()) and (not f or f(e, ...))
   end
 end
 

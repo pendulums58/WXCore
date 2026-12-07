@@ -442,6 +442,17 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
     line(fs * 0.85f, IM_COL32(230, 210, 150, 255), "등록자 수 " + std::to_string(info.subscribers) + "만 명");
   if (const uint32_t sb = m.barrier(p, 0), lb = m.barrier(p, 1); sb || lb)
     line(fs * 0.85f, IM_COL32(150, 220, 255, 255), "시그니 배리어 " + std::to_string(sb) + "   루리그 배리어 " + std::to_string(lb));
+  // 絆(카드명): 많으면 칸에 들어가는 만큼만, 나머지는 개수로
+  if (const auto& bonds = m.bonds(p); !bonds.empty()) {
+    line(fs * 0.85f, IM_COL32(255, 170, 200, 255), "絆 " + std::to_string(bonds.size()) + "명");
+    for (size_t i = 0; i < bonds.size(); ++i) {
+      if (y + fs * 0.8f * 1.35f > hi.y - pad) {
+        line(fs * 0.8f, kFaint, "외 " + std::to_string(bonds.size() - i) + "명");
+        break;
+      }
+      line(fs * 0.8f, IM_COL32(255, 200, 220, 255), " " + game_.db().text_of(bonds[i]).name);
+    }
+  }
   // 플레이어가 얻은 【起】(「このゲームの間、あなたは以下の能力を得る」): 쓸 수 있으면 칸을 밝히고 누르면 고르기 창
   if (p == viewer_ && !card_actions(kPlayerAbility).empty()) {
     dl->AddRect(lo, hi, IM_COL32(255, 210, 90, 255), 6.0f, 0, 2.5f);

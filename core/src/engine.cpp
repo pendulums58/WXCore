@@ -245,6 +245,8 @@ Task<> Duel::turn(uint32_t from) {
   bounced_this_turn_ = 0;
   for (auto& pl : players) pl.crushed_last_turn = pl.crushed_this_turn;
   players[0].crushed_this_turn = players[1].crushed_this_turn = 0;
+  players[0].crush_log.clear();
+  players[1].crush_log.clear();
   players[0].arts_used_this_turn = players[1].arts_used_this_turn = 0;
   players[0].spells_used_this_turn = players[1].spells_used_this_turn = 0;
   players[0].pieces_used_this_turn = players[1].pieces_used_this_turn = 0;
@@ -1117,39 +1119,70 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
     if (hit) {
       // 정면 존이 지워졌어도 데미지(WXK03-005 FAQ 4). 【ダブルクラッシュ】는 몇 개여도 2장(용어집)
       // 「それはこのアタックでダメージを与えない」
-      if (!has_keyword(a, EFFECT_NO_ATTACK_DAMAGE)) co_await damage(opp, crush_count(a), tp, a);
+      if (!has_keyword(a, EFFECT_NO_ATTACK_DAMAGE)) {
+        attack_hit_ = true;
+        co_await damage(opp, crush_count(a), tp, a);
+        attack_hit_ = false;
+      }
     }
   }
 }
 
-bool Duel::prevent_damage(PlayerId p, PlayerId by, CardIdx src) {
+// 공통 선택지(tools/strings.json의 _common) 번호 → 효과 설명 번호(script/utility.lua aux.SysString)
+static uint32_t sys_string(uint32_t n) { return (999990 + n / 16) * 32 + n % 16; }
+
+Task<bool> Duel::prevent_damage(PlayerId p, PlayerId by, CardIdx src) {
   // 「ダメージを受けない」(EFFECT_NO_DAMAGE): SetTarget = 데미지를 주는 카드 필터, value(e, src, by, attack, p) = 그 밖의 조건(aux.DAMAGE).
-  // 계속되는 것을 먼저 쓰고, 「次に」(EFFECT_FLAG_NEXT_USE, 한 번 쓰면 사라진다)·횟수 제한(【常】 「この能力を失う」)은 그 다음
+  // 계속되는 것(횟수 제한 없음)이 맞으면 그것으로 막는다(아무것도 잃지 않는다). 없으면 한 번 쓰는 것(「次に」 EFFECT_FLAG_NEXT_USE·
+  // 횟수 제한·【シグニバリア】·【ルリグバリア】) 중 데미지를 받는 플레이어가 하나를 고른다(WX25-CP1-006 FAQ 3, WXDi-P12-001 FAQ 1·3)
   const bool attack = src != kNoCard && src == attacking;
+  std::vector<Effect*> once;
   if (effects.seen(EFFECT_NO_DAMAGE))
-    for (int pass = 0; pass < 2; ++pass)
-      for (Effect* e : player_effects(p, EFFECT_NO_DAMAGE)) {
-        const bool once = (e->property & EFFECT_FLAG_NEXT_USE) || e->count_limit;
-        if (once != (pass == 1)) continue;
-        if (e->target_ref && (src == kNoCard || !call_filter(e->target_ref, e->id, src))) continue;
-        if (e->value_ref && !call_damage_filter(e->value_ref, e->id, src, by, attack, p)) continue;
-        if (!count_ok(*e)) continue;
+    for (Effect* e : player_effects(p, EFFECT_NO_DAMAGE)) {
+      if (e->target_ref && (src == kNoCard || !call_filter(e->target_ref, e->id, src))) continue;
+      if (e->value_ref && !call_damage_filter(e->value_ref, e->id, src, by, attack, p)) continue;
+      if (!count_ok(*e)) continue;
+      if (!(e->property & EFFECT_FLAG_NEXT_USE) && !e->count_limit) {
         count_use(*e);
-        if (e->property & EFFECT_FLAG_NEXT_USE) delete_effect(e->id);
-        return true;
+        co_return true;
       }
-  // 【シグニバリア】·【ルリグバリア】: 효과·어택 데미지 모두, 강제로 1개 소비(WXDi-P12-001 FAQ 1·3).
-  // 다른 「受けない」 효과와 같이 있으면 그것을 먼저 쓴다(어느 것으로 막을지 고르는 것의 근사)
+      once.push_back(e);
+    }
+  // 배리어: 그 종류(시그니·루리그)에게서 받는 데미지(효과·어택 모두)
+  int k = -1;
   if (src != kNoCard) {
     const uint32_t t = type_of(src);
-    const int k = (t & TYPE_SIGNI) ? 0 : (t & (TYPE_LRIG | TYPE_ASSIST_LRIG)) ? 1 : -1;
-    if (k >= 0 && players[p].barriers[k] > 0) {
-      --players[p].barriers[k];
-      msg_barrier(p);
-      return true;
-    }
+    k = (t & TYPE_SIGNI) ? 0 : (t & (TYPE_LRIG | TYPE_ASSIST_LRIG)) ? 1 : -1;
   }
-  return false;
+  const bool barrier = k >= 0 && players[p].barriers[k] > 0;
+  if (once.empty() && !barrier) co_return false;
+  size_t pick = 0;
+  if (once.size() + (barrier ? 1 : 0) > 1) {
+    Request r;
+    r.type = ReqType::SelectOption;
+    r.player = p;
+    r.hint = HINT_MODE;
+    for (size_t i = 0; i < once.size(); ++i) {
+      r.options.push_back(static_cast<uint32_t>(i));
+      r.option_cards.push_back(once[i]->handler);
+      r.option_descs.push_back(once[i]->desc);
+    }
+    if (barrier) {
+      r.options.push_back(static_cast<uint32_t>(once.size()));
+      r.option_cards.push_back(kNoCard);
+      r.option_descs.push_back(sys_string(k == 0 ? 21 : 22));  // SIGNI_BARRIER·LRIG_BARRIER
+    }
+    pick = (co_await ask(std::move(r))).picks[0];
+  }
+  if (pick < once.size()) {
+    Effect* e = once[pick];
+    count_use(*e);
+    if (e->property & EFFECT_FLAG_NEXT_USE) delete_effect(e->id);
+    co_return true;
+  }
+  --players[p].barriers[k];
+  msg_barrier(p);
+  co_return true;
 }
 
 bool Duel::cannot_crush(PlayerId p, bool damage) {
@@ -1383,7 +1416,11 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
         }
         const bool guarded = static_cast<uint32_t>(hit) < guarded_hits;
         // 「対戦相手のルリグはあなたにダメージを与えない」(WX14-003)는 EFFECT_NO_DAMAGE + aux.DAMAGE.OPP_LRIG_ATTACK
-        if (!guarded) co_await damage(opp, crush_count(center), tp, center);
+        if (!guarded) {
+          attack_hit_ = true;
+          co_await damage(opp, crush_count(center), tp, center);
+          attack_hit_ = false;
+        }
         co_await resolve();
       }
       // 「そのアタックがすべて【ガード】されていた」: 무효가 된 어택은 가드한 것이 아니다(WXK11-006 FAQ 5·6)
@@ -2288,7 +2325,7 @@ Task<> Duel::use_window(PlayerId p, uint32_t timing, uint32_t hint) {
 // 용어집: ダメージ, ライフクロス, クラッシュ
 Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
   // 「代わりにダメージを受けない」: 대체는 강제이고, 라이프 클로스가 없을 때의 데미지(패배)도 대체한다(용어집: ダメージ)
-  if (prevent_damage(p, by, src)) co_return;
+  if (co_await prevent_damage(p, by, src)) co_return;
   // 「このターン、次にあなたがダメージを受ける場合、代わりにあなたのデッキの上からカードを３枚トラッシュに置く」(WXDi-P15-041):
   // 플레이어에 건 EFFECT_DAMAGE_SUBSTITUTE(handler 없음, label = 장수). 반드시 대신하고 한 번. 덱이 모자라면 대신하지 못하고
   // 걸린 것은 모두 그 데미지로 끝난다(FAQ 2: 모두에게 「次に」는 그 데미지)
@@ -2434,6 +2471,9 @@ void Duel::crush(PlayerId p, uint32_t n, PlayerId by, bool damage, CardIdx src) 
       if (no) no_burst_.push_back(c);
     }
     ++players[p].crushed_this_turn;
+    if (src != kNoCard)
+      players[p].crush_log.push_back({src, state.cards.get(src).controller, type_of(src), color_of(src), classes_of(src),
+                                      effects.seen(EFFECT_ALL_CLASS) && has_keyword(src, EFFECT_ALL_CLASS)});
     Event ev;
     ev.code = EVENT_CRUSHED;
     ev.cards = {c};
@@ -2441,6 +2481,7 @@ void Duel::crush(PlayerId p, uint32_t n, PlayerId by, bool damage, CardIdx src) 
     ev.reason_player = by;
     ev.source = crusher = src;
     if (lancer_crush_) ev.reason = REASON_LANCER;
+    else if (damage && attack_hit_) ev.reason = REASON_ATTACK;
     raise(ev);
     crusher = kNoCard;
   }

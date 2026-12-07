@@ -35,6 +35,15 @@ struct DuelConfig {
   bool reset_message = false;           // 만들 때 MSG_RESET부터 보낸다(되돌리기 재실행)
 };
 
+// 크러시된 라이프 클로스 한 장마다 크러시한 카드의 그때 정보(「このターンにあなたの青の＜ブルアカ＞のシグニがクラッシュした…１枚につき」 WX25-CP1-042)
+struct CrushRecord {
+  CardIdx src = kNoCard;
+  PlayerId controller = kNoPlayer;
+  uint32_t type = 0, color = 0;
+  std::vector<uint32_t> classes;
+  bool all_class = false;  // 「すべてのクラスを持つ」
+};
+
 struct PlayerState {
   // 센터 루리그가 타고 있는 시그니(乗る). 턴 종료 시까지. 장을 떠난 것은 남아 있어도 세지 않는다(용어집: ドライブ状態)
   std::vector<std::pair<CardIdx, ObjId>> rides;
@@ -44,11 +53,13 @@ struct PlayerState {
   uint32_t subscribers = 0;  // 용어집: 登録者数. 만 명 단위, 상한 없음
   uint32_t barriers[2] = {0, 0};  // 【シグニバリア】·【ルリグバリア】 개수(WXDi-P12-001. 게임 끝까지, 능력이 아니다)
   bool limit_upper = false;  // 【リミットアッパー】: 루리그 존에 1개까지, 게임 끝까지(WX24-P1-031 FAQ 1)
+  std::vector<Cid> bonds;    // 絆を獲得したカード名(용어집: 絆. 공개, 게임 끝까지 잃지 않는다)
   uint32_t discarded_this_turn = 0;    // 이 턴에 버린 패(룰·코스트·출현 조건 포함. WD16-014 FAQ 1)
   uint32_t drawn_attack_this_turn = 0;  // 이 턴의 어택 페이즈에 뽑은 장수
   uint32_t drawn_nonphase_this_turn = 0;  // 이 턴에 드로 페이즈 이외에 뽑은 장수(WXK02-036)
   uint32_t drawn_this_turn = 0;           // 이 턴에 뽑은 장수(EFFECT_DRAW_LIMIT)
   uint32_t crushed_this_turn = 0;      // 이 턴에 크러시된 자기 라이프 클로스 수
+  std::vector<CrushRecord> crush_log;  // 이 턴에 크러시된 자기 라이프 클로스마다(크러시한 카드가 있을 때만)
   uint32_t crushed_last_turn = 0;      // 직전 턴에 크러시된 자기 라이프 클로스 수(「直前のターンに…クラッシュされていた」)
   uint32_t extra_turns = 0;            // 「このターンの次に、追加の１ターンを得る」
   uint32_t skip_turns = 0;             // 건너뛸 다음 턴 수(「次のあなたのターンをスキップする」)
@@ -203,6 +214,7 @@ class Duel {
   int32_t power_raw(CardIdx c);
   int32_t power_of(CardIdx c);
   bool has_keyword(CardIdx c, uint32_t code);
+  bool must_target_any(CardIdx c);  // 값 1인 EFFECT_MUST_TARGET(「能力か効果で…可能ならばこのシグニを対象とする」)
   Effect* move_blocked(CardIdx c, uint32_t to_loc, uint32_t reason, PlayerId rp);  // EFFECT_NO_MOVE로 이 이동이 막히는가
   bool has_no_move(CardIdx c, int32_t kind);  // 정수 값에 kind 비트가 있는 EFFECT_NO_MOVE가 걸려 있는가
   bool banish_blocked(CardIdx c, uint32_t reason, PlayerId rp);  // 바니시가 막히는가. 막은 것이 「次に」면 지운다
@@ -312,6 +324,7 @@ class Duel {
   PlayerId under_lrig_owner(CardIdx c) const;
   void raise_under_left(CardIdx c, PlayerId p);
   bool attack_negated = false;
+  bool attack_hit_ = false;   // 어택 자체의 데미지를 주는 중(그 어택의 능력이 주는 데미지는 아니다)
   bool attack_damaged = false;  // 이 어택으로 상대에게 데미지를 줬다(「そのアタックによって対戦相手にダメージが与えられていない」, WXK11-018). 어택이 끝나면 지운다
   bool attack_all_guarded = false;  // 이 루리그 어택의 대미지를 모두 【ガード】했다(「そのアタックがすべて【ガード】されていた」, WXK11-006). 어택이 끝나면 지운다
   ZoneId attack_target_ = kNoZone;  // 정면 대신 어택한 존(치어 존·EFFECT_ATTACK_ZONE). Duel.GetAttackZone
@@ -343,6 +356,7 @@ class Duel {
   int32_t signi_limit(PlayerId p);       // EFFECT_SIGNI_LIMIT(없으면 3)  // EFFECT_GROW_COST_ZERO
   std::unordered_map<ObjId, bool> power_reached_;  // EFFECT_POWER_WATCH: 지난번에 값 이상이었나
   bool bloom(CardIdx c);  // 【シード】를 개화한다(용어집: 開花する). 같은 존에 시그니가 있으면 false
+  bool reface(CardIdx c);  // 장의 시그니를 뒷면으로 했다가 그 자리에서 앞면으로(새 객체). 장의 앞면 시그니가 아니면 false
   void open_trap(CardIdx c);
   size_t acce_cap(CardIdx host);
   // 어택 코스트(EFFECT_ATTACK_COST): 에나 기호를 이은 문자열과 버릴 장수
@@ -382,6 +396,7 @@ class Duel {
   void gain_coin(PlayerId p, int32_t n);
   void gain_subscribers(PlayerId p, uint32_t n);
   void gain_barrier(PlayerId p, int kind, uint32_t n);  // 【シグニバリア】(0)·【ルリグバリア】(1)를 n개 얻는다
+  void gain_bond(PlayerId p, Cid cid);                   // 그 카드명의 絆을 얻는다(이미 있으면 그대로)
   void lose_barrier(PlayerId p, int kind, uint32_t n);  // 「【シグニバリア】１つを失う」: 있는 만큼(WX24-P1-043)
   void gain_abilities(CardIdx c, Cid cid);
   // 「それの《レイヤーアイコン》能力１つを得る」: src의 레이어 효과(index가 0이 아니면 그 번호만)를 c가 얻는다
@@ -553,7 +568,7 @@ class Duel {
   bool cannot_guard(PlayerId p, CardIdx c);
   bool guard_banned(PlayerId p);
   int32_t guard_cost(PlayerId p, int64_t kind);
-  bool prevent_damage(PlayerId p, PlayerId by, CardIdx src);  // EFFECT_NO_DAMAGE·배리어로 막으면 true(「次に」면 그것을 쓴다)     // EFFECT_CANNOT_GUARD
+  Task<bool> prevent_damage(PlayerId p, PlayerId by, CardIdx src);  // EFFECT_NO_DAMAGE·배리어로 막으면 true(「次に」면 그것을 쓴다)     // EFFECT_CANNOT_GUARD
   Task<> end_phase();
   Task<> forced_turn_end();
   void beat_to_trash();  // 【ビート】를 전부 트래시로(턴 끝)
@@ -613,6 +628,7 @@ class Duel {
   void msg_coin(PlayerId p);
   void msg_subscribers(PlayerId p);
   void msg_barrier(PlayerId p);
+  void msg_bond(PlayerId p, Cid cid);
   void msg_marker(ZoneId z, uint8_t kind);
   void msg_zones();
   void msg_start();

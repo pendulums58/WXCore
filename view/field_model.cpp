@@ -102,6 +102,8 @@ void FieldModel::reset() {
   game_.winner = 0xFF;
   players_[0] = players_[1] = wx_player_info{};
   for (auto& b : barriers_) b[0] = b[1] = 0;
+  bonds_[0].clear();
+  bonds_[1].clear();
   used_[0] = used_[1] = 0;
 }
 
@@ -204,6 +206,11 @@ void FieldModel::apply(const uint8_t* m, size_t len) {
       const uint32_t p = r.get(1);
       barriers_[p & 1][0] = r.get(1);
       barriers_[p & 1][1] = r.get(1);
+      break;
+    }
+    case WX_MSG_BOND: {
+      const uint32_t p = r.get(1);
+      bonds_[p & 1].push_back(r.get(4));
       break;
     }
     case WX_MSG_SUBSCRIBERS: {

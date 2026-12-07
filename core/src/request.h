@@ -52,6 +52,7 @@ enum ReqHint : uint32_t {
   HINT_TRAP,      // 【トラップ】을 표면으로 할까(예/아니오). 아래 HINT_ANNOUNCE까지 API 2.5
   HINT_ANNOUNCE,  // 카드명 선언. 선택지 = 제안할 cid(자기 카드). 다른 cid도 된다
   HINT_PILE,      // 두 묶음 중 하나. 선택지 = 장수 * 2 + 묶음 번호(「手札を裏向きで２つの束に分ける」 WX25-P2-022)
+  HINT_BOND,      // 絆を獲得する: 카드명 선언. 선택지 = 고를 수 있는 cid(생도 카드명)뿐(용어집: 絆)
 };
 
 struct Request {

@@ -787,11 +787,16 @@ void App::draw_prompt() {
         }
         break;
       }
-      if (r.hint == WX_HINT_ANNOUNCE) {  // 카드명 선언: 이름으로 찾는다. 비어 있으면 자기 카드
+      if (r.hint == WX_HINT_ANNOUNCE || r.hint == WX_HINT_BOND) {  // 카드명 선언: 이름으로 찾는다. 비어 있으면 자기 카드(絆은 후보 안에서만)
         ImGui::SetNextItemWidth(300);
         ImGui::InputTextWithHint("##announce", "카드 이름", announce_, sizeof announce_);
         std::vector<uint32_t> cids;
-        if (announce_[0]) {
+        if (r.hint == WX_HINT_BOND) {
+          for (const auto& o : r.options) {
+            const auto& t = game_.db().text_of(o.value);
+            if (!announce_[0] || t.name.find(announce_) != std::string::npos) cids.push_back(o.value);
+          }
+        } else if (announce_[0]) {
           for (const auto& e : game_.db().all_cards())
             if (cids.size() < 50 && (e.name.find(announce_) != std::string::npos || e.name_ja.find(announce_) != std::string::npos))
               cids.push_back(e.cid);

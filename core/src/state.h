@@ -62,6 +62,8 @@ class State {
 
   // 뒷면으로 만든다. 새 객체가 되고, 앞면을 볼 수 있던 플레이어는 계속 안다.
   void turn_face_down(CardIdx c);
+  // 뒷면 카드를 그 자리에서 앞면으로(새 객체, 모두 안다)
+  void turn_face_up(CardIdx c);
 
   // 셔플. 그 존 카드의 인지 기록을 지운다.
   void shuffle(ZoneId z);

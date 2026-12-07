@@ -39,7 +39,7 @@ static_assert(WX_HINT_EXCEED == HINT_EXCEED);
 static_assert(WX_HINT_ENCORE == HINT_ENCORE);
 static_assert(WX_HINT_DECLARE == HINT_DECLARE);
 static_assert(WX_HINT_ORDER == HINT_ORDER);
-static_assert(WX_HINT_TRAP == HINT_TRAP && WX_HINT_ANNOUNCE == HINT_ANNOUNCE && WX_HINT_PILE == HINT_PILE);
+static_assert(WX_HINT_TRAP == HINT_TRAP && WX_HINT_ANNOUNCE == HINT_ANNOUNCE && WX_HINT_PILE == HINT_PILE && WX_HINT_BOND == HINT_BOND);
 static_assert(WX_HINT_BET == HINT_BET && WX_HINT_RESONA == HINT_RESONA);
 static_assert(WX_ACT_RESONA == static_cast<int>(ActionKind::PlayResona));
 static_assert(WX_PHASE_MAIN == PHASE_MAIN && WX_PHASE_END == PHASE_END && WX_PHASE_ATTACK == PHASE_ATTACK);
@@ -595,6 +595,11 @@ size_t wx_dump_message(const uint8_t* msg, size_t len, char* out, size_t cap) tr
     case WX_MSG_BARRIER: {
       const uint32_t pl = u8(), sb = u8();
       add("BARRIER p%u signi %u lrig %u", pl, sb, u8());
+      break;
+    }
+    case WX_MSG_BOND: {
+      const uint32_t pl = u8();
+      add("BOND p%u cid %u", pl, u32());
       break;
     }
     default: add("UNKNOWN %u", type);
