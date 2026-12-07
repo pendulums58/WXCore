@@ -22,6 +22,15 @@ namespace {
 
 constexpr float kRatio = 88.0f / 63.0f;
 
+// 카드 그림을 세로 칸 a~b에. 가로 그림(키)은 시계 방향으로 90° 돌려 세로로 세운다
+void card_image(ImDrawList* dl, const Texture& t, ImVec2 a, ImVec2 b) {
+  if (t.w <= t.h) {
+    dl->AddImage(t.id, a, b);
+    return;
+  }
+  dl->AddImageQuad(t.id, a, ImVec2(b.x, a.y), b, ImVec2(a.x, b.y), ImVec2(0, 1), ImVec2(0, 0), ImVec2(1, 0), ImVec2(1, 1));
+}
+
 const char* const kFormats[] = {"diva", "key", "allstar"};
 const char* const kFormatLabels[] = {"디바 셀렉션", "키 셀렉션", "올스타"};
 
@@ -307,7 +316,7 @@ void App::ed_print_strip() {
     ImGui::PopID();
     if (!ImGui::IsRectVisible(a, b)) continue;  // 화면 밖 판본은 그림을 읽지 않는다
     const Texture& t = tex_.card(cid, i);
-    if (t.id) dl->AddImage(t.id, a, b);
+    if (t.id) card_image(dl, t, a, b);
     else dl->AddRectFilled(a, b, IM_COL32(60, 66, 84, 255));
     const ImU32 col = i == cur ? IM_COL32(120, 220, 120, 255) : hovered ? IM_COL32(255, 255, 255, 160) : IM_COL32(0, 0, 0, 0);
     if (i == cur || hovered) dl->AddRect(a, b, col, 0, 0, 2.0f);
@@ -439,14 +448,14 @@ void App::ed_card_grid(const char* id, std::vector<wx::Cid>& cards, bool lrig, i
   const int rows = std::max(1, (static_cast<int>(cards.size()) + per_row - 1) / per_row);
   // 빈 자리 배경
   dl->AddRectFilled(o, ImVec2(o.x + per_row * (w + pad) - pad, o.y + rows * (h + pad) - pad), IM_COL32(24, 28, 40, 255), 4.0f);
-  int remove = -1;
+  int remove = -1, add = -1;
   for (size_t i = 0; i < cards.size(); ++i) {
     const wx::Cid cid = cards[i];
     const int print = ed_.deck.print_of(lrig, i);
     const ImVec2 a(o.x + (i % per_row) * (w + pad), o.y + (i / per_row) * (h + pad));
     const ImVec2 b(a.x + w, a.y + h);
     const Texture& t = tex_.card(cid, print);
-    if (t.id) dl->AddImage(t.id, a, b);
+    if (t.id) card_image(dl, t, a, b);
     else {
       dl->AddRectFilled(a, b, IM_COL32(60, 66, 84, 255));
       const wxtest::CardEntry* e = db_.entry(cid);
@@ -466,7 +475,7 @@ void App::ed_card_grid(const char* id, std::vector<wx::Cid>& cards, bool lrig, i
     }
     ImGui::SetCursorScreenPos(a);
     ImGui::PushID(static_cast<int>(i));
-    ImGui::InvisibleButton("c", ImVec2(w, h), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
+    ImGui::InvisibleButton("c", ImVec2(w, h), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
     if (ImGui::IsItemHovered()) {
       preview_cid_ = preview_idx_cid_ = cid;
       preview_idx_ = print;
@@ -477,6 +486,8 @@ void App::ed_card_grid(const char* id, std::vector<wx::Cid>& cards, bool lrig, i
     // 판본 줄을 열어 둔 그 카드의 우클릭은 닫기(draw_deck_editor), 나머지는 빼기
     if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && !(ed_.sel == static_cast<int>(i) && ed_.sel_lrig == lrig))
       remove = static_cast<int>(i);
+    // 휠 클릭: 같은 카드(같은 판본) 1장 더
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Middle)) add = static_cast<int>(i);
     // 왼쪽 클릭: 이 장을 골라 카드 정보 패널에서 판본을 바꾼다(레벨 0 루리그는 시작 루리그 메뉴도)
     if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
       ed_.sel = static_cast<int>(i);
@@ -520,6 +531,7 @@ void App::ed_card_grid(const char* id, std::vector<wx::Cid>& cards, bool lrig, i
   }
   ImGui::PopID();
   if (remove >= 0) ed_remove(lrig, static_cast<size_t>(remove));
+  else if (add >= 0) ed_add(cards[add], ed_.deck.print_of(lrig, static_cast<size_t>(add)));
 }
 
 void App::ed_deck_area() {
@@ -839,7 +851,7 @@ void App::ed_search_panel() {
       ImDrawList* dl = ImGui::GetWindowDrawList();
       const float th = row_h - 6, tw = th / kRatio;
       const Texture& t = tex_.card(cid);
-      if (t.id) dl->AddImage(t.id, ImVec2(a.x + 2, a.y + 1), ImVec2(a.x + 2 + tw, a.y + 1 + th));
+      if (t.id) card_image(dl, t, ImVec2(a.x + 2, a.y + 1), ImVec2(a.x + 2 + tw, a.y + 1 + th));
       else dl->AddRectFilled(ImVec2(a.x + 2, a.y + 1), ImVec2(a.x + 2 + tw, a.y + 1 + th), IM_COL32(60, 66, 84, 255));
       const float tx = a.x + tw + 10;
       dl->AddText(ImVec2(tx, a.y + 4), IM_COL32_WHITE, e->name.c_str());
@@ -881,7 +893,7 @@ void App::ed_print_picker() {
     const bool hovered = ImGui::IsItemHovered();
     ImGui::PopID();
     const Texture& t = tex_.card(cid, i);
-    if (t.id) dl->AddImage(t.id, a, b);
+    if (t.id) card_image(dl, t, a, b);
     else dl->AddRectFilled(a, b, IM_COL32(60, 66, 84, 255));
     const std::string num = std::to_string(i);
     dl->AddRectFilled(a, ImVec2(a.x + ImGui::CalcTextSize(num.c_str()).x + 8, a.y + ImGui::GetTextLineHeight() + 4),

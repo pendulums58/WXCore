@@ -170,22 +170,33 @@ void FieldModel::apply(const uint8_t* m, size_t len) {
   switch (type) {
     case WX_MSG_RESET: reset(); break;
     case WX_MSG_ZONES: {
+      // 게임 중에 다시 오면(존을 지우거나 되살렸다) 존 정보만 바꾸고 카드·표식은 그대로 둔다
       const uint32_t n = r.get(2);
+      const bool same = zones_.size() == n;
+      std::vector<ZoneMeta> old = std::move(zones_);
       zones_.clear();
       for (uint32_t i = 0; i < n; ++i) {
         ZoneMeta z;
         z.id = static_cast<uint16_t>(r.get(2));
         z.owner = static_cast<uint8_t>(r.get(1));
         z.kind = static_cast<uint8_t>(r.get(1));
-        r.get(1);  // absent
+        z.absent = r.get(1) != 0;
         z.name = r.str(r.get(1));
         const uint32_t adj = r.get(1);
         for (uint32_t k = 0; k < adj; ++k) r.get(2);
         z.front = static_cast<uint16_t>(r.get(2));
         zones_.push_back(std::move(z));
       }
-      zone_cards_.assign(zones_.size(), {});
-      markers_.assign(zones_.size(), 0);
+      for (uint32_t i = 0; same && i < n; ++i)
+        if (old[i].id != zones_[i].id || old[i].name != zones_[i].name) {
+          zone_cards_.assign(zones_.size(), {});
+          markers_.assign(zones_.size(), 0);
+          break;
+        }
+      if (!same) {
+        zone_cards_.assign(zones_.size(), {});
+        markers_.assign(zones_.size(), 0);
+      }
       break;
     }
     case WX_MSG_NEW_TURN:

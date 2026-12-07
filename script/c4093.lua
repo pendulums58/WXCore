@@ -46,7 +46,7 @@ function s.initial_effect(c)
     -- 「ターン終了時まで」
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
-    e1:SetCode(EVENT_PHASE_START+PHASE_END)
+    e1:SetCode(EVENT_TURN_END)
     e1:SetCountLimit(1)
     e1:SetOperation(function() Duel.RestoreZone(z) end)
     e1:SetReset(RESET_PHASE+PHASE_END)

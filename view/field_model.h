@@ -19,6 +19,7 @@ struct ZoneMeta {
   uint8_t owner = 0;
   uint8_t kind = 0;         // 존 종류(코어 ZoneKind)
   uint16_t front = 0xFFFF;  // 정면 존. 없으면 0xFFFF
+  bool absent = false;      // 효과로 지워진 존(용어집: 消す)
   std::string name;
 };
 

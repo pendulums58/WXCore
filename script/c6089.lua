@@ -33,7 +33,7 @@ function s.initial_effect(c)
   e2:SetCode(EVENT_ATTACK)
   e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end
-    Duel.SelectTarget(tp,function(x) return x:IsSigni() and x:HasNoAbility() end,tp,0,LOCATION_SZONE,1,1,nil)
+    Duel.SelectTarget(tp,function(x) return x:IsSigni() and not x:HasAbility() end,tp,0,LOCATION_SZONE,1,1,nil)
   end)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()

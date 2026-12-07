@@ -144,6 +144,16 @@ case("起源の創鍵 ウィクロス: 상대 시그니 존 하나를 없애고 
   t:expect(t:answer(z))
   t:expect(t:wait(HINT_MAIN))
   t:expect(t:is_in(x, 1, "trash") and t:count(0, "life_cloth") == 4, "그 존의 시그니는 트래시")
+  -- 다음 상대 턴: 지운 존에는 낼 수 없다. 그 턴의 어택 페이즈 종료 시 되살아나 그다음 상대 턴에는 낼 수 있다
+  local h = t:put(OPP, 1, "hand")
+  t:expect(t:answer(t:action(ACT_END)))
+  t:expect(t:wait(HINT_MAIN) and t:turn_player() == 1)
+  t:expect(t:action(ACT_PLAY, h, "signi_left") == nil, "다음 상대 턴에는 지워져 있다")
+  t:expect(t:answer(t:action(ACT_END)))
+  t:expect(t:wait(HINT_MAIN) and t:turn_player() == 0)
+  t:expect(t:answer(t:action(ACT_END)))
+  t:expect(t:wait(HINT_MAIN) and t:turn_player() == 1)
+  t:expect(t:action(ACT_PLAY, h, "signi_left") ~= nil, "되살아났다")
 end)
 
 case("虚鍵の閻魔　ウリス: 에나의 색이 3종류 이상일 때만 낼 수 있다", "PR-K060", function(t)

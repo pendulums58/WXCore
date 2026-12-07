@@ -294,7 +294,10 @@ void App::draw_bar_request(ImVec2 a, ImVec2 b) {
     const wx_game_info& g = game_.model(viewer_).game();
     for (const auto& o : r.options) {
       if (o.handle) continue;
-      std::string label = o.kind == WX_ACT_END ? std::string(phase_name(g.phase)) + " 끝내기" : action_label(o);
+      // 프리어택·디펜스 스텝의 끝내기는 어택 페이즈를 끝내는 것이 아니라 어택 스텝으로 넘어간다
+      std::string label = o.kind != WX_ACT_END ? action_label(o)
+                          : (r.hint == WX_HINT_PRE_ATTACK || r.hint == WX_HINT_DEFENSE) ? std::string("어택 스텝으로")
+                                                                                       : std::string(phase_name(g.phase)) + " 끝내기";
       label += "##a" + std::to_string(o.value);
       if (button(label.c_str())) {
         picks_.clear();
@@ -476,6 +479,16 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
   const auto cards = game_.zone_cards(viewer_, z);
   note_zone(z, c, cw, false);
   const float fs = ImGui::GetFontSize() * 0.8f;
+  // 효과로 지워진 존: 칸에 X
+  const auto& zones = game_.model(viewer_).zones();
+  if (z >= 0 && static_cast<size_t>(z) < zones.size() && zones[z].absent) {
+    const float h = S * 0.42f, th = std::max(3.0f, S * 0.05f);
+    const ImU32 red = IM_COL32(220, 70, 70, 230);
+    dl->AddLine(ImVec2(c.x - h, c.y - h), ImVec2(c.x + h, c.y + h), red, th);
+    dl->AddLine(ImVec2(c.x - h, c.y + h), ImVec2(c.x + h, c.y - h), red, th);
+    text_center(dl, fit_size(fs, "지워진 존", S * 0.9f), ImVec2(c.x, c.y + h + fs * 0.6f), red, "지워진 존");
+    return;
+  }
   if (cards.empty()) text_center(dl, fit_size(fs, zone_label(name), S * 0.9f), c, kFaint, zone_label(name));
   // 존 선택 요청: 칸 전체를 누른다. 겹치면 먼저 넣은 항목이 눌리므로 카드보다 먼저 넣는다
   // 존 고르기 요청이면 그 응답 값, 배치 중이면 이 존에 내는 행동 번호

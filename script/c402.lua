@@ -63,21 +63,22 @@ function s.initial_effect(c)
     if chk==0 then return g:GetCount()>0 end
     Duel.SendToTrash(g,REASON_COST)
   end)
-  -- 「次の対戦相手のアタックフェイズ終了時まで」: 그 턴의 엔드 페이즈 시작에 되살린다
+  -- 「次の対戦相手のアタックフェイズ終了時まで」: 그 턴의 어택 페이즈 종료 시에 되살린다(어택 페이즈가 없었으면 그 턴 종료 시)
   e3:SetOperation(function(e,tp)
     local zs={}
     for _,z in ipairs(Duel.GetSigniZones(1-tp)) do zs[#zs+1]=z end
     local z=Duel.SelectZone(tp,zs)
     if not z then return end
     Duel.RemoveZone(z)
-    local now=Duel.GetTurnCount()
-    local e1=Effect.CreateEffect(e:GetHandler())
-    e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
-    e1:SetCode(EVENT_PHASE_START+PHASE_END)
-    e1:SetCondition(function() return Duel.GetTurnCount()>now end)
-    e1:SetCountLimit(1)
-    e1:SetOperation(function() Duel.RestoreZone(z) end)
-    Duel.RegisterEffect(e1,tp)
+    local now,done=Duel.GetTurnCount(),false
+    for _,code in ipairs{EVENT_PHASE_END+PHASE_ATTACK,EVENT_TURN_END} do
+      local e1=Effect.CreateEffect(e:GetHandler())
+      e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+      e1:SetCode(code)
+      e1:SetCondition(function() return not done and Duel.GetTurnCount()>now and Duel.GetTurnPlayer()~=tp end)
+      e1:SetOperation(function() done=true Duel.RestoreZone(z) end)
+      Duel.RegisterEffect(e1,tp)
+    end
   end)
   c:RegisterEffect(e3)
 end
