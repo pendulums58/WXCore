@@ -124,8 +124,9 @@ std::vector<ReqOption> App::card_actions(uint32_t handle) const {
   std::vector<ReqOption> out;
   const auto& r = game_.request();
   if (!r || !mine(*r) || r->type != WX_REQ_SELECT_ACTION || !handle) return out;
+  const uint32_t want = handle == kPlayerAbility ? 0 : handle;
   for (const auto& o : r->options)
-    if (o.handle == handle) out.push_back(o);
+    if (o.handle == want && (want || o.kind == WX_ACT_ABILITY)) out.push_back(o);
   return out;
 }
 
@@ -441,6 +442,17 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
     line(fs * 0.85f, IM_COL32(230, 210, 150, 255), "등록자 수 " + std::to_string(info.subscribers) + "만 명");
   if (const uint32_t sb = m.barrier(p, 0), lb = m.barrier(p, 1); sb || lb)
     line(fs * 0.85f, IM_COL32(150, 220, 255, 255), "시그니 배리어 " + std::to_string(sb) + "   루리그 배리어 " + std::to_string(lb));
+  // 플레이어가 얻은 【起】(「このゲームの間、あなたは以下の能力を得る」): 쓸 수 있으면 칸을 밝히고 누르면 고르기 창
+  if (p == viewer_ && !card_actions(kPlayerAbility).empty()) {
+    dl->AddRect(lo, hi, IM_COL32(255, 210, 90, 255), 6.0f, 0, 2.5f);
+    line(fs * 0.85f, IM_COL32(255, 210, 90, 255), "【起】 발동 (누르기)");
+    const ImVec2 back = ImGui::GetCursorScreenPos();
+    ImGui::SetCursorScreenPos(lo);
+    ImGui::PushID(p);
+    if (ImGui::InvisibleButton("##player_ability", ImVec2(hi.x - lo.x, hi.y - lo.y))) ability_handle_ = kPlayerAbility;
+    ImGui::PopID();
+    ImGui::SetCursorScreenPos(back);
+  }
 }
 
 // 시그니·루리그·키 칸: 맨 위 카드 한 장
@@ -939,12 +951,17 @@ void App::draw_ability_picker() {
     ImGui::End();
     return;
   }
-  option_card(ability_handle_, 48.0f);
-  ImGui::SameLine();
-  ImGui::BeginGroup();
-  source_label(ability_handle_);
-  ImGui::TextDisabled("발동할 능력을 누른다");
-  ImGui::EndGroup();
+  if (ability_handle_ == kPlayerAbility) {
+    ImGui::TextColored(ImVec4(0.95f, 0.8f, 0.45f, 1), "플레이어가 얻은 능력");
+    ImGui::TextDisabled("발동할 능력을 누른다");
+  } else {
+    option_card(ability_handle_, 48.0f);
+    ImGui::SameLine();
+    ImGui::BeginGroup();
+    source_label(ability_handle_);
+    ImGui::TextDisabled("발동할 능력을 누른다");
+    ImGui::EndGroup();
+  }
   ImGui::Separator();
   for (size_t i = 0; i < abilities.size(); ++i) {
     const ReqOption& o = abilities[i];

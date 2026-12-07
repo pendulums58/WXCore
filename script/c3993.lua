@@ -42,7 +42,7 @@ function s.initial_effect(c)
     if hand:GetCount()==0 then return end
     local a=Duel.SelectCards(1-tp,hand,0,hand:GetCount())
     local b=hand:Filter(function(y) return not a:IsContains(y) end,nil)
-    local pile=Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 and a or b
+    local pile=Duel.SelectPile(tp,a:GetCount(),b:GetCount())==0 and a or b
     if pile:GetCount()>0 then Duel.SendToTrash(pile,REASON_EFFECT+REASON_DISCARD) end
   end)
   c:RegisterEffect(e2)

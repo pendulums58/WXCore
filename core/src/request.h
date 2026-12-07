@@ -51,6 +51,7 @@ enum ReqHint : uint32_t {
   HINT_RESONA,  // 레조나 출현 조건으로 트래시에 둘 카드(용어집: 出現条件)
   HINT_TRAP,      // 【トラップ】을 표면으로 할까(예/아니오). 아래 HINT_ANNOUNCE까지 API 2.5
   HINT_ANNOUNCE,  // 카드명 선언. 선택지 = 제안할 cid(자기 카드). 다른 cid도 된다
+  HINT_PILE,      // 두 묶음 중 하나. 선택지 = 장수 * 2 + 묶음 번호(「手札を裏向きで２つの束に分ける」 WX25-P2-022)
 };
 
 struct Request {

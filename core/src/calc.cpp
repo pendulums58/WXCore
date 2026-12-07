@@ -108,6 +108,8 @@ bool Duel::banish_immune(CardIdx c, const Effect& src) { return immune_by(c, src
 bool Duel::effect_source(const Effect& src, CardIdx& from, bool& burst) {
   // 능력은 그것을 가진 카드, 능력이 만든 지속 효과는 만든 카드가 출처
   const bool own = (src.type & kActionTypes) || src.printed;
+  // 플레이어가 얻은 능력(핸들러 없는 【起】·【自】)은 카드가 아니다. 색이 없어 【シャドウ（赤）】 등에 맞지 않는다(WX25-P2-003 FAQ 3)
+  if (own && src.handler == kNoCard && (src.type & (EFFECT_TYPE_IGNITION | EFFECT_TYPE_TRIGGER_F | EFFECT_TYPE_TRIGGER_O))) return false;
   from = own && src.handler != kNoCard ? src.handler : src.owner_card;
   if (from == kNoCard) return false;
   // 라이프 버스트(또는 그것이 처리 중에 만든 효과)인가: 「ライフバーストの効果を受けない」(WX11-027)

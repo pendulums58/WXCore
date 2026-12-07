@@ -693,6 +693,7 @@ const char* hint_name(uint32_t hint) {
     case WX_HINT_BET: return "ベット할까? (코인을 더 내고 효과를 강하게)";
     case WX_HINT_TRAP: return "【트랩】을 표면으로 할까";
     case WX_HINT_ANNOUNCE: return "카드명 선언";
+    case WX_HINT_PILE: return "묶음 하나를 고른다";
     case WX_HINT_RESONA: return "출현 조건: 트래시에 둘 카드";
     default: return "선택";
   }

@@ -557,7 +557,11 @@ uint32_t Duel::draw(PlayerId p, uint32_t n, uint32_t reason) {
   if (effects.seen(EFFECT_DRAW_LIMIT))
     for (Effect* e : player_effects(p, EFFECT_DRAW_LIMIT)) {
       const uint32_t cap = static_cast<uint32_t>(std::max(0, e->value));
-      n = std::min(n, cap > players[p].drawn_this_turn ? cap - players[p].drawn_this_turn : 0u);
+      // label PHASE_DRAW: 「ドローフェイズの間にカードを合計Ｎ枚までしか引けない」(WX25-P2-TK05). 드로 페이즈에 뽑은 것만 센다
+      if (e->label == static_cast<int64_t>(PHASE_DRAW) && phase != PHASE_DRAW) continue;
+      const uint32_t done = e->label == static_cast<int64_t>(PHASE_DRAW) ? players[p].drawn_this_turn - players[p].drawn_nonphase_this_turn
+                                                                         : players[p].drawn_this_turn;
+      n = std::min(n, cap > done ? cap - done : 0u);
     }
   Event ev;
   ev.code = EVENT_DRAW;

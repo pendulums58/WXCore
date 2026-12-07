@@ -257,6 +257,7 @@ class App {
   bool zone_focus_ = false;      // 더미를 눌렀다: 그 창을 맨 앞으로
   uint32_t menu_handle_ = 0;     // 행동 메뉴를 띄운 카드
   uint32_t ability_handle_ = 0;  // 【起】 능력 고르기 창을 띄운 카드
+  static constexpr uint32_t kPlayerAbility = 0xFFFFFFFFu;  // 카드가 아닌 플레이어가 얻은 【起】(행동의 handle 0, 플레이어 칸에서 누른다)
   uint32_t place_handle_ = 0;    // 「배치」를 고른 시그니. 존을 누르면 낸다
   ImVec2 menu_pos_;
   int menu_frame_ = 0;

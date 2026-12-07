@@ -1463,12 +1463,15 @@ std::vector<Action> Duel::usable_actions(PlayerId p, uint32_t timing) {
   // 【起】
   std::vector<Effect*> ign;
   effects.for_each([&](Effect& e) {
-    if ((e.type & EFFECT_TYPE_IGNITION) && e.handler != kNoCard) ign.push_back(&e);
+    if (e.type & EFFECT_TYPE_IGNITION) ign.push_back(&e);
   });
   for (Effect* e : ign) {
-    if (state.cards.get(e->handler).controller != p || !effect_live(*e)) continue;
+    // 플레이어가 얻은 【起】(「このゲームの間、あなたは以下の能力を得る」 WX25-P2-001·003): 핸들러 없이 플레이어에 등록. 행동의 카드는 없다(프레임은 플레이어 칸)
+    const bool player_ability = e->handler == kNoCard;
+    if (player_ability ? e->owner_player != p : state.cards.get(e->handler).controller != p) continue;
+    if (!effect_live(*e)) continue;
     if (!((e->timing ? e->timing : TIMING_MAIN) & timing)) continue;
-    if (!ability_active(*e) || effect_suppressed(*e) || !count_ok(*e)) continue;
+    if ((!player_ability && !ability_active(*e)) || effect_suppressed(*e) || !count_ok(*e)) continue;
     out.push_back({ActionKind::UseAbility, e->handler, kNoZone, e->id, p});
   }
   std::erase_if(out, [&](const Action& a) { return !can_use(a); });
@@ -1514,7 +1517,7 @@ bool Duel::can_use(const Action& a) {
   t.player = a.player;
   if (e->condition_ref && !call_trigger_check(e->condition_ref, t, false)) return false;
   if (e->target_ref && !call_trigger_check(e->target_ref, t, true)) return false;
-  if (a.kind == ActionKind::UseAbility && has_keyword(a.card, EFFECT_FREE_IGNITION)) return coins_for(a.player, a.card) >= coin_cost(a);
+  if (a.kind == ActionKind::UseAbility && a.card != kNoCard && has_keyword(a.card, EFFECT_FREE_IGNITION)) return coins_for(a.player, a.card) >= coin_cost(a);
   if (e->cost_ref && !call_trigger_check(e->cost_ref, t, true)) return false;
   if (coins_for(a.player, a.card) < coin_cost(a)) return false;
   if (!exceed_ok(a.player, *e)) return false;
@@ -2088,7 +2091,7 @@ Task<bool> Duel::use(Action a) {
   t.player = p;
 
   chain.push_back(ActCtx{eid, p, a.card, {}, true});
-  std::vector<Effect*> frees = a.kind == ActionKind::UseAbility ? affecting(a.card, EFFECT_FREE_IGNITION) : std::vector<Effect*>{};
+  std::vector<Effect*> frees = a.kind == ActionKind::UseAbility && a.card != kNoCard ? affecting(a.card, EFFECT_FREE_IGNITION) : std::vector<Effect*>{};
   const bool free = !frees.empty();
   const EffectId free_id = free ? frees.front()->id : kNoEffect;
   std::vector<CardIdx> paid, exceed;

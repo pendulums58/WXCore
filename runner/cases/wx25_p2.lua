@@ -242,3 +242,51 @@ case("P2-052: 「レゾナとしても扱う」를 얻으면 내 효과의 「�
   t:expect(drive(t, HINT_ATTACK_SIGNI, 0), "어택 페이즈 개시 시 처리 뒤")
   t:expect(t:power(m) == 30000, "アプス가 레조나로 보고 ＋10000: " .. t:power(m))
 end)
+
+-- ── 플레이어가 얻은 【起】 001 スター・ダスト ──
+
+case("P2-001: 「あなたは以下の能力を得る」의 【起】는 카드 없이 플레이어 행동으로 쓴다", "WX25-P2-001 카드 텍스트, FAQ 1", function(t)
+  p2(t)
+  local a = t:put(N["001"], 0, "lrig_deck")
+  local g = t:put(N["116"], 0, "hand")  -- サーバント　＃(《ガードアイコン》)
+  t:begin(0, PHASE_MAIN)
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:action(ACT_ABILITY, nil, 0) == nil, "쓰기 전에는 없다")
+  t:expect(t:answer(t:action(ACT_USE, a)))
+  t:expect(drive(t, HINT_MAIN, 0), "아츠 처리 끝")
+  local act = t:action(ACT_ABILITY, nil, 0)
+  t:expect(act ~= nil, "플레이어의 【起】")
+  t:expect(t:answer(act))
+  t:expect(drive(t, HINT_MAIN, 0), "【起】 처리 끝")
+  t:expect(t:is_in(g, 0, "trash"), "가드 아이콘 시그니를 버렸다")
+  t:expect(t:action(ACT_ABILITY, nil, 0) == nil, "《ターン１回》")
+end)
+
+-- ── EFFECT_DRAW_LIMIT label PHASE_DRAW TK05 蒼穹将姫　ニヴルヘイム ──
+
+case("P2-TK05: 상대는 드로 페이즈에 합계 1장만 뽑는다", "WX25-P2-TK05 카드 텍스트", function(t)
+  p2(t)
+  local k = t:put(t:no("WX25-P2-TK05"), 0, "signi_center")
+  t:begin(0, PHASE_END)
+  t:expect(drive(t, HINT_MAIN, 1), "상대 메인 페이즈")
+  t:expect(t:is_in(k, 0, "signi_center"), "장에 있다")
+  -- 엔나 페이즈에 패 1장을 에나로 보냈을 수 있으니 합으로 본다(보통은 2장)
+  local n = t:count(1, "hand") + t:count(1, "ena")
+  t:expect(n == 1, "1장만: " .. n)
+end)
+
+-- ── Duel.SelectPile 022 ソウイ＝スリー ワンサイド ──
+
+case("P2-022: 두 묶음은 장수가 보이고 고른 묶음을 버린다", "WX25-P2-022 FAQ 2", function(t)
+  p2(t)
+  local m = t:put(N["022"], 0, "lrig_center")
+  for _ = 1, 3 do t:put(FILL, 1, "hand") end
+  t:begin(0, PHASE_MAIN)
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:answer(t:action(ACT_ABILITY, m, 0)), "ワンサイド")
+  local r = drive(t, HINT_PILE, 0)  -- 상대는 첫째 묶음 1장(첫 후보)
+  t:expect(r and #r.options == 2 and r.options[1] == 2 and r.options[2] == 5, "1장 묶음·2장 묶음")
+  t:expect(t:answer(5))
+  t:expect(drive(t, HINT_MAIN, 0))
+  t:expect(t:count(1, "hand") == 1, "2장 묶음을 버렸다: " .. t:count(1, "hand"))
+end)

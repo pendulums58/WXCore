@@ -824,6 +824,8 @@ void App::draw_prompt() {
           label = "P" + std::to_string(game_.zones()[o.value].owner + 1) + " " + zone_label(game_.zones()[o.value].name);
         else if (r.hint == WX_HINT_DECLARE)
           label = std::to_string(o.value);
+        else if (r.hint == WX_HINT_PILE)
+          label = std::string(o.value & 1 ? "둘째" : "첫째") + " 묶음 (" + std::to_string(o.value / 2) + "장)";
         else if (r.hint == WX_HINT_MODE && o.desc && !game_.db().desc_text(o.desc).empty())
           label = game_.db().desc_text(o.desc);
         else if (r.hint == WX_HINT_MODE)
