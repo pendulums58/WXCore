@@ -704,6 +704,7 @@ class Duel {
  private:
   bool grew_this_turn_ = false, removed_this_turn_ = false;
   std::unordered_map<ObjId, int32_t> last_levels_;  // 룰 처리 2의 B 판정용
+  std::vector<CardIdx> lrig_types_busy_;  // 루리그 타입을 계산하고 있는 카드(lrig_types_of 되부름)
   std::vector<CardIdx> deck_moved_;  // 지금 효과로 메인 덱에 옮겨진 카드
   std::vector<CardIdx> deck_trashed_;  // 지금 효과로 메인 덱에서 트래시에 옮겨진 카드(EVENT_DECK_TO_TRASH)
   std::vector<CardIdx> effect_trashed_;  // 지금 효과로 트래시에 옮겨진 카드(EVENT_EFFECT_TO_TRASH)

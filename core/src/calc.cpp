@@ -288,6 +288,13 @@ bool Duel::has_class(CardIdx c, uint32_t sys, uint32_t race) {
 std::vector<uint32_t> Duel::lrig_types_of(CardIdx c) {
   const auto& chosen = state.cards.get(c).chosen_lrig_types;
   std::vector<uint32_t> v = chosen.empty() ? data(text_of(c)).lrig_types : chosen;
+  // 계산 중인 카드를 다시 물으면 추가 타입 없이(서로 상대 타입을 얻는 WXEX2-23 미러). 이미 가진 타입은 또 얻어도 그대로라 결과는 같다
+  if (std::find(lrig_types_busy_.begin(), lrig_types_busy_.end(), c) != lrig_types_busy_.end()) return v;
+  lrig_types_busy_.push_back(c);
+  struct Pop {
+    std::vector<CardIdx>& busy;
+    ~Pop() { busy.pop_back(); }
+  } pop{lrig_types_busy_};
   // 「ルリグタイプを追加で得る」(WDK17-001)
   for (Effect* e : affecting(c, EFFECT_ADD_LRIG_TYPE)) {
     const uint32_t t = static_cast<uint32_t>(eval_value(*e, c));

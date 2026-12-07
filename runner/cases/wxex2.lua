@@ -161,3 +161,45 @@ case("神性なる極門 ウトゥルス: 장의 《ウムル》 키(奏楽の�
   for _, c in ipairs(under) do if c == key then found = true end end
   t:expect(found, "키가 아래에")
 end)
+
+-- 天界の花嫁 アルフォウ(c6136): 【常】 상대 센터 루리그의 루리그 타입을 얻는다. 메인 페이즈 액션 목록을 만들 때 시험 시그니가 양쪽 센터의 타입 수를 적는다
+local PROBE = 300300
+local function alfou(t, opp_center)
+  t:start{db = true, seed = 1}
+  t:card{cid = PROBE, power = 1000, color = COLOR_BLACK, level = 1}
+  t:script(PROBE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetCondition(function(e,tp)
+    local a=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
+    local b=Duel.GetMatchingGroup(nil,tp,0,LOCATION_LRIG,nil):GetFirst()
+    N_MINE=#a:GetLrigTypes() N_OPP=#b:GetLrigTypes()
+    MINE_TAMA=a:IsLrigType(LRIG_TAMA)
+    return false
+  end)
+  c:RegisterEffect(e1)
+end]])
+  t:fill(PROBE, 0, "main_deck", 10)
+  t:fill(PROBE, 1, "main_deck", 10)
+  t:fill(PROBE, 0, "life_cloth", 5)
+  t:fill(PROBE, 1, "life_cloth", 5)
+  t:put(6136, 0, "lrig_center")
+  t:put(opp_center, 1, "lrig_center")
+  t:put(PROBE, 0, "signi_left")
+  t:begin(0, PHASE_MAIN)
+  t:expect(t:wait(HINT_MAIN), "메인 페이즈 행동 요청")
+end
+
+case("天界の花嫁 アルフォウ: 상대 센터가 ＜タマ＞면 ＜タマ＞를 더 얻는다", "WXEX2-23 FAQ 1", function(t)
+  t:lrig(LV4, 4, 11, {"タマ"}, COLOR_WHITE)
+  alfou(t, LV4)
+  t:expect(t:global("N_MINE") == 2 and t:global("MINE_TAMA") == true, "＜アルフォウ＞·＜タマ＞")
+end)
+
+case("天界の花嫁 アルフォウ 미러: 서로 ＜アルフォウ＞만(이미 가진 타입은 또 얻어도 그대로), 값 계산이 끝없이 돌지 않는다", "WXEX2-23 FAQ 1, 사용자 결정 2026-12-08, 학습 실패 판(ai/reports/failures.md)", function(t)
+  alfou(t, 6136)
+  t:expect(t:global("N_MINE") == 1 and t:global("N_OPP") == 1, "둘 다 타입 1개")
+end)
