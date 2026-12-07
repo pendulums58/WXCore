@@ -106,6 +106,11 @@ function aux.NonResonaClass(race)
   return function(x) return x:IsSigni() and not x:IsType(TYPE_RESONA) and x:IsClass(0, race) end
 end
 
+-- 효과가 「レゾナ」를 볼 때. tp의 효과면 「あなたの効果１つによってこのシグニを参照する場合、レゾナとしても扱う」(EFFECT_TREAT_RESONA, WX25-P2-052)도
+function aux.IsResona(c, tp)
+  return c:IsType(TYPE_RESONA) or (tp ~= nil and c:GetControler() == tp and c:HasKeyword(EFFECT_TREAT_RESONA))
+end
+
 -- ── 라이즈(용어집: ライズ) ──
 
 -- 「【ライズ】あなたの…のシグニ１体の上に置く」: filter(c) → bool, 밑이 될 자기 시그니. 효과로 낼 때도 이 조건을 채워야 한다
@@ -535,12 +540,12 @@ end
 
 -- 「このアーツを使用する際、あなたのルリグデッキから＜色＞のアーツ１枚をルリグトラッシュに置いてもよい。
 --  そうした場合、このアーツの使用コストは《色×3》減る」(WX24-P2 ウィッシュ): e에 SetMinCost·SetDeclare·SetCost를 건다.
--- col = COLOR_*, sym = 줄일 기호("{W}{W}{W}"). 원래 코스트를 낼 수 없으면 묻지 않고 놓는다
+-- col = COLOR_*(nil이면 색을 가리지 않는다: WX25-P2 「アーツ１枚を…《無×3》減る」), sym = 줄일 기호("{W}{W}{W}"). 원래 코스트를 낼 수 없으면 묻지 않고 놓는다
 function aux.ArtsDiscount(e, col, sym)
   local art = nil
   local function arts(e1, tp)
     local h = e1:GetHandler()
-    return Duel.GetMatchingGroup(function(x) return x ~= h and x:IsType(TYPE_ARTS) and x:IsColor(col) end, tp, LOCATION_LDECK, 0, nil)
+    return Duel.GetMatchingGroup(function(x) return x ~= h and x:IsType(TYPE_ARTS) and (not col or x:IsColor(col)) end, tp, LOCATION_LDECK, 0, nil)
   end
   e:SetMinCost(function(e1, tp, base) return arts(e1, tp):GetCount() > 0 and Duel.ReduceCost(base, sym, 1) or base end)
   e:SetDeclare(function(e1, tp)
@@ -656,7 +661,9 @@ function aux.LeaveGuard(c, banish)
   for _, ge in ipairs(Duel.GetLeaveGuards(c)) do
     local h = ge:GetHandler()
     if not (banish and ge:GetLabel() == 1) and Duel.SelectYesNo(h:GetControler(), h, ge:GetDescription()) then
-      local op = aux.LEAVE_GUARD_OPS[h:GetOriginalCode()]
+      -- 다른 카드가 준 능력이면 준 카드의 처리(「…を得る」 WX25-P2-071)
+      local o = ge:GetOwner()
+      local op = (o and aux.LEAVE_GUARD_OPS[o:GetOriginalCode()]) or aux.LEAVE_GUARD_OPS[h:GetOriginalCode()]
       if op then op(ge, c) else aux.AddPower(ge, h, ge:GetValue()) end  -- [まで] ターン終了時まで
       return true
     end

@@ -738,6 +738,7 @@ Task<> Duel::attack_phase() {
 
   // 시그니 어택 스텝(「シグニアタックステップをスキップする」면 없다)
   uint32_t signi_attacks = 0;
+  step = STEP_SIGNI_ATTACK;
   for (;;) {
     if (end_attack_requested_ || skipped(tp, STEP_SIGNI_ATTACK)) break;
     // 플레이어에 건 EFFECT_ATTACK_COUNT: 「各シグニアタックステップにシグニで合計N度しかアタックできない」(WX13-005A).
@@ -844,16 +845,18 @@ Task<> Duel::attack_phase() {
     reset_attack();  // 「そのアタックの間」
   }
   if (!end_attack_requested_) {
+    step = STEP_LRIG_ATTACK;
     // 「ルリグアタックステップ開始時」(WXK01-038)
     if (!skipped(tp, STEP_LRIG_ATTACK)) {
-      Event step;
-      step.code = EVENT_LRIG_ATTACK_STEP;
-      step.player = tp;
-      raise(step);
+      Event ls;
+      ls.code = EVENT_LRIG_ATTACK_STEP;
+      ls.player = tp;
+      raise(ls);
       co_await resolve();
     }
     co_await lrig_attack_step(tp, opp);
   }
+  step = 0;
   // 「アタックフェイズ終了時」: 「このアタックフェイズを終了する」로 끝나도
   Event fin;
   fin.code = EVENT_PHASE_END + PHASE_ATTACK;
@@ -1273,13 +1276,17 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
             can = true;
             guards.assign(hand.begin(), hand.end());
           }
-          // 「…捨てる代わりにエナゾーンから＜植物＞のシグニ１枚をトラッシュに置いてもよい」(WX24-P2-026): 그 에나 카드도 가드 1번
+          // 「…捨てる代わりにエナゾーンから＜植物＞のシグニ１枚をトラッシュに置いてもよい」(WX24-P2-026): 그 에나 카드도 가드 1번.
+          // SetEnaCost가 있으면 그 카드로 가드할 때 추가로 낸다(「エナゾーンからカード１枚と《ガードアイコン》を持つカード１枚」 WX25-P2-007 = 《無》)
+          std::unordered_map<CardIdx, std::string> alt_cost;
           if (extra == 0 && !by_three)
             for (Effect* e : player_effects(opp, EFFECT_GUARD_COST)) {
               if (e->label != GUARD_COST_ENA_ALT) continue;
               for (CardIdx c : state.zones.get(state.zones.find(opp, ZoneKind::Ena)).cards)
-                if ((!e->target_ref || call_filter(e->target_ref, e->id, c)) && std::find(guards.begin(), guards.end(), c) == guards.end()) {
+                if ((!e->target_ref || call_filter(e->target_ref, e->id, c)) && std::find(guards.begin(), guards.end(), c) == guards.end() &&
+                    (e->ena_cost.empty() || can_pay(opp, e->ena_cost))) {
                   guards.push_back(c);
+                  if (!e->ena_cost.empty()) alt_cost[c] = e->ena_cost;
                   can = true;
                 }
             }
@@ -1313,8 +1320,15 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
           }
           if (!guards.empty() && most > 0) {
             Request gr = cards_req(opp, HINT_GUARD, guards, 0, by_three ? static_cast<uint32_t>(guards.size()) : most * per);
-            gr.check = [this, opp, per, by_three, most](const std::vector<uint32_t>& picks, std::string& why) {
+            gr.check = [this, opp, per, by_three, most, alt_cost](const std::vector<uint32_t>& picks, std::string& why) {
               if (picks.empty()) return true;
+              std::string more;
+              for (uint32_t c : picks)
+                if (auto it = alt_cost.find(c); it != alt_cost.end()) more += it->second;
+              if (!more.empty() && !can_pay(opp, more)) {
+                why = "추가 코스트를 낼 수 없음";
+                return false;
+              }
               if (by_three) {
                 const auto ok = static_cast<uint32_t>(std::count_if(picks.begin(), picks.end(), [&](uint32_t c) { return has_guard(c) && !cannot_guard(opp, c); }));
                 const uint32_t rest = static_cast<uint32_t>(picks.size()) - ok;
@@ -1332,8 +1346,12 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
               return false;
             };
             Response g = co_await ask(std::move(gr));
+            std::string alt_more;
+            for (uint32_t c : g.picks)
+              if (auto it = alt_cost.find(c); it != alt_cost.end()) alt_more += it->second;
             for (uint32_t c : g.picks)
               move_card(c, state.zones.find(opp, ZoneKind::Trash), (location_of(c) & LOCATION_ENA ? REASON_COST : REASON_DISCARD) | REASON_GUARD, opp);
+            if (!alt_more.empty()) co_await pay_by_effect(opp, alt_more);
             if (by_three) {
               const auto ok = static_cast<uint32_t>(std::count_if(g.picks.begin(), g.picks.end(), [&](uint32_t c) { return has_guard(c) && !cannot_guard(opp, c); }));
               guarded_hits = ok + (static_cast<uint32_t>(g.picks.size()) - ok) / 3;
@@ -2291,6 +2309,8 @@ Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
   // SetCost가 있는 EFFECT_DAMAGE_SUBSTITUTE. 낼 수 있으면 묻고, 내면 대신한다(그 뒤 처리는 코스트 함수가 한다)
   for (Effect* e : player_effects(p, EFFECT_DAMAGE_SUBSTITUTE)) {
     if (!e->cost_ref) continue;
+    // SetTarget이 있으면 데미지를 주는 카드가 그것일 때만(「シグニによってダメージを受ける場合、代わりに手札を１枚捨ててもよい」 WX25-P2-006)
+    if (e->target_ref && (src == kNoCard || !call_filter(e->target_ref, e->id, src))) continue;
     Pending vt;
     vt.effect = e->id;
     vt.handler = e->handler;
@@ -2420,6 +2440,9 @@ Task<> Duel::end_phase() {
   }
   beat_to_trash();
   co_await resolve();
+  // 「ターン終了時まで」の覚醒状態
+  for (CardIdx c = 0; c < state.cards.size(); ++c)
+    if (state.cards.get(c).flags & CF_AWAKE_EOT) set_flags(c, state.cards.get(c).flags & ~(CF_AWAKE | CF_AWAKE_EOT));
   reset_phase(PHASE_END);
   co_await resolve();
 }

@@ -987,7 +987,7 @@ void Duel::register_effect(EffectId id, CardIdx handler) {
     e.bind_oid = card.oid;
     e.timestamp = state.cards.tick();
     note_maker(e);
-    if (power && e.code == EFFECT_UPDATE_POWER && !e.value_ref && e.value < 0 && double_minus(handler)) e.value *= 2;
+    if (power && e.code == EFFECT_UPDATE_POWER && !e.value_ref && e.value < 0) e.value *= double_minus(handler);
   }
   if (e.owner_player == kNoPlayer) e.owner_player = card.controller;
   if (power) check_power(e.owner_player);
@@ -1003,20 +1003,27 @@ void Duel::note_down(CardIdx c) {
 
 // 「…のパワーが－される場合、代わりに２倍－される」: 지금 처리 중인 효과가 c(시그니)에 거는 마이너스를 2배로 하는가.
 // 카드에 걸린 것(WX22-023·WXK08-049)은 출처를 가리지 않고, 플레이어에 걸린 것은 그 플레이어의 시그니가 상대 시그니에 거는 것(WX04-038)
-bool Duel::double_minus(CardIdx c) {
-  if (!effects.seen(EFFECT_DOUBLE_MINUS) || !(type_of(c) & TYPE_SIGNI) || !(location_of(c) & LOCATION_SZONE)) return false;
-  if (has_keyword(c, EFFECT_DOUBLE_MINUS)) return true;
+// 돌려주는 값은 배수(1 = 그대로). 카드에 걸린 것의 값 3은 3배, label 1은 그 효과를 건 플레이어의 효과만(「あなたの効果によって…代わりに３倍」 WX25-P2-103)
+int32_t Duel::double_minus(CardIdx c) {
+  if (!effects.seen(EFFECT_DOUBLE_MINUS) || !(type_of(c) & TYPE_SIGNI) || !(location_of(c) & LOCATION_SZONE)) return 1;
+  int32_t mult = 1;
+  const PlayerId by = chain.empty() ? kNoPlayer : chain.back().player;
+  for (Effect* e : affecting(c, EFFECT_DOUBLE_MINUS)) {
+    if (e->label == 1 && (by >= 2 || by != e->owner_player)) continue;
+    mult = std::max<int32_t>(mult, e->value == 3 ? 3 : 2);
+  }
+  if (mult > 1) return mult;
   const Effect* re = chain.empty() ? nullptr : effects.get(chain.back().effect);
-  if (!re) return false;
+  if (!re) return 1;
   // value 1 = 「あなたの効果によって」: 시그니가 아닌 효과(루리그·스펠·피스)도(WXDi-P16-007)
   const PlayerId owner = chain.back().player;
   if (owner < 2 && owner != state.cards.get(c).controller)
     for (Effect* e : player_effects(owner, EFFECT_DOUBLE_MINUS))
-      if (e->value == 1) return true;
+      if (e->value == 1) return 2;
   const CardIdx src = (re->type & kActionTypes) || re->printed ? re->handler : re->owner_card;
-  if (src == kNoCard || !(type_of(src) & TYPE_SIGNI)) return false;
+  if (src == kNoCard || !(type_of(src) & TYPE_SIGNI)) return 1;
   const PlayerId p = state.cards.get(src).controller;
-  return p != state.cards.get(c).controller && player_affected(p, EFFECT_DOUBLE_MINUS);
+  return p != state.cards.get(c).controller && player_affected(p, EFFECT_DOUBLE_MINUS) ? 2 : 1;
 }
 
 void Duel::note_maker(Effect& e) {

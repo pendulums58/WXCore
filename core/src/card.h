@@ -23,6 +23,7 @@ enum CardFlag : uint32_t {
   CF_CRUSH_REFILL = 1u << 6,
   // 覚醒状態: 장에 있는 동안(다른 영역으로 갔다 오거나 뒷면이 되면 풀린다. WXDi-P05-041 FAQ 1)
   CF_AWAKE = 1u << 7,
+  CF_AWAKE_EOT = 1u << 12,  // 「ターン終了時まで、それを覚醒状態にする」(WX25-P2-018·079): 엔드 페이즈에 풀린다. 내부용
 };
 
 struct Card {

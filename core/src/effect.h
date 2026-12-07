@@ -187,6 +187,8 @@ enum EffectCode : uint32_t {
   EFFECT_ADD_NAME = 939,
   EFFECT_NO_BLOCK = 942,
   EFFECT_USE_FROM_TRASH = 943,
+  EFFECT_REFRESH_LDECK = 945,  // 「次に…行うリフレッシュは「…ルリグデッキからカード１枚をルリグトラッシュに置く。」になる」(플레이어에, EFFECT_FLAG_NEXT_USE면 한 번. WX25-P2-009)
+  EFFECT_TREAT_RESONA = 946,   // 「あなたの効果１つによってこのシグニを参照する場合、レゾナとしても扱う」(SINGLE 표시. 스크립트가 aux.IsResona로 본다, WX25-P2-052)
   EFFECT_ASSIST_ATTACK = 944,  // 「このターン、あなたはレベル１以上のアシストルリグでアタックできる」(플레이어에, WX25-P1-048)  // 「このターン、あなたはそれら(트래시의 스펠)を使用してもよい」(스펠에 SINGLE, value = 쓸 수 있는 플레이어, WX25-P1-022)  // 「このシグニは、正面にアタックしている対戦相手のシグニとバトルしない」(SINGLE, WX25-P1-TK6)
   EFFECT_CRUSH_SUBSTITUTE = 941,  // 「ライフクロスが…によってクラッシュされる場合、代わりに…してもよい」(플레이어에, SetCost = 할 수 있나/대신 하는 것, SetTarget (e, 크러시하는 카드). 【ダブルクラッシュ】도 한 번에 대신. WX24-P4-009)  // 「このルリグはあなたのルリグトラッシュにある…と同じカード名としても扱う」(SINGLE, SetRange = 가진 쪽이 있어야 하는 곳, SetTarget (e,l) = 자기 루리그 트래시의 그 카드. WX24-P4-011)  // 「…《コインアイコン》をスペルとシグニにしか支払えない」(플레이어에, value = 낼 수 있는 카드 종류 TYPE_*)
   EFFECT_NO_COIN_GAIN = 935,  // 「あなたは《コインアイコン》を得られない」(플레이어에. WXDi-P07-006)

@@ -259,6 +259,12 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   if (to_field && !from_field) {
     card.enter_turn = static_cast<uint32_t>(turn_count) + 1;
     card.enter_by = (reason & REASON_EFFECT) && rp < 2 ? static_cast<uint8_t>(rp) : 0xFF;
+    // 효과로 장에 나온 시그니: 효과 처리가 끝날 때 한 번에 EVENT_EFFECT_PLAYED
+    if ((reason & REASON_EFFECT) && rp < 2 && to_kind == ZoneKind::Signi && (type_of(c) & TYPE_SIGNI)) {
+      effect_played_.push_back(c);
+      effect_played_player_ = rp;
+      effect_played_effect_ = re;
+    }
   }
   if (to_kind == ZoneKind::Signi && (card.prev_loc & LOCATION_TRASH) && (type_of(c) & TYPE_SIGNI)) ++players[card.controller].revived_this_turn;
   if (from_field && state.zones.get(to).kind == ZoneKind::Hand && (type_of(c) & TYPE_SIGNI)) ++bounced_this_turn_;
@@ -482,6 +488,16 @@ std::vector<CardIdx> Duel::ena_charge(PlayerId p, uint32_t n, uint32_t reason, P
 }
 
 void Duel::flush_deck_moves() {
+  if (!effect_played_.empty()) {
+    Event ev;
+    ev.code = EVENT_EFFECT_PLAYED;
+    ev.cards = std::exchange(effect_played_, {});
+    ev.reason = REASON_EFFECT;
+    ev.reason_player = effect_played_player_;
+    ev.reason_effect = effect_played_effect_;
+    ev.player = effect_played_player_;
+    raise(ev);
+  }
   if (!effect_trashed_.empty()) {
     Event ev;
     ev.code = EVENT_EFFECT_TO_TRASH;

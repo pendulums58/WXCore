@@ -111,6 +111,7 @@ class Duel {
 
   PlayerId turn_player = 0;
   uint32_t phase = 0;
+  uint32_t step = 0;  // 어택 페이즈의 스텝(STEP_SIGNI_ATTACK·STEP_LRIG_ATTACK, 그 밖은 0)
   uint32_t turn_count = 0;
   PlayerId first_player = 0;
 
@@ -151,7 +152,7 @@ class Duel {
   EffectId suppress_effect(EffectId target, PlayerId by, uint32_t reset);  // 「（ターン終了時まで、）この能力を失う」
   EffectId suppress_coin_techs(uint32_t turn, PlayerId by, uint32_t reset);  // 「…前のターンに発動したコイン技を無効にする」
   void note_maker(Effect& e);
-  bool double_minus(CardIdx c);  // 「代わりに２倍－（マイナス）される」
+  int32_t double_minus(CardIdx c);  // 「代わりに２倍－（マイナス）される」
   void note_down(CardIdx c);
   std::string modified_cost(PlayerId p, CardIdx c, std::string cost);  // 다른 효과의 코스트 수정을 적용
   uint32_t coin_tech_cost(PlayerId p, const Effect& e);  // 능력의 코인 코스트(「次に使用するコイン技の使用コストは…減る」 포함)
@@ -689,6 +690,9 @@ class Duel {
   std::vector<CardIdx> effect_trashed_;  // 지금 효과로 트래시에 옮겨진 카드(EVENT_EFFECT_TO_TRASH)
   EffectId effect_trashed_effect_ = kNoEffect;
   PlayerId effect_trashed_player_ = kNoPlayer;
+  std::vector<CardIdx> effect_played_;  // 지금 효과로 장에 나온 시그니(EVENT_EFFECT_PLAYED)
+  EffectId effect_played_effect_ = kNoEffect;
+  PlayerId effect_played_player_ = kNoPlayer;
   EffectId deck_moved_effect_ = kNoEffect;
   PlayerId deck_moved_player_ = kNoPlayer;
 };

@@ -234,7 +234,23 @@ Task<bool> Duel::rule_processing() {
     for (CardIdx c : std::vector<CardIdx>(state.zones.get(trash).cards)) state.move(c, deck);
     state.shuffle(deck);
     const ZoneId life = state.zones.find(p, ZoneKind::LifeCloth);
-    if (CardIdx top = top_of(life); top != kNoCard && !player_affected(p, EFFECT_NO_REFRESH_LIFE)) move_card(top, trash, REASON_RULE, kNoPlayer);
+    // 「次に対戦相手が行うリフレッシュは「…ルリグデッキからカード１枚をルリグトラッシュに置く。」になる」(WX25-P2-009): 라이프 대신 루리그 덱 1장
+    bool ldeck = false;
+    if (effects.seen(EFFECT_REFRESH_LDECK))
+      for (Effect* e : player_effects(p, EFFECT_REFRESH_LDECK)) {
+        if (e->property & EFFECT_FLAG_NEXT_USE) delete_effect(e->id);
+        ldeck = true;
+        break;
+      }
+    if (ldeck) {
+      const std::vector<CardIdx> ld = state.zones.get(state.zones.find(p, ZoneKind::LrigDeck)).cards;
+      if (!ld.empty()) {
+        Response r = co_await ask(pick_one(p, HINT_SELECT, ld));
+        move_card(r.picks[0], state.zones.find(p, ZoneKind::LrigTrash), REASON_RULE, kNoPlayer);
+      }
+    } else if (CardIdx top = top_of(life); top != kNoCard && !player_affected(p, EFFECT_NO_REFRESH_LIFE)) {
+      move_card(top, trash, REASON_RULE, kNoPlayer);
+    }
     ++players[p].refreshes_this_turn;
     msg_player(WX_MSG_REFRESH, p);
     Event ev;
