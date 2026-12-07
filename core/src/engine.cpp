@@ -1011,7 +1011,12 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
     // 【アサシン】: 정면에 시그니가 없는 것처럼(용어집: アサシン)
     // 정면 이외의 존에 어택했으면 그 존의 시그니와 배틀하고, 없으면 아무 일도 없다(WX15-037 FAQ 1)
     const ZoneId front = target != kNoZone ? target : state.zones.front(state.cards.get(a).zone);
-    const CardIdx def = front != kNoZone && (target != kNoZone || !has_keyword(a, EFFECT_ASSASSIN)) ? occupant(front) : kNoCard;
+    const CardIdx front_card = front != kNoZone ? occupant(front) : kNoCard;
+    // 「【アサシン（パワー10000以下のシグニ）】」: 값 함수가 있으면 정면 시그니가 그 조건일 때만(WX25-P1-044)
+    const bool assassin = target == kNoZone && front_card != kNoCard && lancer_hits(a, front_card, EFFECT_ASSASSIN);
+    // 「このシグニは、正面にアタックしている対戦相手のシグニとバトルしない」(WX25-P1-TK6): 배틀 없이 데미지(FAQ 2: 자기가 어택할 때는 배틀한다)
+    const bool no_block = target == kNoZone && front_card != kNoCard && effects.seen(EFFECT_NO_BLOCK) && has_keyword(front_card, EFFECT_NO_BLOCK);
+    const CardIdx def = assassin || no_block ? kNoCard : front_card;
     // 옆 존의 시그니와는 【アサシン】이어도 배틀한다(WX19-027 FAQ). 두 배틀은 동시라 파워를 먼저 다 본다
     std::vector<CardIdx> sides;
     if (neighbor != kNoZone) sides.push_back(occupant(neighbor));
@@ -1189,10 +1194,17 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
   // 루리그 어택 스텝 → 가드 스텝. 어택한 뒤 업하면 다시 어택할 수 있다(WD13-024 FAQ 3)
   for (;;) {
     if (end_attack_requested_ || skipped(tp, STEP_LRIG_ATTACK)) co_return;
-    const CardIdx center = center_lrig(tp);
-    if (center == kNoCard || (state.cards.get(center).flags & CF_DOWN) || !can_attack(center) || !attack_cost_ok(center)) co_return;
-    Response r = co_await ask(cards_req(tp, HINT_ATTACK_LRIG, {center}, 0, 1));
+    auto ready = [&](CardIdx l) { return l != kNoCard && !(state.cards.get(l).flags & CF_DOWN) && can_attack(l) && attack_cost_ok(l); };
+    std::vector<CardIdx> cands;
+    if (const CardIdx c0 = center_lrig(tp); ready(c0)) cands.push_back(c0);
+    // 「このターン、あなたはレベル１以上のアシストルリグでアタックできる」(WX25-P1-048): 센터와 같은 절차로 원하는 순서(FAQ 1)
+    if (effects.seen(EFFECT_ASSIST_ATTACK) && player_affected(tp, EFFECT_ASSIST_ATTACK))
+      for (ZoneId z : state.zones.zones_of(tp, ZoneKind::LrigAssist))
+        if (const CardIdx l = occupant(z); l != kNoCard && level_of(l) >= 1 && ready(l)) cands.push_back(l);
+    if (cands.empty()) co_return;
+    Response r = co_await ask(cards_req(tp, HINT_ATTACK_LRIG, cands, 0, 1));
     if (r.picks.empty()) co_return;
+    const CardIdx center = r.picks[0];  // 어택하는 루리그(어시스트일 수도 있다)
     // 「《無》《無》を支払わないかぎりアタックできない」(WXDi-P03-036): 루리그도 어택 코스트를 낸다
     if (const auto [ena, discard] = attack_cost(center); !ena.empty() || discard) {
       for (CardIdx c : co_await pay_ena(tp, ena)) move_card(c, paid_to(c), REASON_COST, tp);
@@ -1271,13 +1283,16 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
                   can = true;
                 }
             }
-          // 「…捨てる代わりに手札を１枚捨ててもよい」(WX24-P4-026): 패의 아무 카드나 가드 1번
-          if (extra == 0 && !by_three && guard_cost(opp, GUARD_COST_ANY_HAND) > 0)
-            for (CardIdx c : hand)
-              if (std::find(guards.begin(), guards.end(), c) == guards.end()) {
-                guards.push_back(c);
-                can = true;
-              }
+          // 「…捨てる代わりに手札を１枚捨ててもよい」(WX24-P4-026): 패의 아무 카드나 가드 1번. SetTarget이 있으면 그 카드만(「手札から＜天使＞のシグニを」 WX25-P1-071)
+          if (extra == 0 && !by_three)
+            for (Effect* e : player_effects(opp, EFFECT_GUARD_COST)) {
+              if (e->label != GUARD_COST_ANY_HAND || eval_value(*e, kNoCard) <= 0) continue;
+              for (CardIdx c : hand)
+                if ((!e->target_ref || call_filter(e->target_ref, e->id, c)) && std::find(guards.begin(), guards.end(), c) == guards.end()) {
+                  guards.push_back(c);
+                  can = true;
+                }
+            }
           if (!can || guards.size() < per || guard_banned(opp)) guards.clear();
           uint32_t most = std::min<uint32_t>(static_cast<uint32_t>(hits),
                                              by_three ? usable + static_cast<uint32_t>(hand.size() - usable) / 3 : static_cast<uint32_t>(guards.size()) / per);
@@ -1403,6 +1418,12 @@ std::vector<Action> Duel::usable_actions(PlayerId p, uint32_t timing) {
     for (CardIdx c : state.zones.get(state.zones.find(p, ZoneKind::Hand)).cards)
       if ((type_of(c) & TYPE_SPELL) && (limit_cond_ok(c, p) || player_affected(p, EFFECT_IGNORE_LIMIT)))
         if (EffectId e = activate_of(c)) out.push_back({ActionKind::UseCard, c, kNoZone, e, p});
+  // 「このターン、あなたはそれらを使用してもよい（コストは支払う）」(WX25-P1-022): 어느 쪽 트래시의 그 스펠. 옮기면 다른 카드라 한 번(FAQ 2)
+  if ((timing & TIMING_MAIN) && p == turn_player && effects.seen(EFFECT_USE_FROM_TRASH))
+    for (PlayerId q = 0; q < 2; ++q)
+      for (CardIdx c : state.zones.get(state.zones.find(q, ZoneKind::Trash)).cards)
+        if ((type_of(c) & TYPE_SPELL) && usable_from_trash(c, p) && (limit_cond_ok(c, p) || player_affected(p, EFFECT_IGNORE_LIMIT)))
+          if (EffectId e = activate_of(c)) out.push_back({ActionKind::UseCard, c, kNoZone, e, p});
   // 아츠: 사용 타이밍이 맞는 것(용어집: アーツ, 使用タイミング). 피스는 루리그가 3체일 때(용어집: ピース).
   // 스펠/クラフト는 메인 페이즈에 루리그 덱에서 쓴다(WXDi-P14-TK01 「このスペルはあなたのメインフェイズにルリグデッキから使用できる」). 쓴 뒤 트래시 대신 제외는 クラフト 룰
   const bool three = lrig_count(p) == 3;
@@ -1714,6 +1735,12 @@ bool Duel::fire_trigger(CardIdx c, uint32_t desc) {
   t.player = state.cards.get(c).controller;
   pending_[t.player].push_back(t);
   return true;
+}
+
+bool Duel::usable_from_trash(CardIdx c, PlayerId p) {
+  for (Effect* e : affecting(c, EFFECT_USE_FROM_TRASH))
+    if (static_cast<PlayerId>(eval_value(*e, c)) == p) return true;
+  return false;
 }
 
 bool Duel::usable_as_ldeck(CardIdx c, PlayerId p) {
@@ -2247,7 +2274,8 @@ Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
   {
     std::vector<EffectId> mills;
     for (Effect* e : player_effects(p, EFFECT_DAMAGE_SUBSTITUTE))
-      if (e->handler == kNoCard && e->label > 0) mills.push_back(e->id);
+      // SetTarget이 있으면 데미지를 주는 카드가 그것일 때만(「次にあなたがシグニによってダメージを受ける場合」 WX25-P1-010)
+      if (e->handler == kNoCard && e->label > 0 && (!e->target_ref || (src != kNoCard && call_filter(e->target_ref, e->id, src)))) mills.push_back(e->id);
     if (!mills.empty()) {
       const ZoneId deck = state.zones.find(p, ZoneKind::MainDeck);
       const size_t n = static_cast<size_t>(effects.get(mills.front())->label);

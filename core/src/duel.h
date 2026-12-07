@@ -584,6 +584,7 @@ class Duel {
   std::string added_use_cost(PlayerId p, CardIdx c);
   std::string added_ability_cost(PlayerId p, const Effect& e);  // 루리그 【起】에 늘어난 코스트(EFFECT_IGNITION_COST_UP)
   bool usable_as_ldeck(CardIdx c, PlayerId p);  // EFFECT_USE_AS_LDECK
+  bool usable_from_trash(CardIdx c, PlayerId p);  // EFFECT_USE_FROM_TRASH
   std::string ability_cost(PlayerId p, const Effect& e);
   uint32_t coin_cost(const Action& a);
   // 프리어택·디펜스 스텝, 스펠 컷인처럼 쓸 게 있으면 묻는 창

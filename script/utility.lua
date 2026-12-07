@@ -637,7 +637,7 @@ local banish = Duel.Banish
 function Duel.Banish(x)
   local g, n = Group.CreateGroup(), 0
   local function one(c)
-    if c:IsLocation(LOCATION_SZONE) and (Duel.ReplaceBanish(c) or aux.LeaveGuard(c)) then n = n + 1 else g:AddCard(c) end
+    if c:IsLocation(LOCATION_SZONE) and (Duel.ReplaceBanish(c) or aux.LeaveGuard(c, true)) then n = n + 1 else g:AddCard(c) end
   end
   if type(x) == "table" then  -- Group
     for c in x:Iter() do one(c) end
@@ -651,10 +651,11 @@ end
 -- 떠나기 전에 다 물으므로 지키는 시그니도 같이 떠날 수 있다(FAQ 5·7). 대신했으면 true.
 -- 대신하는 행동이 파워 －가 아닌 카드는 aux.LEAVE_GUARD_OPS[cid] = function(ge, c) … end (WXEX2-28 등)
 aux.LEAVE_GUARD_OPS = aux.LEAVE_GUARD_OPS or {}
-function aux.LeaveGuard(c)
+-- banish면 바니시에 의한 이동이다. label 1인 대체는 「その移動がバニッシュによるものでないなら」(WX25-P1-056)라 건너뛴다
+function aux.LeaveGuard(c, banish)
   for _, ge in ipairs(Duel.GetLeaveGuards(c)) do
     local h = ge:GetHandler()
-    if Duel.SelectYesNo(h:GetControler(), h, ge:GetDescription()) then
+    if not (banish and ge:GetLabel() == 1) and Duel.SelectYesNo(h:GetControler(), h, ge:GetDescription()) then
       local op = aux.LEAVE_GUARD_OPS[h:GetOriginalCode()]
       if op then op(ge, c) else aux.AddPower(ge, h, ge:GetValue()) end  -- [まで] ターン終了時まで
       return true
