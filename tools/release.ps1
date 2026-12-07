@@ -45,6 +45,8 @@ New-Item -ItemType Directory -Force "$client\ai\data" | Out-Null
 Copy-Item "$root\ai\data\weights.json" "$client\ai\data"
 # 카드 점수표(갈라 보기로 배운 행동 점수, 없으면 AI가 쓰지 않는다)
 Copy-Item "$root\ai\data\card_values.json" "$client\ai\data"
+# 행동 태그(고르기가 하는 일, wx_runner --learn-tags. 없으면 AI가 힌트 칸만 쓴다)
+if (Test-Path "$root\ai\data\action_tags.json") { Copy-Item "$root\ai\data\action_tags.json" "$client\ai\data" }
 # 덱 전용 로직(executor)
 New-Item -ItemType Directory -Force "$client\ai\executors" | Out-Null
 Copy-Item "$root\ai\executors\*.lua" "$client\ai\executors"

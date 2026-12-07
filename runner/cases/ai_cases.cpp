@@ -178,7 +178,7 @@ struct AiBoard {
   wxframe::FieldModel mirror;
 
   explicit AiBoard(std::vector<uint32_t> deck_list, const char* weights = nullptr, const char* executor = nullptr,
-                   const char* card_values = nullptr)
+                   const char* card_values = nullptr, const char* action_tags = nullptr)
       : deck(std::move(deck_list)) {
     wx_duel_options o{};
     o.schema_version = WX_SCHEMA_VERSION;
@@ -199,6 +199,7 @@ struct AiBoard {
     ao.executor_lua = executor;
     ao.executor_name = "case";
     ao.card_values_json = card_values;
+    ao.action_tags_json = action_tags;
     ai = wxai_create(&ao);
   }
   ~AiBoard() {
@@ -849,4 +850,63 @@ TEST_CASE("ai: 고르기 모델 — 갈라 보기가 회귀 합계를 모으고,
   CHECK(t2.find("\"pick_model\"", t2.find("\"pick_model\"") + 1) == std::string::npos);
   CHECK(t2 == t);
   std::filesystem::remove_all(dir, ec);
+}
+
+TEST_CASE("ai: 행동 태그 — 효과 처리 기록을 켜도 판은 그대로고, 고른 카드에 부른 함수가 그 고르기 키에 모인다", "ai-phase-b 3-2: 선택을 행동으로 이름 붙이기(엿듣기, 시안 2026-12-08)") {
+  std::vector<uint8_t> plain, traced;
+  wxaimatch::Summary sum;
+  std::string why;
+  wxaimatch::TagLog log;
+  for (uint64_t seed = 42; seed < 45; ++seed) {
+    plain.clear();
+    traced.clear();
+    CHECK(wxaimatch::play(seed, "AI_Tama", "AI_Aiyai", true, 0, why, sum, &plain));
+    CHECK(wxaimatch::play(seed, "AI_Tama", "AI_Aiyai", true, 0, why, sum, &traced, wxaimatch::Exec::On, nullptr, nullptr, nullptr, &log));
+    CHECK(plain == traced);  // 기록은 대전에 손대지 않는다
+  }
+  CHECK(!log.picks.empty());
+  bool banish = false;
+  for (const auto& [k, fs] : log.picks) {
+    CHECK(std::strtoul(k.c_str(), nullptr, 10) != 0);  // 효과 밖의 고르기는 잇지 않는다
+    if (k.find(".21.") != std::string::npos && fs.count("Banish")) banish = true;
+  }
+  CHECK(banish);  // 대상(힌트 21)을 골라 배니시하는 효과가 있다
+}
+
+TEST_CASE("ai: 행동 태그 — 표가 있으면 고르기 칸 종류가 128/192 + 태그, 같은 효과의 두 번째 고르기는 n = 1 키를 본다", "ai-phase-b 3-2: 선택을 행동으로 이름 붙이기") {
+  const uint32_t desc = 1402 * 32 + 16;  // 아무 효과 설명 번호
+  const std::string tags = "{\"picks\": {\"" + std::to_string(desc) + ".21.0\": {\"Banish\": 3, \"RevealCards\": 3}, \"" +
+                           std::to_string(desc) + ".21.1\": {\"SendToHand\": 2}}}";
+  auto req = [&](uint32_t handle) {
+    std::vector<uint8_t> b;
+    put(b, 0, 4);
+    put(b, WX_MSG_REQUEST, 2);
+    put(b, WX_REQ_SELECT_CARDS, 1);
+    put(b, 0, 1);
+    put(b, WX_HINT_TARGET, 4);
+    put(b, 1, 4);
+    put(b, 1, 4);
+    put(b, 1, 2);
+    put(b, handle, 4);
+    put(b, 0, 1);
+    put(b, 0, 4);
+    put(b, desc, 4);
+    const uint32_t size = static_cast<uint32_t>(b.size() - 4);
+    for (int i = 0; i < 4; ++i) b[i] = static_cast<uint8_t>(size >> (8 * i));
+    return b;
+  };
+  for (int on = 0; on < 2; ++on) {
+    AiBoard b(std::vector<uint32_t>(40, 414), nullptr, nullptr, nullptr, on ? tags.c_str() : nullptr);
+    b.put(1402, 0, "lrig_center");
+    b.put(255, 1, "lrig_center");
+    const uint32_t opp = b.put(414, 1, "signi_center");
+    b.begin(0);
+    auto m = req(opp);
+    wxai_on_message(b.ai, m.data(), m.size());
+    CHECK(wxai_option_pick(b.ai, 0, nullptr) == (on ? 192 + 1 : 96 + WX_HINT_TARGET));  // 배니시(공개보다 옮기기가 앞)
+    wxai_on_message(b.ai, m.data(), m.size());  // 같은 효과가 연달아 낸 두 번째 대상 고르기
+    CHECK(wxai_option_pick(b.ai, 0, nullptr) == (on ? 192 + 3 : 96 + WX_HINT_TARGET));  // 패로
+  }
+  CHECK(std::string(wxai_tag_name(1)) == "배니시");
+  CHECK(wxai_tag_of("UpdatePower-") == 12);
 }

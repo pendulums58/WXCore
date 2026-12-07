@@ -68,6 +68,7 @@ App::App(const std::string& root) {
   paths_.root = fs::path(root);
   set_[1].units = 5, set_[1].games = 2000;
   set_[2].units = 5, set_[2].games = 1000;
+  set_[3].units = 1, set_[3].games = 2000;
   // 대전 스레드: CPU 하나는 화면·다른 일에 남긴다
   const int cpus = static_cast<int>(std::thread::hardware_concurrency());
   for (auto& s : set_) s.threads = std::max(1, cpus - 1);
@@ -78,14 +79,14 @@ App::App(const std::string& root) {
 }
 
 void App::dev_set(const std::string& kind, int units, int games) {
-  for (int i = 0; i < 3; ++i)
+  for (int i = 0; i < static_cast<int>(wxjob::kinds().size()); ++i)
     if (kind == wxjob::kinds()[static_cast<size_t>(i)].id) kind_ = i;
   Settings& s = set_[static_cast<size_t>(kind_)];
   if (units > 0) s.units = units;
   if (games > 0) s.games = games, s.validate = games, s.holdout = games;
 }
 
-const char* App::kind_id() const { return kind_ < 3 ? wxjob::kinds()[static_cast<size_t>(kind_)].id : "features"; }
+const char* App::kind_id() const { return wxjob::kinds()[static_cast<size_t>(kind_)].id; }
 
 std::string App::runner_exe() const {
   wchar_t buf[MAX_PATH];
@@ -120,7 +121,7 @@ void App::load_staged(const std::string& kind) {
   wxjob::Job j;
   std::string err;
   if (!wxjob::load_job(paths_, kind, j, err)) return;
-  const auto k = static_cast<size_t>(kind == "train" ? 0 : kind == "value" ? 1 : 2);
+  const auto k = static_cast<size_t>(kind == "train" ? 0 : kind == "value" ? 1 : kind == "branch" ? 2 : 3);
   Settings& s = set_[k];
   auto o = [&](const char* n, double def) {
     const auto it = j.opt.find(n);
@@ -149,6 +150,7 @@ void App::load_history(const std::string& kind) {
   if (kind == "train") gens_.clear();
   if (kind == "value") metric_[0].clear(), metric_[1].clear();
   if (kind == "branch") metric_[2].clear();
+  if (kind == "tags") metric_[3].clear();
   std::ifstream f(paths_.staging(kind) / "history.jsonl", std::ios::binary);
   for (std::string line; std::getline(f, line);) {
     wxjob::Line l;
@@ -156,6 +158,7 @@ void App::load_history(const std::string& kind) {
     if (l.type == "gen") gens_.push_back({static_cast<int>(l.num("gen")), l.num("validate"), l.num("built"), l.num("lower"), l.num("adopted") != 0});
     else if (l.type == "metric" && kind == "value") metric_[0].push_back({l.num("games"), l.num("logloss")}), metric_[1].push_back({l.num("games"), l.num("acc")});
     else if (l.type == "metric" && kind == "branch") metric_[2].push_back({l.num("games"), l.num("cells")});
+    else if (l.type == "metric" && kind == "tags") metric_[3].push_back({l.num("games"), l.num("cells")});
   }
 }
 
@@ -182,7 +185,7 @@ void App::start_new() {
     j.opt["holdout"] = s.holdout;
     j.opt["lambda"] = s.lambda;
     j.opt["alpha"] = s.alpha;
-  } else {
+  } else if (j.kind == "branch") {
     j.opt["horizon"] = s.horizon;
     j.opt["picks"] = s.picks;
     j.opt["vs_end"] = s.vs_end;
@@ -294,7 +297,7 @@ void App::handle(const std::string& line) {
       metric_[0].push_back({l.num("games"), l.num("logloss")});
       metric_[1].push_back({l.num("games"), l.num("acc")});
     } else {
-      metric_[2].push_back({l.num("games"), l.num("cells")});
+      metric_[job_.kind == "tags" ? 3 : 2].push_back({l.num("games"), l.num("cells")});
     }
   } else if (l.type == "end") {
     saw_end_ = true;
@@ -419,19 +422,12 @@ void App::draw_decks() {
 void App::draw_settings() {
   ImGui::BeginDisabled(active_);
   ImGui::TextUnformatted("학습 종류");
-  const char* labels[] = {"가중치(--train)", "승률 예측 V(--learn-value)", "갈라 보기(--branch)", "카드 특징(준비 중)"};
-  for (int i = 0; i < 4; ++i) {
+  for (int i = 0; i < static_cast<int>(wxjob::kinds().size()); ++i) {
     if (i) ImGui::SameLine();
-    ImGui::BeginDisabled(i == 3);
-    if (ImGui::RadioButton(labels[i], kind_ == i) && kind_ != i) {
+    if (ImGui::RadioButton(wxjob::kinds()[static_cast<size_t>(i)].label, kind_ == i) && kind_ != i) {
       kind_ = i;
-      if (i < 3) load_staged(kind_id());
+      load_staged(kind_id());
     }
-    ImGui::EndDisabled();
-  }
-  if (kind_ == 3) {
-    ImGui::EndDisabled();
-    return;
   }
   Settings& s = set_[static_cast<size_t>(kind_)];
   const float w = 140;
@@ -459,6 +455,8 @@ void App::draw_settings() {
       ImGui::InputFloat("람다", &s.lambda, 0, 0, "%.2f");
       ImGui::SameLine();
       ImGui::InputFloat("학습률", &s.alpha, 0, 0, "%.3f");
+    } else if (kind_ == 3) {
+      ImGui::TextColored(kDimText, "효과가 고른 카드에 실제로 한 일(배니시·패로 등)을 모은다. 갈라 보기 전에 한 번 돌리고 채택한다");
     } else {
       ImGui::InputInt("비교 턴(horizon)", &s.horizon);
       ImGui::SameLine();
@@ -480,10 +478,6 @@ void App::draw_settings() {
 }
 
 void App::draw_run() {
-  if (kind_ == 3) {
-    ImGui::TextColored(kDimText, "카드 특징 자동 추출(docs/ai-tools.md 2절)은 다음 작업이다");
-    return;
-  }
   const std::string kind = kind_id();
   const bool running_here = active_ && job_.kind == kind;
   const bool other = active_ && job_.kind != kind;
@@ -578,6 +572,10 @@ void App::draw_run() {
     ImGui::BeginChild("c2", ImVec2(0, h + 30));
     chart("acc", "검증 정확도", {metric_[1]}, {kOk}, 0.5, true, h);
     ImGui::EndChild();
+  } else if (kind == "tags") {
+    ImGui::BeginChild("c1", ImVec2(0, h + 30));
+    chart("tags", "고르기 키 수(누적 판수)", {metric_[3]}, {kBlue}, -1, false, h);
+    ImGui::EndChild();
   } else {
     ImGui::BeginChild("c1", ImVec2(0, h + 30));
     chart("cells", "카드 점수표 칸 수(누적 판수)", {metric_[2]}, {kBlue}, -1, false, h);
@@ -592,7 +590,6 @@ void App::draw_run() {
 }
 
 void App::draw_results() {
-  if (kind_ == 3) return;
   const std::string kind = kind_id();
   const wxjob::Kind* k = wxjob::find_kind(kind);
   const fs::path staged = paths_.staging(kind) / k->data_file;

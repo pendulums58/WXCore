@@ -1,6 +1,7 @@
 // 점수 함수 v0(손으로 정한 규칙과 점수). 판 복제가 없으므로 행동 뒤의 판은 보지 않고,
 // 행동 자체와 지금 판(뷰 메시지 + UPDATE)으로만 고른다(설계 3-1)
 #include "ai_brain.h"
+#include "ai_tags.h"
 
 #include <algorithm>
 #include <bit>
@@ -357,6 +358,50 @@ constexpr int kMaxTriggerYes = 8;
 }  // namespace
 
 uint8_t Brain::pick_kind(const wxframe::FieldModel& f, const Request& r, size_t i) const {
+  const uint8_t k = pick_hint_kind(f, r, i);
+  if (!k || action_tags_.empty() || !r.source_desc) return k;
+  const auto it = action_tags_.find(static_cast<uint64_t>(r.source_desc) << 24 | r.hint << 16 | std::min<uint32_t>(r.nth, 0xFFFF));
+  if (it == action_tags_.end()) return k;
+  return static_cast<uint8_t>((k >= 96 ? 192 : 128) + it->second);
+}
+
+void Brain::set_action_tags(const std::string& json) {
+  action_tags_.clear();
+  size_t pos = json.find("\"picks\"");
+  const size_t stop = json.find("\"options\"");
+  if (pos == std::string::npos) return;
+  pos = json.find('{', pos);
+  // "desc.힌트.n": {"함수": 횟수, ...}
+  while (pos != std::string::npos) {
+    const size_t q = json.find('"', pos + 1);
+    if (q == std::string::npos || (stop != std::string::npos && q > stop)) break;
+    const size_t q2 = json.find('"', q + 1);
+    const size_t open = json.find('{', q2);
+    const size_t close = json.find('}', q2);
+    if (q2 == std::string::npos || open == std::string::npos || close == std::string::npos || close < open) break;
+    char* end = nullptr;
+    const char* k = json.c_str() + q + 1;
+    const uint64_t desc = std::strtoull(k, &end, 10);
+    const uint64_t hint = *end == '.' ? std::strtoull(end + 1, &end, 10) : 0;
+    const uint64_t nth = *end == '.' ? std::strtoull(end + 1, &end, 10) : 0;
+    std::vector<std::string> funcs;
+    std::vector<int> counts;
+    for (size_t a = json.find('"', open); a != std::string::npos && a < close;) {
+      const size_t b = json.find('"', a + 1);
+      const size_t colon = json.find(':', b);
+      funcs.push_back(json.substr(a + 1, b - a - 1));
+      counts.push_back(std::atoi(json.c_str() + colon + 1));
+      a = json.find('"', b + 1);
+    }
+    std::vector<const char*> fs;
+    for (const auto& x : funcs) fs.push_back(x.c_str());
+    if (const int t = pick_tag(fs.data(), counts.data(), fs.size()); t && desc && hint < 32)
+      action_tags_[desc << 24 | hint << 16 | std::min<uint64_t>(nth, 0xFFFF)] = static_cast<uint8_t>(t);
+    pos = close;
+  }
+}
+
+uint8_t Brain::pick_hint_kind(const wxframe::FieldModel& f, const Request& r, size_t i) const {
   if (r.type != WX_REQ_SELECT_CARDS || i >= r.options.size()) return 0;
   switch (r.hint) {
     case WX_HINT_MULLIGAN:
@@ -379,9 +424,11 @@ uint8_t Brain::pick_kind(const wxframe::FieldModel& f, const Request& r, size_t 
   return static_cast<uint8_t>((c->controller == me_ ? 32 : 96) + r.hint);
 }
 
-double Brain::card_value(uint32_t cid, uint8_t kind) {
+double Brain::card_value(uint32_t cid, uint8_t kind, uint8_t fallback) {
   if (card_values_.empty()) return 0;
-  const auto it = card_values_.find(cv_key(cid, kind, situation(f_->game().turn_count, f_->game().turn_player == me_)));
+  const int sit = situation(f_->game().turn_count, f_->game().turn_player == me_);
+  auto it = card_values_.find(cv_key(cid, kind, sit));
+  if (it == card_values_.end() && fallback && fallback != kind) it = card_values_.find(cv_key(cid, fallback, sit));
   return it == card_values_.end() ? 0 : it->second;
 }
 
@@ -420,7 +467,7 @@ void Brain::pick_features(const wxframe::FieldModel& f, const Request& r, size_t
   const int level = field ? c->level : s.level;
   const int power = field ? c->power : s.power;
   float* x = out;
-  x[0] = static_cast<float>(card_value(c->cid, kind) * 10);  // 카드 점수표 값(V 단위 ×10)
+  x[0] = static_cast<float>(card_value(c->cid, kind, pick_hint_kind(f, r, i)) * 10);  // 카드 점수표 값(V 단위 ×10)
   x[1] = mine ? 1.0f : 0.0f;
   x[2] = signi ? 1.0f : 0.0f;
   x[3] = (s.type & kSpell) ? 1.0f : 0.0f;
@@ -455,11 +502,12 @@ void Brain::pick_features(const wxframe::FieldModel& f, const Request& r, size_t
   }
 }
 
-double Brain::pick_model_value(const Request& r, size_t i, uint8_t kind) {
+double Brain::pick_model_value(const Request& r, size_t i, uint8_t kind, uint8_t fallback) {
   if (pick_global_.size() != kPickFeatures) return 0;
   float x[kPickFeatures];
   pick_features(*f_, r, i, x);
-  const auto it = pick_kinds_.find(kind);
+  auto it = pick_kinds_.find(kind);
+  if (it == pick_kinds_.end() && fallback) it = pick_kinds_.find(fallback);
   double v = 0;
   for (size_t j = 0; j < kPickFeatures; ++j) v += (pick_global_[j] + (it == pick_kinds_.end() ? 0.0 : it->second[j])) * x[j];
   return v;
@@ -711,9 +759,9 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
   const double wm = r.type == WX_REQ_SELECT_CARDS && !pick_global_.empty() ? w_["pick_model"] : 0;
   if ((wp != 0 || wm != 0) && ok && !out.empty())
     for (size_t i = 0; i < n_opts; ++i) {
-      const uint8_t k = pick_kind(f, r, i);
+      const uint8_t k = pick_kind(f, r, i), hk = pick_hint_kind(f, r, i);
       const wx_card_info* c = k ? f.card(r.options[i].handle) : nullptr;
-      pv.push_back(c ? wp * card_value(c->cid, k) + (wm != 0 ? wm * pick_model_value(r, i, k) : 0.0) : 0);
+      pv.push_back(c ? wp * card_value(c->cid, k, hk) + (wm != 0 ? wm * pick_model_value(r, i, k, hk) : 0.0) : 0);
     }
   if (bonus_.empty() && pv.empty()) return ok;
   // 가산점을 기본 판단 위에 얹는다: 기본이 고른 것 +10, 거기에 가산점. 고르는 개수는 기본과 같게(기본이 0개면 가산점이 큰 것 1개까지)

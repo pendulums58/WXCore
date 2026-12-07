@@ -218,6 +218,19 @@ int wx_cancel(wx_duel* duel) try {
   return WX_ERR_STATE;
 }
 
+void wx_set_trace(wx_duel* duel, wx_trace_handler handler, void* user) {
+  if (!duel) return;
+  if (!handler) {
+    duel->d().trace = nullptr;
+    return;
+  }
+  Duel& d = duel->d();
+  d.trace = [&d, handler, user](uint32_t desc, const char* func, CardIdx c, uint32_t code, int32_t value) {
+    wx_trace t{desc, func, d.handle(c), c == kNoCard ? 0 : d.state.cards.get(c).cid, code, value};
+    handler(user, &t);
+  };
+}
+
 int wx_test_add_card(wx_duel* duel, uint32_t cid, uint8_t owner, uint16_t zone, uint32_t* handle) try {
   if (!duel || owner > 1) return WX_ERR_ARGS;
   if (!duel->test_mode()) return WX_ERR_TEST_MODE;

@@ -87,7 +87,11 @@ class Brain {
   // 상황 = 턴 구간(1~4, 5~8, 9~) × 내 턴인가
   // 카드 고르기 칸의 종류(A5i): SELECT_CARDS에서 그 선택지 카드를 고르는 것. 32 + 힌트(내 카드), 96 + 힌트(상대 카드).
   // 배우지 않는 요청(그로우·에나 지불·어택·가드·순서 등)이나 모르는 카드면 0
+  // 행동 태그(ai/data/action_tags.json)로 그 고르기가 하는 일을 알면 128 + 태그(내 카드), 192 + 태그(상대 카드)
   uint8_t pick_kind(const wxframe::FieldModel& f, const Request& r, size_t i) const;
+  uint8_t pick_hint_kind(const wxframe::FieldModel& f, const Request& r, size_t i) const;  // 태그를 보지 않은 종류(32/96 + 힌트)
+  // 행동 태그 표: {"picks": {"desc.힌트.n": {"Banish": 횟수, ...}, ...}} (wx_runner --learn-tags)
+  void set_action_tags(const std::string& json);
   // 고르기 특징(A5k): 카드 고르기 선택지 i의 카드를 지금 판과 견준 특징. 고르기 모델은 종류마다 이 특징의 가중치(V 단위)
   static constexpr size_t kPickFeatures = 28;
   static const char* pick_feature_name(size_t i);
@@ -171,11 +175,12 @@ class Brain {
   std::map<std::pair<uint64_t, uint64_t>, double> combos_;  // ((직전 cid, 종류), (cid, 종류)) → 나머지 이득(축소 보정)
   double combo_value(uint32_t cid, uint8_t kind);
   std::map<uint64_t, double> card_values_;  // (cid, 종류, 상황) → 같은 종류·상황 평균 대비 V 상승(축소 보정)
-  double card_value(uint32_t cid, uint8_t kind);
+  double card_value(uint32_t cid, uint8_t kind, uint8_t fallback = 0);  // 칸이 없으면 fallback 종류의 칸
+  std::map<uint64_t, uint8_t> action_tags_;  // (desc, 힌트, n) → 태그
   // 고르기 모델(카드 점수표의 "pick_model"): 모든 종류 공통 가중치 + 종류마다 더하는 가중치
   std::vector<double> pick_global_;
   std::map<uint8_t, std::vector<double>> pick_kinds_;
-  double pick_model_value(const Request& r, size_t i, uint8_t kind);
+  double pick_model_value(const Request& r, size_t i, uint8_t kind, uint8_t fallback = 0);
 };
 
 }  // namespace wxai_impl

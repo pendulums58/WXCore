@@ -23,6 +23,8 @@ struct Request {
   std::vector<Option> options;
   bool cancelable = false;
   uint32_t source = 0, source_desc = 0;
+  // 카드 고르기: 같은 효과(source_desc)가 연달아 낸 같은 힌트 고르기 중 몇 번째인가(행동 태그 키, wxai가 채운다)
+  uint32_t nth = 0;
 };
 
 // 메시지 하나(u32 size부터). 길이가 안 맞으면 false

@@ -509,6 +509,11 @@ class Duel {
     return any;
   }  // 다음 use()는 코스트를 내지 않는다(「コストを支払わずに使用する」)
   std::function<int(lua_State*, const Response&)> lua_reply;
+  // 효과 처리 기록(wx_set_trace): (처리 중인 효과의 설명 번호, 함수 이름, 카드, 효과 코드, 값). 비어 있으면 끔
+  std::function<void(uint32_t, const char*, CardIdx, uint32_t, int32_t)> trace;
+  void trace_card(const char* func, CardIdx c, uint32_t code = 0, int32_t value = 0) {
+    if (trace && !chain.empty()) trace(desc_of(chain.back().effect), func, c, code, value);
+  }
 
  private:
   // calc.cpp

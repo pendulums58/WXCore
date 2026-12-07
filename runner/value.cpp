@@ -383,10 +383,11 @@ void save_cells(const Cells& cells, long long games, double shrink, const std::s
 
 const char* hint_name(uint32_t h);
 
-// 행동 종류(0~7) 또는 카드 고르기 칸 종류(32 + 힌트 = 내 카드, 96 + 힌트 = 상대 카드, A5i)
+// 행동 종류(0~7) 또는 카드 고르기 칸 종류(32 + 힌트 = 내 카드, 96 + 힌트 = 상대 카드, A5i. 행동 태그를 알면 128/192 + 태그)
 std::string kind_name(uint32_t k) {
   static const char* kKinds[] = {"끝", "시그니", "치움", "사용", "【起】", "그로우", "키", "레조나"};
   if (k < 8) return kKinds[k];
+  if (k >= 128 && k < 256) return std::string(k >= 192 ? "상대 카드 고르기(" : "내 카드 고르기(") + wxai_tag_name(static_cast<int>(k & 63)) + ")";
   if (k >= 32 && k < 128) {
     const uint32_t h = k >= 96 ? k - 96 : k - 32;
     const char* hn = hint_name(h);
@@ -1107,5 +1108,172 @@ bool run_fit_picks(const std::string& table, const std::vector<std::string>& sta
   return true;
 }
 
+
+// ── 행동 태그(--learn-tags, docs/ai-phase-b.md 3-2) ──
+
+namespace {
+
+using FuncCounts = std::map<std::string, std::map<std::string, int>>;
+
+// "이름": { "키": {"함수": 횟수, ...}, ... } 한 묶음을 읽는다(이 파일이 쓴 형식만)
+void load_tag_section(FuncCounts& out, const std::string& json, const char* name) {
+  size_t pos = json.find(std::string("\"") + name + "\"");
+  if (pos == std::string::npos) return;
+  pos = json.find('{', pos);
+  while (pos != std::string::npos) {
+    const size_t q = json.find_first_not_of(" \t\r\n,", pos + 1);
+    if (q == std::string::npos || json[q] != '"') return;  // 묶음 끝('}')
+    const size_t q2 = json.find('"', q + 1);
+    const size_t open = json.find('{', q2);
+    const size_t close = json.find('}', open);
+    if (q2 == std::string::npos || open == std::string::npos || close == std::string::npos) return;
+    auto& m = out[json.substr(q + 1, q2 - q - 1)];
+    for (size_t a = json.find('"', open); a != std::string::npos && a < close;) {
+      const size_t b = json.find('"', a + 1);
+      m[json.substr(a + 1, b - a - 1)] += std::atoi(json.c_str() + json.find(':', b) + 1);
+      a = json.find('"', b + 1);
+    }
+    pos = close;
+  }
+}
+
+void write_tag_section(std::ostream& f, const FuncCounts& m) {
+  bool first = true;
+  for (const auto& [k, fs] : m) {
+    f << (first ? "\n" : ",\n") << "    \"" << k << "\": {";
+    bool f1 = true;
+    for (const auto& [fn, n] : fs) {
+      f << (f1 ? "" : ", ") << "\"" << fn << "\": " << n;
+      f1 = false;
+    }
+    f << "}";
+    first = false;
+  }
+  f << "\n  }";
+}
+
+int tag_of_counts(const std::map<std::string, int>& fs) {
+  std::vector<const char*> names;
+  std::vector<int> counts;
+  for (const auto& [fn, n] : fs) names.push_back(fn.c_str()), counts.push_back(n);
+  return wxai_pick_tag(names.data(), counts.data(), names.size());
+}
+
+// 설명 번호 → 「카드 이름 / 능력 k」
+std::string desc_label(uint32_t desc) {
+  const uint32_t slot = desc % 32;
+  const std::string where = slot == 31 ? "LB" : slot >= 16 ? "능력 " + std::to_string(slot - 15) : "문장 " + std::to_string(slot);
+  return wxfuzz::real_db().name_of(desc / 32) + " / " + where;
+}
+
+std::string funcs_text(const std::map<std::string, int>& fs) {
+  std::string t;
+  for (const auto& [fn, n] : fs) t += (t.empty() ? "" : ", ") + fn + "×" + std::to_string(n);
+  return t;
+}
+
+}  // namespace
+
+int run_tags(const Options& opt) {
+  const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/action_tags.json" : opt.out;
+  const std::string rep = opt.report.empty() ? wxtest::data_dir() + "/ai/reports/tags.md" : opt.report;
+  const std::vector<std::string> pool = pool_of(opt);
+  if (pool.empty()) {
+    std::printf("FAIL tags: 덱 풀(%s)이 비었음\n", opt.pool.c_str());
+    return 0;
+  }
+  wxaimatch::TagLog total;
+  long long games = 0;
+  {
+    const std::string old = read_file(out);
+    load_tag_section(total.picks, old, "picks");
+    load_tag_section(total.options, old, "options");
+    if (const size_t g = old.find("\"games\""); g != std::string::npos) games = std::atoll(old.c_str() + old.find(':', g) + 1);
+  }
+  struct Res {
+    bool failed = false;
+    wxaimatch::TagLog log;
+  };
+  int trained = 0, failed = 0;
+  const auto started = std::chrono::steady_clock::now();
+  auto compute = [&](int g, Res& res) {
+    const uint64_t seed = mix(opt.seed * 2147483647ull + games + g);
+    const uint64_t h = mix(seed);
+    wxaimatch::Summary sum;
+    std::string why;
+    res.failed = !wxaimatch::play(seed, pool[h % pool.size()], pool[(h >> 32) % pool.size()], true, 0, why, sum, nullptr,
+                                  wxaimatch::Exec::On, nullptr, nullptr, nullptr, &res.log);
+  };
+  auto apply = [&](int g, Res& res) {
+    if (res.failed) {
+      ++failed;
+    } else {
+      for (const auto& [k, fs] : res.log.picks)
+        for (const auto& [fn, n] : fs) total.picks[k][fn] += n;
+      for (const auto& [k, fs] : res.log.options)
+        for (const auto& [fn, n] : fs) total.options[k][fn] += n;
+      ++trained;
+    }
+    emit_progress("행동 태그", g + 1, opt.games, started);
+    if ((g + 1) % 100 == 0) {
+      std::printf("  %d판: 고르기 %zu개, 선택지 %zu개\n", g + 1, total.picks.size(), total.options.size());
+      std::fflush(stdout);
+      wxjob::emit(wxjob::Out("metric").num("games", static_cast<double>(games + g + 1)).num("cells", static_cast<double>(total.picks.size())));
+    }
+  };
+  in_batches<Res>(opt.games, compute, apply);
+  games += opt.games;
+  {
+    std::ofstream f(out, std::ios::binary);
+    f << "{\n  \"note\": \"행동 태그: 효과 처리 기록(wx_set_trace)을 그 효과의 고르기에 이은 것. picks 키 = 설명 번호.힌트.n, "
+         "options 키 = 설명 번호.선택지 값 → 함수 → 횟수. wx_runner --learn-tags\",\n";
+    f << "  \"games\": " << games << ",\n  \"picks\": {";
+    write_tag_section(f, total.picks);
+    f << ",\n  \"options\": {";
+    write_tag_section(f, total.options);
+    f << "\n}\n";
+  }
+  wxaimatch::reload_action_tags();
+
+  // 보고서
+  std::map<int, int> per_tag;
+  int unknown = 0;
+  for (const auto& [k, fs] : total.picks) {
+    const int t = tag_of_counts(fs);
+    if (t) ++per_tag[t];
+    else ++unknown;
+  }
+  std::ofstream r(rep, std::ios::binary);
+  r << "# 행동 태그\n\n- 셀프 플레이(덱 풀 " << pool.size() << "개) 이번 " << trained << "판(누적 " << games << "판), 실패 " << failed << "판\n";
+  r << "- 카드 고르기 " << total.picks.size() << "개(태그 붙음 " << total.picks.size() - unknown << ", 모름 " << unknown << "), 선택지 "
+    << total.options.size() << "개\n";
+  r << "- 효과가 고른 카드에 실제로 부른 함수(대체 효과가 끼기 전)로 붙인다. 함수가 여럿이면 옮기기 > 상태 > 파워 > 효과 부여 > 공개 순\n";
+  r << "\n## 태그별 고르기 수\n\n| 태그 | 고르기 |\n| --- | ---: |\n";
+  for (const auto& [t, n] : per_tag) r << "| " << wxai_tag_name(t) << " | " << n << " |\n";
+  auto rows = [&](const char* title, const FuncCounts& m, bool pick) {
+    r << "\n## " << title << "\n\n| 카드 / 능력 | " << (pick ? "힌트 · n" : "선택지 값") << " | 태그 | 부른 함수 |\n| --- | --- | --- | --- |\n";
+    std::vector<std::pair<std::string, std::string>> lines;
+    for (const auto& [k, fs] : m) {
+      char* end = nullptr;
+      const uint32_t desc = static_cast<uint32_t>(std::strtoul(k.c_str(), &end, 10));
+      std::string rest = *end == '.' ? end + 1 : "";
+      if (pick) {
+        const uint32_t hint = static_cast<uint32_t>(std::strtoul(rest.c_str(), &end, 10));
+        const char* hn = hint_name(hint);
+        rest = std::string(hn ? hn : "힌트 " + std::to_string(hint)) + (*end == '.' ? " · " + std::string(end + 1) : "");
+      }
+      const int t = tag_of_counts(fs);
+      const std::string label = desc_label(desc);
+      lines.push_back({label, "| " + label + " | " + rest + " | " + (t ? wxai_tag_name(t) : "?") + " | " + funcs_text(fs) + " |\n"});
+    }
+    std::stable_sort(lines.begin(), lines.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (const auto& l : lines) r << l.second;
+  };
+  rows("카드 고르기", total.picks, true);
+  rows("선택지 고르기", total.options, false);
+  std::printf("행동 태그: %d판(누적 %lld판, 실패 %d), 고르기 %zu개(모름 %d), 선택지 %zu개 → %s\n", trained, games, failed,
+              total.picks.size(), unknown, total.options.size(), out.c_str());
+  return trained;
+}
 
 }  // namespace wxvalue

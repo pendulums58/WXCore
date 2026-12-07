@@ -51,7 +51,7 @@ struct Kind {
   const char* data_file;  // ai/data/의 결과 파일
   const char* report;     // staging/<id>/의 보고서(train은 reports/ 폴더의 마지막 gen-N.md)
 };
-const std::vector<Kind>& kinds();  // train, value, branch
+const std::vector<Kind>& kinds();  // train, value, branch, tags
 const Kind* find_kind(const std::string& id);
 
 // ── 경로 ──

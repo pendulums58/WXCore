@@ -268,10 +268,18 @@ int e_GetHandlerPlayer(lua_State* L) {
 
 // ── Card ──
 
+// 카드에 건 효과의 처리 기록(wx_set_trace): 파워 증감은 값과 같이
+void trace_grant(Duel& d, CardIdx c, const Effect& e) {
+  if (!d.trace) return;
+  const char* f = e.code == EFFECT_UPDATE_POWER ? "UpdatePower" : e.code == EFFECT_SET_POWER ? "SetPower" : "RegisterEffect";
+  d.trace_card(f, c, e.code, e.value_ref ? 0 : e.value);
+}
+
 int c_RegisterEffect(lua_State* L) {
   CardIdx c = check_card(L, 1);
   Effect& e = check_effect(L, 2);
   Duel& d = D(L);
+  trace_grant(d, c, e);
   d.register_effect(e.id, c);
   if (e.owner_card != c && !d.chain.empty()) d.note_arts_hit(c, d.chain.back().effect);
   return 0;
@@ -280,6 +288,7 @@ int c_RegisterEffect(lua_State* L) {
 int c_GrantEffect(lua_State* L) {
   CardIdx c = check_card(L, 1);
   Effect& e = check_effect(L, 2);
+  trace_grant(D(L), c, e);
   D(L).grant_effect(e.id, c);
   return 0;
 }
@@ -2589,6 +2598,58 @@ void set_funcs(lua_State* L, const char* global, const luaL_Reg* funcs) {
   lua_setglobal(L, global);
 }
 
+// 효과 처리 기록(wx_set_trace)을 남기는 Duel 함수: 카드에 무언가를 하는 것. 인자의 카드·묶음(Group) 카드마다 한 번,
+// 카드가 없으면 한 번 알린 뒤 원래 함수를 부른다(원래 함수가 yield해도 같은 호출 프레임이라 그대로 이어진다)
+const char* const kTraced[] = {
+    "Banish", "SendToTrash", "SendToHand", "SendToEna", "SendToDeckBottom", "SendToDeckPosition", "SendToDeckShuffle",
+    "SendToLife", "SendToCheck", "SendToLrigDeck", "SendToLrigTrash", "ReturnLrig", "PutOnField", "PutOnFieldAttacking",
+    "Down", "Up", "Freeze", "Exclude", "PutUnder", "Soul", "AttachFaceDown", "Acce", "Charm", "MoveSigni", "SwapSigni",
+    "BecomeCopy", "LoseAbility", "Flip", "Beat", "RevealCards", "ConfirmCards", "Draw", "EnaCharge", "Damage", "Crush"};
+
+int traced_call(lua_State* L) {
+  Duel& d = D(L);
+  if (d.trace && !d.chain.empty()) {
+    const char* name = lua_tostring(L, lua_upvalueindex(2));
+    bool any = false;
+    const int top = lua_gettop(L);
+    for (int i = 1; i <= top; ++i) {
+      if (auto* u = static_cast<CardUD*>(luaL_testudata(L, i, kCardMeta))) {
+        d.trace_card(name, u->idx);
+        any = true;
+      } else if (lua_type(L, i) == LUA_TTABLE) {
+        for (lua_Integer k = 1;; ++k) {
+          lua_rawgeti(L, i, k);
+          auto* g = static_cast<CardUD*>(luaL_testudata(L, -1, kCardMeta));
+          const bool end = lua_isnil(L, -1);
+          if (g) {
+            d.trace_card(name, g->idx);
+            any = true;
+          }
+          lua_pop(L, 1);
+          if (end) break;
+        }
+      }
+    }
+    if (!any) d.trace_card(name, kNoCard);
+  }
+  return lua_tocfunction(L, lua_upvalueindex(1))(L);
+}
+
+void wrap_traced(lua_State* L) {
+  lua_getglobal(L, "Duel");
+  for (const char* name : kTraced) {
+    lua_getfield(L, -1, name);
+    lua_CFunction f = lua_tocfunction(L, -1);
+    lua_pop(L, 1);
+    if (!f) continue;
+    lua_pushcfunction(L, f);
+    lua_pushstring(L, name);
+    lua_pushcclosure(L, traced_call, 2);
+    lua_setfield(L, -2, name);
+  }
+  lua_pop(L, 1);
+}
+
 void make_meta(lua_State* L, const char* meta, const char* methods) {
   luaL_newmetatable(L, meta);
   lua_getglobal(L, methods);
@@ -2755,6 +2816,7 @@ void Duel::init_lua() {
   set_funcs(L_, "Effect", effect_funcs);
   set_funcs(L_, "Card", card_funcs);
   set_funcs(L_, "Duel", duel_funcs);
+  wrap_traced(L_);
   make_meta(L_, kEffectMeta, "Effect");
   make_meta(L_, kCardMeta, "Card");
 

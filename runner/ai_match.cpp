@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <map>
 #include <fstream>
+#include <mutex>
 #include <iterator>
 
 #include "card_db.h"
@@ -67,7 +68,59 @@ const std::string& card_values_json() {
   return text;
 }
 
+// ai/data/action_tags.json(행동 태그, 없으면 빈 문자열)
+std::string g_action_tags;
+bool g_action_tags_read = false;
+
+std::mutex g_action_tags_mu;  // 학습 대전은 여러 스레드가 같이 읽는다
+
+const std::string& action_tags_json() {
+  std::lock_guard<std::mutex> lk(g_action_tags_mu);
+  if (!g_action_tags_read) {
+    std::ifstream f(wxtest::data_dir() + "/ai/data/action_tags.json", std::ios::binary);
+    g_action_tags.assign(std::istreambuf_iterator<char>(f), {});
+    g_action_tags_read = true;
+  }
+  return g_action_tags;
+}
+
+// 행동 태그 모으기: 최근 응답한 고르기(효과 처리 기록을 이것에 잇는다)
+struct TagState {
+  struct Pick {
+    uint32_t desc = 0;
+    bool option = false;
+    std::string key;
+    std::vector<uint32_t> handles;
+  };
+  TagLog* log = nullptr;
+  std::vector<Pick> recent;  // 오래된 것부터, 최대 16개
+};
+
+void on_trace(void* user, const wx_trace* t) {
+  auto& st = *static_cast<TagState*>(user);
+  if (!t->desc) return;
+  std::string f = t->func;
+  if (f == "UpdatePower" && t->value) f += t->value > 0 ? "+" : "-";
+  bool card_done = false, option_done = false;
+  for (auto it = st.recent.rbegin(); it != st.recent.rend() && !(card_done && option_done); ++it) {
+    if (it->desc != t->desc) continue;
+    if (it->option && !option_done) {
+      ++st.log->options[it->key][f];
+      option_done = true;
+    } else if (!it->option && !card_done && t->handle &&
+               std::find(it->handles.begin(), it->handles.end(), t->handle) != it->handles.end()) {
+      ++st.log->picks[it->key][f];
+      card_done = true;
+    }
+  }
+}
+
 }  // namespace
+
+void reload_action_tags() {
+  std::lock_guard<std::mutex> lk(g_action_tags_mu);
+  g_action_tags_read = false;
+}
 
 void set_card_values_path(const std::string& path) { g_card_values_path = path; }
 
@@ -90,7 +143,7 @@ uint64_t mix(uint64_t z) {
 
 bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
           std::string& why, Summary& sum, std::vector<uint8_t>* all_view, Exec exec, const std::string* seat_weights,
-          const std::function<void(int seat, wxai* ai)>* on_decision, Branch* branch) {
+          const std::function<void(int seat, wxai* ai)>* on_decision, Branch* branch, TagLog* tags) {
   wxtest::DeckFile deck[2];
   if (!load(deck0, deck[0], why) || !load(deck1, deck[1], why)) return false;
 
@@ -143,6 +196,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     ao.executor_name = names[p].c_str();
     ao.card_values_json = card_values_json().empty() ? nullptr : card_values_json().c_str();
     if (!g_card_values_ab.empty() && p == ai_seat) ao.card_values_json = g_card_values_ab.c_str();
+    ao.action_tags_json = action_tags_json().empty() ? nullptr : action_tags_json().c_str();
     ai[p] = wxai_create(&ao);
     if (*wxai_error(ai[p])) {
       why = std::string("executor: ") + wxai_error(ai[p]);
@@ -150,6 +204,9 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     }
     wx_add_deck(duel, p, deck[p].main.data(), deck[p].main.size(), deck[p].lrig.data(), deck[p].lrig.size());
   }
+  TagState tag_state;
+  tag_state.log = tags;
+  if (tags) wx_set_trace(duel, on_trace, &tag_state);
   wx_start(duel);
 
   uint32_t turns = 0;
@@ -161,6 +218,29 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
   uint32_t req_hint = 0, req_min = 0, req_max = 0, req_n = 0;
   uint8_t req_type = 0;
   bool has_req = false;
+  // 행동 태그 키(wxai와 같은 규칙): 자리마다 요청의 source_desc가 바뀌면 다시 센다
+  uint32_t req_desc = 0, req_nth = 0, run_desc[2]{};
+  std::map<uint32_t, uint32_t> run_n[2];
+  std::vector<uint32_t> req_values;  // SELECT_OPTION 선택지 값
+  // 응답이 받아들여졌을 때: 고른 카드·선택지를 기록에 잇는다
+  auto note_answer = [&](const uint32_t* a, size_t n) {
+    if (!tags || !req_desc) return;
+    TagState::Pick pk;
+    pk.desc = req_desc;
+    if (req_type == WX_REQ_SELECT_CARDS && req_hint < 32) {
+      pk.key = std::to_string(req_desc) + "." + std::to_string(req_hint) + "." + std::to_string(req_nth);
+      pk.handles.assign(a, a + n);
+      tag_state.recent.push_back(std::move(pk));
+    } else if (req_type == WX_REQ_SELECT_OPTION) {
+      pk.option = true;
+      for (size_t i = 0; i < n; ++i)
+        if (a[i] < req_values.size()) {
+          pk.key = std::to_string(req_desc) + "." + std::to_string(req_values[a[i]]);
+          tag_state.recent.push_back(pk);
+        }
+    }
+    if (tag_state.recent.size() > 16) tag_state.recent.erase(tag_state.recent.begin(), tag_state.recent.end() - 16);
+  };
   std::vector<uint32_t> picks(4096);
   wxframe::FieldModel mirror[2];  // UPDATE를 만들 껍데기 쪽 장 모델(온라인 방장과 같은 길)
   for (int step = 0; step < kMaxSteps; ++step) {
@@ -200,6 +280,18 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
           req_min = u32(m + 12);
           req_max = u32(m + 16);
           req_n = m[20] | m[21] << 8;
+          // 선택지 뒤: cancelable u8, source u32, source_desc u32
+          const size_t each = req_type == WX_REQ_SELECT_ACTION ? 15 : req_type == WX_REQ_SELECT_CARDS ? 4 : 12;
+          const size_t tail = 22 + each * req_n;
+          req_values.clear();
+          if (req_type == WX_REQ_SELECT_OPTION)
+            for (uint32_t i = 0; i < req_n && 22 + 12 * (i + 1) <= 4 + size; ++i) req_values.push_back(u32(m + 22 + 12 * i));
+          req_desc = tail + 9 <= 4 + size ? u32(m + tail + 5) : 0;
+          if (req_desc != run_desc[req_player]) {
+            run_desc[req_player] = req_desc;
+            run_n[req_player].clear();
+          }
+          req_nth = req_type == WX_REQ_SELECT_CARDS ? run_n[req_player][req_hint]++ : 0;
         }
         pos += 4 + size;
       }
@@ -298,6 +390,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
       wxai_take_action(ai[p], nullptr, nullptr);
       if (req_type == WX_REQ_SELECT_CARDS) {
         const int s = wx_set_response(duel, branch->pick_answer.data(), branch->pick_answer.size());
+        if (s == WX_OK) note_answer(branch->pick_answer.data(), branch->pick_answer.size());
         branch->applied = true;
         branch->seat = p;
         branch_turn = turns;
@@ -347,7 +440,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
           std::fflush(stdout);
         }
         const int s = wx_set_response(duel, picks.data(), n);
-        if (s == WX_OK) done = true;
+        if (s == WX_OK) done = true, note_answer(picks.data(), n);
         else if (s != WX_ERR_INVALID) {
           why = "wx_set_response 오류 " + std::to_string(s);
           return false;

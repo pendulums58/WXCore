@@ -2,6 +2,7 @@
 // AI 대전(설계: docs/ai-design.md 4절 러너). 두 자리 모두 wxai가 맡는다. 랜덤 상대는 WXAI_FLAG_RANDOM
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -62,12 +63,22 @@ struct Branch {
   std::vector<float> x;
 };
 
+// 행동 태그(docs/ai-phase-b.md 3-2): 효과 처리 기록(wx_set_trace)을 그 효과가 낸 고르기에 잇는다.
+// picks: "desc.힌트.n"(같은 효과가 연달아 낸 같은 힌트 카드 고르기 중 n번째, wxai와 같은 규칙) → 고른 카드에 부른 함수 → 횟수
+// options: "desc.값"(선택지 고르기에서 고른 값) → 그 뒤 같은 효과가 부른 함수 → 횟수. UpdatePower는 값의 부호를 붙인다(+/-)
+struct TagLog {
+  std::map<std::string, std::map<std::string, int>> picks, options;
+};
+
 // 한 판. all_view가 있으면 전체 뷰 메시지를 모은다(결정론 확인). ai_seat은 AI 대 랜덤에서 AI 자리
 // seat_weights가 있으면 자리마다 그 가중치 JSON(AI 대 AI, ai_wins는 ai_seat의 승수. 학습이 쓴다)
 bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
           std::string& why, Summary& sum, std::vector<uint8_t>* all_view = nullptr, Exec exec = Exec::On,
           const std::string* seat_weights = nullptr, const std::function<void(int seat, wxai* ai)>* on_decision = nullptr,
-          Branch* branch = nullptr);
+          Branch* branch = nullptr, TagLog* tags = nullptr);
+
+// ai/data/action_tags.json(행동 태그, 없으면 AI가 힌트 칸만 쓴다)을 다시 읽는다(--learn-tags가 쓴 뒤)
+void reload_action_tags();
 
 // --card-values: 카드 점수표 파일(비우면 ai/data/card_values.json). 첫 판 전에 정한다
 void set_card_values_path(const std::string& path);

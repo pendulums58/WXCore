@@ -52,7 +52,8 @@ static void print_stack() {
 //         wx_runner --learn-cards [판 수] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 카드 점수표(V 고정)
 //         wx_runner --branch [판 수] [--horizon 2] [--picks] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N] [--pick-stats 파일]  — 갈라 보기(판마다 결정 하나를 후보별로 다시 둔다)
 //         wx_runner --fit-picks 표.json 통계.json... [--report 파일]  — 고르기 모델(A5k): --pick-stats 합계를 더해 회귀하고 표의 "pick_model"에 쓴다
-//         --train·--learn-value·--learn-cards·--branch는 --deck-list 파일(한 줄에 덱 하나)로 덱 풀을 줄 수 있다. --progress-json: 진행 한 줄 JSON(학습 앱 wx_trainer), --threads N: 대전을 N개 스레드로(결과는 같다)
+//         wx_runner --learn-tags [판 수] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 행동 태그(효과가 고른 카드에 한 일, ai/data/action_tags.json)
+//         --train·--learn-value·--learn-cards·--branch·--learn-tags는 --deck-list 파일(한 줄에 덱 하나)로 덱 풀을 줄 수 있다. --progress-json: 진행 한 줄 JSON(학습 앱 wx_trainer), --threads N: 대전을 N개 스레드로(결과는 같다)
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 // 리플레이 파일을 다시 돌린다: 응답이 모두 받아들여지고 기록된 승자와 같으면 0(A5a)
 static int run_replay(const char* path) {
@@ -171,7 +172,7 @@ int main(int argc, char** argv) {
     return s.failed == 0 ? 0 : 1;
   }
   if (argc > 1 && (std::strcmp(argv[1], "--learn-value") == 0 || std::strcmp(argv[1], "--value-stats") == 0 || std::strcmp(argv[1], "--learn-cards") == 0 ||
-                   std::strcmp(argv[1], "--branch") == 0)) {
+                   std::strcmp(argv[1], "--branch") == 0 || std::strcmp(argv[1], "--learn-tags") == 0)) {
     const bool cards = std::strcmp(argv[1], "--learn-cards") == 0;
     const bool branch = std::strcmp(argv[1], "--branch") == 0;
     const bool stats = std::strcmp(argv[1], "--value-stats") == 0;
@@ -201,6 +202,7 @@ int main(int argc, char** argv) {
     int n = 0;
     if (stats) n = wxvalue::run_stats(o);
     else if (branch) n = wxvalue::run_branch(o);
+    else if (std::strcmp(argv[1], "--learn-tags") == 0) n = wxvalue::run_tags(o);
     else if (cards) n = wxvalue::run_cards(o);
     else n = wxvalue::run(o);
     wxjob::emit(wxjob::Out("end").num("ok", n > 0).num("games", n));

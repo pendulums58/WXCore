@@ -157,6 +157,7 @@ const std::vector<Kind>& kinds() {
       {"train", "가중치(--train)", "weights.json", ""},
       {"value", "승률 예측 V(--learn-value)", "value.json", "value.md"},
       {"branch", "갈라 보기(--branch)", "card_values.json", "branch.md"},
+      {"tags", "행동 태그(--learn-tags)", "action_tags.json", "tags.md"},
   };
   return k;
 }
@@ -287,6 +288,8 @@ std::vector<std::string> runner_args(const Paths& p, const Job& j) {
          (p.data() / "value.json").string(), "--out", (dir / "card_values.json").string(), "--report", (dir / "branch.md").string()};
     if (opt("picks", 0) != 0) a.push_back("--picks");
     if (opt("vs_end", 0) != 0) a.push_back("--vs-end");
+  } else if (j.kind == "tags") {
+    a = {"--learn-tags", num_arg(opt("games", 2000)), "--out", (dir / "action_tags.json").string(), "--report", (dir / "tags.md").string()};
   } else {
     return {};
   }

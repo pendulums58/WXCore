@@ -43,6 +43,10 @@ int run_cards(const Options& opt);
 // out 기본 ai/data/card_values.json(AI가 읽는 표)(있으면 이어서), report 기본 ai/reports/branch.md(결정 종류별 후회: 가장 좋은 후보 − 고른 후보)
 int run_branch(const Options& opt);
 
+// 행동 태그(docs/ai-phase-b.md 3-2): 셀프 플레이에서 효과 처리 기록을 고르기에 이어 「이 고르기가 하는 일」을 모은다.
+// out 기본 ai/data/action_tags.json(있으면 이어서. AI가 읽는다), report 기본 ai/reports/tags.md. 둔 판 수
+int run_tags(const Options& opt);
+
 // 고르기 모델(A5k): --pick-stats 합계 파일들을 더해 리지 회귀(모든 종류 공통 + 종류마다 나머지)를 풀고,
 // 카드 점수표 table의 "pick_model"(cells 앞)에 쓴다. report 기본 ai/reports/pick_model.md
 bool run_fit_picks(const std::string& table, const std::vector<std::string>& stats, const std::string& report);

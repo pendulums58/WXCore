@@ -45,6 +45,9 @@ typedef struct wxai_options {
   const char* executor_name;
   /* 카드 점수표(ai/data/card_values.json) 내용. NULL이면 쓰지 않는다(가중치 card_value가 크기) */
   const char* card_values_json;
+  /* 행동 태그(ai/data/action_tags.json, wx_runner --learn-tags) 내용. 카드 고르기가 하는 일(배니시·패로 등)을 안다.
+     있으면 그 고르기의 칸 종류가 128 + 태그(내 카드)·192 + 태그(상대 카드). 그 칸이 없으면 힌트 칸으로 본다. NULL이면 쓰지 않는다 */
+  const char* action_tags_json;
 } wxai_options;
 
 /* 판단 없이 후보 모양에 맞춘 무작위로 답한다(러너의 랜덤 상대, 학습 리그의 랜덤 상대) */
@@ -82,11 +85,17 @@ int wxai_take_action(wxai* ai, uint8_t* kind, uint32_t* cid);
 size_t wxai_option_info(wxai* ai, size_t i, uint8_t* kind, uint32_t* cid);
 /* 갈라 보기: AI의 답 대신 다른 행동(종류·cid)을 냈을 때 AI가 기억하는 「이 턴의 직전 행동」을 그것으로 바꾼다(연계 보너스) */
 void wxai_override_action(wxai* ai, uint8_t kind, uint32_t cid);
-/* 갈라 보기(카드 고르기): 지금 요청의 i번 선택지 카드 핸들과 고르기 칸 종류(32 + 힌트 = 내 카드, 96 + 힌트 = 상대 카드, 배우지 않으면 0) */
+/* 갈라 보기(카드 고르기): 지금 요청의 i번 선택지 카드 핸들과 고르기 칸 종류(32 + 힌트 = 내 카드, 96 + 힌트 = 상대 카드,
+   행동 태그를 알면 128 + 태그 = 내 카드, 192 + 태그 = 상대 카드. 배우지 않으면 0) */
 uint8_t wxai_option_pick(wxai* ai, size_t i, uint32_t* handle);
 /* 고르기 특징(A5k): 지금 요청의 i번 선택지 카드를 판과 견준 특징을 out에 쓴다. 특징 수(cap이 모자라면 쓰지 않는다). 배우지 않는 선택지면 모두 0 */
 size_t wxai_pick_features(wxai* ai, size_t i, float* out, size_t cap);
 const char* wxai_pick_feature_name(size_t i);
+/* 행동 태그(1~63): 효과 처리 기록(wx_trace)의 함수 이름 → 태그(모르면 0), 태그 이름(「배니시」 등, 0은 빈 문자열),
+   한 고르기에 불린 함수들과 횟수 → 그 고르기의 태그(옮기기 > 상태 > 파워 > 효과 부여 > 공개 순, 0 = 모름) */
+int wxai_tag_of(const char* func);
+const char* wxai_tag_name(int tag);
+int wxai_pick_tag(const char* const* funcs, const int* counts, size_t n);
 
 /* 기본 가중치(ai/src/ai_weights.h의 v0)를 {"weights": {...}} JSON으로. 학습(--train)이 흔들 이름 목록. 쓴 바이트 수(cap이 모자라면 필요한 크기) */
 size_t wxai_default_weights(char* out, size_t cap);

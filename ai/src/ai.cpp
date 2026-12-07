@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -11,6 +12,7 @@
 #include "ai_brain.h"
 #include "ai_request.h"
 #include "ai_rng.h"
+#include "ai_tags.h"
 #include "ai_weights.h"
 #include "field_model.h"
 #include "wx_api.h"
@@ -53,8 +55,17 @@ struct wxai {
     return req.type == WX_REQ_YES_NO ? 1 : std::min<uint32_t>(req.max, static_cast<uint32_t>(option_count()));
   }
 
+  // 행동 태그 키(러너 ai_match.cpp와 같은 규칙): 내 요청의 source_desc가 바뀌면 다시 센다
+  uint32_t run_desc = 0;
+  std::map<uint32_t, uint32_t> run_n;
+
   void new_request(const wxai_impl::Request& r) {
     req = r;
+    if (r.source_desc != run_desc) {
+      run_desc = r.source_desc;
+      run_n.clear();
+    }
+    if (r.type == WX_REQ_SELECT_CARDS) req.nth = run_n[r.hint]++;
     has_req = true;
     answered = false;
     attempt = 0;
@@ -138,6 +149,7 @@ wxai* wxai_create(const wxai_options* opt) {
   ai->brain.setup(opt->player, opt->card_reader, opt->text_reader, opt->card_user, deck, opt->weights_json);
   ai->brain.set_desc_reader(opt->desc_reader);
   if (opt->card_values_json) ai->brain.set_card_values(opt->card_values_json);
+  if (opt->action_tags_json) ai->brain.set_action_tags(opt->action_tags_json);
   if (opt->executor_lua)
     ai->brain.set_executor(opt->executor_lua, opt->executor_name ? opt->executor_name : "executor", ai->load_error);
   return ai;
@@ -234,6 +246,12 @@ size_t wxai_pick_features(wxai* ai, size_t i, float* out, size_t cap) {
 }
 
 const char* wxai_pick_feature_name(size_t i) { return wxai_impl::Brain::pick_feature_name(i); }
+
+int wxai_tag_of(const char* func) { return wxai_impl::tag_of(func); }
+
+const char* wxai_tag_name(int tag) { return wxai_impl::tag_info(tag).name; }
+
+int wxai_pick_tag(const char* const* funcs, const int* counts, size_t n) { return wxai_impl::pick_tag(funcs, counts, n); }
 
 void wxai_override_action(wxai* ai, uint8_t kind, uint32_t cid) {
   if (ai) ai->brain.override_pick(kind, cid);

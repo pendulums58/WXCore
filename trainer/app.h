@@ -71,8 +71,8 @@ class App {
   std::vector<Deck> decks_;
   char search_[128] = "";
   char prefix_[64] = "AI_";
-  int kind_ = 0;  // 0 train, 1 value, 2 branch, 3 카드 특징(아직)
-  Settings set_[3];
+  int kind_ = 0;  // 0 train, 1 value, 2 branch, 3 tags(행동 태그)
+  Settings set_[4];
 
   // 실행
   Process proc_;
@@ -90,7 +90,7 @@ class App {
   std::vector<Point> live_;   // 지금 단계의 승률(판 → 승률)
   std::vector<std::pair<double, double>> pairs_;
   std::vector<Gen> gens_;
-  std::vector<Point> metric_[3];  // value: 로그 손실·정확도, branch: 칸 수
+  std::vector<Point> metric_[4];  // value: 로그 손실·정확도, branch: 칸 수, tags: 고르기 키 수
   std::deque<std::string> log_;
   std::string status_;
   std::string error_;
