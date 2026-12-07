@@ -154,7 +154,11 @@ Task<bool> Duel::rule_processing() {
       if (card.zone == kNoZone || state.zones.get(card.zone).kind != ZoneKind::Check) continue;
       // 원래 라이프 버스트(kNoEffect)와 얻은 라이프 버스트들. 각각 발동할지 고른다
       std::vector<EffectId> sources;
-      const bool silent = std::erase(no_burst_, c) > 0;
+      bool silent = std::erase(no_burst_, c) > 0;
+      // SetTarget이 있는 EFFECT_NO_BURST(라이프의 주인에): 발동할 때 그 카드를 본다(「…共通する色を持たない対戦相手のカードのライフバーストは発動しない」 WX25-P3-003 FAQ 3)
+      if (!silent && effects.seen(EFFECT_NO_BURST))
+        for (Effect* e : player_effects(card.owner, EFFECT_NO_BURST))
+          if (e->target_ref && call_filter(e->target_ref, e->id, c)) silent = true;
       if (data(card.cid).life_burst && !silent) sources.push_back(kNoEffect);
       for (Effect* g : player_effects(card.owner, EFFECT_GRANT_LIFEBURST))
         if (!silent && g->label_effect != kNoEffect && (!data(card.cid).life_burst || g->value == 1)) sources.push_back(g->label_effect);
@@ -231,6 +235,7 @@ Task<bool> Duel::rule_processing() {
     const ZoneId deck = state.zones.find(p, ZoneKind::MainDeck);
     const ZoneId trash = state.zones.find(p, ZoneKind::Trash);
     if (!state.zones.get(deck).cards.empty() || state.zones.get(trash).cards.empty()) continue;
+    if (player_affected(p, EFFECT_NO_REFRESH)) continue;  // 덱 0장으로 계속(WX25-P3-028 FAQ 1)
     for (CardIdx c : std::vector<CardIdx>(state.zones.get(trash).cards)) state.move(c, deck);
     state.shuffle(deck);
     const ZoneId life = state.zones.find(p, ZoneKind::LifeCloth);

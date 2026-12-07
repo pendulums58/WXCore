@@ -175,6 +175,7 @@ class Duel {
   bool no_play_trigger = false;  // 지금 놓는 시그니의 【出】은 발동하지 않는다(Duel.PutOnField의 세 번째 값)
   // 血晶武装: from을 host 밑에 놓고 host를 血晶武装状態로(이미 그 상태면 이벤트 없음)
   void blood_arm(CardIdx host, CardIdx from, PlayerId rp);
+  bool all_lrig_names(CardIdx c);  // EFFECT_ALL_NAMES: 장에서 모든 루리그 이름을 가진다
   bool same_name(CardIdx a, CardIdx b);  // 같은 이름(alias, 없으면 cid. 지금 텍스트 기준). EFFECT_ADD_NAME의 이름도
   std::vector<Cid> name_keys(CardIdx c);  // c가 가진 이름들(alias, 없으면 cid)
   uint32_t draw(PlayerId p, uint32_t n, uint32_t reason);
@@ -690,6 +691,9 @@ class Duel {
   std::vector<CardIdx> effect_trashed_;  // 지금 효과로 트래시에 옮겨진 카드(EVENT_EFFECT_TO_TRASH)
   EffectId effect_trashed_effect_ = kNoEffect;
   PlayerId effect_trashed_player_ = kNoPlayer;
+  std::vector<CardIdx> effect_handed_;  // 지금 효과로 패에 간 카드(EVENT_EFFECT_TO_HAND)
+  EffectId effect_handed_effect_ = kNoEffect;
+  PlayerId effect_handed_player_ = kNoPlayer;
   std::vector<CardIdx> effect_played_;  // 지금 효과로 장에 나온 시그니(EVENT_EFFECT_PLAYED)
   EffectId effect_played_effect_ = kNoEffect;
   PlayerId effect_played_player_ = kNoPlayer;

@@ -2347,7 +2347,11 @@ Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
   if (src != kNoCard && src == attacking) attack_damaged = true;
   msg_player(WX_MSG_DAMAGE, p);
   // 「このターン、あなたはゲームに敗北しない」(WX12-002)
-  if (state.zones.get(life).cards.empty() && !player_affected(p, EFFECT_CANNOT_LOSE)) throw GameEnd{opponent(p)};
+  // 「このターン、あなたは…からのダメージによってゲームに敗北しない」(WX25-P3-049): SetTarget이 있으면 데미지를 주는 카드가 맞을 때만
+  bool safe = false;
+  for (Effect* e : player_effects(p, EFFECT_CANNOT_LOSE))
+    safe |= !e->target_ref || (src != kNoCard && call_filter(e->target_ref, e->id, src));
+  if (state.zones.get(life).cards.empty() && !safe) throw GameEnd{opponent(p)};
   if (state.zones.get(life).cards.empty()) co_return;
   if (!co_await crush_substitute(p, src)) crush(p, n, by, true, src);
   Event ev;
@@ -2391,8 +2395,29 @@ void Duel::crush(PlayerId p, uint32_t n, PlayerId by, bool damage, CardIdx src) 
     if (players[p].crushed_this_turn >= limit) break;
     const CardIdx c = top_of(life);
     if (c == kNoCard) break;
-    move_card(c, check, REASON_DAMAGE, by);
-    crushed_.push_back(c);
+    // 「代わりに対戦相手のライフクロス１枚をクラッシュする」(WX25-P3-004): 한 장마다. 상대 라이프가 없으면 바꾸지 않는다(FAQ 3·4·5)
+    if (src != kNoCard && effects.seen(EFFECT_CRUSH_SWAP)) {
+      Effect* sw = nullptr;
+      for (Effect* e : player_effects(p, EFFECT_CRUSH_SWAP))
+        if (!e->target_ref || call_filter(e->target_ref, e->id, src)) {
+          sw = e;
+          break;
+        }
+      if (sw && top_of(state.zones.find(opponent(p), ZoneKind::LifeCloth)) != kNoCard) {
+        delete_effect(sw->id);
+        crush(opponent(p), 1, p, false, kNoCard);
+        continue;
+      }
+    }
+    // 「次にアタックによって…一番上のカードがクラッシュされる場合、チェックゾーンに置かれる代わりにトラッシュ」(WX25-P3-032): 라이프 버스트 없음. 【ランサー】는 아니다(FAQ 3)
+    bool to_trash = false;
+    if (damage && !lancer_crush_ && src != kNoCard && src == attacking && effects.seen(EFFECT_CRUSH_TO_TRASH))
+      if (Effect* e = player_effect(p, EFFECT_CRUSH_TO_TRASH)) {
+        if (e->property & EFFECT_FLAG_NEXT_USE) delete_effect(e->id);
+        to_trash = true;
+      }
+    move_card(c, to_trash ? state.zones.find(p, ZoneKind::Trash) : check, REASON_DAMAGE, by);
+    if (!to_trash) crushed_.push_back(c);
     // 「ライフバーストは発動しない」(EFFECT_NO_BURST): 크러시하는 카드에 걸면 그 카드가 크러시한 것(WX16-067),
     // 라이프 클로스의 주인에 걸면 그 플레이어의 것(「次にクラッシュされる…」 WXEX1-72는 EFFECT_FLAG_NEXT_USE로 한 장)
     if (effects.seen(EFFECT_NO_BURST)) {
@@ -2401,7 +2426,7 @@ void Duel::crush(PlayerId p, uint32_t n, PlayerId by, bool damage, CardIdx src) 
         for (Effect* e : affecting(src, EFFECT_NO_BURST)) no |= !player_form(*e);
       if (!no)
         for (Effect* e : player_effects(p, EFFECT_NO_BURST)) {
-          if (!player_form(*e)) continue;
+          if (!player_form(*e) || e->target_ref) continue;  // SetTarget이 있는 것은 발동할 때 본다
           no = true;
           if (e->property & EFFECT_FLAG_NEXT_USE) delete_effect(e->id);
           break;

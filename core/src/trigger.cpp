@@ -252,6 +252,11 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
     deck_moved_player_ = rp;
   }
 
+  if (to_kind == ZoneKind::Hand && from != kNoZone && (reason & REASON_EFFECT) && rp < 2) {
+    effect_handed_.push_back(c);
+    effect_handed_player_ = rp;
+    effect_handed_effect_ = re;
+  }
   const bool discarded = (reason & REASON_DISCARD) && (card.prev_loc & LOCATION_HAND);
   if (discarded) ++players[card.owner].discarded_this_turn;
   card.discard_turn = discarded ? static_cast<uint32_t>(turn_count) + 1 : 0;
@@ -456,7 +461,12 @@ std::vector<Cid> Duel::name_keys(CardIdx c) {
   return out;
 }
 
+bool Duel::all_lrig_names(CardIdx c) {
+  return effects.seen(EFFECT_ALL_NAMES) && (location_of(c) & LOCATION_FIELD) && has_keyword(c, EFFECT_ALL_NAMES);
+}
+
 bool Duel::same_name(CardIdx a, CardIdx b) {
+  if ((all_lrig_names(a) && (type_of(b) & TYPE_LRIG)) || (all_lrig_names(b) && (type_of(a) & TYPE_LRIG))) return true;
   const auto ka = name_keys(a), kb = name_keys(b);
   return std::any_of(ka.begin(), ka.end(), [&](Cid k) { return std::find(kb.begin(), kb.end(), k) != kb.end(); });
 }
@@ -488,6 +498,16 @@ std::vector<CardIdx> Duel::ena_charge(PlayerId p, uint32_t n, uint32_t reason, P
 }
 
 void Duel::flush_deck_moves() {
+  if (!effect_handed_.empty()) {
+    Event ev;
+    ev.code = EVENT_EFFECT_TO_HAND;
+    ev.cards = std::exchange(effect_handed_, {});
+    ev.reason = REASON_EFFECT;
+    ev.reason_player = effect_handed_player_;
+    ev.reason_effect = effect_handed_effect_;
+    ev.player = effect_handed_player_;
+    raise(ev);
+  }
   if (!effect_played_.empty()) {
     Event ev;
     ev.code = EVENT_EFFECT_PLAYED;

@@ -14,7 +14,7 @@ function aux.SysString(n) return (aux.SYS_STRING_CID + n // 16) * 32 + n % 16 en
 aux.STR = {}
 for i, key in ipairs{"TO_HAND", "TO_FIELD", "TO_ENA", "DRAW1", "ENA_CHARGE1", "WHITE", "RED", "BLUE", "GREEN", "BLACK",
                       "YOU", "OPPONENT", "DISCARD1", "OPP_DISCARD1", "PAY_C",
-                      "FEZONE_WHITE", "FEZONE_RED", "FEZONE_BLUE", "FEZONE_GREEN", "FEZONE_BLACK"} do
+                      "FEZONE_WHITE", "FEZONE_RED", "FEZONE_BLUE", "FEZONE_GREEN", "FEZONE_BLACK", "SHINSEITAI"} do
   aux.STR[key] = aux.SysString(i - 1)
 end
 
@@ -560,6 +560,44 @@ function aux.ArtsDiscount(e, col, sym)
     if chk == 0 then return true end
     if art then Duel.SendToLrigTrash(art, REASON_COST) end
   end)
+end
+
+-- 처리 중의 「（追加で）エクシードＮを支払ってもよい。そうした場合」(WX25-P3 ディストラクト 등): 내 루리그(센터·어시스트) 아래 카드가 N장 이상이면 묻고,
+-- 고른 N장을 루리그 트래시에(엑시드 코스트로). 냈으면 true
+function aux.PayExceed(tp, n)
+  local under = Group.CreateGroup()
+  for l in Duel.GetMatchingGroup(nil, tp, LOCATION_LRIG + LOCATION_ASSIST, 0, nil):Iter() do under:Merge(l:GetUnderGroup()) end
+  if under:GetCount() < n or not Duel.SelectYesNo(tp) then return false end
+  Duel.SendToLrigTrash(Duel.SelectCards(tp, under, n, n), REASON_COST + REASON_EXCEED)
+  return true
+end
+
+-- ── 【みこみこ親衛隊】 ──
+-- 플레이어가 얻는 표식. 하나마다 「【自】：あなたのターン終了時、あなたは手札を１枚捨てる。そうした場合、これを取り除く。」(그 플레이어의 능력, 여럿이면 따로. WXDi-P12-050 FAQ 2).
+-- 「取り除いてもよい」는 aux.RemoveShinseitai, 개수는 aux.ShinseitaiCount(WX25-P3-058)
+aux.SHINSEITAI = aux.SHINSEITAI or {[0] = {}, [1] = {}}
+function aux.GainShinseitai(e, p)
+  local mark = {gone = false}
+  table.insert(aux.SHINSEITAI[p], mark)
+  local g = Effect.CreateEffect(e:GetHandler())
+  g:SetType(EFFECT_TYPE_FIELD + EFFECT_TYPE_TRIGGER_F)
+  g:SetDescription(aux.STR.SHINSEITAI)
+  g:SetCode(EVENT_TURN_END)
+  g:SetCondition(function(e2, q) return not mark.gone and Duel.GetTurnPlayer() == q end)
+  g:SetOperation(function(e2, q) if not mark.gone and aux.Discard(q, 1) > 0 then mark.gone = true end end)
+  g:SetOwnerPlayer(p)
+  Duel.RegisterEffect(g, p)
+end
+function aux.ShinseitaiCount(p)
+  local n = 0
+  for _, m in ipairs(aux.SHINSEITAI[p]) do if not m.gone then n = n + 1 end end
+  return n
+end
+function aux.RemoveShinseitai(p, n)
+  for _, m in ipairs(aux.SHINSEITAI[p]) do
+    if n <= 0 then break end
+    if not m.gone then m.gone = true n = n - 1 end
+  end
 end
 
 -- ── 능력 부여 ──

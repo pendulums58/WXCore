@@ -82,6 +82,8 @@ constexpr uint32_t EVENT_ENA_LEFT = 1058;
 constexpr uint32_t EVENT_EFFECT_TO_TRASH = 1061;
 // 「あなたの効果１つによって…シグニが合計１体以上場に出たとき」(WX25-P2-026): 효과 하나가 끝날 때 그 효과로 장에 나온 시그니를 모아 한 번(eg, rp = 효과의 플레이어)
 constexpr uint32_t EVENT_EFFECT_PLAYED = 1063;
+// 「…効果１つによってカードが合計１枚以上対戦相手の手札に移動したとき」(WX25-P3-023): 효과 하나가 끝날 때 그 효과로 패에 간 카드를 모아 한 번(eg, rp)
+constexpr uint32_t EVENT_EFFECT_TO_HAND = 1064;
 constexpr uint32_t EVENT_MAGICBOX_OPENED = 1062;  // 효과로 【マジックボックス】가 앞면이 됐다(OpenMagicBox·TrashMagicBox, eg = 그 카드, rp = 효과의 플레이어. WX24-P4-016)
 constexpr uint32_t EVENT_COIN_PAID = 1060;  // 《コインアイコン》을 냈다(ep = 낸 플레이어, ev = 장수. 한 번에 낸 것은 1번)
 constexpr uint32_t EVENT_PUT_UNDER = 1059;
