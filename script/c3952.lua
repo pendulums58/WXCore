@@ -1,0 +1,30 @@
+-- WX25-P1-095 幻怪　バンシー
+-- 【自】：このシグニがアタックしたとき、このターンにあなたがアーツを使用していた場合、【エナチャージ１】をする。
+-- ライフバースト：【エナチャージ１】をする。このターン、次にあなたがルリグによってダメージを受ける場合、代わりにダメージを受けない。
+local s,id=GetID()
+function s.initial_effect(c)
+  local k1=Effect.CreateEffect(c)
+  k1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  k1:SetDescription(aux.Ability(id,0))
+  k1:SetCode(EVENT_ATTACK)
+  k1:SetCondition(function(e,tp) return Duel.GetArtsUsedCount(tp)>0 end)
+  k1:SetOperation(function(e,tp)
+    Duel.EnaCharge(tp,1)
+  end)
+  c:RegisterEffect(k1)
+  local lb=Effect.CreateEffect(c)
+  lb:SetType(EFFECT_TYPE_LIFEBURST)
+  lb:SetOperation(function(e,tp)
+    Duel.EnaCharge(tp,1)
+    -- [の間] 「このターン、次に」
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetCode(EFFECT_NO_DAMAGE)
+    e1:SetProperty(EFFECT_FLAG_NEXT_USE)
+    e1:SetTargetRange(1,0)
+    e1:SetValue(aux.DAMAGE.LRIG)
+    e1:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(e1,tp)
+  end)
+  c:RegisterEffect(lb)
+end

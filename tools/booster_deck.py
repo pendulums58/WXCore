@@ -69,6 +69,8 @@ CONF = {
                 ('ちより', ['赤', '黒'], 918, 'chiyori'), ('ピルルク', ['青', '緑'], 3, 'piruluk'), ('あきら', ['青', '黒'], 917, 'akira'), ('エルドラ', ['青', '白'], 24, 'eldora'), ('緑子', ['緑', '白'], 4, 'midoriko'),
                 ('ひとえ', ['緑', '黒'], 922, 'hitoe'), ('アン', ['緑', '青'], 44, 'an'), ('ウリス', ['黒', '白'], 41, 'urith'), ('イオナ', ['黒', '赤'], 43, 'iona'), ('アルフォウ', ['黒', '緑'], 168, 'alfou'),
                 ('タマ', ['白'], 1, 'tama_w')],
+    'WX25-P1': [('タウィル', ['白'], 113, 'tawil'), ('タマ', ['赤'], 1193, 'tama'), ('ミルルン', ['青'], 45, 'mirurun'), ('アト', ['緑'], 633, 'ato'),
+                ('ウムル', ['黒'], 34, 'umr'), ('ヤミノ', ['黒'], 923, 'yamino')],
     'WXEX2': [('タマ', ['白', '赤'], 1, 'tama'), ('リメンバ', ['白', '青'], 33, 'remember'), ('タウィル', ['白', '黒'], 113, 'tawil'), ('サシェ', ['白'], 87, 'sashe'),
               ('ドーナ', ['白'], 213, 'dona'), ('花代', ['赤'], 2, 'hanayo'), ('ユヅキ', ['赤', '緑'], 25, 'yuzuki'), ('リル', ['赤'], 214, 'ril'),
               ('カーニバル', ['赤'], 240, 'carnival'), ('レイラ', ['赤'], 345, 'layla'), ('ピルルク', ['青'], 3, 'piruluk'), ('エルドラ', ['青'], 42, 'eldora'),
@@ -122,11 +124,11 @@ for (lt, cols, zero, name), rev in [(x, r) for r in (False, True) for x in CONF]
     names = set()
     arts = [no for no in arts if not (base(no) in names or names.add(base(no)))]
     L = [entry(no, 1) for no in lrig[:5 if KEYSET else 9]]  # 번외는 아츠·키 자리를 남긴다
-    if SET.startswith('WX24'):  # 연도식 부스터: 레벨 1~3(P4부터 4도) 한 장씩, 나머지는 아츠
+    if SET.startswith(('WX24', 'WX25')):  # 연도식 부스터: 레벨 1~3(P4부터 4도) 한 장씩, 나머지는 아츠
         lv = lambda no: by[no]['data'].get('レベル')
         line = {}
         # 다른 WX24 세트의 루리그(스크립트가 있거나 능력이 없는 것). 이 세트에 레벨 3이 있으면 레벨 3은 이 세트 것, 레벨 4는 이 세트 것만
-        other = [c['card_no'] for c in A if re.fullmatch(r'WX24-(P|D)\d-\d{2,3}', c['card_no']) and c['card_no'] in nos and c['data']['カード種類'] == 'ルリグ'
+        other = [c['card_no'] for c in A if re.fullmatch(r'WX2[45]-(P|D)\d-\d{2,3}', c['card_no']) and c['card_no'] in nos and c['data']['カード種類'] == 'ルリグ'
                  and lt in c['data'].get('カードタイプ', '').split('/')
                  and (os.path.exists('script/c%d.lua' % nos[c['card_no']][0]) or not any(s.strip() and not s.startswith('（') for s in c.get('skills') or []))]
         has3 = any(lv(no) == '3' and no.startswith(SET) for no in lrig)

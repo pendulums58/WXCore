@@ -1,0 +1,47 @@
+-- WX25-P1-026 紡ぎし冒険の扉　アト＝トレ
+-- 【自】：あなたのアタックフェイズ開始時、あなたの場にあるすべてのシグニがそれぞれ共通するクラスを持たない場合、【エナチャージ２】をする。
+-- 【起】《ゲーム１回》プライマル《緑×0》：あなたのエナゾーンからシグニを好きな枚数対象とし、それらがそれぞれ共通するクラスを持たない場合、それらを手札に加える。この方法でカードを５枚以上手札に加えた場合、次の対戦相手のターン終了時まで、このルリグは「【常】：あなたは対戦相手の効果によってダメージを受けない。」を得る。
+local s,id=GetID()
+function s.initial_effect(c)
+  -- 1체면 성립, 0체면 아니다. 系統이 다르면 다른 클래스(FAQ 1·3)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
+  e1:SetRange(LOCATION_LRIG)
+  e1:SetCondition(function(e,tp)
+    local g=Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SIGNI,0,nil)
+    return Duel.GetTurnPlayer()==tp and g:GetCount()>0 and aux.NoCommonClass(g)
+  end)
+  e1:SetOperation(function(e,tp) Duel.EnaCharge(tp,2) end)
+  c:RegisterEffect(e1)
+  -- 【ランサー】의 크러시는 막지 못한다(FAQ 2)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_IGNITION)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetRange(LOCATION_LRIG)
+  e2:SetCountLimit(1,true)
+  e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SetSelectCheck(function(g) return aux.NoCommonClass(g) end)
+    Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_ENA,0,0,99,nil)
+  end)
+  e2:SetOperation(function(e,tp)
+    local g=Duel.GetTargets():Filter(function(x) return x:IsRelateToEffect(e) end,nil)
+    if g:GetCount()==0 or not aux.NoCommonClass(g) then return end
+    Duel.SendToHand(g)
+    if g:Filter(function(x) return x:IsLocation(LOCATION_HAND) end,nil):GetCount()<5 then return end
+    local h=e:GetHandler()
+    -- [まで] 次の対戦相手のターン終了時まで 이 루리그가 얻는 【常】
+    local e1=Effect.CreateEffect(h)
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetDescription(aux.Stringid(id,0))
+    e1:SetCode(EFFECT_NO_DAMAGE)
+    e1:SetRange(LOCATION_LRIG)
+    e1:SetTargetRange(1,0)
+    e1:SetValue(aux.DAMAGE.OPP_EFFECT)
+    e1:SetReset(RESET_PHASE+PHASE_END,2)
+    h:GrantEffect(e1)
+  end)
+  c:RegisterEffect(e2)
+end
