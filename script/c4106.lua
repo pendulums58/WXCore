@@ -1,0 +1,52 @@
+-- WX25-P3-037 紡ぎし者　エナ
+-- 【常】：このルリグにグロウするためのルリグタイプは無視される。
+-- 【常】：場にあるこのルリグはすべてのルリグのカード名を得る。
+-- 【出】：あなたのトラッシュからシグニ１枚を対象とし、それを手札に加える。
+-- 【起】エクシード１：次のあなたのエナフェイズ終了時まで、このルリグのリミットを＋１する。
+local s,id=GetID()
+function s.initial_effect(c)
+  -- [の間] 【常】 루리그 덱에서. 레벨 4라 레벨 3 루리그 위에(FAQ 1)
+  local e0=Effect.CreateEffect(c)
+  e0:SetType(EFFECT_TYPE_SINGLE)
+  e0:SetDescription(aux.Ability(id,0))
+  e0:SetCode(EFFECT_GROW_ANY_TYPE)
+  e0:SetRange(LOCATION_LDECK)
+  c:RegisterEffect(e0)
+  -- [の間] 【常】 이름 조건에 맞는다(FAQ 2). ルリグタイプ·チーム은 아니다(FAQ 5·6)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE)
+  e1:SetDescription(aux.Ability(id,1))
+  e1:SetCode(EFFECT_ALL_NAMES)
+  e1:SetRange(LOCATION_LRIG+LOCATION_ASSIST)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,2))
+  e2:SetCode(EVENT_ON_PLAY)
+  e2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_TRASH,0,1,1,nil)
+  end)
+  e2:SetOperation(function(e)
+    local tc=Duel.GetFirstTarget()
+    if tc and tc:IsRelateToEffect(e) then Duel.SendToHand(tc,REASON_EFFECT) end
+  end)
+  c:RegisterEffect(e2)
+  -- 몇 번이든(FAQ 3)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_IGNITION)
+  e3:SetDescription(aux.Ability(id,3))
+  e3:SetRange(LOCATION_LRIG)
+  e3:SetExceedCost(1)
+  e3:SetOperation(function(e)
+    local h=e:GetHandler()
+    -- [まで] 次のあなたのエナフェイズ終了時まで
+    local e1=Effect.CreateEffect(h)
+    e1:SetType(EFFECT_TYPE_SINGLE)
+    e1:SetCode(EFFECT_UPDATE_LIMIT)
+    e1:SetValue(1)
+    e1:SetReset(RESET_PHASE+PHASE_ENA,2)
+    h:RegisterEffect(e1)
+  end)
+  c:RegisterEffect(e3)
+end

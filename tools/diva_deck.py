@@ -90,6 +90,9 @@ CONF = {
     'WX25-P2': [('sashe', 'サシェ', ['ドーナ', 'あや'], ['白', '青']), ('lalaru', 'ララ・ルー', ['カーニバル', 'ドーナ'], ['赤', '白']),
                 ('soui', 'ソウイ', ['あや', 'カーニバル'], ['青', '赤']), ('aiyai', 'アイヤイ', ['ドーナ', 'カーニバル'], ['緑', '白', '赤']),
                 ('myu', 'ミュウ', ['あや', 'カーニバル'], ['黒', '青', '赤'])],  # ピルルク는 레벨 0(青)과 1~3(青黒)의 색이 달라 디바 덱을 만들 수 없다
+    'WX25-P3': [('yuki', 'イオナ', ['レイラ', 'ママ'], ['白', '赤', '緑']), ('hirana', 'ヒラナ', ['ママ', 'グズ子'], ['赤', '緑', '黒']),
+                ('mikomiko', 'みこみこ', ['グズ子', 'レイラ'], ['青', '黒', '赤']), ('urith', 'ウリス', ['レイラ', 'ママ'], ['黒', '赤', '緑']),
+                ('hanare', 'ハナレ', ['グズ子', 'レイラ'], ['黒', '赤'])],  # ユヅキ도 레벨 0과 1~3의 색이 달라 디바 덱 없음
 }[SET]
 SERVANT = 'WXDi-D01-020'  # サーバント ＃
 
@@ -116,7 +119,7 @@ diva = [c for c in A if c['card_no'].startswith(('WXDi-', 'SPDi', 'PR-Di', 'WX24
 here = [c for c in diva if c['card_no'].startswith(SET + '-')]
 rest = [c for c in diva if not c['card_no'].startswith(SET + '-')]
 rest.sort(key=lambda c: not c['card_no'].startswith('WXDi-'))  # 정규 디바 세트 먼저(프로모는 나중)
-if SET in ('WX24-P4', 'WX25-P1', 'WX25-P2'):  # 레벨 4 센터·연도식 루리그의 아래 레벨은 같은 연도식 루리그(색이 맞는 것)
+if SET in ('WX24-P4', 'WX25-P1', 'WX25-P2', 'WX25-P3'):  # 레벨 4 센터·연도식 루리그의 아래 레벨은 같은 연도식 루리그(색이 맞는 것)
     rest.sort(key=lambda c: not c['card_no'].startswith(SET[:5]))
 pool = here + rest
 
