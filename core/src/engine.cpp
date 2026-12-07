@@ -235,6 +235,8 @@ Task<> Duel::turn(uint32_t from) {
   attacked_.clear();
   ena_log_[0].clear();
   ena_log_[1].clear();
+  ena_log_ce_[0].clear();
+  ena_log_ce_[1].clear();
   attacks_this_turn_ = 0;
   signi_attacks_this_turn_ = 0;
   players[0].discarded_this_turn = players[1].discarded_this_turn = 0;
@@ -1739,7 +1741,21 @@ std::vector<Effect*> Duel::cost_reducers(PlayerId p, CardIdx c) {
 }
 
 // 【起】의 엔 코스트. 「対戦相手のルリグの【起】能力の使用コストは《無×1》増える」(PR-046, EFFECT_IGNITION_COST_UP)
-std::string Duel::ability_cost(PlayerId p, const Effect& e) { return e.ena_cost + added_ability_cost(p, e); }
+// 「次に…ルリグの【起】能力の使用コストは《無》減る」(EFFECT_IGNITION_COST_DOWN): 늘어난 코스트까지 합친 뒤 뺀다
+std::string Duel::ability_cost(PlayerId p, const Effect& e) {
+  std::string cost = e.ena_cost + added_ability_cost(p, e);
+  for (Effect* r : ignition_reducers(p, e)) cost = reduce_ena_cost(cost, r->ena_cost);
+  return cost;
+}
+
+std::vector<Effect*> Duel::ignition_reducers(PlayerId p, const Effect& e) {
+  std::vector<Effect*> out;
+  if (!effects.seen(EFFECT_IGNITION_COST_DOWN) || e.handler == kNoCard || !(e.type & EFFECT_TYPE_IGNITION)) return out;
+  for (Effect* r : player_effects(p, EFFECT_IGNITION_COST_DOWN))
+    if (r->target_ref ? call_filter(r->target_ref, r->id, e.handler) : (location_of(e.handler) & (LOCATION_LRIG | LOCATION_ASSIST)) != 0)
+      out.push_back(r);
+  return out;
+}
 
 Task<bool> Duel::use_exceed_free(PlayerId p, CardIdx lrig, uint32_t max_exceed) {
   std::vector<Effect*> list;
@@ -2229,6 +2245,10 @@ Task<bool> Duel::use(Action a) {
   if (is_card) players[p].used_this_turn.push_back(a.card);
   if (is_card)
     for (Effect* r : cost_reducers(p, a.card))
+      if (r->property & EFFECT_FLAG_NEXT_USE) delete_effect(r->id);
+  // 줄일 《無》가 없는 코스트여도 「次に使用する…【起】」에 쓴 것이다(WX25-CD1-17 FAQ 1)
+  if (!is_card)
+    for (Effect* r : ignition_reducers(p, *effects.get(eid)))
       if (r->property & EFFECT_FLAG_NEXT_USE) delete_effect(r->id);
   // 코스트가 《無×0》인 스펠이어도 그 스펠에 쓴 것이다(WXDi-P06-066 FAQ 2)
   if (is_card)

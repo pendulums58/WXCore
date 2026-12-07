@@ -603,6 +603,7 @@ class Duel {
   bool usable_as_ldeck(CardIdx c, PlayerId p);  // EFFECT_USE_AS_LDECK
   bool usable_from_trash(CardIdx c, PlayerId p);  // EFFECT_USE_FROM_TRASH
   std::string ability_cost(PlayerId p, const Effect& e);
+  std::vector<Effect*> ignition_reducers(PlayerId p, const Effect& e);  // 그 【起】에 걸리는 EFFECT_IGNITION_COST_DOWN
   uint32_t coin_cost(const Action& a);
   // 프리어택·디펜스 스텝, 스펠 컷인처럼 쓸 게 있으면 묻는 창
   Task<> use_window(PlayerId p, uint32_t timing, uint32_t hint);
@@ -698,6 +699,7 @@ class Duel {
   bool end_main_requested_ = false;
   std::unordered_map<ObjId, uint32_t> attacked_;  // 이 턴에 어택한 객체와 횟수
  public:
+  std::vector<CardIdx> ena_log_ce_[2];  // 그중 코스트·효과로 놓인 것(「このターンにコストか効果によって…置かれていた」 WX25-CD1-13)
   std::vector<CardIdx> ena_log_[2];  // 이 턴에 그 플레이어의 에나 존에 놓인 카드(「このターンにあなたのエナゾーンに…置かれていた」)
  private:
   bool grew_this_turn_ = false, removed_this_turn_ = false;

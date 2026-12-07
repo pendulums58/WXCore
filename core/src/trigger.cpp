@@ -275,7 +275,10 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   if (from_field && state.zones.get(to).kind == ZoneKind::Hand && (type_of(c) & TYPE_SIGNI)) ++bounced_this_turn_;
   if (from_field && to_kind == ZoneKind::Trash && (type_of(c) & TYPE_SIGNI)) ++players[card.controller].field_trashed_phase;
   if (from_field && !to_field && (type_of(c) & TYPE_SIGNI) && card.host == kNoCard) players[card.controller].left_field_phase.push_back(c);
-  if (to_kind == ZoneKind::Ena && (from == kNoZone || state.zones.get(from).kind != ZoneKind::Ena)) ena_log_[state.zones.get(to).owner].push_back(c);
+  if (to_kind == ZoneKind::Ena && (from == kNoZone || state.zones.get(from).kind != ZoneKind::Ena)) {
+    ena_log_[state.zones.get(to).owner].push_back(c);
+    if (reason & (REASON_COST | REASON_EFFECT)) ena_log_ce_[state.zones.get(to).owner].push_back(c);
+  }
   Event ev;
   ev.cards = {c};
   ev.player = card.controller;
