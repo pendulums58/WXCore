@@ -149,21 +149,14 @@ bool App::shown_on_field(uint32_t handle) {
 void App::draw_field(ImVec2 pos, ImVec2 size) {
   ImGui::SetNextWindowPos(pos);
   ImGui::SetNextWindowSize(size);
-  ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(16, 19, 28, 255));
+  // 장 배경 그림(textures/bg)이 깔렸으면 바탕을 비운다(그림은 run()이 장·채팅 뒤에 깐다)
+  ImGui::PushStyleColor(ImGuiCol_WindowBg, field_bg_ ? IM_COL32(0, 0, 0, 0) : IM_COL32(16, 19, 28, 255));
   // 배경 창: 눌러도 앞으로 올라오지 않는다(요청·더미 창이 뒤에 숨지 않게)
   ImGui::Begin("장", nullptr,
                ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
                    ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
                    ImGuiWindowFlags_NoBringToFrontOnFocus);
   ImGui::PopStyleColor();
-  // 배경 그림(textures/bg): 창을 덮도록 잘라 붙이고 어둡게 덮는다
-  if (const Texture& bg = tex_.skin("bg"); bg.id) {
-    const float sx = size.x / bg.w, sy = size.y / bg.h, s = std::max(sx, sy);
-    const float u = (1 - sx / s) / 2, v = (1 - sy / s) / 2;
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddImage(bg.id, pos, ImVec2(pos.x + size.x, pos.y + size.y), ImVec2(u, v), ImVec2(1 - u, 1 - v));
-    dl->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), IM_COL32(10, 12, 20, 195));
-  }
   const ImVec2 a = ImGui::GetWindowContentRegionMin(), b = ImGui::GetWindowContentRegionMax();
   const ImVec2 o(pos.x + a.x, pos.y + a.y);
   const float W = b.x - a.x, H = b.y - a.y;

@@ -69,8 +69,9 @@ const struct {
   const char* size;
 } kSkins[] = {{"cover", "메인 덱 뒷면", true, "630×880 (63:88)"},
               {"cover_lrig", "루리그 덱 뒷면", true, "630×880 (63:88)"},
-              {"bg", "장 배경", false, "1920×1080 (16:9, 가운데 기준으로 잘림, 어둡게 덮임)"},
-              {"menu_bg", "메뉴 배경", false, "1920×1080 (16:9, 가운데 기준으로 잘림)"}};
+              {"bg", "장 배경", false, "1920×1080 (16:9, 장과 채팅 뒤에 깔림. 가운데 기준으로 잘리고 어둡게 덮임)"},
+              {"menu_bg", "메뉴 배경", false, "1920×1080 (16:9, 가운데 기준으로 잘림)"},
+              {"deck_bg", "덱 에디터 배경", false, "1920×1080 (16:9, 덱·검색 창 뒤에 깔림. 없으면 메뉴 배경)"}};
 
 std::string settings_path() { return wxtest::data_dir() + "/config/settings.json"; }
 
@@ -185,16 +186,20 @@ void App::draw_display_settings() {
   if (changed) save_settings();
 }
 
-// 대전 밖 화면의 배경 그림(textures/menu_bg): 창을 덮도록 잘라 붙인다
-void App::draw_menu_bg(ImVec2 size) {
-  const Texture& bg = tex_.skin("menu_bg");
-  if (!bg.id) return;
+bool App::draw_skin_bg(const char* slot, ImVec2 pos, ImVec2 size, int dim) {
+  const Texture& bg = tex_.skin(slot);
+  if (!bg.id) return false;
   const float sx = size.x / bg.w, sy = size.y / bg.h, s = std::max(sx, sy);
   const float u = (1 - sx / s) / 2, v = (1 - sy / s) / 2;
+  const ImVec2 end(pos.x + size.x, pos.y + size.y);
   ImDrawList* dl = ImGui::GetBackgroundDrawList();
-  dl->AddImage(bg.id, ImVec2(0, 0), size, ImVec2(u, v), ImVec2(1 - u, 1 - v));
-  dl->AddRectFilled(ImVec2(0, 0), size, IM_COL32(10, 12, 20, 90));
+  dl->AddImage(bg.id, pos, end, ImVec2(u, v), ImVec2(1 - u, 1 - v));
+  dl->AddRectFilled(pos, end, IM_COL32(10, 12, 20, dim));
+  return true;
 }
+
+// 대전 밖 화면의 배경 그림(textures/menu_bg): 창을 덮도록 잘라 붙인다
+void App::draw_menu_bg(ImVec2 size) { draw_skin_bg("menu_bg", ImVec2(0, 0), size, 90); }
 
 App::~App() {
   ai_stop();
@@ -239,7 +244,7 @@ void App::reload_deck_list() {
 
 void App::draw_menu(ImVec2 size) {
   ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-  ImGui::Begin("WIXOSS 시뮬레이터", nullptr,
+  ImGui::Begin("Batoru Path", nullptr,
                ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove);
   const ImVec2 b(280, ImGui::GetFrameHeight() * 1.8f);
   if (!db_.is_open()) {
@@ -342,7 +347,7 @@ void App::draw() {
   }
   if (!game_.running()) draw_auth_popup();
   if (!game_.running()) {
-    draw_menu_bg(size);
+    if (screen_ != Screen::DeckEdit) draw_menu_bg(size);  // 덱 에디터는 자기 배경(deck_bg)
     switch (screen_) {
       case Screen::Menu: draw_menu(size); break;
       case Screen::Solo: draw_setup(size); break;
@@ -383,6 +388,8 @@ void App::draw() {
   const float chat_h = std::clamp(size.y * 0.16f, line * 4 + input, line * 8 + input);
   update_moves();
   update_fx();
+  // 장 배경 그림은 장과 채팅 뒤에 하나로 깐다(정보 패널은 빼고)
+  field_bg_ = draw_skin_bg("bg", ImVec2(left_w, 0), ImVec2(size.x - left_w, size.y), 195);
   draw_info_panel(ImVec2(0, 0), ImVec2(left_w, size.y));
   draw_field(ImVec2(left_w, 0), ImVec2(size.x - left_w, size.y - chat_h));
   draw_chat_bar(ImVec2(left_w, size.y - chat_h), ImVec2(size.x - left_w, chat_h));

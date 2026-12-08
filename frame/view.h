@@ -197,6 +197,8 @@ class App {
   void save_settings();
   void draw_display_settings();
   void draw_menu_bg(ImVec2 size);
+  // 화면 그림(자리 slot)을 배경에 pos·size를 덮도록 잘라 붙이고 dim만큼 어둡게 덮는다. 그림이 없으면 false
+  bool draw_skin_bg(const char* slot, ImVec2 pos, ImVec2 size, int dim);
   bool selectable(uint32_t handle) const;
   std::string action_label(const ReqOption& o);
 
@@ -283,6 +285,7 @@ class App {
   bool move_anim_ = true;
   int move_speed_ = 100;  // %
   bool settings_open_ = false;
+  bool field_bg_ = false;  // 이번 프레임 장 배경 그림(bg)을 장·채팅 뒤에 깔았다(두 창 바탕을 비운다)
 
   // 온라인
   std::unique_ptr<OnlineHost> host_;

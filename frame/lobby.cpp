@@ -145,7 +145,8 @@ void App::draw_chat_bar(ImVec2 pos, ImVec2 size) {
   sync_chat();
   ImGui::SetNextWindowPos(pos);
   ImGui::SetNextWindowSize(size);
-  ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(12, 14, 22, 255));
+  // 장 배경 그림이 깔렸으면 비치게(글자가 읽히도록 장보다 조금 더 어둡게)
+  ImGui::PushStyleColor(ImGuiCol_WindowBg, field_bg_ ? IM_COL32(8, 10, 16, 140) : IM_COL32(12, 14, 22, 255));
   ImGui::Begin("채팅", nullptr,
                ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
                    ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBringToFrontOnFocus);

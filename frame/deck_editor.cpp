@@ -129,7 +129,11 @@ void App::draw_deck_editor(ImVec2 size) {
   }
   const float left_w = std::clamp(size.x * 0.22f, 240.0f, 420.0f);
   const float right_w = std::clamp(size.x * 0.24f, 300.0f, 460.0f);
+  // 배경 그림: 덱 에디터 전용(deck_bg), 없으면 메뉴 배경. 덱·검색 창은 그림이 비치게
+  const bool bg = draw_skin_bg("deck_bg", ImVec2(left_w, 0), ImVec2(size.x - left_w, size.y), 120) ||
+                  draw_skin_bg("menu_bg", ImVec2(0, 0), size, 90);
   draw_info_panel(ImVec2(0, 0), ImVec2(left_w, size.y));
+  if (bg) ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(16, 19, 28, 150));
 
   const ImGuiWindowFlags fixed =
       ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar;
@@ -146,6 +150,7 @@ void App::draw_deck_editor(ImVec2 size) {
   ImGui::Begin("검색", nullptr, fixed);
   ed_search_panel();
   ImGui::End();
+  if (bg) ImGui::PopStyleColor();
   // 판본 줄(왼쪽 클릭으로 고른 덱 카드)은 어디든 우클릭하거나 Esc로 닫는다
   if (ImGui::IsMouseClicked(ImGuiMouseButton_Right) ||
       (ImGui::IsKeyPressed(ImGuiKey_Escape) && !ImGui::GetIO().WantTextInput))
