@@ -277,6 +277,7 @@ class Duel {
   uint8_t pay_color(CardIdx c);
   // 에나 지불. for_effect = 지금 코스트를 내는 효과(그 효과의 지불 제한을 본다)
   std::vector<PaySource> pay_sources(PlayerId p, EffectId for_effect = kNoEffect);
+  bool paying_assist_grow_ = false;  // 어시스트 루리그 그로우 코스트 지불 중(EFFECT_ASSIST_GROW_UNDER)
   // EFFECT_PAY_AS_ENA: 이 턴에 그 효과(효과 번호 + 그 카드 객체)로 낸 장수. 턴이 바뀌면 비운다
   std::map<uint64_t, uint32_t> pay_as_ena_used_;
   uint64_t pay_as_ena_key(const Effect& e);

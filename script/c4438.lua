@@ -1,0 +1,36 @@
+-- WX26-P2-067 ???????
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_PHASE_START+PHASE_END)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
+  e1:SetOperation(function(e,tp)
+    local cid=Duel.AnnounceCard(tp)
+    -- [??] ????????????????????????????????????????????????????????
+    local sh=Effect.CreateEffect(e:GetHandler())
+    sh:SetType(EFFECT_TYPE_FIELD)
+    sh:SetCode(EFFECT_SHADOW)
+    sh:SetTargetRange(LOCATION_SZONE,0)
+    sh:SetTarget(function(e2,x) return x:IsSigni() and x:IsClass(0,RACE_BUYU) end)
+    sh:SetValue(function(e2,from,rp,burst) return from and from:IsSigni() and from:IsCardName(cid) end)
+    sh:SetReset(RESET_PHASE+PHASE_END,2)
+    Duel.RegisterEffect(sh,tp)
+  end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_IGNITION)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetCoinCost(1)
+  e2:SetOperation(function(e,tp)
+    local opp=1-tp
+    local top=Duel.GetDecktopGroup(opp,1)
+    if top:GetCount()>0 then Duel.RevealCards(top) end
+    local oh=Duel.GetMatchingGroup(nil,opp,LOCATION_HAND,0,nil)
+    if oh:GetCount()>0 then Duel.RevealCards(oh) end
+  end)
+  c:RegisterEffect(e2)
+end

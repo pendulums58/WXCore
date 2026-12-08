@@ -1,0 +1,52 @@
+-- WX26-P2-053 ??????????
+local s,id=GetID()
+function s.initial_effect(c)
+  local function cond0(e,tp)
+    return Duel.GetTurnPlayer()==tp and Duel.GetMatchingGroup(function(x) return x~=e:GetHandler() and x:IsSigni() and x:IsClass(0,RACE_BUYU) end,tp,LOCATION_SZONE,0,nil):GetCount()>0
+  end
+  -- [??] ?????????????????????????????????????3000???????
+  local e0a=Effect.CreateEffect(c)
+  e0a:SetType(EFFECT_TYPE_SINGLE)
+  e0a:SetDescription(aux.Ability(id,0))
+  e0a:SetCode(EFFECT_UPDATE_POWER)
+  e0a:SetRange(LOCATION_SZONE)
+  e0a:SetCondition(cond0)
+  e0a:SetValue(3000)
+  c:RegisterEffect(e0a)
+  local e0b=Effect.CreateEffect(c)
+  e0b:SetType(EFFECT_TYPE_SINGLE)
+  e0b:SetDescription(aux.Ability(id,0))
+  e0b:SetCode(EFFECT_SHOOT)
+  e0b:SetRange(LOCATION_SZONE)
+  e0b:SetCondition(cond0)
+  c:RegisterEffect(e0b)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,1))
+  e1:SetCode(EVENT_ATTACK)
+  e1:SetCondition(function(e,tp)
+    return Duel.GetMatchingGroup(function(x) return x:IsCardName(4394) end,tp,LOCATION_LRIG+LOCATION_ASSIST,0,nil):GetCount()>0
+  end)
+  e1:SetOperation(function(e,tp)
+    local cid=Duel.AnnounceCard(tp)
+    local opp=1-tp
+    if Duel.CanPayEna(opp,"{C}{C}") and Duel.SelectYesNo(opp) and Duel.PayEna(opp,"{C}{C}") then return end
+    -- [??] ????????????????????????????????????????????
+    local lo=Effect.CreateEffect(e:GetHandler())
+    lo:SetType(EFFECT_TYPE_FIELD)
+    lo:SetCode(EFFECT_LOSE_ABILITY)
+    lo:SetTargetRange(0,LOCATION_SZONE)
+    lo:SetTarget(function(e2,x) return x:IsSigni() and x:IsCardName(cid) end)
+    lo:SetReset(RESET_PHASE+PHASE_END,2)
+    Duel.RegisterEffect(lo,tp)
+  end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_IGNITION)
+  e2:SetDescription(aux.Ability(id,2))
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetCountLimit(1)
+  e2:SetCoinCost(2)
+  e2:SetOperation(function(e,tp) Duel.Draw(tp,1) end)
+  c:RegisterEffect(e2)
+end

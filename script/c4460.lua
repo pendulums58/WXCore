@@ -1,0 +1,51 @@
+-- WX26-P2-092 ???????
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_PHASE_START+PHASE_END)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)
+  e1:SetOperation(function(e,tp)
+    local opp=1-tp
+    local cid=Duel.AnnounceCard(tp)
+    -- [??] ???????????????????????????????2????
+    local up=Effect.CreateEffect(e:GetHandler())
+    up:SetType(EFFECT_TYPE_FIELD)
+    up:SetCode(EFFECT_REDUCE_COST)
+    up:SetTargetRange(0,1)
+    up:SetCondition(function() return Duel.GetTurnPlayer()==opp end)
+    up:SetTarget(function(e2,x) return x:IsType(TYPE_SPELL) and x:IsCardName(cid) end)
+    up:SetEnaCost("{C}")
+    up:SetValue(-2)
+    up:SetReset(RESET_PHASE+PHASE_END,2)
+    Duel.RegisterEffect(up,tp)
+  end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_IGNITION)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetCost(aux.SelfDownCost)
+  e2:SetOperation(function(e,tp)
+    local opp=1-tp
+    local top=Duel.GetDecktopGroup(opp,1)
+    if top:GetCount()>0 then Duel.RevealCards(top) end
+    local oh=Duel.GetMatchingGroup(nil,opp,LOCATION_HAND,0,nil)
+    if oh:GetCount()>0 then Duel.RevealCards(oh) end
+  end)
+  c:RegisterEffect(e2)
+  local lb=Effect.CreateEffect(c)
+  lb:SetType(EFFECT_TYPE_LIFEBURST)
+  lb:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,function(x) return x:IsSigni() end,tp,0,LOCATION_SZONE,1,1,nil)
+  end)
+  lb:SetOperation(function(e,tp)
+    local tc=Duel.GetFirstTarget()
+    if tc and tc:IsLocation(LOCATION_SZONE) then Duel.Down(tc,REASON_EFFECT); Duel.Freeze(tc,REASON_EFFECT) end
+    Duel.Draw(tp,1)
+  end)
+  c:RegisterEffect(lb)
+end

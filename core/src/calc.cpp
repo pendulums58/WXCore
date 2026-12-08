@@ -374,7 +374,8 @@ std::vector<EffectId> Duel::abilities_of(CardIdx c) {
 
   struct Op {
     uint64_t t;
-    EffectId add;  // kNoEffect = 전부 상실
+    EffectId add;  // kNoEffect = 전부 상실 (keep != kNoEffect면 keep만 남기고 상실)
+    EffectId keep = kNoEffect;
   };
   std::vector<Op> ops;
   std::vector<Effect*> granted;
@@ -397,7 +398,7 @@ std::vector<EffectId> Duel::abilities_of(CardIdx c) {
       if (e->grant_src && !grant_source_ok(*e)) continue;
     }
     if (gain_blocked(c, *e)) continue;
-    ops.push_back({time_of(*e), e->id});
+    ops.push_back({time_of(*e), e->id, kNoEffect});
   }
   // 「能力を失わない」: 막는 쪽이 있으면 그 상실은 없다(value 1이면 상대 효과로 잃는 것만)
   std::vector<Effect*> keep;
@@ -405,14 +406,18 @@ std::vector<EffectId> Duel::abilities_of(CardIdx c) {
   const PlayerId ctrl = state.cards.get(c).controller;
   for (Effect* e : affecting(c, EFFECT_LOSE_ABILITY)) {
     const bool kept = std::any_of(keep.begin(), keep.end(), [&](Effect* k) { return k->value != 1 || e->owner_player != ctrl; });
-    if (!kept) ops.push_back({time_of(*e), kNoEffect});
+    if (!kept) ops.push_back({time_of(*e), kNoEffect, e->value == 1 ? e->made_by : kNoEffect});
   }
   std::stable_sort(ops.begin(), ops.end(), [](const Op& a, const Op& b) { return a.t < b.t; });
   for (const Op& op : ops) {
-    if (op.add == kNoEffect)
-      set.clear();
-    else
+    if (op.add == kNoEffect) {
+      if (op.keep == kNoEffect)
+        set.clear();
+      else
+        std::erase_if(set, [&](EffectId id) { return id != op.keep; });
+    } else {
       set.push_back(op.add);
+    }
   }
   return set;
 }

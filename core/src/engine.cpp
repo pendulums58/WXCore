@@ -442,7 +442,11 @@ bool Duel::can_grow(ZoneId z, CardIdx next) {
     if (g->cost_ref && !call_trigger_check(g->cost_ref, t, true)) return false;
     if (g->min_cost_ref) cost = call_cost(g->min_cost_ref, g->id, p, cost);
   }
-  return can_pay(p, cost);
+  const bool was_assist = paying_assist_grow_;
+  paying_assist_grow_ = (zone.kind == ZoneKind::LrigAssist && (t & TYPE_ASSIST_LRIG) != 0);
+  const bool ok = can_pay(p, cost);
+  paying_assist_grow_ = was_assist;
+  return ok;
 }
 
 bool Duel::grow_level_ok(PlayerId p, CardIdx base, CardIdx next) {
@@ -612,6 +616,8 @@ Task<bool> Duel::grow(PlayerId p, ZoneId z, CardIdx next, bool cancelable) {
     t.player = p;
     chain.push_back(ActCtx{proc->id, p, next, {}, cancelable});
   }
+  const bool was_assist = paying_assist_grow_;
+  paying_assist_grow_ = (state.zones.get(z).kind == ZoneKind::LrigAssist && (type_of(next) & TYPE_ASSIST_LRIG) != 0);
   try {
     // 「このカードの上にグロウするためのコストは…減る」(WX10-010): EFFECT_REDUCE_COST가 그로우에도 걸린다
     std::string cost = grow_cost_zero(p, next) ? std::string() : use_cost(p, next);
@@ -622,6 +628,7 @@ Task<bool> Duel::grow(PlayerId p, ZoneId z, CardIdx next, bool cancelable) {
   } catch (const Canceled&) {
     canceled = true;
   }
+  paying_assist_grow_ = was_assist;
   if (canceled) {
     if (proc) chain.pop_back();
     co_return false;
@@ -1784,6 +1791,27 @@ std::vector<PaySource> Duel::pay_sources(PlayerId p, EffectId for_effect) {
       if (finish(s)) out.push_back(s);
     }
   }
+  // 어시스트 루리그 그로우 코스트의 《無×1》 대신 루리그 아래 카드 1장을 루리그 트래시에 놓는다(WX26-P2-049)
+  if (paying_assist_grow_ && effects.seen(EFFECT_ASSIST_GROW_UNDER) && player_affected(p, EFFECT_ASSIST_GROW_UNDER)) {
+    std::vector<CardIdx> seen_cards;
+    for (const PaySource& s : out) seen_cards.push_back(s.card);
+    auto add_under = [&](ZoneId z) {
+      if (z == kNoZone) return;
+      const auto& cards = state.zones.get(z).cards;
+      if (cards.size() <= 1) return;
+      for (size_t i = 0; i + 1 < cards.size(); ++i) {
+        const CardIdx c = cards[i];
+        if (std::find(seen_cards.begin(), seen_cards.end(), c) != seen_cards.end()) continue;
+        PaySource s;
+        s.card = c;
+        s.colors = 0;  // 《無》 전용
+        out.push_back(s);
+        seen_cards.push_back(c);
+      }
+    };
+    add_under(state.zones.find(p, ZoneKind::LrigCenter));
+    for (ZoneId z : state.zones.zones_of(p, ZoneKind::LrigAssist)) add_under(z);
+  }
   return out;
 }
 
@@ -1865,7 +1893,11 @@ ZoneId Duel::paid_to(CardIdx c) {
   // 에나 지불로 옮기는 곳은 모두 여기를 거친다: 에나처럼 낸 장수를 센다(EFFECT_PAY_AS_ENA)
   if (effects.seen(EFFECT_PAY_AS_ENA) && !(location_of(c) & LOCATION_ENA))
     if (Effect* via = pay_as_ena_via(c)) ++pay_as_ena_used_[pay_as_ena_key(*via)];
-  const bool lrig = (type_of(c) & (TYPE_KEY | TYPE_LRIG | TYPE_ASSIST_LRIG)) != 0;
+  const ZoneId cz = state.cards.get(c).zone;
+  const bool under_lrig = cz != kNoZone &&
+                          (state.zones.get(cz).kind == ZoneKind::LrigCenter || state.zones.get(cz).kind == ZoneKind::LrigAssist) &&
+                          occupant(cz) != c;
+  const bool lrig = under_lrig || (type_of(c) & (TYPE_KEY | TYPE_LRIG | TYPE_ASSIST_LRIG)) != 0;
   return state.zones.find(state.cards.get(c).owner, lrig ? ZoneKind::LrigTrash : ZoneKind::Trash);
 }
 
@@ -2486,6 +2518,9 @@ Task<> Duel::use_window(PlayerId p, uint32_t timing, uint32_t hint) {
 
 // 용어집: ダメージ, ライフクロス, クラッシュ
 Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
+  // 「このシグニが対戦相手にダメージを与える場合、そのダメージは置き換えられない」(WX26-P2-058)
+  const bool no_replace = src != kNoCard && effects.seen(EFFECT_NO_DAMAGE_REPLACE) && has_keyword(src, EFFECT_NO_DAMAGE_REPLACE);
+  if (!no_replace) {
   // 「代わりにダメージを受けない」: 대체는 강제이고, 라이프 클로스가 없을 때의 데미지(패배)도 대체한다(용어집: ダメージ)
   if (co_await prevent_damage(p, by, src)) co_return;
   // 「このターン、次にあなたがダメージを受ける場合、代わりにあなたのデッキの上からカードを３枚トラッシュに置く」(WXDi-P15-041):
@@ -2557,6 +2592,7 @@ Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
     }
     break;
   }
+  }  // !no_replace
   const ZoneId life = state.zones.find(p, ZoneKind::LifeCloth);
   if (src != kNoCard && src == attacking) attack_damaged = true;
   msg_player(WX_MSG_DAMAGE, p);
