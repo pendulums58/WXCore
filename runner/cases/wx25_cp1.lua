@@ -258,3 +258,18 @@ case("CP1-039: 업 상태의 ＜ブルアカ＞가 상대 효과로 떠나는 �
   t:expect(t:flags(x) & CF_DOWN ~= 0, "대신 다운")
   t:expect(t:count(0, "ena") == 0, "《白》를 냈다")
 end)
+
+-- ── 플레이어에 등록된 효과의 대상 지정 + 「可能ならば対象とする」(EFFECT_MUST_TARGET) ──
+
+case("CP1-060: 상대 장에 있어도, 카드 없이 플레이어에 등록된 지연 효과(WX25-P2-093)가 대상을 고를 수 있다", "WX25-CP1-060 FAQ 1, WX25-P2-093 카드 텍스트(AI 대전 시드 1213 크래시)", function(t)
+  cp1(t)
+  local hoop = t:no("WX25-P2-093")
+  t:put(hoop, 0, "signi_center")
+  local y = t:put(hoop, 0, "ena")
+  t:put(N["060"], 1, "signi_left")
+  t:begin(0, PHASE_MAIN)
+  local r = drive(t, HINT_TARGET, 0, 0)
+  t:expect(r ~= nil, "어택 종료 시 엔에서 대상을 고른다")
+  t:expect(r and t:answer(y))
+  t:expect(drive(t, HINT_MAIN, 1, 0) or t:turn_player() == 1, "처리가 끝나고 다음 턴으로 넘어간다")
+end)

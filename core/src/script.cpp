@@ -1474,7 +1474,11 @@ int select_target(lua_State* L, PlayerId sel, std::vector<CardIdx> cands, uint32
   // (「シグニの能力かシグニの効果で」 WXDi-P03-053), 값 1이면 모든 능력·효과(「能力か効果で」 WX25-CP1-060 FAQ 1).
   // 「…まで」면 고르지 않아도 된다(WXDi-P03-053 FAQ 1)
   if (d.effects.seen(EFFECT_MUST_TARGET)) {
-    const bool by_signi = d.type_of(d.chain.back().card) & TYPE_SIGNI;
+    // 플레이어에 등록된 효과(지연 효과 등)는 처리 중 카드가 없다: 그 효과를 만든 카드로 본다
+    CardIdx src = d.chain.back().card;
+    if (src == kNoCard)
+      if (const Effect* e = d.effects.get(d.chain.back().effect)) src = e->owner_card;
+    const bool by_signi = src != kNoCard && (d.type_of(src) & TYPE_SIGNI);
     std::vector<CardIdx> must;
     for (CardIdx c : cands)
       if (d.state.cards.get(c).controller != sel && (by_signi ? d.has_keyword(c, EFFECT_MUST_TARGET) : d.must_target_any(c))) must.push_back(c);
