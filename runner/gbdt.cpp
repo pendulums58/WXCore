@@ -78,6 +78,12 @@ bool load(const std::string& path, Data& d, std::string& why) {
   for (size_t at = hs; at + row <= t.size(); at += row) {
     uint64_t g;
     std::memcpy(&g, t.data() + at, 8);
+    float yy;
+    std::memcpy(&yy, t.data() + at + 9, 4);
+    if (static_cast<uint8_t>(t[at + 8]) > 1 || !std::isfinite(yy)) {
+      why = path + ": " + std::to_string((at - hs) / row) + "번째 줄이 깨짐(줄 경계가 밀린 듯)";
+      return false;
+    }
     if (first || g != last) ++d.points;  // 지점은 같은 묶음이 이어진 줄들
     first = false;
     last = g;

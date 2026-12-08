@@ -563,6 +563,16 @@ class SampleWriter {
       return false;
     }
     if (std::filesystem::path(path).has_parent_path()) std::filesystem::create_directories(std::filesystem::path(path).parent_path());
+    // 중간에 멈춘 실행이 남긴 잘린 줄은 잘라 낸다(그대로 이어 쓰면 뒤 줄이 전부 밀린다)
+    const size_t row_size = 8 + 1 + 4 + 4 * (nx + no);
+    if (!old.empty() && (old.size() - head.size()) % row_size != 0) {
+      std::error_code ec;
+      std::filesystem::resize_file(path, old.size() - (old.size() - head.size()) % row_size, ec);
+      if (ec) {
+        why = path + "의 잘린 줄을 잘라 낼 수 없음";
+        return false;
+      }
+    }
     f_.open(path, std::ios::binary | std::ios::app);
     if (!f_) {
       why = path + "를 열 수 없음";

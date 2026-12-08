@@ -937,6 +937,14 @@ TEST_CASE("ai: 행동 이득 기록 — 갈라 보기가 후보마다 (판 특�
     any_pick = any_pick || is_pick == 1.0f;
   }
   CHECK(any_pick);
+  // 중간에 멈춰 잘린 줄이 남았으면 잘라 내고 이어 쓴다(줄 경계가 밀리지 않는다)
+  { std::ofstream(o.samples, std::ios::binary | std::ios::app) << "z"; }
+  o.picks = false;
+  CHECK(wxvalue::run_branch(o) > 0);
+  const std::string t3 = read(o.samples);
+  CHECK((t3.size() - h) % row == 0);
+  CHECK(t3.compare(0, t2.size(), t2) == 0);
+  CHECK(static_cast<uint8_t>(t3[t2.size() + 8]) <= 1);
   // 머리가 다른 파일에는 붙이지 않는다
   { std::ofstream(dir / "bad.wxs", std::ios::binary) << "WXS1xxxxxxxxxxxx"; }
   o.samples = (dir / "bad.wxs").string();
