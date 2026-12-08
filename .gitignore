@@ -44,4 +44,6 @@ ai/reports/gen-*-next.json
 
 # AI 학습 앱(wx_trainer)의 학습 결과(채택 전)·백업. 사람마다 다르다
 ai/data/staging/
+# 행동 이득 모델 기록(갈라 보기 --samples, 크다)
+ai/data/samples/
 ai/data/backup/

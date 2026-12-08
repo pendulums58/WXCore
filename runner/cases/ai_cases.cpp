@@ -1,5 +1,6 @@
 // 대전 AI(wx_ai.h) 케이스. 만든 요청 메시지를 넘겨 응답·재시도·결정론을 본다
 #include <algorithm>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -884,6 +885,59 @@ TEST_CASE("ai: 고르기 모델 — 갈라 보기가 회귀 합계를 모으고,
   CHECK(t2.find("\"pick_model\"", t2.find("\"pick_model\"") + 1) == std::string::npos);
   CHECK(t2 == t);
   std::filesystem::remove_all(dir, ec);
+}
+
+TEST_CASE("ai: 행동 이득 기록 — 갈라 보기가 후보마다 (판 특징, 선택지 특징, 이득) 한 줄을 이어 붙이고, 머리가 다르면 거부한다", "ai-design 3-6: 행동 이득 예측 모델(학습 데이터)") {
+  const auto dir = std::filesystem::temp_directory_path() / "wx_samples_case";
+  std::error_code ec;
+  std::filesystem::remove_all(dir, ec);
+  std::filesystem::create_directories(dir);
+  auto read = [&](const std::string& p) {
+    std::ifstream f(p, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(f)), {});
+  };
+  const size_t nx = wxai_features(nullptr, nullptr, 0), no = wxai_option_features(nullptr, 0, nullptr, 0);
+  CHECK(no == 34);
+  CHECK(std::string(wxai_option_feature_name(0)) == "is_pick");
+  CHECK(std::string(wxai_option_feature_name(6)) == "card_value");
+  const size_t row = 8 + 1 + 4 + 4 * (nx + no);
+  auto head_size = [&](const std::string& t) -> size_t {
+    if (t.size() < 16 || t.compare(0, 4, "WXS1") != 0) return 0;
+    uint32_t v[3];
+    std::memcpy(v, t.data() + 4, 12);
+    return v[0] == nx && v[1] == no ? 16 + v[2] : 0;
+  };
+  wxvalue::Options o;
+  o.games = 6;
+  o.pool = "AI_";
+  o.seed = 9;
+  o.out = (dir / "cells.json").string();
+  o.report = (dir / "r.md").string();
+  o.samples = (dir / "s.wxs").string();
+  CHECK(wxvalue::run_branch(o) > 0);
+  const std::string t1 = read(o.samples);
+  const size_t h = head_size(t1);
+  CHECK(h > 0);
+  CHECK(t1.size() > h);
+  CHECK((t1.size() - h) % row == 0);
+  // 카드 고르기 갈라 보기도 같은 파일에 이어 붙는다(머리는 한 번)
+  o.picks = true;
+  wxvalue::run_branch(o);
+  const std::string t2 = read(o.samples);
+  CHECK(t2.size() > t1.size());
+  CHECK(t2.compare(0, t1.size(), t1) == 0);
+  CHECK((t2.size() - h) % row == 0);
+  bool any_pick = false;
+  for (size_t at = t1.size(); at + row <= t2.size(); at += row) {
+    float is_pick = 0;
+    std::memcpy(&is_pick, t2.data() + at + 13 + 4 * nx, 4);
+    any_pick = any_pick || is_pick == 1.0f;
+  }
+  CHECK(any_pick);
+  // 머리가 다른 파일에는 붙이지 않는다
+  { std::ofstream(dir / "bad.wxs", std::ios::binary) << "WXS1xxxxxxxxxxxx"; }
+  o.samples = (dir / "bad.wxs").string();
+  CHECK(wxvalue::run_branch(o) == 0);
 }
 
 TEST_CASE("ai: 행동 태그 — 효과 처리 기록을 켜도 판은 그대로고, 고른 카드에 부른 함수가 그 고르기 키에 모인다", "ai-phase-b 3-2: 선택을 행동으로 이름 붙이기(엿듣기, 시안 2026-12-08)") {

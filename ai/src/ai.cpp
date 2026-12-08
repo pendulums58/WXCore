@@ -261,6 +261,19 @@ size_t wxai_pick_features(wxai* ai, size_t i, float* out, size_t cap) {
 
 const char* wxai_pick_feature_name(size_t i) { return wxai_impl::Brain::pick_feature_name(i); }
 
+size_t wxai_option_features(wxai* ai, size_t i, float* out, size_t cap) {
+  const size_t n = wxai_impl::Brain::kOptionFeatures;
+  if (!ai || !out || cap < n) return n;
+  if (!ai->has_req) {
+    std::fill(out, out + n, 0.0f);
+    return n;
+  }
+  ai->brain.option_features(ai->field, ai->req, i, out);
+  return n;
+}
+
+const char* wxai_option_feature_name(size_t i) { return wxai_impl::Brain::option_feature_name(i); }
+
 int wxai_tag_of(const char* func) { return wxai_impl::tag_of(func); }
 
 const char* wxai_tag_name(int tag) { return wxai_impl::tag_info(tag).name; }

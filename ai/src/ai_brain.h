@@ -103,6 +103,11 @@ class Brain {
   static constexpr size_t kPickFeatures = 28;
   static const char* pick_feature_name(size_t i);
   void pick_features(const wxframe::FieldModel& f, const Request& r, size_t i, float* out);
+  // 선택지 특징(ai-design 3-6 행동 이득 모델): 행동 고르기·카드 고르기 공통. 머리(고르기인가·종류·힌트·존 점수·남는 에나·이 턴 반복)
+  // + 그 카드의 특징(고르기 특징과 같은 28개, 행동이면 카드 점수표 값은 행동 칸)
+  static constexpr size_t kOptionHead = 6, kOptionFeatures = kOptionHead + kPickFeatures;
+  static const char* option_feature_name(size_t i);
+  void option_features(const wxframe::FieldModel& f, const Request& r, size_t i, float* out);
   static int situation(uint32_t turn, bool my_turn) { return (turn <= 4 ? 0 : turn <= 8 ? 1 : 2) * 2 + (my_turn ? 1 : 0); }
   int effective_limit(const wxframe::FieldModel& f) {
     f_ = &f;
@@ -113,6 +118,7 @@ class Brain {
   using ActKey = std::tuple<uint8_t, uint32_t, uint32_t>;  // 행동 종류·카드 cid·효과
 
   const CardStatic& card_static(uint32_t cid);
+  void card_features(const wxframe::FieldModel& f, const wx_card_info* c, double cv, float* out);  // 고르기 특징의 카드 몫
   uint16_t zone_of(uint8_t owner, const char* name);
   std::vector<const wx_card_info*> cards_in(uint8_t owner, const char* name);
   int life(uint8_t p) { return static_cast<int>(cards_in(p, "life_cloth").size()); }

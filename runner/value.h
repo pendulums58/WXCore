@@ -26,6 +26,8 @@ struct Options {
   std::string drop, nonneg, nonpos;
   // run_branch --picks: 고르기 특징 회귀 합계(종류마다 XᵀX·Xᵀy) 파일(있으면 이어서). 비우면 안 모은다(A5k)
   std::string pick_stats;
+  // run_branch: 행동 이득 모델 기록(ai-design 3-6) 파일. 갈라 본 후보마다 (판 특징, 선택지 특징, 이득) 한 줄을 이어 붙인다. 비우면 안 남긴다
+  std::string samples;
 };
 
 // 학습한 판 수

@@ -380,6 +380,9 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
           pt.pf.resize(pt.pf.size() + nf);
           wxai_pick_features(ai[p], i, pt.pf.data() + pt.pf.size() - nf, nf);
         }
+        const size_t no = wxai_option_features(nullptr, 0, nullptr, 0);
+        pt.of.resize(pt.of.size() + no);
+        wxai_option_features(ai[p], i, pt.of.data() + pt.of.size() - no, no);
       }
       branch->points->push_back(std::move(pt));
     }

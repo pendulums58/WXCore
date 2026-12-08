@@ -287,6 +287,8 @@ std::vector<std::string> runner_args(const Paths& p, const Job& j) {
     a = {"--branch", num_arg(opt("games", 1000)), "--horizon", num_arg(opt("horizon", 2)), "--value",
          (p.data() / "value.json").string(), "--out", (dir / "card_values.json").string(), "--report", (dir / "branch.md").string()};
     if (opt("picks", 0) != 0) a.push_back("--picks");
+    // 행동 이득 모델(ai-design 3-6) 기록은 채택과 상관없이 쌓는다(ai/data/samples/, git 제외)
+    a.insert(a.end(), {"--samples", (p.data() / "samples" / "branch.wxs").string()});
     if (opt("vs_end", 0) != 0) a.push_back("--vs-end");
   } else if (j.kind == "tags") {
     a = {"--learn-tags", num_arg(opt("games", 2000)), "--out", (dir / "action_tags.json").string(), "--report", (dir / "tags.md").string()};

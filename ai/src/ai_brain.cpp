@@ -447,6 +447,41 @@ void Brain::pick_features(const wxframe::FieldModel& f, const Request& r, size_t
   const uint8_t kind = pick_kind(f, r, i);
   const wx_card_info* c = kind ? f.card(r.options[i].handle) : nullptr;
   if (!c) return;
+  card_features(f, c, card_value(c->cid, kind, pick_hint_kind(f, r, i)), out);
+}
+
+const char* Brain::option_feature_name(size_t i) {
+  static const char* kNames[kOptionHead] = {"is_pick", "kind", "hint", "place", "ena_left", "repeat"};
+  return i < kOptionHead ? kNames[i] : pick_feature_name(i - kOptionHead);
+}
+
+void Brain::option_features(const wxframe::FieldModel& f, const Request& r, size_t i, float* out) {
+  f_ = &f;
+  std::fill(out, out + kOptionFeatures, 0.0f);
+  if (i >= r.options.size()) return;
+  float* x = out;
+  x[2] = static_cast<float>(r.hint);
+  if (r.type == WX_REQ_SELECT_CARDS) {
+    x[0] = 1;
+    x[1] = pick_kind(f, r, i);
+    pick_features(f, r, i, x + kOptionHead);
+    return;
+  }
+  if (r.type != WX_REQ_SELECT_ACTION) return;
+  // 행동 고르기: 행동 종류와 그 카드(없으면 카드 특징은 0)
+  const Option& o = r.options[i];
+  x[1] = o.kind;
+  const wx_card_info* c = o.handle ? f.card(o.handle) : nullptr;
+  if (!c || !c->cid) return;
+  const CardStatic& s = card_static(c->cid);
+  if (o.kind == WX_ACT_PLAY_SIGNI && f.zone(o.zone).empty()) x[3] = static_cast<float>(place_score(o.zone, s.power, c->cid)) / 10;
+  x[4] = static_cast<float>(static_cast<int>(cards_in(me_, "ena").size()) - static_cast<int>(s.cost.size())) / 5;
+  const ActKey key{o.kind, c->cid, o.kind == WX_ACT_PLAY_SIGNI ? o.zone : o.effect};
+  if (auto u = used_.find(key); u != used_.end()) x[5] = static_cast<float>(std::min(u->second, 4)) / 4;
+  card_features(f, c, card_value(c->cid, o.kind), x + kOptionHead);
+}
+
+void Brain::card_features(const wxframe::FieldModel& f, const wx_card_info* c, double cv, float* out) {
   const CardStatic& s = card_static(c->cid);
   const bool mine = c->controller == me_;
   const std::string& zn = c->zone < f.zones().size() ? f.zones()[c->zone].name : std::string();
@@ -467,7 +502,7 @@ void Brain::pick_features(const wxframe::FieldModel& f, const Request& r, size_t
   const int level = field ? c->level : s.level;
   const int power = field ? c->power : s.power;
   float* x = out;
-  x[0] = static_cast<float>(card_value(c->cid, kind, pick_hint_kind(f, r, i)) * 10);  // 카드 점수표 값(V 단위 ×10)
+  x[0] = static_cast<float>(cv * 10);  // 카드 점수표 값(V 단위 ×10)
   x[1] = mine ? 1.0f : 0.0f;
   x[2] = signi ? 1.0f : 0.0f;
   x[3] = (s.type & kSpell) ? 1.0f : 0.0f;

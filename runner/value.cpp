@@ -542,6 +542,58 @@ double pick_sse(const PickStat& s, const std::vector<double>& w) {
   return e;
 }
 
+// 행동 이득 모델 기록(ai-design 3-6). 머리: "WXS1", u32 판 특징 수, u32 선택지 특징 수, u32 이름 바이트 수, 이름들(판 → 선택지, 줄마다 하나).
+// 줄: u64 묶음(판 시드: 같은 지점의 후보끼리 같다), u8 AI가 고른 후보인가, f32 이득(그 후보 V − 후보 평균), f32 판 특징, f32 선택지 특징
+class SampleWriter {
+ public:
+  bool open(const std::string& path, std::string& why) {
+    const size_t nx = wxai_features(nullptr, nullptr, 0), no = wxai_option_features(nullptr, 0, nullptr, 0);
+    std::string names;
+    for (size_t i = 0; i < nx; ++i) names += std::string(wxai_feature_name(i)) + "\n";
+    for (size_t i = 0; i < no; ++i) names += std::string(wxai_option_feature_name(i)) + "\n";
+    std::string head = "WXS1";
+    auto u32 = [&](uint32_t v) { head.append(reinterpret_cast<const char*>(&v), 4); };
+    u32(static_cast<uint32_t>(nx));
+    u32(static_cast<uint32_t>(no));
+    u32(static_cast<uint32_t>(names.size()));
+    head += names;
+    const std::string old = read_file(path);
+    if (!old.empty() && old.compare(0, head.size(), head) != 0) {
+      why = path + "의 머리(특징 수·이름)가 지금과 다름";
+      return false;
+    }
+    if (std::filesystem::path(path).has_parent_path()) std::filesystem::create_directories(std::filesystem::path(path).parent_path());
+    f_.open(path, std::ios::binary | std::ios::app);
+    if (!f_) {
+      why = path + "를 열 수 없음";
+      return false;
+    }
+    if (old.empty()) f_.write(head.data(), static_cast<std::streamsize>(head.size()));
+    nx_ = nx;
+    no_ = no;
+    return true;
+  }
+  bool is_open() const { return f_.is_open(); }
+  size_t option_dim() const { return no_; }
+  void row(uint64_t group, bool chosen, float y, const std::vector<float>& x, const float* o) {
+    if (x.size() != nx_) return;
+    const uint8_t c = chosen ? 1 : 0;
+    f_.write(reinterpret_cast<const char*>(&group), 8);
+    f_.write(reinterpret_cast<const char*>(&c), 1);
+    f_.write(reinterpret_cast<const char*>(&y), 4);
+    f_.write(reinterpret_cast<const char*>(x.data()), static_cast<std::streamsize>(4 * nx_));
+    f_.write(reinterpret_cast<const char*>(o), static_cast<std::streamsize>(4 * no_));
+    ++rows_;
+  }
+  void flush() { f_.flush(); }
+  long long rows() const { return rows_; }
+
+ private:
+  std::ofstream f_;
+  size_t nx_ = 0, no_ = 0;
+  long long rows_ = 0;
+};
+
 }  // namespace
 
 int run_branch(const Options& opt) {
@@ -576,6 +628,14 @@ int run_branch(const Options& opt) {
       return 0;
     }
   }
+  SampleWriter samples;
+  if (!opt.samples.empty()) {
+    std::string why;
+    if (!samples.open(opt.samples, why)) {
+      std::printf("FAIL branch: %s\n", why.c_str());
+      return 0;
+    }
+  }
   // 끝내기 기준 표: --vs-end로 시작했거나 이미 그런 표에 이어 모은다(카드 고르기는 늘 후보 평균 기준이라 섞여도 된다)
   const bool end_table = opt.vs_end || old.find("\"baseline\": \"end\"") != std::string::npos;
   const bool use_end = opt.vs_end && !opt.picks;
@@ -604,12 +664,14 @@ int run_branch(const Options& opt) {
   struct Res {
     bool failed = false, point = false, flat = false;
     int branches = 0, rejected = 0;
+    uint64_t seed = 0;
     wxaimatch::Branch::Point pt;
     std::vector<std::pair<uint32_t, double>> q;
     uint32_t chosen_opt = 0, end_opt = 0, prev_cid = 0, prev_kind = 0;
   };
   auto compute = [&](int g, Res& res) {
     const uint64_t seed = mix(opt.seed * 2147483647ull + games + g);
+    res.seed = seed;
     const uint64_t h = mix(seed);
     const std::string& d0 = pool[h % pool.size()];
     const std::string& d1 = pool[(h >> 32) % pool.size()];
@@ -773,6 +835,8 @@ int run_branch(const Options& opt) {
         pick_add(pstats, pt.kinds[a], x, v - mean);
       }
     }
+    if (samples.is_open() && pt.of.size() == pt.kinds.size() * samples.option_dim())
+      for (const auto& [a, v] : q) samples.row(res.seed, a == chosen_opt, static_cast<float>(v - mean), pt.x, pt.of.data() + a * samples.option_dim());
     for (const auto& [a, v] : q) {
       if (!pt.cids[a] || pt.kinds[a] == 0) continue;
       auto& c = cells[{pt.cids[a], pt.kinds[a], sit}];
@@ -799,6 +863,7 @@ int run_branch(const Options& opt) {
     if ((g + 1) % 1000 == 0) {  // 중간 저장(오래 돌다 죽어도 남게)
       save_cells(cells, games + trained, kShrink, out, kNote, &combos, end_table);
       if (want_pstats) save_pick_stats(pstats, opt.pick_stats);
+      if (samples.is_open()) samples.flush();
     }
   };
   // 판은 여러 스레드로(--threads), 표에 더하기는 판 순서대로: 스레드 수와 상관없이 같은 결과
@@ -869,6 +934,7 @@ int run_branch(const Options& opt) {
   xtable("나쁜 연계(아래 30)", xr.rbegin(), xr.rend());
   std::printf("갈라 보기: %d판(누적 %lld판), 갈래 %d개(거부 %d), 칸 %zu개, 연계 칸 %zu개 → %s\n", trained, games, branches, rejected, cells.size(),
               combos.size(), out.c_str());
+  if (samples.is_open()) std::printf("행동 이득 기록: 후보 %lld줄 → %s\n", samples.rows(), opt.samples.c_str());
   return trained;
 }
 

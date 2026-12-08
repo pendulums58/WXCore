@@ -102,6 +102,9 @@ uint8_t wxai_option_pick(wxai* ai, size_t i, uint32_t* handle);
 /* 고르기 특징(A5k): 지금 요청의 i번 선택지 카드를 판과 견준 특징을 out에 쓴다. 특징 수(cap이 모자라면 쓰지 않는다). 배우지 않는 선택지면 모두 0 */
 size_t wxai_pick_features(wxai* ai, size_t i, float* out, size_t cap);
 const char* wxai_pick_feature_name(size_t i);
+/* 선택지 특징(ai-design 3-6 행동 이득 모델): 지금 요청의 i번 선택지를 행동 고르기·카드 고르기 공통 특징으로. 특징 수(cap이 모자라면 쓰지 않는다) */
+size_t wxai_option_features(wxai* ai, size_t i, float* out, size_t cap);
+const char* wxai_option_feature_name(size_t i);
 /* 행동 태그(1~63): 효과 처리 기록(wx_trace)의 함수 이름 → 태그(모르면 0), 태그 이름(「배니시」 등, 0은 빈 문자열),
    한 고르기에 불린 함수들과 횟수 → 그 고르기의 태그(옮기기 > 상태 > 파워 > 효과 부여 > 공개 순, 0 = 모름) */
 int wxai_tag_of(const char* func);
