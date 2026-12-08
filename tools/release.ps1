@@ -42,6 +42,11 @@ Copy-Item "$bin\batoru_path.exe", "$bin\*.dll" $client
 # 예전 이름(0.13.22까지 wx_frame.exe): 예전 클라이언트는 업데이트 뒤 이 이름으로 다시 켜고, 새 exe는 그때 batoru_path.exe를 띄운다
 Copy-Item "$bin\batoru_path.exe" "$client\wx_frame.exe"
 Copy-Item "$root\formats\*.lua" "$client\formats"
+# 기본 화면 그림(assets/textures/<자리>.png|jpg → textures/). 업데이트 때마다 덮어쓰므로, 사용자 그림은 textures/<자리>/ 폴더에 넣고 설정에서 고른다
+if (Test-Path "$root\assets\textures") {
+  New-Item -ItemType Directory -Force "$client\textures" | Out-Null
+  Copy-Item "$root\assets\textures\*" "$client\textures"
+}
 # AI와 대전의 가중치(없으면 AI가 기본값을 쓴다)
 New-Item -ItemType Directory -Force "$client\ai\data" | Out-Null
 Copy-Item "$root\ai\data\weights.json" "$client\ai\data"
