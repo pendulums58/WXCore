@@ -724,6 +724,7 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
     failed_.clear();
     trigger_yes_.clear();
     prev_ = prev_before_ = {};
+    placing_ = 0;
   }
   out.clear();
   // 선택지 번호 → 응답 값
@@ -763,7 +764,16 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
       const wx_card_info* c = k ? f.card(r.options[i].handle) : nullptr;
       pv.push_back(c ? wp * card_value(c->cid, k, hk) + (wm != 0 ? wm * pick_model_value(r, i, k, hk) : 0.0) : 0);
     }
-  if (bonus_.empty() && pv.empty()) return ok;
+  // 효과로 장에 낼 카드(행동 태그 「장에 내기」)를 기억한다: 이어지는 존 고르기가 그 카드의 파워로 존을 고른다
+  auto note_placing = [&] {
+    if (r.type != WX_REQ_SELECT_CARDS || out.empty()) return;
+    for (size_t i = 0; i < n_opts; ++i)
+      if (r.options[i].handle == out[0] && (pick_kind(f, r, i) & 0xBF) == 128 + 7) placing_ = out[0];
+  };
+  if (bonus_.empty() && pv.empty()) {
+    if (ok) note_placing();
+    return ok;
+  }
   // 가산점을 기본 판단 위에 얹는다: 기본이 고른 것 +10, 거기에 가산점. 고르는 개수는 기본과 같게(기본이 0개면 가산점이 큰 것 1개까지)
   std::vector<std::pair<double, size_t>> v;
   for (size_t i = 0; i < n_opts; ++i) {
@@ -778,6 +788,7 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
   k = std::clamp(k, lo, hi);
   out.clear();
   for (size_t j = 0; j < k && j < v.size(); ++j) out.push_back(value_of(v[j].second));
+  note_placing();
   return true;
 }
 
@@ -805,16 +816,31 @@ bool Brain::choose_base(const Request& r, std::vector<uint32_t>& out) {
   if (r.type == WX_REQ_SELECT_OPTION) {
     if (r.hint == WX_HINT_MODE) return choose_mode(r, out);
     if (r.hint != WX_HINT_ZONE) return false;
-    // 내 존은 빈 칸, 상대 존(치어 어택 등)은 시그니가 있는 칸
+    // 내 존은 빈 칸 중 패에서 낼 때와 같은 존 점수(place_score)가 큰 곳. 낼 카드는 바로 앞의 「장에 내기」 고르기(행동 태그)에서
+    // 고른 것, 모르면 파워 0으로 본다(정면이 빈 칸 > 막는 칸). 상대 존(치어 어택 등)은 시그니가 있는 첫 칸
+    const wx_card_info* pc = placing_ ? f.card(placing_) : nullptr;
+    const uint32_t pcid = pc ? pc->cid : 0;
+    const int power = pcid ? card_static(pcid).power : 0;
+    placing_ = 0;
+    double best = 0;
     for (const auto& o : r.options) {
       if (o.value >= f.zones().size()) continue;
       const bool mine = f.zones()[o.value].owner == me_;
-      if (f.zone(static_cast<uint16_t>(o.value)).empty() == mine) {
+      const bool empty = f.zone(static_cast<uint16_t>(o.value)).empty();
+      if (mine && empty) {
+        double s = place_score(static_cast<uint16_t>(o.value), power, pcid);
+        // 상대 턴: 아직 어택할 수 있는(업) 상대 시그니의 정면을 막는 게 먼저(사용자 관전 2026-12-08: 고기방패를 엉뚱한 데 세웠다). 센 것 정면부터
+        if (f.game().turn_player != me_) {
+          const uint16_t fr = f.zones()[o.value].front;
+          const wx_card_info* d = fr != kNoZone && !f.zone(fr).empty() ? f.card(f.zone(fr).back()) : nullptr;
+          if (d && !(d->flags & 1) && !(d->keywords & WX_KW_CANNOT_ATTACK)) s += 100 + d->power / 1000.0;
+        }        if (out.empty() || s > best) out.assign(1, o.value), best = s;
+      } else if (!mine && !empty && out.empty()) {
         out.push_back(o.value);
         return true;
       }
     }
-    return false;
+    return !out.empty();
   }
   const uint32_t n = static_cast<uint32_t>(r.options.size());
   const uint32_t lo = std::min(r.min, n), hi = std::min(r.max, n);

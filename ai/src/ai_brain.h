@@ -177,6 +177,7 @@ class Brain {
   std::map<uint64_t, double> card_values_;  // (cid, 종류, 상황) → 같은 종류·상황 평균 대비 V 상승(축소 보정)
   double card_value(uint32_t cid, uint8_t kind, uint8_t fallback = 0);  // 칸이 없으면 fallback 종류의 칸
   std::map<uint64_t, uint8_t> action_tags_;  // (desc, 힌트, n) → 태그
+  uint32_t placing_ = 0;  // 효과로 장에 낼 카드 handle(「장에 내기」 고르기에서 고른 것). 다음 존 고르기에 쓴다
   // 고르기 모델(카드 점수표의 "pick_model"): 모든 종류 공통 가중치 + 종류마다 더하는 가중치
   std::vector<double> pick_global_;
   std::map<uint8_t, std::vector<double>> pick_kinds_;

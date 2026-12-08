@@ -233,9 +233,9 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
       tag_state.recent.push_back(std::move(pk));
     } else if (req_type == WX_REQ_SELECT_OPTION) {
       pk.option = true;
-      for (size_t i = 0; i < n; ++i)
-        if (a[i] < req_values.size()) {
-          pk.key = std::to_string(req_desc) + "." + std::to_string(req_values[a[i]]);
+      for (size_t i = 0; i < n; ++i)  // 응답은 선택지 값 그대로
+        if (std::find(req_values.begin(), req_values.end(), a[i]) != req_values.end()) {
+          pk.key = std::to_string(req_desc) + "." + std::to_string(a[i]);
           tag_state.recent.push_back(pk);
         }
     }

@@ -910,3 +910,42 @@ TEST_CASE("ai: 행동 태그 — 표가 있으면 고르기 칸 종류가 128/19
   CHECK(std::string(wxai_tag_name(1)) == "배니시");
   CHECK(wxai_tag_of("UpdatePower-") == 12);
 }
+
+TEST_CASE("ai: 효과로 장에 낼 존 — 내 턴은 패에서 낼 때와 같은 존 점수(정면이 빈 칸), 상대 턴은 어택할 상대 시그니 정면(막기). 첫 빈 칸이 아니다", "사용자 관전 2026-12-08: 적절하지 않은 존에 배치, 상대 턴 고기방패를 엉뚱한 데 세웠다") {
+  for (uint8_t tp = 0; tp < 2; ++tp) {
+    AiBoard b(std::vector<uint32_t>(40, 414));
+    b.put(1402, 0, "lrig_center");
+    b.put(255, 1, "lrig_center");
+    for (int i = 0; i < 7; ++i) b.put(414, 0, "life_cloth");  // 라이프가 넉넉하면 내 턴에는 막는 칸보다 빈 정면
+    b.put(411, 1, "signi_center");  // 레벨 3(상대 루리그 레벨 3에 룰로 트래시되지 않게), 업 상태
+    b.begin(tp);
+    const uint16_t center = b.zone(0, "signi_center");
+    std::vector<uint8_t> m;
+    put(m, 0, 4);
+    put(m, WX_MSG_REQUEST, 2);
+    put(m, WX_REQ_SELECT_OPTION, 1);
+    put(m, 0, 1);
+    put(m, WX_HINT_ZONE, 4);
+    put(m, 1, 4);
+    put(m, 1, 4);
+    put(m, 3, 2);
+    // 첫 후보가 답이 아니게: 내 턴은 가운데를 처음에, 상대 턴은 마지막에
+    const char* order[2][3] = {{"signi_center", "signi_left", "signi_right"}, {"signi_left", "signi_right", "signi_center"}};
+    for (const char* z : order[tp]) {
+      put(m, b.zone(0, z), 4);
+      put(m, 0, 4);
+      put(m, 0, 4);
+    }
+    put(m, 0, 1);
+    put(m, 0, 4);
+    put(m, 0, 4);
+    const uint32_t size = static_cast<uint32_t>(m.size() - 4);
+    for (int i = 0; i < 4; ++i) m[i] = static_cast<uint8_t>(size >> (8 * i));
+    wxai_on_message(b.ai, m.data(), m.size());
+    uint32_t picks[4];
+    size_t n = 0;
+    CHECK(wxai_respond(b.ai, picks, 4, &n) == WXAI_ANSWER && n == 1);
+    if (tp == 0) CHECK(picks[0] != center);  // 내 턴: 정면이 빈 칸(다음 턴 어택)
+    else CHECK(picks[0] == center);          // 상대 턴: 어택해 올 상대 시그니 정면을 막는다
+  }
+}

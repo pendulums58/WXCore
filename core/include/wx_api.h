@@ -44,7 +44,7 @@
  *   MSG_RESET      (본문 없음) 지금까지 받은 메시지를 모두 버린다. 이어서 처음부터 다시 온다(테스트 모드 되돌리기)
  *
  * 응답(wx_set_response)
- *   SELECT_CARDS: 고른 handle들 / SELECT_ACTION·SELECT_OPTION: 선택지 번호 / YES_NO: 0 또는 1
+ *   SELECT_CARDS: 고른 handle들 / SELECT_ACTION: 선택지 번호 / SELECT_OPTION: 고른 선택지 값 / YES_NO: 0 또는 1
  */
 #ifndef WX_API_H
 #define WX_API_H
