@@ -221,6 +221,7 @@ class App {
   float ai_delay_ = 0.6f;     // AI가 답하기 전에 쉬는 시간(초). 행동이 보이게
   bool ai_spectate_ = false;  // P1도 AI(AI끼리 두는 걸 본다)
   bool ai_paused_ = false;    // 관전 중 일시정지
+  bool ai_explain_ = false;   // AI가 답할 때마다 후보별 점수 나눔을 채팅에(판단 보기)
   static constexpr int kAiSeat = 1;
   struct AiSeat {
     wxai* ai = nullptr;
@@ -228,6 +229,7 @@ class App {
     std::string weights, executor, name, card_values, action_tags;
   };
   AiSeat ai_[2];
+  void ai_explain(int seat, const Request& r);  // 방금 낸 답의 판단 보기 한 줄
   uint32_t ai_serial_ = 0;
   double ai_t0_ = 0;
   bool follow_ = true;

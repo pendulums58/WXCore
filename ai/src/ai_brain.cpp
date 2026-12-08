@@ -727,6 +727,7 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
     placing_ = 0;
   }
   out.clear();
+  explain_.clear();
   // 선택지 번호 → 응답 값
   auto value_of = [&](size_t i) -> uint32_t {
     if (r.type == WX_REQ_SELECT_CARDS) return r.options[i].handle;
@@ -739,7 +740,13 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
     const ExecResult x = exec_.on_request(f, r, me_, w_);
     if (x.has_direct) {
       for (size_t i : x.direct)
-        if (i < n_opts) out.push_back(value_of(i));
+        if (i < n_opts) {
+          out.push_back(value_of(i));
+          Explain e;
+          e.option = static_cast<uint32_t>(i);
+          e.picked = e.direct = true;
+          explain_.push_back(e);
+        }
       if (r.type == WX_REQ_SELECT_ACTION && !out.empty()) {
         last_valid_ = false;
         const Option& o = r.options[out[0] < r.options.size() ? out[0] : 0];
@@ -771,7 +778,17 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
       if (r.options[i].handle == out[0] && (pick_kind(f, r, i) & 0xBF) == 128 + 7) placing_ = out[0];
   };
   if (bonus_.empty() && pv.empty()) {
-    if (ok) note_placing();
+    if (ok) {
+      note_placing();
+      for (size_t i = 0; i < n_opts; ++i)
+        if (std::find(out.begin(), out.end(), value_of(i)) != out.end()) {
+          Explain e;
+          e.option = static_cast<uint32_t>(i);
+          e.picked = true;
+          e.rule = e.total = 10;
+          explain_.push_back(e);
+        }
+    }
     return ok;
   }
   // 가산점을 기본 판단 위에 얹는다: 기본이 고른 것 +10, 거기에 가산점. 고르는 개수는 기본과 같게(기본이 0개면 가산점이 큰 것 1개까지)
@@ -779,6 +796,20 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
   for (size_t i = 0; i < n_opts; ++i) {
     const bool base = ok && std::find(out.begin(), out.end(), value_of(i)) != out.end();
     v.emplace_back((base ? 10.0 : 0.0) + bonus(i) + (pv.empty() ? 0.0 : pv[i]) + rng.below(1000) / 1e6, i);
+    Explain e;
+    e.option = static_cast<uint32_t>(i);
+    e.rule = base ? 10.0 : 0.0;
+    e.exec = bonus(i);
+    if (!pv.empty() && r.type == WX_REQ_SELECT_CARDS) {
+      const uint8_t k = pick_kind(f, r, i), hk = pick_hint_kind(f, r, i);
+      const wx_card_info* c = k ? f.card(r.options[i].handle) : nullptr;
+      if (c) {
+        e.table = wp * card_value(c->cid, k, hk);
+        e.model = pv[i] - e.table;
+      }
+    }
+    e.total = v.back().first;
+    explain_.push_back(e);
   }
   std::stable_sort(v.begin(), v.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
   size_t k = ok ? out.size() : 0;
@@ -787,7 +818,10 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
   if (k == 0 && hi > 0 && !v.empty() && v[0].first > 10) k = 1;
   k = std::clamp(k, lo, hi);
   out.clear();
-  for (size_t j = 0; j < k && j < v.size(); ++j) out.push_back(value_of(v[j].second));
+  for (size_t j = 0; j < k && j < v.size(); ++j) {
+    out.push_back(value_of(v[j].second));
+    explain_[v[j].second].picked = true;
+  }
   note_placing();
   return true;
 }
@@ -1006,12 +1040,20 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
       if (failed_.count(key)) sc = -1e6;
       if (auto u = used_.find(key); u != used_.end()) sc -= w_["act_repeat"] * u->second;
     }
+    Explain e;
+    e.option = static_cast<uint32_t>(i);
+    e.rule = sc;
     // 셀프 플레이에서 배운 카드 점수. 상대 턴(방어 아츠 등)은 몰릴 때 쓰는 선택 편향이 커서 따로 둔다
-    if (o.kind != WX_ACT_END && cid)
-      sc += w_[f_->game().turn_player == me_ ? "card_value" : "card_value_opp"] * card_value(cid, o.kind) +
-            w_["combo_value"] * combo_value(cid, o.kind);  // 같은 턴 직전 행동과의 연계(A5f)
-    sc += bonus(i);                  // executor 규칙 가산점
+    if (o.kind != WX_ACT_END && cid) {
+      e.table = w_[f_->game().turn_player == me_ ? "card_value" : "card_value_opp"] * card_value(cid, o.kind);
+      e.combo = w_["combo_value"] * combo_value(cid, o.kind);  // 같은 턴 직전 행동과의 연계(A5f)
+      sc += e.table + e.combo;
+    }
+    e.exec = bonus(i);
+    sc += e.exec;                    // executor 규칙 가산점
     sc += rng_->below(1000) / 1e5;  // 같은 점수는 무작위로
+    e.total = sc;
+    explain_.push_back(e);
     if (sc > best) {
       best = sc;
       pick = i;
@@ -1019,6 +1061,7 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
     }
   }
   out.push_back(static_cast<uint32_t>(pick));
+  explain_[pick].picked = true;
   // 아츠를 킬각·위기 계획으로 골랐으면 이 턴의 대상 고르기에서 그 시그니를 먼저
   if (r.options[pick].kind == WX_ACT_USE) {
     const wx_card_info* c = f_->card(r.options[pick].handle);

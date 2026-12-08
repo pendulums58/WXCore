@@ -474,6 +474,40 @@ end)";
   }
 }
 
+TEST_CASE("ai: 판단 보기 — 낸 답의 선택지별 점수 나눔(고른 것이 합계 최고, executor 가산점은 exec 칸)", "AI 로드맵 1(시안 2026-12-09): 왜 그걸 골랐나 보기") {
+  const char* exec = R"(
+function on_request(r, s)
+  if r.hint ~= HINT_MAIN then return end
+  for i, o in ipairs(r.options) do
+    if o.kind == ACT_END then s:prefer(i, "case.end_now", 100) end
+  end
+end)";
+  AiBoard b(std::vector<uint32_t>(40, 414), nullptr, exec);
+  b.put(255, 0, "lrig_center");
+  b.put(255, 1, "lrig_center");
+  b.put(414, 0, "hand");
+  b.begin(0);
+  CHECK(wxai_explain(b.ai, nullptr, 0) == 0);  // 아직 답하지 않았다
+  const auto [kind, h] = b.ai_action();
+  CHECK(kind == WX_ACT_END);
+  std::vector<wxai_explain_row> rows(wxai_explain(b.ai, nullptr, 0));
+  CHECK(rows.size() == b.act_kinds.size());
+  CHECK(wxai_explain(b.ai, rows.data(), rows.size()) == rows.size());
+  int picked = 0;
+  double best = -1e18;
+  for (const auto& e : rows) best = std::max(best, e.total);
+  for (const auto& e : rows) {
+    CHECK(e.option < b.act_kinds.size());
+    if (!e.picked) continue;
+    ++picked;
+    CHECK(b.act_kinds[e.option] == WX_ACT_END);
+    CHECK(e.exec == 100);
+    CHECK(e.total == best);
+    CHECK(e.total - (e.rule + e.table + e.combo + e.model + e.exec) < 0.02);  // 나머지는 같은 점수 무작위
+  }
+  CHECK(picked == 1);
+}
+
 TEST_CASE("ai: executor 오류는 알리고 그 요청은 점수 함수가 답한다", "ai-design 1: 모든 요청에 합법 응답") {
   AiBoard bad(std::vector<uint32_t>(40, 414), nullptr, "function on_request(r, s) error('boom') end");
   bad.put(255, 0, "lrig_center");

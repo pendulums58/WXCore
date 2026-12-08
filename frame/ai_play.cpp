@@ -1,6 +1,8 @@
 // AI와 대전(혼자 하기). P2를 AI가 맡고, 관전이면 P1도 AI가 맡는다(AI끼리 두는 걸 보며 실수를 찾는다).
 // AI는 자기 자리의 뷰 메시지와 그 뷰의 UPDATE만 받는다(Game::on_message, 온라인 게스트와 같은 정보).
 // AI 차례에는 잠깐 쉰 뒤 답해서 행동이 보이게 한다
+#include <algorithm>
+#include <cstdio>
 #include <fstream>
 #include <iterator>
 
@@ -87,11 +89,13 @@ void App::ai_step() {
 void App::ai_answer() {
   const int seat = game_.request() ? game_.request()->player : -1;
   if (seat < 0 || seat > 1 || !ai_[seat].ai) return;
+  const Request r = *game_.request();  // 응답하면 요청이 바뀌므로 복사해 둔다
   std::vector<uint32_t> picks(4096);
   for (int a = 0; a < kMaxAnswers; ++a) {
     size_t n = 0;
     const int res = wxai_respond(ai_[seat].ai, picks.data(), picks.size(), &n);
     if (res == WXAI_ANSWER) {
+      if (ai_explain_) ai_explain(seat, r);  // 받아들여지기 전에(받아들여지면 AI가 새 요청을 받는다)
       if (game_.respond(std::vector<uint32_t>(picks.begin(), picks.begin() + static_cast<std::ptrdiff_t>(n)))) return;
     } else if (res == WXAI_CANCEL) {
       if (game_.cancel()) return;
@@ -102,6 +106,40 @@ void App::ai_answer() {
   // 합법 응답을 못 냈다(코어·스크립트 쪽 문제). 사람이 대신 고를 수 있게 그 자리의 AI를 멈춘다
   chat_view_.push_back({"AI", "P" + std::to_string(seat + 1) + " AI가 이 요청에 답하지 못해 멈췄습니다. 이제 직접 고릅니다", true});
   ai_stop(seat);
+}
+
+void App::ai_explain(int seat, const Request& r) {
+  if (r.type != WX_REQ_SELECT_ACTION && r.type != WX_REQ_SELECT_CARDS) return;
+  std::vector<wxai_explain_row> rows(wxai_explain(ai_[seat].ai, nullptr, 0));
+  if (rows.empty() || wxai_explain(ai_[seat].ai, rows.data(), rows.size()) != rows.size()) return;
+  // 고른 것 먼저, 그다음 점수 높은 순으로 몇 개
+  std::stable_sort(rows.begin(), rows.end(), [](const auto& a, const auto& b) {
+    return a.picked != b.picked ? a.picked > b.picked : a.total > b.total;
+  });
+  constexpr size_t kShow = 4;
+  std::string line = r.type == WX_REQ_SELECT_ACTION ? "행동" : "카드 고르기";
+  for (size_t i = 0; i < rows.size() && i < kShow; ++i) {
+    const auto& e = rows[i];
+    if (e.option >= r.options.size()) continue;
+    const ReqOption& o = r.options[e.option];
+    const std::string name = r.type == WX_REQ_SELECT_ACTION ? action_label(o) : game_.card_label(viewer_, o.handle);
+    line += std::string("\n") + (e.picked ? "> " : "   ") + name;
+    if (e.direct) {
+      line += "  (executor가 직접)";
+      continue;
+    }
+    char buf[160];
+    std::snprintf(buf, sizeof buf, "  %.1f = 규칙 %.1f", e.total, e.rule);
+    line += buf;
+    const std::pair<const char*, double> parts[] = {{"표", e.table}, {"연계", e.combo}, {"모델", e.model}, {"exec", e.exec}};
+    for (const auto& [label, v] : parts)
+      if (v > 0.05 || v < -0.05) {
+        std::snprintf(buf, sizeof buf, " · %s %+.1f", label, v);
+        line += buf;
+      }
+  }
+  if (rows.size() > kShow) line += "\n   ... 후보 " + std::to_string(rows.size()) + "개";
+  chat_view_.push_back({"AI P" + std::to_string(seat + 1), line});
 }
 
 void App::ai_undo() {

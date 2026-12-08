@@ -38,6 +38,7 @@ struct wxai {
   uint32_t combo_k = 0;
   std::vector<bool> combo_sel;
   bool combo_started = false, combo_done = false, cancel_sent = false;
+  bool from_brain = false;  // 마지막으로 낸 답이 판단(brain.choose)의 답이다(판단 보기)
   int combo_tries = 0;
   uint64_t rejections = 0;
   std::string load_error;
@@ -99,6 +100,7 @@ struct wxai {
     std::vector<uint32_t> sorted = out;
     std::sort(sorted.begin(), sorted.end());
     if (std::adjacent_find(sorted.begin(), sorted.end()) != sorted.end()) return random_picks();
+    from_brain = true;
     return out;
   }
 
@@ -129,6 +131,7 @@ struct wxai {
 
   // 아직 안 낸 다음 후보. 없으면 false
   bool next_candidate(std::vector<uint32_t>& out) {
+    from_brain = false;
     while (attempt < 2 + kRandomTries) {
       const int a = attempt++;
       out = a == 0 ? choose() : a == 1 ? default_picks() : random_picks();
@@ -207,6 +210,17 @@ int wxai_respond(wxai* ai, uint32_t* picks, size_t cap, size_t* n) {
 }
 
 uint64_t wxai_rejections(const wxai* ai) { return ai ? ai->rejections : 0; }
+
+size_t wxai_explain(wxai* ai, wxai_explain_row* out, size_t cap) {
+  if (!ai || !ai->answered || !ai->from_brain) return 0;
+  const auto& rows = ai->brain.explain();
+  if (!out || cap < rows.size()) return rows.size();
+  for (size_t i = 0; i < rows.size(); ++i) {
+    const auto& e = rows[i];
+    out[i] = wxai_explain_row{e.option, e.picked, e.direct, e.rule, e.table, e.combo, e.model, e.exec, e.total};
+  }
+  return rows.size();
+}
 
 size_t wxai_features(wxai* ai, float* out, size_t cap) {
   const size_t n = wxai_impl::Brain::kFeatures;

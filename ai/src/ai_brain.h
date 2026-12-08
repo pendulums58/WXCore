@@ -57,6 +57,13 @@ class Brain {
   }
   // 고른 행동이 거부되거나 취소되면 이 턴에는 다시 고르지 않는다(같은 행동을 되풀이하지 않게)
   void on_failed(const Request& r);
+  // 판단 보기: 마지막 choose의 선택지별 점수 나눔(행동 고르기·카드 고르기). executor가 직접 답했으면 고른 것만 direct
+  struct Explain {
+    uint32_t option = 0;  // 선택지 번호
+    bool picked = false, direct = false;
+    double rule = 0, table = 0, combo = 0, model = 0, exec = 0, total = 0;
+  };
+  const std::vector<Explain>& explain() const { return explain_; }
   // 케이스용: 지금 판에서 상대 카드의 위협, 내 센터 루리그의 유효 리미트(효과 반영)
   double debug_threat(const wxframe::FieldModel& f, uint32_t handle) {
     f_ = &f;
@@ -157,6 +164,7 @@ class Brain {
   std::map<uint32_t, ArtsProfile> profiles_;
   Executor exec_;
   std::map<size_t, double> bonus_;  // 이번 요청의 executor 가산점(선택지 번호)
+  std::vector<Explain> explain_;    // 마지막 choose의 점수 나눔
   // 킬각·위기로 아츠를 고른 턴과 그때 노린 상대 시그니(대상 고르기에서 먼저)
   uint32_t plan_turn_ = 0xFFFFFFFF;
   std::vector<uint32_t> plan_targets_;

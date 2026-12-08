@@ -76,6 +76,17 @@ const char* wxai_error(const wxai* ai);
 /* 통계: 이 AI가 낸 응답 중 거부된 수 */
 uint64_t wxai_rejections(const wxai* ai);
 
+/* 판단 보기: 마지막으로 낸 답(wxai_respond가 WXAI_ANSWER)의 선택지별 점수 나눔. 행동 고르기(SELECT_ACTION)와 카드 고르기 등.
+   rule = 규칙 점수(카드 고르기는 기본 판단이 고르면 10), table = 카드 점수표, combo = 연계, model = 고르기 모델, exec = executor 가산점.
+   direct = executor가 점수 없이 직접 답했다(고른 것만 나온다). 판단이 아닌 답(재시도·무작위)이면 0 */
+typedef struct wxai_explain_row {
+  uint32_t option;  /* 요청의 선택지 번호 */
+  uint8_t picked, direct;
+  double rule, table, combo, model, exec, total;
+} wxai_explain_row;
+/* 줄 수. cap이 모자라면 쓰지 않고 줄 수만 */
+size_t wxai_explain(wxai* ai, wxai_explain_row* out, size_t cap);
+
 /* 판 특징(판 평가 함수 V의 입력): 지금 이 AI의 뷰로 계산해 out에 쓴다. 특징 수(cap이 모자라면 쓰지 않는다) */
 size_t wxai_features(wxai* ai, float* out, size_t cap);
 const char* wxai_feature_name(size_t i);

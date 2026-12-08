@@ -1156,6 +1156,10 @@ void App::draw_settings() {
     ImGui::SliderFloat("AI가 답하기 전 쉬는 시간(초)", &ai_delay_, 0.0f, 3.0f, "%.1f");
   }
   if (ai_spectating()) ImGui::Checkbox("일시정지", &ai_paused_);
+  if (ai_active()) {
+    ImGui::Checkbox("AI 판단 보기", &ai_explain_);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("AI가 행동·카드를 고를 때마다 후보별 점수(규칙·표·연계·모델·executor)를 채팅에 남긴다");
+  }
   // AI와 대전 중에는 AI 시점(패)을 보지 않는다. 관전(양쪽 AI)이면 바꿔 볼 수 있다
   if ((!online() || game_.watching()) && (!ai_active() || ai_spectating()) && ImGui::Button("시점 바꾸기")) {
     viewer_ = 1 - viewer_;
