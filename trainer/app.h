@@ -34,6 +34,8 @@ class App {
     bool picks = false, vs_end = false, fresh = false;
     int seed = 1;
     int threads = 1;  // 생성자에서 CPU 수 − 1
+    int trees = 400, depth = 5, min_leaf = 100;  // 행동 이득 모델
+    float lr = 0.05f;
   };
   struct Point {
     double x, y;
@@ -72,7 +74,7 @@ class App {
   char search_[128] = "";
   char prefix_[64] = "AI_";
   int kind_ = 0;  // 0 train, 1 value, 2 branch, 3 tags(행동 태그)
-  Settings set_[4];
+  Settings set_[5];
 
   // 실행
   Process proc_;
@@ -90,7 +92,7 @@ class App {
   std::vector<Point> live_;   // 지금 단계의 승률(판 → 승률)
   std::vector<std::pair<double, double>> pairs_;
   std::vector<Gen> gens_;
-  std::vector<Point> metric_[4];  // value: 로그 손실·정확도, branch: 칸 수, tags: 고르기 키 수
+  std::vector<Point> metric_[5];  // value: 로그 손실·정확도, branch: 칸 수, tags: 고르기 키 수, model: 검증 오차(나무 수)
   std::deque<std::string> log_;
   std::string status_;
   std::string error_;

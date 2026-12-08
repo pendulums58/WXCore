@@ -141,6 +141,18 @@ TEST_CASE("trainer: V·갈라 보기는 묶음 하나가 한 세대", "docs/ai-t
   CHECK(!a.empty() && a[0] == "--learn-tags" && a[1] == "300");
   CHECK(has_arg(a, "--out", (p.staging("tags") / "action_tags.json").string()));
   CHECK(has_arg(a, "--report", (p.staging("tags") / "tags.md").string()));
+  // 갈라 보기는 채택과 상관없이 행동 이득 기록을 ai/data/samples/에 쌓고, 행동 이득 모델은 그 기록으로 학습해 staging에 쓴다(ai-design 3-6)
+  CHECK(has_arg(wxjob::runner_args(p, b), "--samples", (p.data() / "samples" / "branch.wxs").string()));
+  wxjob::Job m;
+  m.kind = "model";
+  m.units = 1;
+  m.opt["trees"] = 300;
+  CHECK(wxjob::start_job(p, m, false, err));
+  a = wxjob::runner_args(p, m);
+  CHECK(a.size() > 1 && a[0] == "--fit-model" && a[1] == (p.data() / "samples" / "branch.wxs").string());
+  CHECK(has_arg(a, "--out", (p.staging("model") / "action_model.json").string()));
+  CHECK(has_arg(a, "--report", (p.staging("model") / "action_model.md").string()));
+  CHECK(has_arg(a, "--trees", "300"));
   fs::remove_all(p.root);
 }
 

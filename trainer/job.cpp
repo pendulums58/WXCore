@@ -158,6 +158,7 @@ const std::vector<Kind>& kinds() {
       {"value", "승률 예측 V(--learn-value)", "value.json", "value.md"},
       {"branch", "갈라 보기(--branch)", "card_values.json", "branch.md"},
       {"tags", "행동 태그(--learn-tags)", "action_tags.json", "tags.md"},
+      {"model", "행동 이득 모델(--fit-model)", "action_model.json", "action_model.md"},
   };
   return k;
 }
@@ -290,6 +291,11 @@ std::vector<std::string> runner_args(const Paths& p, const Job& j) {
     // 행동 이득 모델(ai-design 3-6) 기록은 채택과 상관없이 쌓는다(ai/data/samples/, git 제외)
     a.insert(a.end(), {"--samples", (p.data() / "samples" / "branch.wxs").string()});
     if (opt("vs_end", 0) != 0) a.push_back("--vs-end");
+  } else if (j.kind == "model") {
+    // 갈라 보기가 쌓은 기록(ai/data/samples/branch.wxs)으로 학습. 덱·판은 쓰지 않는다
+    a = {"--fit-model", (p.data() / "samples" / "branch.wxs").string(), "--out", (dir / "action_model.json").string(), "--report",
+         (dir / "action_model.md").string(), "--trees", num_arg(opt("trees", 400)), "--depth", num_arg(opt("depth", 5)), "--lr",
+         num_arg(opt("lr", 0.05)), "--min-leaf", num_arg(opt("min_leaf", 100))};
   } else if (j.kind == "tags") {
     a = {"--learn-tags", num_arg(opt("games", 2000)), "--out", (dir / "action_tags.json").string(), "--report", (dir / "tags.md").string()};
   } else {

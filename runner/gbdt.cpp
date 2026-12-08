@@ -13,6 +13,7 @@
 #include <sstream>
 
 #include "fuzz.h"
+#include "job.h"
 
 namespace wxgbdt {
 
@@ -255,6 +256,8 @@ int run_fit(const Options& opt) {
     } else if (++since >= opt.patience) {
       break;
     }
+    wxjob::emit(wxjob::Out("progress").str("stage", "나무").num("done", t + 1).num("total", opt.trees));
+    wxjob::emit(wxjob::Out("metric").num("trees", t + 1).num("mse", v));
     if ((t + 1) % 25 == 0) {
       std::printf("  나무 %d: 검증 오차 %.6g(처음 %.6g)\n", t + 1, v, val0);
       std::fflush(stdout);

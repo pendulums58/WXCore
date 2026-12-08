@@ -221,9 +221,12 @@ int main(int argc, char** argv) {
       else if (a == "--depth" && i + 1 < argc) o.depth = std::atoi(argv[++i]);
       else if (a == "--lr" && i + 1 < argc) o.lr = std::atof(argv[++i]);
       else if (a == "--min-leaf" && i + 1 < argc) o.min_leaf = std::atoi(argv[++i]);
+      else if ((a == "--seed" || a == "--deck-list") && i + 1 < argc) ++i;  // 학습 앱이 모든 종류에 붙인다(쓰지 않음)
       else o.inputs.push_back(a);
     }
-    return wxgbdt::run_fit(o) > 0 ? 0 : 1;
+    const int n = wxgbdt::run_fit(o);
+    wxjob::emit(wxjob::Out("end").num("ok", n > 0).num("trees", n));
+    return n > 0 ? 0 : 1;
   }
   if (argc > 2 && std::strcmp(argv[1], "--fit-picks") == 0) {
     std::vector<std::string> ins;

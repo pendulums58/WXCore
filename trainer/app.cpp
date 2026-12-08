@@ -69,6 +69,7 @@ App::App(const std::string& root) {
   set_[1].units = 5, set_[1].games = 2000;
   set_[2].units = 5, set_[2].games = 1000;
   set_[3].units = 1, set_[3].games = 2000;
+  set_[4].units = 1;
   // 대전 스레드: CPU 하나는 화면·다른 일에 남긴다
   const int cpus = static_cast<int>(std::thread::hardware_concurrency());
   for (auto& s : set_) s.threads = std::max(1, cpus - 1);
@@ -121,7 +122,7 @@ void App::load_staged(const std::string& kind) {
   wxjob::Job j;
   std::string err;
   if (!wxjob::load_job(paths_, kind, j, err)) return;
-  const auto k = static_cast<size_t>(kind == "train" ? 0 : kind == "value" ? 1 : kind == "branch" ? 2 : 3);
+  const auto k = static_cast<size_t>(kind == "train" ? 0 : kind == "value" ? 1 : kind == "branch" ? 2 : kind == "tags" ? 3 : 4);
   Settings& s = set_[k];
   auto o = [&](const char* n, double def) {
     const auto it = j.opt.find(n);
@@ -140,6 +141,10 @@ void App::load_staged(const std::string& kind) {
   s.picks = o("picks", 0) != 0;
   s.threads = static_cast<int>(o("threads", s.threads));
   s.vs_end = o("vs_end", 0) != 0;
+  s.trees = static_cast<int>(o("trees", s.trees));
+  s.depth = static_cast<int>(o("depth", s.depth));
+  s.min_leaf = static_cast<int>(o("min_leaf", s.min_leaf));
+  s.lr = static_cast<float>(o("lr", s.lr));
   if (!j.decks.empty()) {
     for (auto& d : decks_) d.on = std::find(j.decks.begin(), j.decks.end(), d.stem) != j.decks.end();
   }
@@ -151,6 +156,7 @@ void App::load_history(const std::string& kind) {
   if (kind == "value") metric_[0].clear(), metric_[1].clear();
   if (kind == "branch") metric_[2].clear();
   if (kind == "tags") metric_[3].clear();
+  if (kind == "model") metric_[4].clear();
   std::ifstream f(paths_.staging(kind) / "history.jsonl", std::ios::binary);
   for (std::string line; std::getline(f, line);) {
     wxjob::Line l;
@@ -159,6 +165,7 @@ void App::load_history(const std::string& kind) {
     else if (l.type == "metric" && kind == "value") metric_[0].push_back({l.num("games"), l.num("logloss")}), metric_[1].push_back({l.num("games"), l.num("acc")});
     else if (l.type == "metric" && kind == "branch") metric_[2].push_back({l.num("games"), l.num("cells")});
     else if (l.type == "metric" && kind == "tags") metric_[3].push_back({l.num("games"), l.num("cells")});
+    else if (l.type == "metric" && kind == "model") metric_[4].push_back({l.num("trees"), l.num("mse")});
   }
 }
 
@@ -185,6 +192,12 @@ void App::start_new() {
     j.opt["holdout"] = s.holdout;
     j.opt["lambda"] = s.lambda;
     j.opt["alpha"] = s.alpha;
+  } else if (j.kind == "model") {
+    j.units = 1;
+    j.opt["trees"] = s.trees;
+    j.opt["depth"] = s.depth;
+    j.opt["min_leaf"] = s.min_leaf;
+    j.opt["lr"] = s.lr;
   } else if (j.kind == "branch") {
     j.opt["horizon"] = s.horizon;
     j.opt["picks"] = s.picks;
@@ -296,6 +309,8 @@ void App::handle(const std::string& line) {
     } else if (job_.kind == "value") {
       metric_[0].push_back({l.num("games"), l.num("logloss")});
       metric_[1].push_back({l.num("games"), l.num("acc")});
+    } else if (job_.kind == "model") {
+      metric_[4].push_back({l.num("trees"), l.num("mse")});
     } else {
       metric_[job_.kind == "tags" ? 3 : 2].push_back({l.num("games"), l.num("cells")});
     }
@@ -443,6 +458,29 @@ void App::draw_settings() {
     ImGui::InputInt("검증 판수", &s.validate);
     ImGui::InputFloat("채택 z", &s.adopt_z, 0, 0, "%.2f");
     help("검증 승률 − z×표준오차가 50%를 넘으면 새 챔피언(1.64 = 한쪽 95%)");
+  } else if (kind_ == 4) {
+    // 행동 이득 모델: 갈라 보기 기록으로 한 번에 학습한다(세대·덱 없음)
+    const fs::path sp = paths_.data() / "samples" / "branch.wxs";
+    std::error_code ec;
+    const uintmax_t bytes = fs::exists(sp, ec) ? fs::file_size(sp, ec) : 0;
+    long long rows = 0;
+    if (bytes >= 16) {
+      std::ifstream f(sp, std::ios::binary);
+      uint32_t h[4] = {};
+      f.read(reinterpret_cast<char*>(h), 16);
+      const uintmax_t row = 8 + 1 + 4 + 4ull * (h[1] + h[2]), head = 16ull + h[3];
+      if (bytes > head && row > 13) rows = static_cast<long long>((bytes - head) / row);
+    }
+    ImGui::TextColored(kDimText, "기록: ai/data/samples/branch.wxs  후보 %lld줄(%.1f MB). 갈라 보기를 돌릴 때마다 쌓인다", rows, bytes / 1048576.0);
+    ImGui::InputInt("최대 나무 수", &s.trees);
+    help("검증 오차가 30그루 동안 안 줄면 멈추고, 가장 좋았던 데까지만 남긴다");
+    ImGui::SameLine();
+    ImGui::InputInt("깊이", &s.depth);
+    ImGui::InputFloat("학습률", &s.lr, 0, 0, "%.3f");
+    ImGui::SameLine();
+    ImGui::InputInt("잎 최소 줄 수", &s.min_leaf);
+    help("잎 하나에 이보다 적은 후보가 남으면 더 나누지 않는다(크면 덜 외운다)");
+    ImGui::TextColored(kDimText, "채택하면 AI가 읽지만, 가중치 action_model이 0이면 쓰지 않는다(A/B로 켤지 정한다)");
   } else {
     ImGui::InputInt("세대 수(묶음)", &s.units);
     help("러너 한 번 실행 = 한 묶음 = 한 세대. 묶음이 끝날 때마다 결과 파일이 남아, 멈췄다 이어 할 수 있다");
@@ -489,7 +527,7 @@ void App::draw_run() {
   int on = 0;
   for (const auto& d : decks_) on += d.on;
 
-  ImGui::BeginDisabled(active_ || on == 0);
+  ImGui::BeginDisabled(active_ || (on == 0 && kind != "model"));  // 행동 이득 모델은 덱을 쓰지 않는다
   if (ImGui::Button("새로 시작", ImVec2(110, 0))) {
     if (has_staged) popup_ = "restart";
     else start_new();
@@ -571,6 +609,10 @@ void App::draw_run() {
     ImGui::SameLine();
     ImGui::BeginChild("c2", ImVec2(0, h + 30));
     chart("acc", "검증 정확도", {metric_[1]}, {kOk}, 0.5, true, h);
+    ImGui::EndChild();
+  } else if (kind == "model") {
+    ImGui::BeginChild("c1", ImVec2(0, h + 30));
+    chart("mse", "검증 오차(나무 수, 낮을수록 좋음)", {metric_[4]}, {kBlue}, -1, false, h);
     ImGui::EndChild();
   } else if (kind == "tags") {
     ImGui::BeginChild("c1", ImVec2(0, h + 30));
