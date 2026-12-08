@@ -8,6 +8,7 @@
 
 #include "ai_arts.h"
 #include "ai_executor.h"
+#include "ai_model.h"
 #include "ai_request.h"
 #include "ai_rng.h"
 #include "ai_weights.h"
@@ -108,6 +109,9 @@ class Brain {
   static constexpr size_t kOptionHead = 6, kOptionFeatures = kOptionHead + kPickFeatures;
   static const char* option_feature_name(size_t i);
   void option_features(const wxframe::FieldModel& f, const Request& r, size_t i, float* out);
+  // 행동 이득 모델(ai-design 3-6). 특징 이름이 지금과 다르면 쓰지 않는다(false)
+  bool set_action_model(const std::string& json);
+  bool has_action_model() const { return !model_.empty(); }
   static int situation(uint32_t turn, bool my_turn) { return (turn <= 4 ? 0 : turn <= 8 ? 1 : 2) * 2 + (my_turn ? 1 : 0); }
   int effective_limit(const wxframe::FieldModel& f) {
     f_ = &f;
@@ -171,6 +175,10 @@ class Brain {
   Executor exec_;
   std::map<size_t, double> bonus_;  // 이번 요청의 executor 가산점(선택지 번호)
   std::vector<Explain> explain_;    // 마지막 choose의 점수 나눔
+  TreeModel model_;                 // 행동 이득 모델
+  double model_w_ = 0;              // 이번 요청에 모델을 얹는 크기(가중치 action_model, 모델이 없거나 안 쓰는 요청이면 0)
+  std::vector<float> model_x_;      // 이번 요청의 판 특징 + 선택지 특징 자리
+  double model_value(const Request& r, size_t i);  // 이번 요청의 i번 선택지 예측 이득(판 특징은 model_x_에 미리)
   // 킬각·위기로 아츠를 고른 턴과 그때 노린 상대 시그니(대상 고르기에서 먼저)
   uint32_t plan_turn_ = 0xFFFFFFFF;
   std::vector<uint32_t> plan_targets_;

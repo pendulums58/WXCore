@@ -153,6 +153,7 @@ wxai* wxai_create(const wxai_options* opt) {
   ai->brain.set_desc_reader(opt->desc_reader);
   if (opt->card_values_json) ai->brain.set_card_values(opt->card_values_json);
   if (opt->action_tags_json) ai->brain.set_action_tags(opt->action_tags_json);
+  if (opt->action_model_json) ai->brain.set_action_model(opt->action_model_json);
   if (opt->executor_lua)
     ai->brain.set_executor(opt->executor_lua, opt->executor_name ? opt->executor_name : "executor", ai->load_error);
   return ai;

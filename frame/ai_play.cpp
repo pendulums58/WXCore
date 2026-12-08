@@ -38,6 +38,7 @@ void App::ai_start(int seat, const wxtest::DeckFile& deck, const std::string& de
   a.executor = read_file(wxtest::data_dir() + "/ai/executors/" + deck_name + ".lua");
   a.card_values = read_file(wxtest::data_dir() + "/ai/data/card_values.json");  // 카드 점수표(없으면 끔)
   a.action_tags = read_file(wxtest::data_dir() + "/ai/data/action_tags.json");  // 행동 태그(없으면 힌트 칸만)
+  a.action_model = read_file(wxtest::data_dir() + "/ai/data/action_model.json");  // 행동 이득 모델(없으면 끔)
   a.name = deck_name;
   wxai_options o{};
   o.seed = seed_ * 2 + 1 + static_cast<uint64_t>(seat);
@@ -53,6 +54,7 @@ void App::ai_start(int seat, const wxtest::DeckFile& deck, const std::string& de
   o.executor_name = a.name.c_str();
   o.card_values_json = a.card_values.empty() ? nullptr : a.card_values.c_str();
   o.action_tags_json = a.action_tags.empty() ? nullptr : a.action_tags.c_str();
+  o.action_model_json = a.action_model.empty() ? nullptr : a.action_model.c_str();
   a.ai = wxai_create(&o);
   if (*wxai_error(a.ai))
     chat_view_.push_back({"AI", "P" + std::to_string(seat + 1) + " executor 오류(점수 함수만 쓴다): " + wxai_error(a.ai), true});

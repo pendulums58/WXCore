@@ -84,6 +84,21 @@ const std::string& action_tags_json() {
   return g_action_tags;
 }
 
+// ai/data/action_model.json(행동 이득 모델, 없으면 빈 문자열). --fit-model이 쓴 뒤 다시 읽는다
+std::string g_action_model;
+bool g_action_model_read = false;
+std::mutex g_action_model_mu;
+
+const std::string& action_model_json() {
+  std::lock_guard<std::mutex> lk(g_action_model_mu);
+  if (!g_action_model_read) {
+    std::ifstream f(wxtest::data_dir() + "/ai/data/action_model.json", std::ios::binary);
+    g_action_model.assign(std::istreambuf_iterator<char>(f), {});
+    g_action_model_read = true;
+  }
+  return g_action_model;
+}
+
 // 행동 태그 모으기: 최근 응답한 고르기(효과 처리 기록을 이것에 잇는다)
 struct TagState {
   struct Pick {
@@ -197,6 +212,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     ao.card_values_json = card_values_json().empty() ? nullptr : card_values_json().c_str();
     if (!g_card_values_ab.empty() && p == ai_seat) ao.card_values_json = g_card_values_ab.c_str();
     ao.action_tags_json = action_tags_json().empty() ? nullptr : action_tags_json().c_str();
+    ao.action_model_json = action_model_json().empty() ? nullptr : action_model_json().c_str();
     ai[p] = wxai_create(&ao);
     if (*wxai_error(ai[p])) {
       why = std::string("executor: ") + wxai_error(ai[p]);

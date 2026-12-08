@@ -39,6 +39,7 @@ static void print_stack() {
 #include "parallel.h"
 #include "train.h"
 #include "value.h"
+#include "gbdt.h"
 #include "lua_cases.h"
 #include "replay.h"
 #include "test.h"
@@ -51,6 +52,7 @@ static void print_stack() {
 //         wx_runner --learn-value [판 수] [--holdout 400] [--lambda 0.7] [--alpha 0.05] [--pool AI_] [--out 파일] [--report 파일] [--seed N]  — 판 평가 함수 V(TD)
 //         wx_runner --learn-cards [판 수] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 카드 점수표(V 고정)
 //         wx_runner --branch [판 수] [--horizon 2] [--picks] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N] [--pick-stats 파일] [--samples 파일]  — 갈라 보기(판마다 결정 하나를 후보별로 다시 둔다)
+//         wx_runner --fit-model 기록.wxs... [--out 파일] [--report 파일] [--trees N] [--depth N] [--lr x] [--min-leaf N]  — 행동 이득 모델(ai-design 3-6): 갈라 보기 --samples 기록으로 GBDT 학습
 //         wx_runner --fit-picks 표.json 통계.json... [--report 파일]  — 고르기 모델(A5k): --pick-stats 합계를 더해 회귀하고 표의 "pick_model"에 쓴다
 //         wx_runner --learn-tags [판 수] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 행동 태그(효과가 고른 카드에 한 일, ai/data/action_tags.json)
 //         --train·--learn-value·--learn-cards·--branch·--learn-tags는 --deck-list 파일(한 줄에 덱 하나)로 덱 풀을 줄 수 있다. --progress-json: 진행 한 줄 JSON(학습 앱 wx_trainer), --threads N: 대전을 N개 스레드로(결과는 같다)
@@ -208,6 +210,20 @@ int main(int argc, char** argv) {
     else n = wxvalue::run(o);
     wxjob::emit(wxjob::Out("end").num("ok", n > 0).num("games", n));
     return 0;
+  }
+  if (argc > 2 && std::strcmp(argv[1], "--fit-model") == 0) {
+    wxgbdt::Options o;
+    for (int i = 2; i < argc; ++i) {
+      const std::string a = argv[i];
+      if (a == "--out" && i + 1 < argc) o.out = argv[++i];
+      else if (a == "--report" && i + 1 < argc) o.report = argv[++i];
+      else if (a == "--trees" && i + 1 < argc) o.trees = std::atoi(argv[++i]);
+      else if (a == "--depth" && i + 1 < argc) o.depth = std::atoi(argv[++i]);
+      else if (a == "--lr" && i + 1 < argc) o.lr = std::atof(argv[++i]);
+      else if (a == "--min-leaf" && i + 1 < argc) o.min_leaf = std::atoi(argv[++i]);
+      else o.inputs.push_back(a);
+    }
+    return wxgbdt::run_fit(o) > 0 ? 0 : 1;
   }
   if (argc > 2 && std::strcmp(argv[1], "--fit-picks") == 0) {
     std::vector<std::string> ins;

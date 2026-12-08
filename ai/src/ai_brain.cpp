@@ -481,6 +481,20 @@ void Brain::option_features(const wxframe::FieldModel& f, const Request& r, size
   card_features(f, c, card_value(c->cid, o.kind), x + kOptionHead);
 }
 
+bool Brain::set_action_model(const std::string& json) {
+  if (!model_.load(json)) return false;
+  bool same = model_.dim() == kFeatures + kOptionFeatures && model_.board_dim() == kFeatures;
+  for (size_t i = 0; same && i < model_.dim(); ++i)
+    same = model_.names()[i] == (i < kFeatures ? feature_name(i) : option_feature_name(i - kFeatures));
+  if (!same) model_ = TreeModel{};
+  return same;
+}
+
+double Brain::model_value(const Request& r, size_t i) {
+  option_features(*f_, r, i, model_x_.data() + kFeatures);
+  return model_.predict(model_x_.data());
+}
+
 void Brain::card_features(const wxframe::FieldModel& f, const wx_card_info* c, double cv, float* out) {
   const CardStatic& s = card_static(c->cid);
   const bool mine = c->controller == me_;
@@ -771,6 +785,12 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
   };
   const size_t n_opts = r.type == WX_REQ_YES_NO ? 2 : r.options.size();
   bonus_.clear();
+  // 행동 이득 모델: 판 특징은 요청마다 한 번
+  model_w_ = !model_.empty() && (r.type == WX_REQ_SELECT_ACTION || r.type == WX_REQ_SELECT_CARDS) ? w_["action_model"] : 0;
+  if (model_w_ != 0) {
+    model_x_.assign(kFeatures + kOptionFeatures, 0.0f);
+    features(f, model_x_.data());
+  }
   if (exec_.loaded()) {
     const ExecResult x = exec_.on_request(f, r, me_, w_);
     if (x.has_direct) {
@@ -800,11 +820,14 @@ bool Brain::choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std
   std::vector<double> pv;
   const double wp = r.type == WX_REQ_SELECT_CARDS && !card_values_.empty() ? w_["card_pick"] : 0;
   const double wm = r.type == WX_REQ_SELECT_CARDS && !pick_global_.empty() ? w_["pick_model"] : 0;
-  if ((wp != 0 || wm != 0) && ok && !out.empty())
+  const double wpa = r.type == WX_REQ_SELECT_CARDS ? model_w_ : 0;
+  if ((wp != 0 || wm != 0 || wpa != 0) && ok && !out.empty())
     for (size_t i = 0; i < n_opts; ++i) {
       const uint8_t k = pick_kind(f, r, i), hk = pick_hint_kind(f, r, i);
       const wx_card_info* c = k ? f.card(r.options[i].handle) : nullptr;
-      pv.push_back(c ? wp * card_value(c->cid, k, hk) + (wm != 0 ? wm * pick_model_value(r, i, k, hk) : 0.0) : 0);
+      pv.push_back(c ? wp * card_value(c->cid, k, hk) + (wm != 0 ? wm * pick_model_value(r, i, k, hk) : 0.0) +
+                           (wpa != 0 ? wpa * model_value(r, i) : 0.0)
+                     : 0);
     }
   // 효과로 장에 낼 카드(행동 태그 「장에 내기」)를 기억한다: 이어지는 존 고르기가 그 카드의 파워로 존을 고른다
   auto note_placing = [&] {
@@ -1083,6 +1106,11 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
       e.table = w_[f_->game().turn_player == me_ ? "card_value" : "card_value_opp"] * card_value(cid, o.kind);
       e.combo = w_["combo_value"] * combo_value(cid, o.kind);  // 같은 턴 직전 행동과의 연계(A5f)
       sc += e.table + e.combo;
+    }
+    // 행동 이득 모델(3-6): 끝내기도 후보로 예측한다
+    if (model_w_ != 0) {
+      e.model = model_w_ * model_value(r, i);
+      sc += e.model;
     }
     e.exec = bonus(i);
     sc += e.exec;                    // executor 규칙 가산점

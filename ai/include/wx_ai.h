@@ -48,6 +48,8 @@ typedef struct wxai_options {
   /* 행동 태그(ai/data/action_tags.json, wx_runner --learn-tags) 내용. 카드 고르기가 하는 일(배니시·패로 등)을 안다.
      있으면 그 고르기의 칸 종류가 128 + 태그(내 카드)·192 + 태그(상대 카드). 그 칸이 없으면 힌트 칸으로 본다. NULL이면 쓰지 않는다 */
   const char* action_tags_json;
+  /* 행동 이득 모델(ai/data/action_model.json, wx_runner --fit-model) 내용. 가중치 action_model이 크기. NULL이면 쓰지 않는다 */
+  const char* action_model_json;
 } wxai_options;
 
 /* 판단 없이 후보 모양에 맞춘 무작위로 답한다(러너의 랜덤 상대, 학습 리그의 랜덤 상대) */

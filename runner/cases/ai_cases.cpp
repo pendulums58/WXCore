@@ -8,7 +8,9 @@
 #include <string>
 #include <vector>
 
+#include "../../ai/src/ai_model.h"
 #include "ai_match.h"
+#include "gbdt.h"
 #include "train.h"
 #include "value.h"
 #include "field_model.h"
@@ -179,7 +181,7 @@ struct AiBoard {
   wxframe::FieldModel mirror;
 
   explicit AiBoard(std::vector<uint32_t> deck_list, const char* weights = nullptr, const char* executor = nullptr,
-                   const char* card_values = nullptr, const char* action_tags = nullptr)
+                   const char* card_values = nullptr, const char* action_tags = nullptr, const char* action_model = nullptr)
       : deck(std::move(deck_list)) {
     wx_duel_options o{};
     o.schema_version = WX_SCHEMA_VERSION;
@@ -201,6 +203,7 @@ struct AiBoard {
     ao.executor_name = "case";
     ao.card_values_json = card_values;
     ao.action_tags_json = action_tags;
+    ao.action_model_json = action_model;
     ai = wxai_create(&ao);
   }
   ~AiBoard() {
@@ -938,6 +941,116 @@ TEST_CASE("ai: 행동 이득 기록 — 갈라 보기가 후보마다 (판 특�
   { std::ofstream(dir / "bad.wxs", std::ios::binary) << "WXS1xxxxxxxxxxxx"; }
   o.samples = (dir / "bad.wxs").string();
   CHECK(wxvalue::run_branch(o) == 0);
+}
+
+// 행동 이득 모델 파일(ai_model.h 형식)의 특징 이름: 판 특징 → 선택지 특징
+static std::string model_names_json() {
+  std::string s;
+  const size_t nx = wxai_features(nullptr, nullptr, 0), no = wxai_option_features(nullptr, 0, nullptr, 0);
+  for (size_t i = 0; i < nx + no; ++i)
+    s += std::string(i ? ", " : "") + "\"" + (i < nx ? wxai_feature_name(i) : wxai_option_feature_name(i - nx)) + "\"";
+  return s;
+}
+
+TEST_CASE("ai: 행동 이득 모델 — action_model이 켜지면 모델 예측 × 가중치가 행동 점수에 더해지고, 특징 이름이 다른 모델은 쓰지 않는다", "ai-design 3-6: 행동 이득 예측 모델") {
+  const size_t nx = wxai_features(nullptr, nullptr, 0);
+  // 나무 하나: 선택지 특징 kind(1번) <= 0.5(끝내기)면 +1, 아니면 0
+  const std::string tree = "[[" + std::to_string(nx + 1) + ",0.5,1,2,0, -1,0,0,0,1, -1,0,0,0,0]]";
+  const std::string model = "{\"format\": \"wx-gbdt-1\", \"nx\": " + std::to_string(nx) + ", \"names\": [" + model_names_json() +
+                            "], \"base\": 0, \"trees\": " + tree + "}";
+  std::string wrong = model;
+  wrong.replace(wrong.find("\"is_pick\""), 9, "\"is_pickX\"");
+  const char* on = R"({"weights": {"action_model": 1000}})";
+  struct Run {
+    const char* weights;
+    const std::string* model;
+    uint8_t want;
+  } runs[] = {{nullptr, &model, WX_ACT_PLAY_SIGNI}, {on, &model, WX_ACT_END}, {on, &wrong, WX_ACT_PLAY_SIGNI}};
+  for (const auto& run : runs) {
+    AiBoard b(std::vector<uint32_t>(40, 414), run.weights, nullptr, nullptr, nullptr, run.model->c_str());
+    b.put(255, 0, "lrig_center");
+    b.put(255, 1, "lrig_center");
+    b.put(414, 0, "hand");
+    b.begin(0);
+    const auto [kind, h] = b.ai_action();
+    CHECK(kind == run.want);
+    if (run.want == WX_ACT_END) {  // 판단 보기의 모델 칸
+      std::vector<wxai_explain_row> rows(wxai_explain(b.ai, nullptr, 0));
+      wxai_explain(b.ai, rows.data(), rows.size());
+      for (const auto& e : rows) CHECK(e.model == (b.act_kinds[e.option] == WX_ACT_END ? 1000.0 : 0.0));
+    }
+  }
+}
+
+TEST_CASE("ai: 행동 이득 모델 학습 — 판 특징 × 선택지 특징이 얽힌 이득을 --fit-model이 배우고, 쓴 파일을 AI가 그대로 읽는다", "ai-design 3-6: 행동 이득 예측 모델(GBDT)") {
+  const auto dir = std::filesystem::temp_directory_path() / "wx_fit_model_case";
+  std::error_code ec;
+  std::filesystem::remove_all(dir, ec);
+  std::filesystem::create_directories(dir);
+  const size_t nx = wxai_features(nullptr, nullptr, 0), no = wxai_option_features(nullptr, 0, nullptr, 0), F = nx + no;
+  const size_t col_level = nx + 6 + 10;  // 선택지 특징: 머리 6 + 카드 특징 level(10)
+  // 지점 3000개 × 후보 3개. 이득 = (판 특징 0번이 1이면 +, 0이면 −) × 레벨(지점 안에서 가운데로)
+  std::string names;
+  for (size_t i = 0; i < F; ++i) names += std::string(i < nx ? wxai_feature_name(i) : wxai_option_feature_name(i - nx)) + "\n";
+  std::string t = "WXS1";
+  auto u32 = [&](uint32_t v) { t.append(reinterpret_cast<const char*>(&v), 4); };
+  u32(static_cast<uint32_t>(nx));
+  u32(static_cast<uint32_t>(no));
+  u32(static_cast<uint32_t>(names.size()));
+  t += names;
+  uint64_t r = 12345;
+  auto next = [&] { return r = r * 6364136223846793005ull + 1442695040888963407ull, static_cast<uint32_t>(r >> 33); };
+  for (uint64_t p = 0; p < 3000; ++p) {
+    const float u = static_cast<float>(next() % 2);
+    float lv[3], mean = 0;
+    for (float& v : lv) mean += (v = static_cast<float>(next() % 6) / 5) / 3;
+    for (int k = 0; k < 3; ++k) {
+      std::vector<float> x(F, 0.0f);
+      x[0] = u;
+      x[col_level] = lv[k];
+      const float y = (u > 0.5f ? 0.1f : -0.1f) * (lv[k] - mean);
+      const uint8_t chosen = k == 0;
+      t.append(reinterpret_cast<const char*>(&p), 8);
+      t.append(reinterpret_cast<const char*>(&chosen), 1);
+      t.append(reinterpret_cast<const char*>(&y), 4);
+      t.append(reinterpret_cast<const char*>(x.data()), 4 * F);
+    }
+  }
+  const std::string in = (dir / "s.wxs").string();
+  { std::ofstream(in, std::ios::binary) << t; }
+  wxgbdt::Options o;
+  o.inputs = {in};
+  o.out = (dir / "m.json").string();
+  o.report = (dir / "m.md").string();
+  o.min_leaf = 20;
+  o.trees = 200;
+  o.lr = 0.2;
+  CHECK(wxgbdt::run_fit(o) > 0);
+  std::ifstream mf(o.out, std::ios::binary);
+  const std::string m((std::istreambuf_iterator<char>(mf)), {});
+  auto num = [&](const char* key) { return std::strtod(m.c_str() + m.find(':', m.find(key)) + 1, nullptr); };
+  // 얽힘을 배웠다. 이득이 지점 평균(다른 후보)에도 달려 줄 하나로는 다 못 맞히므로 절반 넘게 줄었는지만
+  CHECK(num("\"val_mse\"") < 0.5 * num("\"val_mse0\""));
+  wxai_impl::TreeModel tm;
+  CHECK(tm.load(m));
+  CHECK(tm.dim() == F);
+  std::vector<float> x(F, 0.0f);
+  x[0] = 1;
+  x[col_level] = 1;
+  const double hi = tm.predict(x.data());
+  x[col_level] = 0;
+  const double lo = tm.predict(x.data());
+  CHECK(hi > lo + 0.05);
+  x[0] = 0;
+  CHECK(tm.predict(x.data()) > hi - 0.02);  // 판 특징이 0이면 레벨이 낮은 쪽이 좋다
+  std::ifstream rf(o.report, std::ios::binary);
+  const std::string rep((std::istreambuf_iterator<char>(rf)), {});
+  CHECK(rep.find("| 행동 고르기 | 300 |") != std::string::npos);
+  CHECK(rep.find(wxai_feature_name(0)) != std::string::npos);
+  // 머리가 다른 파일끼리는 합치지 않는다
+  { std::ofstream(dir / "bad.wxs", std::ios::binary) << "WXS1" << std::string(12, '\0'); }
+  o.inputs = {in, (dir / "bad.wxs").string()};
+  CHECK(wxgbdt::run_fit(o) == 0);
 }
 
 TEST_CASE("ai: 행동 태그 — 효과 처리 기록을 켜도 판은 그대로고, 고른 카드에 부른 함수가 그 고르기 키에 모인다", "ai-phase-b 3-2: 선택을 행동으로 이름 붙이기(엿듣기, 시안 2026-12-08)") {
