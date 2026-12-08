@@ -1,0 +1,36 @@
+-- WXDi-CP02-TK01A ペロロ人形 (クラフト)
+-- 【常】：対戦相手のシグニが正面にアタックする場合、代わりにこのシグニのあるシグニゾーンにアタックする。
+-- 【常】：アップ状態のこのシグニがバトルか対戦相手の効果によって場を離れる場合、代わりにこのシグニをダウンしてもよい。
+-- 【自】：対戦相手のターン終了時、このシグニをゲームから除外する。
+local s,id=GetID()
+aux.LEAVE_GUARD_OPS[id]=function(ge,c) Duel.Down(ge:GetHandler()) end
+function s.initial_effect(c)
+  -- [の間] 【常】 攻撃先変更(FAQ 2/4/5)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EFFECT_REDIRECT_ATTACK)
+  e1:SetRange(LOCATION_SZONE)
+  c:RegisterEffect(e1)
+  -- [の間] 【常】 バトルか対戦相手の効果による離脱の置換(label 2: バトル時も適用しバニッシュ自体は成立→【ランサー】も発動, FAQ 3/5)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_SINGLE)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EFFECT_LEAVE_GUARD)
+  e2:SetLabel(2)
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetCondition(function(e) return not e:GetHandler():IsDown() end)
+  e2:SetOperation(function(e) Duel.Down(e:GetHandler()) end)
+  c:RegisterEffect(e2)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e3:SetDescription(aux.Ability(id,2))
+  e3:SetCode(EVENT_TURN_END)
+  e3:SetRange(LOCATION_SZONE)
+  e3:SetCondition(function(e,tp) return Duel.GetTurnPlayer()~=tp end)
+  e3:SetOperation(function(e)
+    local h=e:GetHandler()
+    if h:IsLocation(LOCATION_SZONE) then Duel.Exclude(h) end
+  end)
+  c:RegisterEffect(e3)
+end

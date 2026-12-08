@@ -55,6 +55,7 @@ struct PlayerState {
   bool limit_upper = false;  // 【リミットアッパー】: 루리그 존에 1개까지, 게임 끝까지(WX24-P1-031 FAQ 1)
   std::vector<Cid> bonds;    // 絆を獲得したカード名(용어집: 絆. 공개, 게임 끝까지 잃지 않는다)
   uint32_t discarded_this_turn = 0;    // 이 턴에 버린 패(룰·코스트·출현 조건 포함. WD16-014 FAQ 1)
+  std::vector<CardIdx> discarded_cards_this_turn;  // 이 턴에 버린 패 카드(「手札から＜ブルアカ＞のカードを捨てていた」 WXDi-CP02-055)
   uint32_t drawn_attack_this_turn = 0;  // 이 턴의 어택 페이즈에 뽑은 장수
   uint32_t drawn_nonphase_this_turn = 0;  // 이 턴에 드로 페이즈 이외에 뽑은 장수(WXK02-036)
   uint32_t drawn_this_turn = 0;           // 이 턴에 뽑은 장수(EFFECT_DRAW_LIMIT)
@@ -67,12 +68,14 @@ struct PlayerState {
   uint32_t spells_used_this_turn = 0;  // 이 턴에 쓴 스펠 수(WX09-018)
   uint32_t pieces_used_this_turn = 0;  // 이 턴에 쓴 피스 수(WXDi-P11-046)
   std::vector<CardIdx> used_this_turn;  // 이 턴에 쓴 아츠·스펠·피스(「このターンに…スペルを使用していた場合」 WXDi-P12-075)
+  std::vector<CardIdx> used_this_game;  // 이 게임에 쓴 아츠·스펠·피스(「このゲームの間に…を使用している」 WXDi-CP02-001)
   uint32_t coins_paid_this_turn = 0;   // 이 턴에 낸 《コインアイコン》 수(WXDi-P09-039)
   uint32_t revived_this_turn = 0;      // 이 턴에 트래시에서 이 플레이어의 시그니 존에 나온 시그니 수(WXDi-P09-045)
   // 이 턴에 상대 효과로 옮겨진 것(PR-463): 1 장의 시그니가 떠남, 2 에나에서 트래시, 4 패에서 트래시
   uint8_t moved_by_opp_this_turn = 0;
   uint32_t grows_this_turn = 0;  // 이 턴에 이 플레이어의 루리그가 그로우한 횟수(센터·어시스트. WXDi-P03-002)
   uint32_t deck_trashed_this_turn = 0;  // 이 턴에 이 플레이어의 덱에서 트래시에 놓인 카드 수(이유 무관. WXDi-P03-065)
+  std::vector<CardIdx> deck_trashed_cards_this_turn;  // 이 턴에 이 플레이어의 덱에서 트래시에 놓인 카드(WXDi-CP02-087)
   uint32_t ena_trashed_by_opp = 0;     // 이 턴에 상대 효과로 에나에서 트래시에 놓인 이 플레이어의 카드 수(WXDi-P02-038)
   uint32_t banished_this_turn = 0;     // 이 턴에 바니시된 이 플레이어의 시그니 수(WX13-026)
   uint32_t field_trashed_phase = 0;    // 이 페이즈에 장에서 트래시에 놓인 이 플레이어의 시그니 수(WX18-056)
@@ -176,8 +179,8 @@ class Duel {
   bool move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos = Pos::Top,
                  EffectId re = kNoEffect);
   // 바니시했으면 true. 「バニッシュされない」면 아무것도 하지 않는다
-  // by: 배틀로 바니시한 시그니. 효과면 re의 시그니(장에 있을 때)가 바니시한 시그니다
-  bool banish(CardIdx c, uint32_t reason, PlayerId rp, EffectId re = kNoEffect, CardIdx by = kNoCard, bool shoot = false);
+  // by: 배틀로 바니시한 시그니. 효과면 re의 시그니(장에 있을 때)가 바니시한 시그니다. stay: 장을 떠나는 이동만 대체돼 장에 남음(WXDi-CP02-TK01A FAQ 5)
+  bool banish(CardIdx c, uint32_t reason, PlayerId rp, EffectId re = kNoEffect, CardIdx by = kNoCard, bool shoot = false, bool stay = false);
   // 지금 트리거를 모으는 바니시를 한 시그니(Duel.GetBanisher). 룰·아츠·스펠·라이프 버스트면 kNoCard
   CardIdx banisher = kNoCard;
   CardIdx crusher = kNoCard;

@@ -240,6 +240,8 @@ Task<> Duel::turn(uint32_t from) {
   attacks_this_turn_ = 0;
   signi_attacks_this_turn_ = 0;
   players[0].discarded_this_turn = players[1].discarded_this_turn = 0;
+  players[0].discarded_cards_this_turn.clear();
+  players[1].discarded_cards_this_turn.clear();
   players[0].drawn_attack_this_turn = players[1].drawn_attack_this_turn = 0;
   players[0].drawn_nonphase_this_turn = players[1].drawn_nonphase_this_turn = 0;
   players[0].drawn_this_turn = players[1].drawn_this_turn = 0;
@@ -261,6 +263,8 @@ Task<> Duel::turn(uint32_t from) {
   players[0].moved_by_opp_this_turn = players[1].moved_by_opp_this_turn = 0;
   players[0].ena_trashed_by_opp = players[1].ena_trashed_by_opp = 0;
   players[0].deck_trashed_this_turn = players[1].deck_trashed_this_turn = 0;
+  players[0].deck_trashed_cards_this_turn.clear();
+  players[1].deck_trashed_cards_this_turn.clear();
   players[0].grows_this_turn = players[1].grows_this_turn = 0;
   players[0].opp_to_deck_this_turn = players[1].opp_to_deck_this_turn = 0;
   down_log_[0].clear();
@@ -979,6 +983,23 @@ Task<ZoneId> Duel::attack_zone(CardIdx a, PlayerId tp) {
     Response res = co_await ask(std::move(z));
     co_return static_cast<ZoneId>(res.picks[0]);
   }
+  // 「対戦相手のシグニが正面にアタックする場合、代わりにこのシグニのあるシグニゾーンにアタックする」(WXDi-CP02-TK01A ペロロ人形)
+  if (effects.seen(EFFECT_REDIRECT_ATTACK)) {
+    std::vector<ZoneId> redirs;
+    for (ZoneId z : state.zones.zones_of(opponent(tp), ZoneKind::Signi))
+      if (CardIdx occ = occupant(z); occ != kNoCard && has_keyword(occ, EFFECT_REDIRECT_ATTACK)) redirs.push_back(z);
+    if (redirs.size() == 1) co_return redirs[0];
+    if (redirs.size() > 1) {
+      Request z;
+      z.type = ReqType::SelectOption;
+      z.player = tp;
+      z.hint = HINT_ZONE;
+      z.options.assign(redirs.begin(), redirs.end());
+      z.source = a;
+      Response res = co_await ask(std::move(z));
+      co_return static_cast<ZoneId>(res.picks[0]);
+    }
+  }
   if (!effects.seen(EFFECT_ATTACK_ZONE) || !has_keyword(a, EFFECT_ATTACK_ZONE)) co_return kNoZone;
   const ZoneId front = state.zones.front(state.cards.get(a).zone);
   if (front == kNoZone) co_return kNoZone;
@@ -1086,9 +1107,37 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
     for (size_t i = 0; i < lost.size(); ++i) {
       const CardIdx d = lost[i];
       const auto [s_lancer, lancer] = lancers[i];
+      // 배틀로 장을 떠나는 것의 대체(EFFECT_LEAVE_GUARD label 2, WXDi-CP02-TK01A ペロロ人形 FAQ 5: 바니시는 되고 이동만 대체 → 【ランサー】 발동)
+      bool stay = false;
+      if (effects.seen(EFFECT_LEAVE_GUARD)) {
+        for (EffectId gid : leave_guards(d)) {
+          const Effect* ge = effects.get(gid);
+          if (!ge || ge->label != 2) continue;
+          const PlayerId gp = state.cards.get(ge->handler).controller;
+          Request yr;
+          yr.type = ReqType::YesNo;
+          yr.player = gp;
+          yr.hint = HINT_SCRIPT;
+          yr.options = {0, 1};
+          yr.source = ge->handler;
+          yr.source_desc = desc_of(gid);
+          if ((co_await ask(std::move(yr))).picks[0]) {
+            if (ge->operation_ref) {
+              Pending t;
+              t.effect = gid;
+              t.handler = ge->handler;
+              t.player = gp;
+              t.event.cards = {d};
+              co_await run_lua(ge->operation_ref, t, false);
+            }
+            stay = true;
+            break;
+          }
+        }
+      }
       // 【ランサー】는 트리거 능력. 여러 개여도 1장(용어집: ランサー). 「バニッシュされない」로 바니시되지 않으면 트리거하지 않는다(룰 해설 171222)
       // 【Ｓランサー】와 같이 있으면 【Ｓランサー】 1번(용어집: Sランサー). 2체를 바니시하면 2번(WD20-009 FAQ 3)
-      if (banish(d, REASON_BATTLE, tp, kNoEffect, a, shoot) && lancer) {
+      if (banish(d, REASON_BATTLE, tp, kNoEffect, a, shoot, stay) && lancer) {
         Pending l;
         l.builtin = s_lancer ? Builtin::SLancer : Builtin::LancerCrush;
         l.handler = a;
@@ -2242,7 +2291,10 @@ Task<bool> Duel::use(Action a) {
   if (is_card && (type_of(a.card) & TYPE_ARTS)) ++players[p].arts_used_this_turn;
   if (is_card && (type_of(a.card) & TYPE_SPELL)) ++players[p].spells_used_this_turn;
   if (is_card && (type_of(a.card) & TYPE_PIECE)) ++players[p].pieces_used_this_turn;
-  if (is_card) players[p].used_this_turn.push_back(a.card);
+  if (is_card) {
+    players[p].used_this_turn.push_back(a.card);
+    players[p].used_this_game.push_back(a.card);
+  }
   if (is_card)
     for (Effect* r : cost_reducers(p, a.card))
       if (r->property & EFFECT_FLAG_NEXT_USE) delete_effect(r->id);

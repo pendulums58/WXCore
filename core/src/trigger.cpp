@@ -240,7 +240,10 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
     deck_moved_player_ = rp;
     if (state.cards.get(c).owner != rp) ++players[rp].opp_to_deck_this_turn;
   }
-  if (to_kind == ZoneKind::Trash && from != kNoZone && state.zones.get(from).kind == ZoneKind::MainDeck) ++players[card.owner].deck_trashed_this_turn;
+  if (to_kind == ZoneKind::Trash && from != kNoZone && state.zones.get(from).kind == ZoneKind::MainDeck) {
+    ++players[card.owner].deck_trashed_this_turn;
+    players[card.owner].deck_trashed_cards_this_turn.push_back(c);
+  }
   if (to_kind == ZoneKind::Trash && from != kNoZone && (reason & REASON_EFFECT) && !(reason & REASON_COST)) {
     effect_trashed_.push_back(c);
     effect_trashed_effect_ = re;
@@ -258,7 +261,10 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
     effect_handed_effect_ = re;
   }
   const bool discarded = (reason & REASON_DISCARD) && (card.prev_loc & LOCATION_HAND);
-  if (discarded) ++players[card.owner].discarded_this_turn;
+  if (discarded) {
+    ++players[card.owner].discarded_this_turn;
+    players[card.owner].discarded_cards_this_turn.push_back(c);
+  }
   card.discard_turn = discarded ? static_cast<uint32_t>(turn_count) + 1 : 0;
   const bool to_field = state.zones.has_group(to, ZG_FIELD);
   if (to_field && !from_field) {
@@ -410,7 +416,7 @@ Task<> Duel::choose_redirect(CardIdx c, uint32_t to_loc, uint32_t reason, Player
 }
 
 // 바니시: 에나 존으로(용어집: バニッシュ)
-bool Duel::banish(CardIdx c, uint32_t reason, PlayerId rp, EffectId re, CardIdx by, bool shoot) {
+bool Duel::banish(CardIdx c, uint32_t reason, PlayerId rp, EffectId re, CardIdx by, bool shoot, bool stay) {
   struct Forget { Duel& d; CardIdx c; ~Forget() { d.redirect_first_.erase(c); } } forget{*this, c};  // 막혀도 고른 것을 남기지 않는다
   // 「バニッシュされない」·「次にバニッシュされる場合、バニッシュされない」(EFFECT_NO_MOVE + REASON_BANISH, 「次に」는 한 번 막고 지워진다 WX15-010)
   if (banish_blocked(c, reason, rp)) return false;
@@ -438,7 +444,7 @@ bool Duel::banish(CardIdx c, uint32_t reason, PlayerId rp, EffectId re, CardIdx 
       by = e->handler;
   ++players[card.controller].banished_this_turn;
   banisher = killer;
-  move_card(c, state.zones.find(card.owner, to), reason | REASON_BANISH, rp, Pos::Top, re);
+  if (!stay) move_card(c, state.zones.find(card.owner, to), reason | REASON_BANISH, rp, Pos::Top, re);
   ev.source = banisher = by;
   collect(ev, &before);
   banisher = kNoCard;
