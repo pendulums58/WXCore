@@ -51,7 +51,7 @@ static void print_stack() {
 //         wx_runner --train [세대 수] [--pairs 4] [--games 400] [--validate 2000] [--adopt-z 1.64] [--pool AI_] [--weights 파일] [--reports 폴더] [--seed N]  — 학습(ES)
 //         wx_runner --learn-value [판 수] [--holdout 400] [--lambda 0.7] [--alpha 0.05] [--pool AI_] [--out 파일] [--report 파일] [--seed N]  — 판 평가 함수 V(TD)
 //         wx_runner --learn-cards [판 수] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 카드 점수표(V 고정)
-//         wx_runner --branch [판 수] [--horizon 2] [--picks] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N] [--pick-stats 파일] [--samples 파일]  — 갈라 보기(판마다 결정 하나를 후보별로 다시 둔다)
+//         wx_runner --branch [판 수] [--horizon 2] [--picks | --both] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N] [--pick-stats 파일] [--samples 파일]  — 갈라 보기(판마다 결정 하나를 후보별로 다시 둔다)
 //         wx_runner --fit-model 기록.wxs... [--out 파일] [--report 파일] [--trees N] [--depth N] [--lr x] [--min-leaf N]  — 행동 이득 모델(ai-design 3-6): 갈라 보기 --samples 기록으로 GBDT 학습
 //         wx_runner --fit-picks 표.json 통계.json... [--report 파일]  — 고르기 모델(A5k): --pick-stats 합계를 더해 회귀하고 표의 "pick_model"에 쓴다
 //         wx_runner --learn-tags [판 수] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 행동 태그(효과가 고른 카드에 한 일, ai/data/action_tags.json)
@@ -190,6 +190,7 @@ int main(int argc, char** argv) {
       else if (a == "--built") o.pool.clear();
       else if (a == "--horizon" && i + 1 < argc) o.horizon = std::atoi(argv[++i]);
       else if (a == "--picks") o.picks = true;
+      else if (a == "--both") o.both = true;
       else if (a == "--vs-end") o.vs_end = true;
       else if (a == "--pick-stats" && i + 1 < argc) o.pick_stats = argv[++i];
       else if (a == "--samples" && i + 1 < argc) o.samples = argv[++i];

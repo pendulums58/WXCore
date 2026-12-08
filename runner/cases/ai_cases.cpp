@@ -945,6 +945,23 @@ TEST_CASE("ai: 행동 이득 기록 — 갈라 보기가 후보마다 (판 특�
   CHECK((t3.size() - h) % row == 0);
   CHECK(t3.compare(0, t2.size(), t2) == 0);
   CHECK(static_cast<uint8_t>(t3[t2.size() + 8]) <= 1);
+  // --both: 한 번 실행에 행동 선택·카드 고르기 기록이 함께 쌓인다
+  o.both = true;
+  o.games = 16;
+  o.samples = (dir / "both.wxs").string();
+  CHECK(wxvalue::run_branch(o) > 0);
+  {
+    const std::string t4 = read(o.samples);
+    const size_t h4 = head_size(t4);
+    int kinds[2] = {};
+    for (size_t at = h4; h4 && at + row <= t4.size(); at += row) {
+      float is_pick = 0;
+      std::memcpy(&is_pick, t4.data() + at + 13 + 4 * nx, 4);
+      ++kinds[is_pick == 1.0f ? 1 : 0];
+    }
+    CHECK(kinds[0] > 0 && kinds[1] > 0);
+  }
+  o.both = false;
   // 머리가 다른 파일에는 붙이지 않는다
   { std::ofstream(dir / "bad.wxs", std::ios::binary) << "WXS1xxxxxxxxxxxx"; }
   o.samples = (dir / "bad.wxs").string();

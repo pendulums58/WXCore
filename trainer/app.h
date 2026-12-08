@@ -31,7 +31,8 @@ class App {
   struct Settings {
     int units = 10, games = 400, pairs = 4, validate = 2000, holdout = 400, horizon = 2;
     float adopt_z = 1.64f, lambda = 0.7f, alpha = 0.05f;
-    bool picks = false, vs_end = false, fresh = false;
+    int picks = 0;  // 갈라 보기: 0 행동 선택, 1 카드 고르기(--picks), 2 판마다 번갈아(--both)
+    bool vs_end = false, fresh = false;
     int seed = 1;
     int threads = 1;  // 생성자에서 CPU 수 − 1
     int trees = 400, depth = 5, min_leaf = 100;  // 행동 이득 모델

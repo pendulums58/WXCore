@@ -610,7 +610,7 @@ int run_branch(const Options& opt) {
   const std::string vpath = opt.value.empty() ? wxtest::data_dir() + "/ai/data/value.json" : opt.value;
   const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/card_values.json" : opt.out;
   const std::string rep =
-      opt.report.empty() ? wxtest::data_dir() + (opt.picks ? "/ai/reports/branch_picks.md" : "/ai/reports/branch.md") : opt.report;
+      opt.report.empty() ? wxtest::data_dir() + (opt.picks && !opt.both ? "/ai/reports/branch_picks.md" : "/ai/reports/branch.md") : opt.report;
   const std::vector<std::string> pool = pool_of(opt);
   if (pool.empty()) {
     std::printf("FAIL branch: 덱 풀(%s)이 비었음\n", opt.pool.c_str());
@@ -630,7 +630,7 @@ int run_branch(const Options& opt) {
   load_cells(cells, games, old, &combos);
   // 고르기 모델 합계(A5k)
   PickStats pstats;
-  const bool want_pstats = opt.picks && !opt.pick_stats.empty();
+  const bool want_pstats = (opt.picks || opt.both) && !opt.pick_stats.empty();
   if (want_pstats) {
     const std::string ps_old = read_file(opt.pick_stats);
     if (!ps_old.empty() && !load_pick_stats(pstats, ps_old)) {
@@ -648,7 +648,7 @@ int run_branch(const Options& opt) {
   }
   // 끝내기 기준 표: --vs-end로 시작했거나 이미 그런 표에 이어 모은다(카드 고르기는 늘 후보 평균 기준이라 섞여도 된다)
   const bool end_table = opt.vs_end || old.find("\"baseline\": \"end\"") != std::string::npos;
-  const bool use_end = opt.vs_end && !opt.picks;
+  const bool use_end = opt.vs_end && (opt.both || !opt.picks);  // 카드 고르기 판에는 쓰지 않는다
   // 시작할 때의 카드 점수(Brain과 같은 계산): 연계 칸에는 이것이 설명하지 못한 나머지만 모은다
   std::map<std::tuple<uint32_t, uint32_t, uint32_t>, double> cv;
   {
@@ -672,7 +672,7 @@ int run_branch(const Options& opt) {
   const auto started = std::chrono::steady_clock::now();
   // 판 하나의 계산(대전·갈래). 공유 상태(V·카드 점수)는 읽기만 한다. 표에 더하기는 아래 apply가 판 순서대로
   struct Res {
-    bool failed = false, point = false, flat = false;
+    bool failed = false, point = false, flat = false, picks = false;
     int branches = 0, rejected = 0;
     uint64_t seed = 0;
     wxaimatch::Branch::Point pt;
@@ -685,6 +685,10 @@ int run_branch(const Options& opt) {
     const uint64_t h = mix(seed);
     const std::string& d0 = pool[h % pool.size()];
     const std::string& d1 = pool[(h >> 32) % pool.size()];
+    // 이 판이 갈라 볼 쪽(--both면 판마다 시드로)
+    const bool picks = opt.both ? ((h >> 17) & 1) != 0 : opt.picks;
+    const bool end_base = use_end && !picks;
+    res.picks = picks;
     if (std::getenv("WX_BRANCH_DEBUG")) {
       std::printf("  판 %d: 시드 %llu, %s 대 %s\n", g, static_cast<unsigned long long>(seed), d0.c_str(), d1.c_str());
       std::fflush(stdout);
@@ -692,7 +696,7 @@ int run_branch(const Options& opt) {
     std::vector<wxaimatch::Branch::Point> pts;
     wxaimatch::Branch base;
     base.points = &pts;
-    base.picks = opt.picks;
+    base.picks = picks;
     wxaimatch::Summary sum;
     std::string why;
     if (!wxaimatch::play(seed, d0, d1, true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &base)) {
@@ -703,10 +707,10 @@ int run_branch(const Options& opt) {
     for (size_t i = 0; i < pts.size(); ++i) {
       const auto& p = pts[i];
       // --picks: AI가 고르지 않은 배우는 카드가 있는 카드 고르기만. 아니면 후보 2개 이상의 행동 선택만
-      if (!opt.picks ? p.type == WX_REQ_SELECT_ACTION && p.kinds.size() >= 2
+      if (!picks ? p.type == WX_REQ_SELECT_ACTION && p.kinds.size() >= 2
                      : p.type == WX_REQ_SELECT_CARDS && !p.answer.empty() && p.answer.size() < p.handles.size())
         // --vs-end: 끝내기(안 하기) 선택지가 있는 지점만
-        if (!use_end || std::find(p.kinds.begin(), p.kinds.end(), static_cast<uint8_t>(WX_ACT_END)) != p.kinds.end())
+        if (!end_base || std::find(p.kinds.begin(), p.kinds.end(), static_cast<uint8_t>(WX_ACT_END)) != p.kinds.end())
           cand.push_back(i);
     }
     if (cand.empty()) return;
@@ -714,7 +718,7 @@ int run_branch(const Options& opt) {
     const size_t pi = cand[r % cand.size()];
     const auto& pt = pts[pi];
     // 같은 턴에 같은 자리가 마지막으로 고른 행동(끝 제외). Brain의 「직전 행동」과 같다
-    for (size_t j = pi; !opt.picks && j-- > 0 && pts[j].turn == pt.turn;) {
+    for (size_t j = pi; !picks && j-- > 0 && pts[j].turn == pt.turn;) {
       const auto& pj = pts[j];
       if (pj.type != WX_REQ_SELECT_ACTION || pj.seat != pt.seat || pj.chosen >= pj.kinds.size() || pj.kinds[pj.chosen] == WX_ACT_END || !pj.cids[pj.chosen]) continue;
       res.prev_cid = pj.cids[pj.chosen];
@@ -725,16 +729,16 @@ int run_branch(const Options& opt) {
     // 갈라 볼 후보: 고른 것 + 나머지(많으면 무작위로). 카드 고르기는 AI가 고른 카드 중 하나(swap_out)를 고르지 않은 카드로 바꾼 답
     std::vector<uint32_t> alts;
     size_t swap_out = 0;
-    if (opt.picks) {
+    if (picks) {
       r = mix(r);
       swap_out = r % pt.answer.size();
     }
-    const uint32_t chosen_opt = !opt.picks ? pt.chosen
+    const uint32_t chosen_opt = !picks ? pt.chosen
                                            : static_cast<uint32_t>(std::find(pt.handles.begin(), pt.handles.end(), pt.answer[swap_out]) -
                                                                    pt.handles.begin());
     for (uint32_t i = 0; i < pt.kinds.size(); ++i) {
       if (i == chosen_opt) continue;
-      if (opt.picks && (!pt.kinds[i] || std::find(pt.answer.begin(), pt.answer.end(), pt.handles[i]) != pt.answer.end())) continue;
+      if (picks && (!pt.kinds[i] || std::find(pt.answer.begin(), pt.answer.end(), pt.handles[i]) != pt.answer.end())) continue;
       alts.push_back(i);
     }
     for (size_t i = alts.size(); i > 1; --i) {
@@ -745,7 +749,7 @@ int run_branch(const Options& opt) {
     alts.insert(alts.begin(), chosen_opt);
     // --vs-end: 끝내기 갈래는 늘 둔다(이득의 기준)
     const uint32_t end_opt = static_cast<uint32_t>(std::find(pt.kinds.begin(), pt.kinds.end(), static_cast<uint8_t>(WX_ACT_END)) - pt.kinds.begin());
-    if (use_end && std::find(alts.begin(), alts.end(), end_opt) == alts.end()) {
+    if (end_base && std::find(alts.begin(), alts.end(), end_opt) == alts.end()) {
       if (alts.size() >= kMaxAlts) alts.back() = end_opt;
       else alts.push_back(end_opt);
     }
@@ -754,8 +758,8 @@ int run_branch(const Options& opt) {
       wxaimatch::Branch br;
       br.at = pt.index;
       br.pick = a;
-      br.picks = opt.picks;
-      if (opt.picks) {
+      br.picks = picks;
+      if (picks) {
         br.pick_answer = pt.answer;
         br.pick_answer[swap_out] = pt.handles[a];
       }
@@ -820,7 +824,7 @@ int run_branch(const Options& opt) {
       if (a == chosen_opt) chosen_q = v;
     }
     mean /= q.size();
-    if (use_end) {  // 기준 = 끝내기 갈래
+    if (use_end && !res.picks) {  // 기준 = 끝내기 갈래
       const auto e = std::find_if(q.begin(), q.end(), [&](const auto& x) { return x.first == end_opt; });
       if (e == q.end()) return;
       mean = e->second;
@@ -833,7 +837,7 @@ int run_branch(const Options& opt) {
     };
     for (const auto& e : q) mean_cv += cv_of(e.first);
     mean_cv /= q.size();
-    if (want_pstats && pt.pf.size() == pt.kinds.size() * pick_dim()) {
+    if (want_pstats && res.picks && pt.pf.size() == pt.kinds.size() * pick_dim()) {
       // 특징·이득을 지점 안에서 가운데로(같은 답에서 카드 하나만 바꿨으므로 차이가 그 카드 몫)
       const size_t F = pick_dim();
       std::vector<double> mx(F, 0), x(F);
@@ -904,7 +908,7 @@ int run_branch(const Options& opt) {
   };
   std::vector<Row> cr;
   for (const auto& [k, v] : cells)
-    if ((std::get<1>(k) >= 32) == opt.picks)  // 이번에 갈라 본 쪽(행동 또는 카드 고르기)만
+    if (opt.both || (std::get<1>(k) >= 32) == opt.picks)  // 이번에 갈라 본 쪽(행동 또는 카드 고르기, --both면 둘 다)만
       cr.push_back({v.second / (v.first + kShrink), std::get<0>(k), std::get<1>(k), std::get<2>(k), v.first});
   std::sort(cr.begin(), cr.end(), [](const Row& a, const Row& b) { return a.rel > b.rel; });
   static const char* kSits[] = {"초반·상대 턴", "초반·내 턴", "중반·상대 턴", "중반·내 턴", "후반·상대 턴", "후반·내 턴"};

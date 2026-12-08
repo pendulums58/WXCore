@@ -138,7 +138,7 @@ void App::load_staged(const std::string& kind) {
   s.lambda = static_cast<float>(o("lambda", s.lambda));
   s.alpha = static_cast<float>(o("alpha", s.alpha));
   s.horizon = static_cast<int>(o("horizon", s.horizon));
-  s.picks = o("picks", 0) != 0;
+  s.picks = static_cast<int>(o("picks", 0));
   s.threads = static_cast<int>(o("threads", s.threads));
   s.vs_end = o("vs_end", 0) != 0;
   s.trees = static_cast<int>(o("trees", s.trees));
@@ -498,7 +498,12 @@ void App::draw_settings() {
     } else {
       ImGui::InputInt("비교 턴(horizon)", &s.horizon);
       ImGui::SameLine();
-      ImGui::Checkbox("카드 고르기(--picks)", &s.picks);
+      ImGui::RadioButton("행동", &s.picks, 0);
+      ImGui::SameLine();
+      ImGui::RadioButton("카드 고르기", &s.picks, 1);
+      ImGui::SameLine();
+      ImGui::RadioButton("둘 다", &s.picks, 2);
+      help("둘 다: 판마다 행동 선택·카드 고르기 중 하나를 갈라 본다. 행동 이득 모델 기록이 양쪽으로 쌓인다");
       ImGui::SameLine();
       ImGui::Checkbox("끝내기 대비(--vs-end)", &s.vs_end);
       ImGui::TextColored(kDimText, "V는 ai/data/value.json(채택된 것)을 쓴다");

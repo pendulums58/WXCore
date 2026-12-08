@@ -21,6 +21,7 @@ struct Options {
   std::string value;     // run_cards·run_branch가 쓰는 V 파일. 비우면 ai/data/value.json
   int horizon = 2;       // run_branch: 갈라진 뒤 이 턴 수가 지나면 V로 비교
   bool picks = false;    // run_branch: 행동 선택 대신 카드 고르기 지점만 갈라 본다(A5i)
+  bool both = false;     // run_branch: 판마다 행동 선택·카드 고르기 중 하나를 시드로 정해 갈라 본다(picks보다 우선)
   bool vs_end = false;   // run_branch: 후보 평균 대신 「끝내기(안 하기)」 갈래 대비 이득을 모은다(끝내기가 있는 지점만)
   // run: 특징 이름(쉼표로). drop은 가중치 0으로 고정(빼기), nonneg·nonpos는 그 부호로 묶는다(자원 특징 실험)
   std::string drop, nonneg, nonpos;

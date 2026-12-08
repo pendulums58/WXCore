@@ -131,6 +131,9 @@ TEST_CASE("trainer: V·갈라 보기는 묶음 하나가 한 세대", "docs/ai-t
   CHECK(has_arg(a, "--value", (p.data() / "value.json").string()));
   CHECK(has_arg(a, "--out", (p.staging("branch") / "card_values.json").string()));
   CHECK(std::find(a.begin(), a.end(), "--picks") != a.end() && std::find(a.begin(), a.end(), "--vs-end") == a.end());
+  b.opt["picks"] = 2;  // 둘 다
+  a = wxjob::runner_args(p, b);
+  CHECK(std::find(a.begin(), a.end(), "--both") != a.end() && std::find(a.begin(), a.end(), "--picks") == a.end());
   // 행동 태그는 staging의 action_tags.json에 쓰고, 채택하면 ai/data/로(AI가 읽는다)
   wxjob::Job t;
   t.kind = "tags";
