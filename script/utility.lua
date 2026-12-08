@@ -518,8 +518,12 @@ end
 
 -- 「《ダウン》」: 업 상태의 자신을 다운한다. e:SetCost(aux.SelfDownCost)
 function aux.SelfDownCost(e, tp, eg, ep, ev, re, r, rp, chk)
-  if chk == 0 then return e:GetHandler():IsUp() end
-  Duel.Down(e:GetHandler(), REASON_COST)
+  local h = e:GetHandler()
+  if chk == 0 then
+    if e:IsAbilityType(ABILITY_IGNITION) and h:HasKeyword(EFFECT_NO_SELF_DOWN_COST) then return false end
+    return h:IsUp()
+  end
+  Duel.Down(h, REASON_COST)
 end
 
 -- 「手札を(…を)N枚捨てる」 코스트. e:SetCost(aux.DiscardCost(1,filter)). filter(c)는 없어도 된다

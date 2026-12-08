@@ -249,6 +249,7 @@ Task<> Duel::turn(uint32_t from) {
   bounced_this_turn_ = 0;
   for (auto& pl : players) pl.crushed_last_turn = pl.crushed_this_turn;
   players[0].crushed_this_turn = players[1].crushed_this_turn = 0;
+  players[0].opp_effect_life_left_this_turn = players[1].opp_effect_life_left_this_turn = 0;
   players[0].crush_log.clear();
   players[1].crush_log.clear();
   players[0].arts_used_this_turn = players[1].arts_used_this_turn = 0;
@@ -562,6 +563,41 @@ Effect* Duel::grow_proc(CardIdx next) {
 Task<bool> Duel::grow_paying(PlayerId p, CardIdx next) {
   const ZoneId z = state.zones.find(p, ZoneKind::LrigCenter);
   if (!can_grow(z, next)) co_return false;  // 낼 수 없는 코스트를 묻지 않는다(PR-476 AI 덱 랜덤 대전에서 발견)
+  co_return co_await grow(p, z, next, false);
+}
+
+bool Duel::can_grow_assist_to_main(PlayerId p, CardIdx assist, CardIdx next) {
+  const ZoneId z = state.cards.get(assist).zone;
+  if (z == kNoZone || state.zones.get(z).kind != ZoneKind::LrigAssist || state.zones.get(z).owner != p || occupant(z) != assist) return false;
+  if (state.cards.get(next).zone != state.zones.find(p, ZoneKind::LrigDeck)) return false;
+  if (player_affected(p, EFFECT_CANNOT_GROW)) return false;
+  const uint32_t t = data(text_of(next)).type;
+  if (!(t & TYPE_LRIG) || (t & TYPE_ASSIST_LRIG)) return false;
+  if (!grow_level_ok(p, assist, next)) return false;
+  for (Effect* e : affecting(assist, EFFECT_GROW_ONLY))
+    if (e->target_ref && !call_filter(e->target_ref, e->id, next)) return false;
+  const auto base_types = lrig_types_of(assist);
+  const auto types = lrig_types_of(next);
+  const bool any_type = effects.seen(EFFECT_GROW_ANY_TYPE) && has_keyword(next, EFFECT_GROW_ANY_TYPE);
+  if (!any_type && std::none_of(types.begin(), types.end(), [&](uint32_t x) {
+        return std::find(base_types.begin(), base_types.end(), x) != base_types.end();
+      }))
+    return false;
+  std::string cost = grow_cost_zero(p, next) ? std::string() : use_cost(p, next);
+  if (Effect* g = grow_proc(next)) {
+    Pending pt;
+    pt.effect = g->id;
+    pt.handler = next;
+    pt.player = p;
+    if (g->cost_ref && !call_trigger_check(g->cost_ref, pt, true)) return false;
+    if (g->min_cost_ref) cost = call_cost(g->min_cost_ref, g->id, p, cost);
+  }
+  return can_pay(p, cost);
+}
+
+Task<bool> Duel::grow_assist_to_main(PlayerId p, CardIdx assist, CardIdx next) {
+  if (!can_grow_assist_to_main(p, assist, next)) co_return false;
+  const ZoneId z = state.cards.get(assist).zone;
   co_return co_await grow(p, z, next, false);
 }
 
@@ -1384,6 +1420,20 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
                   can = true;
                 }
             }
+          // 「《ガードアイコン》を持つカードを１枚捨てる代わりにこのシグニを場からトラッシュに置いてもよい」(WX26-P1-073)
+          if (extra == 0 && !by_three && effects.seen(EFFECT_GUARD_COST))
+            for (ZoneKind zk : {ZoneKind::Signi, ZoneKind::Cheer})
+              for (ZoneId z : state.zones.zones_of(opp, zk)) {
+                const CardIdx c = occupant(z);
+                if (c == kNoCard) continue;
+                bool ok = false;
+                for (Effect* e : affecting(c, EFFECT_GUARD_COST))
+                  if (e->label == GUARD_COST_SIGNI_ALT) ok = true;
+                if (ok && std::find(guards.begin(), guards.end(), c) == guards.end()) {
+                  guards.push_back(c);
+                  can = true;
+                }
+              }
           if (!can || guards.size() < per || guard_banned(opp)) guards.clear();
           uint32_t most = std::min<uint32_t>(static_cast<uint32_t>(hits),
                                              by_three ? usable + static_cast<uint32_t>(hand.size() - usable) / 3 : static_cast<uint32_t>(guards.size()) / per);
@@ -1434,7 +1484,7 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
             for (uint32_t c : g.picks)
               if (auto it = alt_cost.find(c); it != alt_cost.end()) alt_more += it->second;
             for (uint32_t c : g.picks)
-              move_card(c, state.zones.find(opp, ZoneKind::Trash), (location_of(c) & LOCATION_ENA ? REASON_COST : REASON_DISCARD) | REASON_GUARD, opp);
+              move_card(c, state.zones.find(opp, ZoneKind::Trash), ((location_of(c) & (LOCATION_ENA | LOCATION_SZONE)) ? REASON_COST : REASON_DISCARD) | REASON_GUARD, opp);
             if (!alt_more.empty()) co_await pay_by_effect(opp, alt_more);
             if (by_three) {
               const auto ok = static_cast<uint32_t>(std::count_if(g.picks.begin(), g.picks.end(), [&](uint32_t c) { return has_guard(c) && !cannot_guard(opp, c); }));
@@ -1458,6 +1508,46 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
             }
             for (uint32_t i = 0; i < guarded_hits && !gcost.empty(); ++i) co_await pay_by_effect(opp, gcost);
             for (uint32_t i = 0; i < guarded_hits; ++i) {
+              Event gd;
+              gd.code = EVENT_GUARDED;
+              gd.player = opp;
+              raise(gd);
+            }
+          }
+          // 「《ガードアイコン》を持つカードを１枚捨てる代わりにこの能力を失ってもよい」(WX26-P1-002 リコレクト):
+          // 남은 가드 횟수가 있고 가드 금지 상태가 아니며 추가 가드 코스트(gcost·tax)를 낼 수 있으면 묻는다(FAQ 2)
+          if (extra == 0 && !guard_banned(opp) && guarded_hits < static_cast<uint32_t>(hits) && effects.seen(EFFECT_GUARD_COST)) {
+            std::vector<EffectId> lose_alts;
+            for (Effect* e : player_effects(opp, EFFECT_GUARD_COST))
+              if (e->label == GUARD_COST_LOSE_ABILITY) lose_alts.push_back(e->id);
+            for (EffectId eid : lose_alts) {
+              if (guarded_hits >= static_cast<uint32_t>(hits)) break;
+              Effect* e = effects.get(eid);
+              if (!e) continue;
+              if (!gcost.empty() && !can_pay(opp, gcost)) continue;
+              const uint32_t hsz = static_cast<uint32_t>(state.zones.get(state.zones.find(opp, ZoneKind::Hand)).cards.size());
+              const uint32_t esz = static_cast<uint32_t>(state.zones.get(state.zones.find(opp, ZoneKind::Ena)).cards.size());
+              if (tax > 0 && hsz + esz < tax) continue;
+              Request r = yesno_req(opp, HINT_SCRIPT);
+              r.source = e->handler;
+              r.source_desc = e->desc;
+              if ((co_await ask(std::move(r))).picks[0] != 1) continue;
+              delete_effect(eid);
+              for (uint32_t i = 0; i < tax; ++i) {
+                const auto& h2 = state.zones.get(state.zones.find(opp, ZoneKind::Hand)).cards;
+                const bool pay = can_pay(opp, "{C}");
+                if (!h2.empty()) {
+                  Request tr = cards_req(opp, HINT_DISCARD, h2, pay ? 0 : 1, 1);
+                  Response t = co_await ask(std::move(tr));
+                  if (!t.picks.empty()) {
+                    move_card(t.picks[0], state.zones.find(opp, ZoneKind::Trash), REASON_DISCARD, opp);
+                    continue;
+                  }
+                }
+                if (pay) co_await pay_by_effect(opp, "{C}");
+              }
+              if (!gcost.empty()) co_await pay_by_effect(opp, gcost);
+              ++guarded_hits;
               Event gd;
               gd.code = EVENT_GUARDED;
               gd.player = opp;
@@ -2418,7 +2508,9 @@ Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
     }
   }
   // 「ダメージを受ける場合、代わりに手札を１枚捨ててもよい」(WX24-P3-005)·「代わりにアシストルリグ２体をダウンしてもよい」(WX24-P3-043):
-  // SetCost가 있는 EFFECT_DAMAGE_SUBSTITUTE. 낼 수 있으면 묻고, 내면 대신한다(그 뒤 처리는 코스트 함수가 한다)
+  // SetCost가 있는 EFFECT_DAMAGE_SUBSTITUTE.
+  // EFFECT_FLAG_REPLACE_FORCED가 있으면 강제 대체(WX26-P1-006 ②: 패가 없어 대체 못해도 횟수 1회 차감, FAQ 2·3).
+  // 없으면 낼 수 있을 때 묻고, 내면 대신한다(그 뒤 처리는 코스트 함수가 한다)
   for (Effect* e : player_effects(p, EFFECT_DAMAGE_SUBSTITUTE)) {
     if (!e->cost_ref) continue;
     // SetTarget이 있으면 데미지를 주는 카드가 그것일 때만(「シグニによってダメージを受ける場合、代わりに手札を１枚捨ててもよい」 WX25-P2-006)
@@ -2427,12 +2519,25 @@ Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
     vt.effect = e->id;
     vt.handler = e->handler;
     vt.player = p;
-    if (!call_trigger_check(e->cost_ref, vt, true)) continue;
+    const int cost_ref = e->cost_ref;
+    const bool forced = (e->property & EFFECT_FLAG_REPLACE_FORCED) != 0;
+    if (forced) {
+      const bool can = call_trigger_check(cost_ref, vt, true);
+      if (e->label > 0) {
+        if (--e->label == 0) delete_effect(e->id);
+      } else if (e->property & EFFECT_FLAG_NEXT_USE) {
+        delete_effect(e->id);
+      }
+      if (!can) continue;
+      co_await run_lua(cost_ref, vt, true);
+      co_return;
+    }
+    if (!call_trigger_check(cost_ref, vt, true)) continue;
     Request r = yesno_req(p, HINT_SCRIPT);
     r.source = e->handler;
     r.source_desc = e->desc;
     if ((co_await ask(std::move(r))).picks[0] != 1) continue;
-    co_await run_lua(e->cost_ref, vt, true);
+    co_await run_lua(cost_ref, vt, true);
     co_return;
   }
   // 「ダメージを受ける場合、代わりにこのキーを場からルリグトラッシュに置いてもよい」(PR-K085)
@@ -2525,14 +2630,25 @@ void Duel::crush(PlayerId p, uint32_t n, PlayerId by, bool damage, CardIdx src) 
         if (e->property & EFFECT_FLAG_NEXT_USE) delete_effect(e->id);
         to_trash = true;
       }
+    crushing_by_effect_ = (!damage && !lancer_crush_);
     move_card(c, to_trash ? state.zones.find(p, ZoneKind::Trash) : check, REASON_DAMAGE, by);
+    crushing_by_effect_ = false;
     if (!to_trash) crushed_.push_back(c);
-    // 「ライフバーストは発動しない」(EFFECT_NO_BURST): 크러시하는 카드에 걸면 그 카드가 크러시한 것(WX16-067),
+    // 「ライフバーストは発動しない」(EFFECT_NO_BURST): 크러시하는 카드에 걸면 그 카드가 크러시한 것(WX16-067, EFFECT_FLAG_NEXT_USE면 어택 크러시 맨 위 1장만 WX26-P1-083 FAQ 1),
     // 라이프 클로스의 주인에 걸면 그 플레이어의 것(「次にクラッシュされる…」 WXEX1-72는 EFFECT_FLAG_NEXT_USE로 한 장)
     if (effects.seen(EFFECT_NO_BURST)) {
       bool no = false;
       if (src != kNoCard)
-        for (Effect* e : affecting(src, EFFECT_NO_BURST)) no |= !player_form(*e);
+        for (Effect* e : affecting(src, EFFECT_NO_BURST)) {
+          if (player_form(*e)) continue;
+          if (e->property & EFFECT_FLAG_NEXT_USE) {
+            if (!damage || lancer_crush_ || src != attacking) continue;
+            no = true;
+            delete_effect(e->id);
+            break;
+          }
+          no = true;
+        }
       if (!no)
         for (Effect* e : player_effects(p, EFFECT_NO_BURST)) {
           if (!player_form(*e) || e->target_ref) continue;  // SetTarget이 있는 것은 발동할 때 본다

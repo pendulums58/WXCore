@@ -294,6 +294,8 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
 
   // 「ライフクロスが他の領域に移動したとき」(WXK08-028): 크러시·효과 모두
   if (from != kNoZone && state.zones.get(from).kind == ZoneKind::LifeCloth && state.zones.get(to).kind != ZoneKind::LifeCloth) {
+    if (rp != card.owner && ((reason & REASON_EFFECT) || crushing_by_effect_))
+      ++players[card.owner].opp_effect_life_left_this_turn;
     Event left = ev;
     left.code = EVENT_LIFE_LEFT;
     left.player = card.owner;

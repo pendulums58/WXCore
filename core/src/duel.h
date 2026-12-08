@@ -81,6 +81,7 @@ struct PlayerState {
   uint32_t field_trashed_phase = 0;    // 이 페이즈에 장에서 트래시에 놓인 이 플레이어의 시그니 수(WX18-056)
   std::vector<CardIdx> left_field_phase;  // 이 페이즈에 장을 떠난 이 플레이어의 시그니(「そのアタックフェイズの間に…場を離れていた」 WX24-P2-075)
   uint32_t opp_to_deck_this_turn = 0;  // 이 턴에 이 플레이어의 효과로 상대 카드가 덱으로 옮겨진 장수(WDK09-014)
+  uint32_t opp_effect_life_left_this_turn = 0;  // 이 턴에 상대 효과로 다른 영역으로 이동한 이 플레이어의 라이프 클로스 장수(대미지 크러시 제외, WX26-P1-048)
 };
 
 // 대전 종료(패배 확정). 코루틴을 타고 최상위까지 올라간다.
@@ -265,6 +266,10 @@ class Duel {
   bool front_ok(PlayerId p, ZoneId z);  // EFFECT_MUST_FRONT
   // 그 존(센터·어시스트)의 루리그 위에 next로 그로우할 수 있는가. 그로우 코스트를 낼 수 있는지까지
   bool can_grow(ZoneId z, CardIdx next);
+  // 「レベル２のアシストルリグ１体はあなたのルリグデッキのレベル３のルリグ１枚にグロウする」(WX26-P1-049):
+  // 어시스트 존의 루리그 위에 일반(어시스트 아님) 루리그로 그로우 가능 여부 및 실행
+  bool can_grow_assist_to_main(PlayerId p, CardIdx assist, CardIdx next);
+  Task<bool> grow_assist_to_main(PlayerId p, CardIdx assist, CardIdx next);
   // 루리그 3체가 모두 그 팀인가(용어집: チームアイコン). 루리그가 1체뿐이면 거짓
   bool team_ok(PlayerId p, const std::string& team);
   bool same_team(PlayerId p);  // 루리그 3체가 같은 팀을 함께 가졌는가(「ルリグ３体が同じチームの場合」)
@@ -353,6 +358,7 @@ class Duel {
   EffectId activate_effect(CardIdx c);
   bool next_attack_negated();
   bool lancer_crush_ = false;  // EVENT_CRUSHED에 REASON_LANCER
+  bool crushing_by_effect_ = false;  // 직접 효과 크러시 중(대미지·랜서 제외, WX26-P1-048)
   std::unordered_map<CardIdx, std::vector<Cid>> resona_mats_;  // 레조나가 출현 조건으로 트래시에 둔 카드(WX07-009)
   void note_arts_hit(CardIdx c, EffectId re);  // EVENT_ARTS_HIT
   std::vector<CardIdx> down_log_[2];  // 이 턴 메인 페이즈에 다운 상태가 된 카드(같은 카드가 여러 번이면 여러 번). WX05-042  // 카드의 사용 효과(EFFECT_TYPE_ACTIVATE)
