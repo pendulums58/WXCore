@@ -3,8 +3,8 @@
 #   powershell -ExecutionPolicy Bypass -File tools/release.ps1 [-SkipBuild]
 #
 # 만드는 것(dist/):
-#   WXCore/                 클라이언트 폴더(Release exe·DLL·동봉 코어, config/, formats/)
-#   WXCore-<버전>.zip        설치·업데이트 같이 씀. update.json이 가리킨다. 덱은 AI 덱(decks/AI_*.json, executor와 짝)만 넣는다
+#   BatoruPath/             클라이언트 폴더(Release exe·DLL·동봉 코어, config/, formats/)
+#   BatoruPath-<버전>.zip    설치·업데이트 같이 씀. update.json이 가리킨다. 덱은 AI 덱(decks/AI_*.json, executor와 짝)만 넣는다
 #                           (나머지 decks/는 스크립트 시험 덱이라 배포에 의미 없음, 사용자 결정 2026-12-03)
 #   update.json             {"version", "files":[{name,url,md5}]}  → 릴리즈 자산으로 올린다
 #   repo_core/bin/          코어 저장소(WXCore_Core)에 올릴 wxcore.dll
@@ -29,16 +29,18 @@ if (-not $SkipBuild) {
   if ($LASTEXITCODE -ne 0) { throw '빌드 실패' }
 }
 $bin = "$root\build\msvc\frame\Release"
-if (-not (Test-Path "$bin\wx_frame.exe")) { throw "Release 빌드가 없다: $bin" }
+if (-not (Test-Path "$bin\batoru_path.exe")) { throw "Release 빌드가 없다: $bin" }
 
 $dist = "$root\dist"
 if (Test-Path $dist) { Remove-Item -Recurse -Force $dist }
 New-Item -ItemType Directory -Force $dist | Out-Null
 
 # ── 클라이언트 ──
-$client = "$dist\WXCore"
+$client = "$dist\BatoruPath"
 New-Item -ItemType Directory -Force "$client\config", "$client\formats" | Out-Null
-Copy-Item "$bin\wx_frame.exe", "$bin\*.dll" $client
+Copy-Item "$bin\batoru_path.exe", "$bin\*.dll" $client
+# 예전 이름(0.13.22까지 wx_frame.exe): 예전 클라이언트는 업데이트 뒤 이 이름으로 다시 켜고, 새 exe는 그때 batoru_path.exe를 띄운다
+Copy-Item "$bin\batoru_path.exe" "$client\wx_frame.exe"
 Copy-Item "$root\formats\*.lua" "$client\formats"
 # AI와 대전의 가중치(없으면 AI가 기본값을 쓴다)
 New-Item -ItemType Directory -Force "$client\ai\data" | Out-Null
@@ -60,7 +62,7 @@ $cfg = Get-Content "$root\config\configs.json" -Raw -Encoding UTF8
 $cfg = $cfg -replace '"update_url":\s*"[^"]*"', ('"update_url": "https://github.com/' + $owner + '/WXCore/releases/latest/download/update.json"')
 [IO.File]::WriteAllText("$client\config\configs.json", $cfg, (New-Object Text.UTF8Encoding $false))
 
-$zip = "WXCore-$ver.zip"
+$zip = "BatoruPath-$ver.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($client, "$dist\$zip")
 
 $md5 = (Get-FileHash -Algorithm MD5 "$dist\$zip").Hash.ToLower()

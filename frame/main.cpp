@@ -15,6 +15,12 @@
 #include "core_loader.h"
 #include "view.h"
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
 namespace {
 
 // 카드 텍스트가 일본어·한국어라 두 글꼴을 합친다(Windows 기본 글꼴)
@@ -46,6 +52,34 @@ void load_fonts(ImGuiIO& io, float size) {
 }  // namespace
 
 int main(int argc, char** argv) {
+#ifdef _WIN32
+  // 예전 이름(wx_frame.exe)으로 켜졌으면 옆의 batoru_path.exe를 띄우고 끝낸다. 예전 클라이언트는 업데이트 뒤
+  // 자기 이름으로 다시 켜므로, 배포 zip에 같은 exe를 wx_frame.exe로도 넣어 둔다(release.ps1)
+  {
+    wchar_t self[MAX_PATH];
+    const DWORD n = GetModuleFileNameW(nullptr, self, MAX_PATH);
+    const std::filesystem::path me(std::wstring(self, n));
+    const std::filesystem::path next = me.parent_path() / L"batoru_path.exe";
+    std::error_code ec;
+    if (_wcsicmp(me.filename().c_str(), L"wx_frame.exe") == 0 && std::filesystem::exists(next, ec)) {
+      // 명령줄에서 첫 토큰(예전 exe 경로)만 바꾼다
+      const std::wstring line = GetCommandLineW();
+      size_t at = 0;
+      if (!line.empty() && line[0] == L'"') at = line.find(L'"', 1) == std::wstring::npos ? line.size() : line.find(L'"', 1) + 1;
+      else at = line.find(L' ') == std::wstring::npos ? line.size() : line.find(L' ');
+      std::wstring cmd = L"\"" + next.wstring() + L"\"" + line.substr(at);
+      STARTUPINFOW si{};
+      si.cb = sizeof si;
+      PROCESS_INFORMATION pi{};
+      const std::wstring dir = me.parent_path().wstring();
+      if (CreateProcessW(next.c_str(), cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, dir.c_str(), &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        return 0;
+      }
+    }
+  }
+#endif
   if (!SDL_Init(SDL_INIT_VIDEO)) {
     std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
     return 1;
@@ -57,7 +91,7 @@ int main(int argc, char** argv) {
     if (a == "--shot") flags |= SDL_WINDOW_HIDDEN;  // 저장만 하므로 창을 띄우지 않는다
     if (a == "--size" && i + 1 < argc) std::sscanf(argv[i + 1], "%dx%d", &win_w, &win_h);  // 창 크기 확인용
   }
-  SDL_Window* window = SDL_CreateWindow("WIXOSS 시뮬레이터", win_w, win_h, flags);
+  SDL_Window* window = SDL_CreateWindow("Batoru Path - WIXOSS 시뮬레이터", win_w, win_h, flags);
   SDL_Renderer* renderer = window ? SDL_CreateRenderer(window, nullptr) : nullptr;
   if (!renderer) {
     std::fprintf(stderr, "창/렌더러: %s\n", SDL_GetError());

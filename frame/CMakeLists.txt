@@ -10,6 +10,8 @@ add_executable(wx_frame main.cpp core_loader.cpp game.cpp ai_play.cpp net.cpp on
 if(WIN32)
   target_sources(wx_frame PRIVATE utf8.manifest)
 endif()
+# 프레임 이름 「バトルパス」(사용자 결정 2026-12-09). 대상 이름은 wx_frame 그대로, 파일만 batoru_path.exe
+set_target_properties(wx_frame PROPERTIES OUTPUT_NAME batoru_path)
 target_include_directories(wx_frame PRIVATE ${Stb_INCLUDE_DIR})
 target_link_libraries(wx_frame PRIVATE wxdata wxview wxai SDL3::SDL3 imgui::imgui libevent::core libgit2::libgit2package CURL::libcurl miniz::miniz)
 # 클라이언트 버전(자동 업데이트가 update.json의 version과 비교한다)
