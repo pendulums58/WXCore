@@ -107,33 +107,27 @@ struct Node {
   float v = 0;
 };
 
-}  // namespace
+// 나무 키우기(제곱 손실, 히스토그램 분할). 검증은 지점(묶음) 단위로 떼고, 검증 오차가 가장 좋았던 나무 수까지만 남긴다.
+// 끝나면 r.pred는 모든 줄의 예측(구간으로 나무를 탄 값)
+struct Fit {
+  std::vector<uint32_t> train, val;
+  std::vector<std::vector<Node>> trees;
+  std::vector<double> importance, pred;
+  double base = 0, val0 = 0, best_val = 0;
+  size_t grown = 0;
+};
 
-int run_fit(const Options& opt) {
-  const auto started = std::chrono::steady_clock::now();
-  const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/action_model.json" : opt.out;
-  const std::string rep = opt.report.empty() ? wxtest::data_dir() + "/ai/reports/action_model.md" : opt.report;
-  Data d;
-  for (const auto& in : opt.inputs) {
-    std::string why;
-    if (!load(in, d, why)) {
-      std::printf("FAIL fit-model: %s\n", why.c_str());
-      return 0;
-    }
-  }
+bool grow(const Data& d, const Options& opt, const char* tag, Fit& r) {
   const size_t N = d.rows(), F = d.dim();
-  if (N < static_cast<size_t>(4 * opt.min_leaf)) {
-    std::printf("FAIL fit-model: 후보가 너무 적음(%zu줄)\n", N);
-    return 0;
-  }
   // 지점 단위로 검증을 떼어 둔다
   std::vector<uint8_t> is_val(N);
   for (size_t i = 0; i < N; ++i) is_val[i] = mix(d.point[i] * 2654435761ull + 17) % static_cast<uint64_t>(opt.holdout) == 0;
-  std::vector<uint32_t> train, val;
+  auto& train = r.train;
+  auto& val = r.val;
   for (uint32_t i = 0; i < N; ++i) (is_val[i] ? val : train).push_back(i);
   if (train.empty() || val.empty()) {
-    std::printf("FAIL fit-model: 학습·검증으로 나눌 지점이 모자람\n");
-    return 0;
+    std::printf("FAIL %s: 학습·검증으로 나눌 지점이 모자람\n", tag);
+    return false;
   }
   // 특징마다 구간 경계(학습 줄에서 최대 20만 개를 골라 분위수). 값 종류가 적으면 값 그대로
   const int B = std::clamp(opt.bins, 2, 255);
@@ -165,19 +159,23 @@ int run_fit(const Options& opt) {
       bx[i * F + f] = static_cast<uint8_t>(std::lower_bound(c.begin(), c.end(), d.x[i * F + f]) - c.begin());
     }
   // 상수: 학습 줄 평균(지점 안에서 가운데로 맞춘 이득이라 거의 0)
-  double base = 0;
+  double& base = r.base;
+  base = 0;
   for (uint32_t i : train) base += d.y[i];
   base /= static_cast<double>(train.size());
-  std::vector<double> pred(N, base);
+  auto& pred = r.pred;
+  pred.assign(N, base);
   auto mse = [&](const std::vector<uint32_t>& rows) {
     double s = 0;
     for (uint32_t i : rows) s += (d.y[i] - pred[i]) * (d.y[i] - pred[i]);
     return s / static_cast<double>(rows.size());
   };
-  const double val0 = mse(val);
-  std::vector<std::vector<Node>> trees;
-  std::vector<double> importance(F, 0);
-  double best_val = val0;
+  const double val0 = r.val0 = mse(val);
+  auto& trees = r.trees;
+  auto& importance = r.importance;
+  importance.assign(F, 0);
+  double& best_val = r.best_val;
+  best_val = val0;
   size_t best_n = 0;
   int since = 0;
   const double lam = opt.lambda;
@@ -234,12 +232,12 @@ int run_fit(const Options& opt) {
         n.t = cuts[static_cast<size_t>(bf)][bb];
         n.l = static_cast<int32_t>(nodes.size());
         n.r = n.l + 1;
-        const int32_t l = n.l, r = n.r;
+        const int32_t left = n.l, right = n.r;
         nodes.resize(nodes.size() + 2);
         std::vector<uint32_t> lr[2];
         for (uint32_t i : rows) lr[bx[static_cast<size_t>(i) * F + static_cast<size_t>(bf)] <= bb ? 0 : 1].push_back(i);
-        next.emplace_back(l, std::move(lr[0]));
-        next.emplace_back(r, std::move(lr[1]));
+        next.emplace_back(left, std::move(lr[0]));
+        next.emplace_back(right, std::move(lr[1]));
       }
       level.swap(next);
     }
@@ -270,11 +268,11 @@ int run_fit(const Options& opt) {
     }
   }
   // 검증이 가장 좋았던 나무 수까지만
-  const size_t grown = trees.size();
+  r.grown = trees.size();
   trees.resize(best_n);
   if (trees.empty()) {
-    std::printf("FAIL fit-model: 검증 오차를 줄이는 나무가 없음(후보 %zu줄)\n", N);
-    return 0;
+    std::printf("FAIL %s: 검증 오차를 줄이는 나무가 없음(%zu줄)\n", tag, N);
+    return false;
   }
   std::fill(pred.begin(), pred.end(), base);
   for (const auto& nodes : trees)
@@ -286,6 +284,75 @@ int run_fit(const Options& opt) {
       }
       pred[i] += nodes[static_cast<size_t>(k)].v;
     }
+  return true;
+}
+
+// 모델 파일(ai/src/ai_model.h wx-gbdt-1). extra는 보고용 값 줄(", "로 시작하지 않는 "키": 값, …)
+void write_model(const std::string& out, const Data& d, const Fit& r, const char* note, const std::string& extra) {
+  if (std::filesystem::path(out).has_parent_path()) std::filesystem::create_directories(std::filesystem::path(out).parent_path());
+  std::ofstream f(out, std::ios::binary);
+  const size_t F = d.dim();
+  f << "{\n  \"format\": \"wx-gbdt-1\",\n  \"note\": \"" << note << "\",\n";
+  f << "  " << extra << ",\n";
+  f << "  \"nx\": " << d.nx << ",\n  \"names\": [";
+  for (size_t i = 0; i < F; ++i) f << (i ? ", " : "") << '"' << d.names[i] << '"';
+  char buf[64];
+  std::snprintf(buf, sizeof buf, "%.9g", r.base);
+  f << "],\n  \"base\": " << buf << ",\n  \"trees\": [";
+  for (size_t t = 0; t < r.trees.size(); ++t) {
+    f << (t ? ",\n    [" : "\n    [");
+    for (size_t k = 0; k < r.trees[t].size(); ++k) {
+      const Node& n = r.trees[t][k];
+      std::snprintf(buf, sizeof buf, "%s%d,%.9g,%d,%d,%.9g", k ? "," : "", n.f, static_cast<double>(n.t), n.l, n.r, static_cast<double>(n.v));
+      f << buf;
+    }
+    f << "]";
+  }
+  f << "\n  ]\n}\n";
+}
+
+// 많이 쓴 특징 표(분할 이득 합)
+void write_importance(std::ostream& r, const Data& d, const Fit& fit) {
+  r << "\n## 많이 쓴 특징(분할 이득 합)\n\n| 특징 | 몫 |\n| --- | --- |\n";
+  double total = 0;
+  for (double v : fit.importance) total += v;
+  std::vector<std::pair<double, size_t>> imp;
+  for (size_t f = 0; f < fit.importance.size(); ++f) imp.emplace_back(fit.importance[f], f);
+  std::sort(imp.rbegin(), imp.rend());
+  for (size_t k = 0; k < imp.size() && k < 25 && imp[k].first > 0; ++k) {
+    char line[256];
+    std::snprintf(line, sizeof line, "| %s%s | %.1f%% |\n", imp[k].second < d.nx && d.no ? "판: " : "", d.names[imp[k].second].c_str(),
+                  total > 0 ? 100 * imp[k].first / total : 0.0);
+    r << line;
+  }
+}
+
+}  // namespace
+
+int run_fit(const Options& opt) {
+  const auto started = std::chrono::steady_clock::now();
+  const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/action_model.json" : opt.out;
+  const std::string rep = opt.report.empty() ? wxtest::data_dir() + "/ai/reports/action_model.md" : opt.report;
+  Data d;
+  for (const auto& in : opt.inputs) {
+    std::string why;
+    if (!load(in, d, why)) {
+      std::printf("FAIL fit-model: %s\n", why.c_str());
+      return 0;
+    }
+  }
+  const size_t N = d.rows(), F = d.dim();
+  if (N < static_cast<size_t>(4 * opt.min_leaf)) {
+    std::printf("FAIL fit-model: 후보가 너무 적음(%zu줄)\n", N);
+    return 0;
+  }
+  Fit fit;
+  if (!grow(d, opt, "fit-model", fit)) return 0;
+  const auto& val = fit.val;
+  const auto& trees = fit.trees;
+  const auto& pred = fit.pred;
+  const double best_val = fit.best_val, val0 = fit.val0;
+  const size_t grown = fit.grown;
   // 검증 지점별: 모델이 1등으로 본 후보 / AI가 고른 후보 / 가장 좋은 후보의 이득. 행동 고르기·카드 고르기 따로
   struct Agg {
     int points = 0, same = 0;
@@ -318,25 +385,9 @@ int run_fit(const Options& opt) {
   }
   // 모델 파일
   {
-    if (std::filesystem::path(out).has_parent_path()) std::filesystem::create_directories(std::filesystem::path(out).parent_path());
-    std::ofstream f(out, std::ios::binary);
-    f << "{\n  \"format\": \"wx-gbdt-1\",\n  \"note\": \"행동 이득 모델(ai-design 3-6). wx_runner --fit-model\",\n";
-    f << "  \"rows\": " << N << ", \"points\": " << d.points << ", \"val_mse\": " << best_val << ", \"val_mse0\": " << val0 << ",\n";
-    f << "  \"nx\": " << d.nx << ",\n  \"names\": [";
-    for (size_t i = 0; i < F; ++i) f << (i ? ", " : "") << '"' << d.names[i] << '"';
-    char buf[64];
-    std::snprintf(buf, sizeof buf, "%.9g", base);
-    f << "],\n  \"base\": " << buf << ",\n  \"trees\": [";
-    for (size_t t = 0; t < trees.size(); ++t) {
-      f << (t ? ",\n    [" : "\n    [");
-      for (size_t k = 0; k < trees[t].size(); ++k) {
-        const Node& n = trees[t][k];
-        std::snprintf(buf, sizeof buf, "%s%d,%.9g,%d,%d,%.9g", k ? "," : "", n.f, static_cast<double>(n.t), n.l, n.r, static_cast<double>(n.v));
-        f << buf;
-      }
-      f << "]";
-    }
-    f << "\n  ]\n}\n";
+    std::ostringstream extra;
+    extra << "\"rows\": " << N << ", \"points\": " << d.points << ", \"val_mse\": " << best_val << ", \"val_mse0\": " << val0;
+    write_model(out, d, fit, "행동 이득 모델(ai-design 3-6). wx_runner --fit-model", extra.str());
   }
   // 보고서
   {
@@ -363,21 +414,113 @@ int run_fit(const Options& opt) {
                     g.best / g.points, 100.0 * g.same / g.points);
       r << line;
     }
-    r << "\n## 많이 쓴 특징(분할 이득 합)\n\n| 특징 | 몫 |\n| --- | --- |\n";
-    double total = 0;
-    for (double v : importance) total += v;
-    std::vector<std::pair<double, size_t>> imp;
-    for (size_t f = 0; f < F; ++f) imp.emplace_back(importance[f], f);
-    std::sort(imp.rbegin(), imp.rend());
-    for (size_t k = 0; k < imp.size() && k < 25 && imp[k].first > 0; ++k) {
-      std::snprintf(line, sizeof line, "| %s%s | %.1f%% |\n", imp[k].second < d.nx ? "판: " : "", d.names[imp[k].second].c_str(),
-                    total > 0 ? 100 * imp[k].first / total : 0.0);
-      r << line;
-    }
+    write_importance(r, d, fit);
   }
   std::printf("행동 이득 모델: 후보 %zu줄(지점 %u개), 나무 %zu개, 검증 오차 %.6g(상수만 %.6g) → %s, 보고서 %s\n", N, d.points, trees.size(), best_val, val0,
               out.c_str(), rep.c_str());
   return static_cast<int>(trees.size());
+}
+
+
+int run_fit_value(const Options& opt) {
+  const auto started = std::chrono::steady_clock::now();
+  const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/value_tree.json" : opt.out;
+  const std::string rep = opt.report.empty() ? wxtest::data_dir() + "/ai/reports/value_tree.md" : opt.report;
+  const std::string lin = opt.linear.empty() ? wxtest::data_dir() + "/ai/data/value.json" : opt.linear;
+  Data d;
+  for (const auto& in : opt.inputs) {
+    std::string why;
+    if (!load(in, d, why)) {
+      std::printf("FAIL fit-value: %s\n", why.c_str());
+      return 0;
+    }
+  }
+  if (d.no != 0) {
+    std::printf("FAIL fit-value: 선택지 특징이 있는 기록(행동 이득 기록?)이다. V 상태 기록(--value-states)을 준다\n");
+    return 0;
+  }
+  const size_t N = d.rows(), F = d.dim();
+  if (N < static_cast<size_t>(4 * opt.min_leaf)) {
+    std::printf("FAIL fit-value: 상태가 너무 적음(%zu줄)\n", N);
+    return 0;
+  }
+  Fit fit;
+  if (!grow(d, opt, "fit-value", fit)) return 0;
+  // 같은 검증 줄에서 선형 V(value.json)와 비교: 이름으로 가중치를 찾는다
+  const std::string lt = read_file(lin);
+  auto num_after = [&](const std::string& key, double& v) {
+    const size_t k = lt.find("\"" + key + "\"");
+    if (k == std::string::npos) return false;
+    const size_t c = lt.find(':', k);
+    if (c == std::string::npos) return false;
+    v = std::strtod(lt.c_str() + c + 1, nullptr);
+    return true;
+  };
+  double lb = 0;
+  const bool has_lin = lt.find("\"wx-gbdt-1\"") == std::string::npos && num_after("bias", lb);
+  std::vector<double> lw(F, 0);
+  if (has_lin)
+    for (size_t f = 0; f < F; ++f) num_after(d.names[f], lw[f]);
+  size_t turn_col = F;
+  for (size_t f = 0; f < F; ++f)
+    if (d.names[f] == "turn") turn_col = f;
+  struct M {
+    double ll = 0, brier = 0, right = 0, n = 0, rs[3] = {}, ns[3] = {};
+    void add(double p, float z, int st) {
+      p = std::clamp(p, 1e-6, 1 - 1e-6);
+      ll -= z * std::log(p) + (1 - z) * std::log(1 - p);
+      brier += (p - z) * (p - z);
+      const bool ok = (p >= 0.5) == (z >= 0.5f);
+      right += ok, n += 1, rs[st] += ok, ns[st] += 1;
+    }
+  } mt, ml, mc;
+  double zmean = 0;
+  for (uint32_t i : fit.train) zmean += d.y[i] / static_cast<double>(fit.train.size());
+  for (uint32_t i : fit.val) {
+    const float* x = &d.x[static_cast<size_t>(i) * F];
+    const int turn = turn_col < F ? static_cast<int>(std::lround(x[turn_col] * 20)) : 0;  // 특징 turn = 턴/20
+    const int st = turn <= 4 ? 0 : turn <= 8 ? 1 : 2;
+    mt.add(fit.pred[i], d.y[i], st);
+    mc.add(zmean, d.y[i], st);
+    if (has_lin) {
+      double s = lb;
+      for (size_t f = 0; f < F; ++f) s += lw[f] * x[f];
+      ml.add(1 / (1 + std::exp(-s)), d.y[i], st);
+    }
+  }
+  {
+    std::ostringstream extra;
+    extra << "\"kind\": \"value\", \"games\": " << d.points << ", \"rows\": " << N << ", \"val_logloss\": " << (mt.n ? mt.ll / mt.n : 0)
+          << ", \"val_acc\": " << (mt.n ? mt.right / mt.n : 0);
+    write_model(out, d, fit, "트리 V(ai-design 3-4c): 그 자리가 이길 확률. wx_runner --fit-value", extra.str());
+  }
+  {
+    std::ofstream r(rep, std::ios::binary);
+    const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
+    char line[320];
+    r << "# 트리 V(ai-design 3-4c)\n\n";
+    r << "- 기록 " << opt.inputs.size() << "개 파일, 상태 " << N << "줄(판 " << d.points << "개), 검증 " << fit.val.size() << "줄(판 " << opt.holdout
+      << "개 중 1개)\n";
+    std::snprintf(line, sizeof line, "- 나무 %zu개(키운 것 %zu개), 깊이 %d, 학습률 %.3g, 잎 최소 %d줄, 리지 %.3g, %.0f초\n\n", fit.trees.size(), fit.grown, opt.depth,
+                  opt.lr, opt.min_leaf, opt.lambda, secs);
+    r << line;
+    r << "## 검증 판(학습에 안 쓴 판)의 승패 예측\n\n";
+    r << "| V | 로그 손실(동전 0.693) | 제곱 오차 | 정확도 | 턴 1~4 | 턴 5~8 | 턴 9~ |\n| --- | --- | --- | --- | --- | --- | --- |\n";
+    auto row = [&](const char* name, const M& m) {
+      if (!m.n) return;
+      std::snprintf(line, sizeof line, "| %s | %.4f | %.4f | %.1f%% | %.1f%% | %.1f%% | %.1f%% |\n", name, m.ll / m.n, m.brier / m.n, 100 * m.right / m.n,
+                    m.ns[0] ? 100 * m.rs[0] / m.ns[0] : 0.0, m.ns[1] ? 100 * m.rs[1] / m.ns[1] : 0.0, m.ns[2] ? 100 * m.rs[2] / m.ns[2] : 0.0);
+      r << line;
+    };
+    row("트리", mt);
+    if (has_lin) row("선형(value.json)", ml);
+    row("상수(학습 승률)", mc);
+    r << "\n갈라 보기에 쓸 만한지는 이 표가 아니라 V 진단(`--check-value --value " << out << "`)의 「진행 중 쌍」 일치율로 판정한다(ai-design 3-4c).\n";
+    write_importance(r, d, fit);
+  }
+  std::printf("트리 V: 상태 %zu줄(판 %u개), 나무 %zu개, 검증 로그 손실 %.4f·정확도 %.1f%%%s → %s\n", N, d.points, fit.trees.size(), mt.n ? mt.ll / mt.n : 0,
+              mt.n ? 100 * mt.right / mt.n : 0, has_lin ? (" (선형 " + std::to_string(ml.ll / ml.n).substr(0, 6) + ")").c_str() : "", out.c_str());
+  return static_cast<int>(fit.trees.size());
 }
 
 }  // namespace wxgbdt

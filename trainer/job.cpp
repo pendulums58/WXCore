@@ -160,6 +160,8 @@ const std::vector<Kind>& kinds() {
       {"tags", "행동 태그(--learn-tags)", "action_tags.json", "tags.md"},
       {"model", "행동 이득 모델(--fit-model)", "action_model.json", "action_model.md"},
       {"vcheck", "V 진단(--check-value)", "value_check.json", "value_check.md"},
+      {"vstates", "V 상태 기록(--value-states)", "", "value_states.md"},  // 기록은 ai/data/samples/에 바로 쌓인다(채택 없음)
+      {"vtree", "트리 V(--fit-value)", "value_tree.json", "value_tree.md"},
   };
   return k;
 }
@@ -248,7 +250,7 @@ bool start_job(const Paths& p, Job& j, bool fresh, std::string& err) {
     return false;
   }
   const fs::path src = p.data() / k->data_file;
-  if (!fresh && fs::exists(src)) fs::copy_file(src, dir / k->data_file, fs::copy_options::overwrite_existing, ec);
+  if (!fresh && *k->data_file && fs::exists(src)) fs::copy_file(src, dir / k->data_file, fs::copy_options::overwrite_existing, ec);
   if (ec) {
     err = "결과 파일을 복사하지 못함: " + src.string();
     return false;
@@ -287,7 +289,7 @@ std::vector<std::string> runner_args(const Paths& p, const Job& j) {
          "--report", (dir / "value.md").string()};
   } else if (j.kind == "branch") {
     a = {"--branch", num_arg(opt("games", 1000)), "--horizon", num_arg(opt("horizon", 2)), "--value",
-         (p.data() / "value.json").string(), "--out", (dir / "card_values.json").string(), "--report", (dir / "branch.md").string()};
+         (p.data() / (opt("vtree", 0) != 0 ? "value_tree.json" : "value.json")).string(), "--out", (dir / "card_values.json").string(), "--report", (dir / "branch.md").string()};
     if (opt("picks", 0) == 2) a.push_back("--both");
     else if (opt("picks", 0) != 0) a.push_back("--picks");
     // 행동 이득 모델(ai-design 3-6) 기록은 채택과 상관없이 쌓는다(ai/data/samples/, git 제외)
@@ -300,8 +302,17 @@ std::vector<std::string> runner_args(const Paths& p, const Job& j) {
          num_arg(opt("lr", 0.05)), "--min-leaf", num_arg(opt("min_leaf", 100))};
   } else if (j.kind == "vcheck") {
     // 갈래를 판 끝까지 두고 V 순서 대 실제 승패. V는 채택된 ai/data/value.json
-    a = {"--check-value", num_arg(opt("games", 500)), "--horizon", num_arg(opt("horizon", 3)), "--value", (p.data() / "value.json").string(),
+    a = {"--check-value", num_arg(opt("games", 500)), "--horizon", num_arg(opt("horizon", 3)), "--value",
+         (p.data() / (opt("vtree", 0) != 0 ? "value_tree.json" : "value.json")).string(),
          "--out", (dir / "value_check.json").string(), "--report", (dir / "value_check.md").string()};
+  } else if (j.kind == "vstates") {
+    // 트리 V 재료(ai-design 3-4c). 채택과 상관없이 ai/data/samples/value.wxs에 쌓는다
+    a = {"--value-states", num_arg(opt("games", 2000)), "--states", (p.data() / "samples" / "value.wxs").string(), "--every",
+         num_arg(opt("every", 4)), "--report", (dir / "value_states.md").string()};
+  } else if (j.kind == "vtree") {
+    a = {"--fit-value", (p.data() / "samples" / "value.wxs").string(), "--out", (dir / "value_tree.json").string(), "--report",
+         (dir / "value_tree.md").string(), "--linear", (p.data() / "value.json").string(), "--trees", num_arg(opt("trees", 400)), "--depth",
+         num_arg(opt("depth", 5)), "--lr", num_arg(opt("lr", 0.05)), "--min-leaf", num_arg(opt("min_leaf", 100))};
   } else if (j.kind == "tags") {
     a = {"--learn-tags", num_arg(opt("games", 2000)), "--out", (dir / "action_tags.json").string(), "--report", (dir / "tags.md").string()};
   } else {
@@ -407,6 +418,10 @@ bool adopt(const Paths& p, const std::string& kind, std::string& err, std::strin
     return false;
   }
   const fs::path dir = p.staging(kind), src = dir / k->data_file;
+  if (!*k->data_file) {
+    err = "채택할 결과가 없는 종류(기록은 바로 쌓인다)";
+    return false;
+  }
   if (!fs::exists(src)) {
     err = "채택할 결과가 없음: " + src.string();
     return false;

@@ -48,10 +48,10 @@ bool parse_line(const std::string& text, Line& out, bool need_type = true);
 struct Kind {
   const char* id;         // job.json·폴더 이름
   const char* label;      // 화면
-  const char* data_file;  // ai/data/의 결과 파일
+  const char* data_file;  // ai/data/의 결과 파일(비면 채택할 결과가 없는 종류)
   const char* report;     // staging/<id>/의 보고서(train은 reports/ 폴더의 마지막 gen-N.md)
 };
-const std::vector<Kind>& kinds();  // train, value, branch, tags, model, vcheck
+const std::vector<Kind>& kinds();  // train, value, branch, tags, model, vcheck, vstates(data_file 없음: 채택 없음), vtree
 const Kind* find_kind(const std::string& id);
 
 // ── 경로 ──

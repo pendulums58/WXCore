@@ -156,6 +156,27 @@ TEST_CASE("trainer: V·갈라 보기는 묶음 하나가 한 세대", "docs/ai-t
   CHECK(has_arg(a, "--value", (p.data() / "value.json").string()));
   CHECK(has_arg(a, "--out", (p.staging("vcheck") / "value_check.json").string()));
   CHECK(has_arg(a, "--report", (p.staging("vcheck") / "value_check.md").string()));
+  // 트리 V 쓰기: 갈라 보기·V 진단의 --value가 value_tree.json
+  v.opt["vtree"] = 1;
+  CHECK(has_arg(wxjob::runner_args(p, v), "--value", (p.data() / "value_tree.json").string()));
+  // V 상태 기록은 ai/data/samples/value.wxs에 바로 쌓고 채택할 결과가 없다. 트리 V는 그 기록으로 학습한다(ai-design 3-4c)
+  wxjob::Job vs;
+  vs.kind = "vstates";
+  vs.units = 2;
+  vs.opt["games"] = 300;
+  vs.opt["every"] = 3;
+  CHECK(wxjob::start_job(p, vs, false, err));
+  a = wxjob::runner_args(p, vs);
+  CHECK(!a.empty() && a[0] == "--value-states" && a[1] == "300" && has_arg(a, "--every", "3"));
+  CHECK(has_arg(a, "--states", (p.data() / "samples" / "value.wxs").string()));
+  CHECK(!wxjob::adopt(p, "vstates", err));
+  wxjob::Job vt;
+  vt.kind = "vtree";
+  vt.units = 1;
+  CHECK(wxjob::start_job(p, vt, false, err));
+  a = wxjob::runner_args(p, vt);
+  CHECK(!a.empty() && a[0] == "--fit-value" && a[1] == (p.data() / "samples" / "value.wxs").string());
+  CHECK(has_arg(a, "--out", (p.staging("vtree") / "value_tree.json").string()));
   // 갈라 보기는 채택과 상관없이 행동 이득 기록을 ai/data/samples/에 쌓고, 행동 이득 모델은 그 기록으로 학습해 staging에 쓴다(ai-design 3-6)
   CHECK(has_arg(wxjob::runner_args(p, b), "--samples", (p.data() / "samples" / "branch.wxs").string()));
   wxjob::Job m;

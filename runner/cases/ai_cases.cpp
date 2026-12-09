@@ -715,6 +715,94 @@ TEST_CASE("ai: V 진단 — 합계를 파일에 남기고 이어 쌓으며, 비�
   std::filesystem::remove_all(dir, ec);
 }
 
+TEST_CASE("ai: 트리 V — 상태 기록을 이어 쌓고(판 수 파일), --fit-value가 학습한 파일을 V 진단이 트리로 읽는다", "ai-design 3-4c: 트리 V") {
+  const auto dir = std::filesystem::temp_directory_path() / "wx_value_tree_case";
+  std::error_code ec;
+  std::filesystem::remove_all(dir, ec);
+  std::filesystem::create_directories(dir);
+  auto read = [&](const std::string& p) {
+    std::ifstream f(p, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(f)), {});
+  };
+  const size_t nx = wxai_features(nullptr, nullptr, 0);
+  wxvalue::Options o;
+  o.games = 15;  // 판이 너무 적으면 나무가 검증 판에서 상수를 못 이긴다
+  o.pool = "AI_";
+  o.seed = 3;
+  o.every = 1;
+  o.states = (dir / "v.wxs").string();
+  CHECK(wxvalue::run_states(o) == 15);
+  const std::string t1 = read(o.states);
+  CHECK(t1.size() > 16 && t1.compare(0, 4, "WXS1") == 0);
+  uint32_t h[3] = {};
+  std::memcpy(h, t1.data() + 4, 12);
+  CHECK(h[0] == nx && h[1] == 0);
+  const size_t head = 16 + h[2], row = 8 + 1 + 4 + 4 * nx;
+  CHECK((t1.size() - head) % row == 0);
+  CHECK(std::atoi(read(o.states + ".games").c_str()) == 15);
+  // 값은 승패(0/1), u8은 자리
+  bool both = false;
+  for (size_t at = head; at + row <= t1.size(); at += row) {
+    float y = 0;
+    std::memcpy(&y, t1.data() + at + 9, 4);
+    CHECK((y == 0.0f || y == 1.0f));
+    both |= t1[at + 8] == 1;
+  }
+  CHECK(both);
+  // 이어 쌓기: 다른 판(시드)부터
+  CHECK(wxvalue::run_states(o) == 15);
+  const std::string t2 = read(o.states);
+  CHECK(t2.size() > t1.size() && t2.compare(0, t1.size(), t1) == 0);
+  CHECK(std::atoi(read(o.states + ".games").c_str()) == 30);
+  CHECK(t2.compare(t1.size(), 8, t1, head, 8) != 0);
+  // 트리 V 학습
+  wxgbdt::Options f;
+  f.inputs = {o.states};
+  f.out = (dir / "tree.json").string();
+  f.report = (dir / "tree.md").string();
+  f.trees = 20;
+  f.min_leaf = 20;
+  f.holdout = 3;
+  CHECK(wxgbdt::run_fit_value(f) > 0);
+  CHECK(read(f.out).find("\"wx-gbdt-1\"") != std::string::npos);
+  CHECK(read(f.report).find("선형") != std::string::npos);
+  // 선택지 특징이 있는 기록은 거부
+  wxvalue::Options b;
+  b.games = 3;
+  b.pool = "AI_";
+  b.seed = 9;
+  b.out = (dir / "cells.json").string();
+  b.report = (dir / "b.md").string();
+  b.samples = (dir / "s.wxs").string();
+  wxvalue::run_branch(b);
+  wxgbdt::Options bad = f;
+  bad.inputs = {b.samples};
+  bad.out = (dir / "bad.json").string();
+  CHECK(wxgbdt::run_fit_value(bad) == 0);
+  // V 진단이 트리 V를 읽는다. --learn-value는 트리 파일을 거부한다
+  wxvalue::Options c;
+  c.games = 3;
+  c.pool = "AI_";
+  c.seed = 5;
+  c.horizon = 1;
+  c.value = f.out;
+  c.out = (dir / "vc.json").string();
+  c.report = (dir / "vc.md").string();
+  CHECK(wxvalue::run_check_value(c) > 0);
+  CHECK(read(c.report).find("트리") != std::string::npos);
+  wxvalue::Options l;
+  l.games = 1;
+  l.holdout = 1;
+  l.pool = "AI_";
+  l.out = f.out;
+  l.report = (dir / "l.md").string();
+  CHECK(wxvalue::run(l) == 0);
+  // V 진단 옛 형식(version 없음)은 거부
+  std::ofstream(c.out, std::ios::binary) << "{\"horizon\": 1, \"games\": 3, \"rows\": [[1]]}";
+  CHECK(wxvalue::run_check_value(c) == 0);
+  std::filesystem::remove_all(dir, ec);
+}
+
 TEST_CASE("ai: 연계 칸 — 갈라 보기가 같은 턴 직전 행동 → 다음 행동의 나머지 이득을 \"x…\" 칸으로 쓰고, 다시 읽어도 그대로다", "ai-design 3-4b: 연계 보너스(A5f)") {
   const auto dir = std::filesystem::temp_directory_path() / "wx_combo_case";
   std::error_code ec;

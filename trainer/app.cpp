@@ -71,6 +71,8 @@ App::App(const std::string& root) {
   set_[3].units = 1, set_[3].games = 2000;
   set_[4].units = 1;
   set_[5].units = 1, set_[5].games = 500, set_[5].horizon = 3;
+  set_[6].units = 5, set_[6].games = 2000;
+  set_[7].units = 1, set_[7].trees = 600, set_[7].min_leaf = 300;
   // 대전 스레드: CPU 하나는 화면·다른 일에 남긴다
   const int cpus = static_cast<int>(std::thread::hardware_concurrency());
   for (auto& s : set_) s.threads = std::max(1, cpus - 1);
@@ -123,7 +125,7 @@ void App::load_staged(const std::string& kind) {
   wxjob::Job j;
   std::string err;
   if (!wxjob::load_job(paths_, kind, j, err)) return;
-  const auto k = static_cast<size_t>(kind == "train" ? 0 : kind == "value" ? 1 : kind == "branch" ? 2 : kind == "tags" ? 3 : kind == "model" ? 4 : 5);
+  const auto k = static_cast<size_t>(kind == "train" ? 0 : kind == "value" ? 1 : kind == "branch" ? 2 : kind == "tags" ? 3 : kind == "model" ? 4 : kind == "vcheck" ? 5 : kind == "vstates" ? 6 : 7);
   Settings& s = set_[k];
   auto o = [&](const char* n, double def) {
     const auto it = j.opt.find(n);
@@ -142,6 +144,8 @@ void App::load_staged(const std::string& kind) {
   s.picks = static_cast<int>(o("picks", 0));
   s.threads = static_cast<int>(o("threads", s.threads));
   s.vs_end = o("vs_end", 0) != 0;
+  s.vtree = o("vtree", 0) != 0;
+  s.every = static_cast<int>(o("every", s.every));
   s.trees = static_cast<int>(o("trees", s.trees));
   s.depth = static_cast<int>(o("depth", s.depth));
   s.min_leaf = static_cast<int>(o("min_leaf", s.min_leaf));
@@ -159,6 +163,8 @@ void App::load_history(const std::string& kind) {
   if (kind == "tags") metric_[3].clear();
   if (kind == "model") metric_[4].clear();
   if (kind == "vcheck") metric_[5].clear(), metric_[6].clear();
+  if (kind == "vstates") metric_[7].clear();
+  if (kind == "vtree") metric_[8].clear();
   std::ifstream f(paths_.staging(kind) / "history.jsonl", std::ios::binary);
   for (std::string line; std::getline(f, line);) {
     wxjob::Line l;
@@ -168,6 +174,8 @@ void App::load_history(const std::string& kind) {
     else if (l.type == "metric" && kind == "branch") metric_[2].push_back({l.num("games"), l.num("cells")});
     else if (l.type == "metric" && kind == "tags") metric_[3].push_back({l.num("games"), l.num("cells")});
     else if (l.type == "metric" && kind == "model") metric_[4].push_back({l.num("trees"), l.num("mse")});
+    else if (l.type == "metric" && kind == "vstates") metric_[7].push_back({l.num("games"), l.num("rows")});
+    else if (l.type == "metric" && kind == "vtree") metric_[8].push_back({l.num("trees"), l.num("mse")});
     else if (l.type == "metric" && kind == "vcheck") metric_[5].push_back({l.num("games"), l.num("concord")}), metric_[6].push_back({l.num("games"), l.num("concord_life")});
   }
 }
@@ -203,7 +211,17 @@ void App::start_new() {
     j.opt["lr"] = s.lr;
   } else if (j.kind == "vcheck") {
     j.opt["horizon"] = s.horizon;
+    j.opt["vtree"] = s.vtree;
+  } else if (j.kind == "vstates") {
+    j.opt["every"] = s.every;
+  } else if (j.kind == "vtree") {
+    j.units = 1;
+    j.opt["trees"] = s.trees;
+    j.opt["depth"] = s.depth;
+    j.opt["min_leaf"] = s.min_leaf;
+    j.opt["lr"] = s.lr;
   } else if (j.kind == "branch") {
+    j.opt["vtree"] = s.vtree;
     j.opt["horizon"] = s.horizon;
     j.opt["picks"] = s.picks;
     j.opt["vs_end"] = s.vs_end;
@@ -316,6 +334,10 @@ void App::handle(const std::string& line) {
       metric_[1].push_back({l.num("games"), l.num("acc")});
     } else if (job_.kind == "model") {
       metric_[4].push_back({l.num("trees"), l.num("mse")});
+    } else if (job_.kind == "vstates") {
+      metric_[7].push_back({l.num("games"), l.num("rows")});
+    } else if (job_.kind == "vtree") {
+      metric_[8].push_back({l.num("trees"), l.num("mse")});
     } else if (job_.kind == "vcheck") {
       metric_[5].push_back({l.num("games"), l.num("concord")});
       metric_[6].push_back({l.num("games"), l.num("concord_life")});
@@ -446,7 +468,7 @@ void App::draw_settings() {
   ImGui::BeginDisabled(active_);
   ImGui::TextUnformatted("학습 종류");
   for (int i = 0; i < static_cast<int>(wxjob::kinds().size()); ++i) {
-    if (i) ImGui::SameLine();
+    if (i % 4) ImGui::SameLine();
     if (ImGui::RadioButton(wxjob::kinds()[static_cast<size_t>(i)].label, kind_ == i) && kind_ != i) {
       kind_ = i;
       load_staged(kind_id());
@@ -466,9 +488,9 @@ void App::draw_settings() {
     ImGui::InputInt("검증 판수", &s.validate);
     ImGui::InputFloat("채택 z", &s.adopt_z, 0, 0, "%.2f");
     help("검증 승률 − z×표준오차가 50%를 넘으면 새 챔피언(1.64 = 한쪽 95%)");
-  } else if (kind_ == 4) {
-    // 행동 이득 모델: 갈라 보기 기록으로 한 번에 학습한다(세대·덱 없음)
-    const fs::path sp = paths_.data() / "samples" / "branch.wxs";
+  } else if (kind_ == 4 || kind_ == 7) {
+    // 행동 이득 모델·트리 V: 기록으로 한 번에 학습한다(세대·덱 없음)
+    const fs::path sp = paths_.data() / "samples" / (kind_ == 4 ? "branch.wxs" : "value.wxs");
     std::error_code ec;
     const uintmax_t bytes = fs::exists(sp, ec) ? fs::file_size(sp, ec) : 0;
     long long rows = 0;
@@ -479,7 +501,10 @@ void App::draw_settings() {
       const uintmax_t row = 8 + 1 + 4 + 4ull * (h[1] + h[2]), head = 16ull + h[3];
       if (bytes > head && row > 13) rows = static_cast<long long>((bytes - head) / row);
     }
-    ImGui::TextColored(kDimText, "기록: ai/data/samples/branch.wxs  후보 %lld줄(%.1f MB). 갈라 보기를 돌릴 때마다 쌓인다", rows, bytes / 1048576.0);
+    if (kind_ == 4)
+      ImGui::TextColored(kDimText, "기록: ai/data/samples/branch.wxs  후보 %lld줄(%.1f MB). 갈라 보기를 돌릴 때마다 쌓인다", rows, bytes / 1048576.0);
+    else
+      ImGui::TextColored(kDimText, "기록: ai/data/samples/value.wxs  상태 %lld줄(%.1f MB). 「V 상태 기록」으로 쌓는다", rows, bytes / 1048576.0);
     ImGui::InputInt("최대 나무 수", &s.trees);
     help("검증 오차가 30그루 동안 안 줄면 멈추고, 가장 좋았던 데까지만 남긴다");
     ImGui::SameLine();
@@ -488,7 +513,8 @@ void App::draw_settings() {
     ImGui::SameLine();
     ImGui::InputInt("잎 최소 줄 수", &s.min_leaf);
     help("잎 하나에 이보다 적은 후보가 남으면 더 나누지 않는다(크면 덜 외운다)");
-    ImGui::TextColored(kDimText, "채택하면 AI가 읽지만, 가중치 action_model이 0이면 쓰지 않는다(A/B로 켤지 정한다)");
+    if (kind_ == 4) ImGui::TextColored(kDimText, "채택하면 AI가 읽지만, 가중치 action_model이 0이면 쓰지 않는다(A/B로 켤지 정한다)");
+    else ImGui::TextColored(kDimText, "채택하면 ai/data/value_tree.json. 갈라 보기·V 진단에서 「트리 V」를 켜면 쓴다. 판정은 V 진단으로");
   } else {
     ImGui::InputInt("세대 수(묶음)", &s.units);
     help("러너 한 번 실행 = 한 묶음 = 한 세대. 묶음이 끝날 때마다 결과 파일이 남아, 멈췄다 이어 할 수 있다");
@@ -505,7 +531,13 @@ void App::draw_settings() {
       ImGui::InputInt("비교 턴(horizon)", &s.horizon);
       help("갈라진 뒤 1..이 턴까지 V를 잰다. 이어 할 때는 같아야 한다");
       ImGui::TextColored(kDimText, "판마다 결정 하나를 갈래 4개로 판 끝까지 둔다. 「h턴 뒤 V 순서」가 실제 승패와 맞는지를 life_diff 하나와 비교한다");
-      ImGui::TextColored(kDimText, "학습이 아니라 진단이다. 채택하면 합계·보고서만 ai/data·ai/reports로 옮긴다(AI는 읽지 않음). V는 ai/data/value.json");
+      ImGui::Checkbox("트리 V(value_tree.json)", &s.vtree);
+      help("끄면 선형 V(value.json). V를 바꿔 잴 때는 「처음부터」를 켠다(합계가 섞인다)");
+      ImGui::TextColored(kDimText, "학습이 아니라 진단이다. 채택하면 합계·보고서만 ai/data·ai/reports로 옮긴다(AI는 읽지 않음)");
+    } else if (kind_ == 6) {
+      ImGui::InputInt("상태 간격", &s.every);
+      help("판·자리마다 상태 이만큼 중 하나만 남긴다(이웃 상태는 거의 같다)");
+      ImGui::TextColored(kDimText, "셀프 플레이 상태(판 특징, 승패)를 ai/data/samples/value.wxs에 바로 쌓는다(채택 없음). 트리 V의 재료");
     } else if (kind_ == 3) {
       ImGui::TextColored(kDimText, "효과가 고른 카드에 실제로 한 일(배니시·패로 등)을 모은다. 갈라 보기 전에 한 번 돌리고 채택한다");
     } else {
@@ -519,7 +551,9 @@ void App::draw_settings() {
       help("둘 다: 판마다 행동 선택·카드 고르기 중 하나를 갈라 본다. 행동 이득 모델 기록이 양쪽으로 쌓인다");
       ImGui::SameLine();
       ImGui::Checkbox("끝내기 대비(--vs-end)", &s.vs_end);
-      ImGui::TextColored(kDimText, "V는 ai/data/value.json(채택된 것)을 쓴다");
+      ImGui::SameLine();
+      ImGui::Checkbox("트리 V", &s.vtree);
+      help("켜면 ai/data/value_tree.json, 끄면 ai/data/value.json(채택된 것)으로 이득을 잰다");
     }
   }
   ImGui::InputInt("스레드", &s.threads);
@@ -545,7 +579,7 @@ void App::draw_run() {
   int on = 0;
   for (const auto& d : decks_) on += d.on;
 
-  ImGui::BeginDisabled(active_ || (on == 0 && kind != "model"));  // 행동 이득 모델은 덱을 쓰지 않는다
+  ImGui::BeginDisabled(active_ || (on == 0 && kind != "model" && kind != "vtree"));  // 행동 이득 모델·트리 V는 덱을 쓰지 않는다
   if (ImGui::Button("새로 시작", ImVec2(110, 0))) {
     if (has_staged) popup_ = "restart";
     else start_new();
@@ -634,7 +668,15 @@ void App::draw_run() {
     ImGui::EndChild();
   } else if (kind == "vcheck") {
     ImGui::BeginChild("c1", ImVec2(0, h + 30));
-    chart("vc", "마지막 비교 턴의 순서 일치율(파랑 V · 노랑 life_diff만, 50% = 동전)", {metric_[5], metric_[6]}, {kBlue, kGold}, 0.5, true, h);
+    chart("vc", "마지막 비교 턴, 진행 중 쌍의 순서 일치율(파랑 V · 노랑 life_diff만, 50% = 동전)", {metric_[5], metric_[6]}, {kBlue, kGold}, 0.5, true, h);
+    ImGui::EndChild();
+  } else if (kind == "vstates") {
+    ImGui::BeginChild("c1", ImVec2(0, h + 30));
+    chart("vs", "쌓인 상태 줄 수(누적 판수)", {metric_[7]}, {kBlue}, -1, false, h);
+    ImGui::EndChild();
+  } else if (kind == "vtree") {
+    ImGui::BeginChild("c1", ImVec2(0, h + 30));
+    chart("vt", "검증 제곱 오차(나무 수, 낮을수록 좋음)", {metric_[8]}, {kBlue}, -1, false, h);
     ImGui::EndChild();
   } else if (kind == "tags") {
     ImGui::BeginChild("c1", ImVec2(0, h + 30));
@@ -657,11 +699,14 @@ void App::draw_results() {
   const std::string kind = kind_id();
   const wxjob::Kind* k = wxjob::find_kind(kind);
   const fs::path staged = paths_.staging(kind) / k->data_file;
-  const bool has = fs::exists(staged);
+  const bool has = *k->data_file && fs::exists(staged);
   const bool busy = active_ && job_.kind == kind;
-  ImGui::Text("결과(ai/data/staging/%s/%s)", kind.c_str(), k->data_file);
-  ImGui::BeginDisabled(!has || busy);
+  if (*k->data_file) ImGui::Text("결과(ai/data/staging/%s/%s)", kind.c_str(), k->data_file);
+  else ImGui::TextUnformatted("결과는 ai/data/samples/에 바로 쌓인다(채택 없음). 「버리기」는 남은 작업만 지운다");
+  ImGui::BeginDisabled(!(has || (!*k->data_file && fs::exists(paths_.staging(kind)))) || busy);
+  ImGui::BeginDisabled(!*k->data_file);
   if (ImGui::Button("채택", ImVec2(110, 0))) popup_ = "adopt";
+  ImGui::EndDisabled();
   ImGui::SameLine();
   if (ImGui::Button("버리기", ImVec2(110, 0))) popup_ = "discard";
   ImGui::EndDisabled();
@@ -678,7 +723,7 @@ void App::draw_results() {
     fs::create_directories(paths_.staging(kind), ec);
     open_path(paths_.staging(kind));
   }
-  if (!has) {
+  if (!has && *k->data_file) {
     ImGui::SameLine();
     ImGui::TextColored(kDimText, "아직 없음");
   }

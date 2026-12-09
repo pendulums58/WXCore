@@ -55,8 +55,10 @@ static void print_stack() {
 //         wx_runner --fit-model 기록.wxs... [--out 파일] [--report 파일] [--trees N] [--depth N] [--lr x] [--min-leaf N]  — 행동 이득 모델(ai-design 3-6): 갈라 보기 --samples 기록으로 GBDT 학습
 //         wx_runner --fit-picks 표.json 통계.json... [--report 파일]  — 고르기 모델(A5k): --pick-stats 합계를 더해 회귀하고 표의 "pick_model"에 쓴다
 //         wx_runner --learn-tags [판 수] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 행동 태그(효과가 고른 카드에 한 일, ai/data/action_tags.json)
+//         wx_runner --value-states [판 수] [--states 파일] [--every 4] [--pool AI_ | --built] [--seed N]  — V 상태 기록(ai-design 3-4c, 기본 ai/data/samples/value.wxs)
+//         wx_runner --fit-value 기록.wxs... [--out 파일] [--report 파일] [--linear value.json] [--trees N] [--depth N] [--lr x] [--min-leaf N]  — 트리 V 학습
 //         wx_runner --check-value [판 수] [--horizon 3] [--pool AI_ | --built] [--value 파일] [--out 파일] [--report 파일] [--seed N]  — V 진단(갈래를 판 끝까지 두고 V 순서 대 실제 승패)
-//         --train·--learn-value·--learn-cards·--branch·--learn-tags·--check-value는 --deck-list 파일(한 줄에 덱 하나)로 덱 풀을 줄 수 있다. --progress-json: 진행 한 줄 JSON(학습 앱 wx_trainer), --threads N: 대전을 N개 스레드로(결과는 같다)
+//         --train·--learn-value·--learn-cards·--branch·--learn-tags·--check-value·--value-states는 --deck-list 파일(한 줄에 덱 하나)로 덱 풀을 줄 수 있다. --progress-json: 진행 한 줄 JSON(학습 앱 wx_trainer), --threads N: 대전을 N개 스레드로(결과는 같다)
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 // 리플레이 파일을 다시 돌린다: 응답이 모두 받아들여지고 기록된 승자와 같으면 0(A5a)
 static int run_replay(const char* path) {
@@ -175,7 +177,8 @@ int main(int argc, char** argv) {
     return s.failed == 0 ? 0 : 1;
   }
   if (argc > 1 && (std::strcmp(argv[1], "--learn-value") == 0 || std::strcmp(argv[1], "--value-stats") == 0 || std::strcmp(argv[1], "--learn-cards") == 0 ||
-                   std::strcmp(argv[1], "--branch") == 0 || std::strcmp(argv[1], "--learn-tags") == 0 || std::strcmp(argv[1], "--check-value") == 0)) {
+                   std::strcmp(argv[1], "--branch") == 0 || std::strcmp(argv[1], "--learn-tags") == 0 || std::strcmp(argv[1], "--check-value") == 0 ||
+                   std::strcmp(argv[1], "--value-states") == 0)) {
     const bool cards = std::strcmp(argv[1], "--learn-cards") == 0;
     const bool branch = std::strcmp(argv[1], "--branch") == 0;
     const bool stats = std::strcmp(argv[1], "--value-stats") == 0;
@@ -195,6 +198,8 @@ int main(int argc, char** argv) {
       else if (a == "--vs-end") o.vs_end = true;
       else if (a == "--pick-stats" && i + 1 < argc) o.pick_stats = argv[++i];
       else if (a == "--samples" && i + 1 < argc) o.samples = argv[++i];
+      else if (a == "--states" && i + 1 < argc) o.states = argv[++i];
+      else if (a == "--every" && i + 1 < argc) o.every = std::atoi(argv[++i]);
       else if (a == "--drop" && i + 1 < argc) o.drop = argv[++i];
       else if (a == "--nonneg" && i + 1 < argc) o.nonneg = argv[++i];
       else if (a == "--nonpos" && i + 1 < argc) o.nonpos = argv[++i];
@@ -209,12 +214,14 @@ int main(int argc, char** argv) {
     else if (branch) n = wxvalue::run_branch(o);
     else if (std::strcmp(argv[1], "--learn-tags") == 0) n = wxvalue::run_tags(o);
     else if (std::strcmp(argv[1], "--check-value") == 0) n = wxvalue::run_check_value(o);
+    else if (std::strcmp(argv[1], "--value-states") == 0) n = wxvalue::run_states(o);
     else if (cards) n = wxvalue::run_cards(o);
     else n = wxvalue::run(o);
     wxjob::emit(wxjob::Out("end").num("ok", n > 0).num("games", n));
     return 0;
   }
-  if (argc > 2 && std::strcmp(argv[1], "--fit-model") == 0) {
+  if (argc > 2 && (std::strcmp(argv[1], "--fit-model") == 0 || std::strcmp(argv[1], "--fit-value") == 0)) {
+    const bool value = std::strcmp(argv[1], "--fit-value") == 0;
     wxgbdt::Options o;
     for (int i = 2; i < argc; ++i) {
       const std::string a = argv[i];
@@ -224,10 +231,12 @@ int main(int argc, char** argv) {
       else if (a == "--depth" && i + 1 < argc) o.depth = std::atoi(argv[++i]);
       else if (a == "--lr" && i + 1 < argc) o.lr = std::atof(argv[++i]);
       else if (a == "--min-leaf" && i + 1 < argc) o.min_leaf = std::atoi(argv[++i]);
+      else if (a == "--linear" && i + 1 < argc) o.linear = argv[++i];
+      else if (a == "--holdout" && i + 1 < argc) o.holdout = std::atoi(argv[++i]);
       else if ((a == "--seed" || a == "--deck-list") && i + 1 < argc) ++i;  // 학습 앱이 모든 종류에 붙인다(쓰지 않음)
       else o.inputs.push_back(a);
     }
-    const int n = wxgbdt::run_fit(o);
+    const int n = value ? wxgbdt::run_fit_value(o) : wxgbdt::run_fit(o);
     wxjob::emit(wxjob::Out("end").num("ok", n > 0).num("trees", n));
     return n > 0 ? 0 : 1;
   }

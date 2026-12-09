@@ -33,6 +33,8 @@ class App {
     float adopt_z = 1.64f, lambda = 0.7f, alpha = 0.05f;
     int picks = 0;  // 갈라 보기: 0 행동 선택, 1 카드 고르기(--picks), 2 판마다 번갈아(--both)
     bool vs_end = false, fresh = false;
+    bool vtree = false;  // 갈라 보기·V 진단: 트리 V(value_tree.json)를 쓴다
+    int every = 4;       // V 상태 기록: 판·자리마다 상태 몇 개 중 하나
     int seed = 1;
     int threads = 1;  // 생성자에서 CPU 수 − 1
     int trees = 400, depth = 5, min_leaf = 100;  // 행동 이득 모델
@@ -75,7 +77,7 @@ class App {
   char search_[128] = "";
   char prefix_[64] = "AI_";
   int kind_ = 0;  // 0 train, 1 value, 2 branch, 3 tags(행동 태그)
-  Settings set_[6];
+  Settings set_[8];
 
   // 실행
   Process proc_;
@@ -93,7 +95,7 @@ class App {
   std::vector<Point> live_;   // 지금 단계의 승률(판 → 승률)
   std::vector<std::pair<double, double>> pairs_;
   std::vector<Gen> gens_;
-  std::vector<Point> metric_[7];  // value: 로그 손실·정확도, branch: 칸 수, tags: 고르기 키 수, model: 검증 오차(나무 수), vcheck: 순서 일치율(V·life_diff)
+  std::vector<Point> metric_[9];  // value: 로그 손실·정확도, branch: 칸 수, tags: 고르기 키 수, model: 검증 오차(나무 수), vcheck: 순서 일치율(V·life_diff)
   std::deque<std::string> log_;
   std::string status_;
   std::string error_;
