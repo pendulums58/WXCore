@@ -11,6 +11,7 @@
     "act_signi": 19.1322,
     "act_signi_level": 2.96494,
     "act_spell": 12.0763,
+    "action_model": 300,
     "arts_defend": 30.8096,
     "arts_idle": -3.02795,
     "arts_lethal": 39.661,
