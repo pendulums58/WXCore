@@ -4,7 +4,8 @@
 #
 # 만드는 것(dist/):
 #   BatoruPath/             클라이언트 폴더(Release exe·DLL·동봉 코어, config/, formats/)
-#   BatoruPath-<버전>.zip    설치·업데이트 같이 씀. update.json이 가리킨다. 덱은 AI 덱(decks/AI_*.json, executor와 짝)만 넣는다
+#   BatoruPath-<버전>.zip    풀버전(처음 설치). 업데이트 zip + 기본 화면 그림 textures/
+#   BatoruPath-<버전>-update.zip  업데이트(update.json이 가리킨다). 화면 그림은 없다. 덱은 AI 덱(decks/AI_*.json, executor와 짝)만 넣는다
 #                           (나머지 decks/는 스크립트 시험 덱이라 배포에 의미 없음, 사용자 결정 2026-12-03)
 #   update.json             {"version", "files":[{name,url,md5}]}  → 릴리즈 자산으로 올린다
 #   repo_core/bin/          코어 저장소(WXCore_Core)에 올릴 wxcore.dll
@@ -42,11 +43,6 @@ Copy-Item "$bin\batoru_path.exe", "$bin\*.dll" $client
 # 예전 이름(0.13.22까지 wx_frame.exe): 예전 클라이언트는 업데이트 뒤 이 이름으로 다시 켜고, 새 exe는 그때 batoru_path.exe를 띄운다
 Copy-Item "$bin\batoru_path.exe" "$client\wx_frame.exe"
 Copy-Item "$root\formats\*.lua" "$client\formats"
-# 기본 화면 그림(assets/textures/<자리>.png|jpg → textures/). 업데이트 때마다 덮어쓰므로, 사용자 그림은 textures/<자리>/ 폴더에 넣고 설정에서 고른다
-if (Test-Path "$root\assets\textures") {
-  New-Item -ItemType Directory -Force "$client\textures" | Out-Null
-  Copy-Item "$root\assets\textures\*" "$client\textures"
-}
 # AI와 대전의 가중치(없으면 AI가 기본값을 쓴다)
 New-Item -ItemType Directory -Force "$client\ai\data" | Out-Null
 Copy-Item "$root\ai\data\weights.json" "$client\ai\data"
@@ -67,8 +63,16 @@ $cfg = Get-Content "$root\config\configs.json" -Raw -Encoding UTF8
 $cfg = $cfg -replace '"update_url":\s*"[^"]*"', ('"update_url": "https://github.com/' + $owner + '/WXCore/releases/latest/download/update.json"')
 [IO.File]::WriteAllText("$client\config\configs.json", $cfg, (New-Object Text.UTF8Encoding $false))
 
-$zip = "BatoruPath-$ver.zip"
+# 업데이트 zip: 화면 그림 없이. 업데이트가 사용자가 바꾸거나 지운 textures/를 건드리지 않는다
+$zip = "BatoruPath-$ver-update.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($client, "$dist\$zip")
+# 풀버전 zip(처음 받는 사람용): 기본 화면 그림(assets/textures/<자리>.png|jpg, git에 없음 → textures/)과 사용자 그림 자리 폴더 textures/<자리>/
+New-Item -ItemType Directory -Force "$client\textures" | Out-Null
+if (Test-Path "$root\assets\textures") { Copy-Item "$root\assets\textures\*" "$client\textures" }
+else { Write-Warning "assets\textures 없음: 풀버전에 기본 화면 그림이 빠진다" }
+foreach ($slot in 'bg', 'menu_bg', 'deck_bg', 'cover', 'cover_lrig') { New-Item -ItemType Directory -Force "$client\textures\$slot" | Out-Null }
+$full = "BatoruPath-$ver.zip"
+[IO.Compression.ZipFile]::CreateFromDirectory($client, "$dist\$full")
 
 $md5 = (Get-FileHash -Algorithm MD5 "$dist\$zip").Hash.ToLower()
 $update = @{
@@ -91,5 +95,5 @@ Copy-Item "$root\formats\*.lua" "$db\formats"
 if (Test-Path "$root\icons\icons.json") { Copy-Item -Recurse "$root\icons" "$db\icons" }
 
 Write-Host "완료: $dist"
-Write-Host "  $zip (md5 $md5)"
+Write-Host "  $full(풀버전), $zip(업데이트, md5 $md5)"
 Write-Host "  update.json, repo_core\, repo_carddb\"
