@@ -354,17 +354,28 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
       if (on_decision) (*on_decision)(p, ai[p]);  // 판 특징 기록(밸류 학습)
     }
     // 갈라진 뒤 horizon 턴이 지나면(누구의 결정이든) 멈추고 갈라진 자리의 판 특징을 남긴다
-    if (branch && branch->applied && turns >= branch_turn + branch->horizon + 1) {
-      const int bs = branch->seat;
-      const std::vector<uint8_t> upd = mirror[bs].make_update(duel, static_cast<uint8_t>(bs));
-      if (!upd.empty()) {
-        mirror[bs].apply(upd.data(), upd.size());
-        wxai_on_message(ai[bs], upd.data(), upd.size());
+    // to_end면 멈추지 않고 1..horizon 턴마다 남기며 판 끝까지 둔다(V 진단)
+    if (branch && branch->applied) {
+      auto snap = [&](std::vector<float>& x) {
+        const int bs = branch->seat;
+        const std::vector<uint8_t> upd = mirror[bs].make_update(duel, static_cast<uint8_t>(bs));
+        if (!upd.empty()) {
+          mirror[bs].apply(upd.data(), upd.size());
+          wxai_on_message(ai[bs], upd.data(), upd.size());
+        }
+        x.resize(wxai_features(nullptr, nullptr, 0));
+        wxai_features(ai[bs], x.data(), x.size());
+      };
+      if (branch->to_end) {
+        while (static_cast<int>(branch->xs.size()) < branch->horizon && turns >= branch_turn + branch->xs.size() + 2) {
+          branch->xs.emplace_back();
+          snap(branch->xs.back());
+        }
+      } else if (turns >= branch_turn + branch->horizon + 1) {
+        branch->stopped = true;
+        snap(branch->x);
+        return true;
       }
-      branch->stopped = true;
-      branch->x.resize(wxai_features(nullptr, nullptr, 0));
-      wxai_features(ai[bs], branch->x.data(), branch->x.size());
-      return true;
     }
     // 갈라 보기: 행동 선택, picks면 배우는 카드 고르기도 센다
     bool branch_point = branch && judged[p] && req_type == WX_REQ_SELECT_ACTION;

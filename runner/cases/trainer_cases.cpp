@@ -144,6 +144,18 @@ TEST_CASE("trainer: V·갈라 보기는 묶음 하나가 한 세대", "docs/ai-t
   CHECK(!a.empty() && a[0] == "--learn-tags" && a[1] == "300");
   CHECK(has_arg(a, "--out", (p.staging("tags") / "action_tags.json").string()));
   CHECK(has_arg(a, "--report", (p.staging("tags") / "tags.md").string()));
+  // V 진단은 채택된 V를 읽고 staging에 합계·보고서를 쓴다
+  wxjob::Job v;
+  v.kind = "vcheck";
+  v.units = 1;
+  v.opt["games"] = 200;
+  v.opt["horizon"] = 4;
+  CHECK(wxjob::start_job(p, v, false, err));
+  a = wxjob::runner_args(p, v);
+  CHECK(!a.empty() && a[0] == "--check-value" && a[1] == "200" && has_arg(a, "--horizon", "4"));
+  CHECK(has_arg(a, "--value", (p.data() / "value.json").string()));
+  CHECK(has_arg(a, "--out", (p.staging("vcheck") / "value_check.json").string()));
+  CHECK(has_arg(a, "--report", (p.staging("vcheck") / "value_check.md").string()));
   // 갈라 보기는 채택과 상관없이 행동 이득 기록을 ai/data/samples/에 쌓고, 행동 이득 모델은 그 기록으로 학습해 staging에 쓴다(ai-design 3-6)
   CHECK(has_arg(wxjob::runner_args(p, b), "--samples", (p.data() / "samples" / "branch.wxs").string()));
   wxjob::Job m;

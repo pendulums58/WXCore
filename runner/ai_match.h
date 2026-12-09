@@ -58,6 +58,9 @@ struct Branch {
   uint32_t pick = 0;
   std::vector<uint32_t> pick_answer;  // 카드 고르기 지점이면 pick 대신 이 응답(핸들)
   int horizon = 2;
+  // V 진단(--check-value): horizon에서 멈추지 않고 판 끝까지 둔다. 갈라진 뒤 1..horizon 턴마다 갈라진 자리의 판 특징을 xs에
+  bool to_end = false;
+  std::vector<std::vector<float>> xs;
   // 결과
   bool applied = false, rejected = false, stopped = false, ended = false;
   int seat = 0, winner = 0;

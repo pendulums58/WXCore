@@ -19,7 +19,7 @@ struct Options {
   std::string out;       // V 파일. 비우면 ai/data/value.json(있으면 이어서 학습)
   std::string report;    // 보고서. 비우면 ai/reports/value.md
   std::string value;     // run_cards·run_branch가 쓰는 V 파일. 비우면 ai/data/value.json
-  int horizon = 2;       // run_branch: 갈라진 뒤 이 턴 수가 지나면 V로 비교
+  int horizon = 2;       // run_branch: 갈라진 뒤 이 턴 수가 지나면 V로 비교. run_check_value: 1..이 턴까지 잰다
   bool picks = false;    // run_branch: 행동 선택 대신 카드 고르기 지점만 갈라 본다(A5i)
   bool both = false;     // run_branch: 판마다 행동 선택·카드 고르기 중 하나를 시드로 정해 갈라 본다(picks보다 우선)
   bool vs_end = false;   // run_branch: 후보 평균 대신 「끝내기(안 하기)」 갈래 대비 이득을 모은다(끝내기가 있는 지점만)
@@ -45,6 +45,10 @@ int run_cards(const Options& opt);
 // 후보의 이득(그 후보 V − 후보 평균)을 카드 점수표 칸(같은 형식)에 모은다: 쓴 경우만 보는 run_cards와 달리 선택 편향이 없다.
 // out 기본 ai/data/card_values.json(AI가 읽는 표)(있으면 이어서), report 기본 ai/reports/branch.md(결정 종류별 후회: 가장 좋은 후보 − 고른 후보)
 int run_branch(const Options& opt);
+
+// V 진단: 갈라 보기 갈래를 판 끝까지 두고 「1..horizon 턴 뒤 V의 순서」가 실제 승패 순서와 맞는지(기준: life_diff 하나).
+// 합계 out 기본 ai/data/value_check.json(있으면 이어서, 비교 턴이 같아야 한다), report 기본 ai/reports/value_check.md. 둔 판 수
+int run_check_value(const Options& opt);
 
 // 행동 태그(docs/ai-phase-b.md 3-2): 셀프 플레이에서 효과 처리 기록을 고르기에 이어 「이 고르기가 하는 일」을 모은다.
 // out 기본 ai/data/action_tags.json(있으면 이어서. AI가 읽는다), report 기본 ai/reports/tags.md. 둔 판 수

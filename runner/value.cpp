@@ -1,6 +1,7 @@
 #include "value.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -949,6 +950,232 @@ int run_branch(const Options& opt) {
   std::printf("갈라 보기: %d판(누적 %lld판), 갈래 %d개(거부 %d), 칸 %zu개, 연계 칸 %zu개 → %s\n", trained, games, branches, rejected, cells.size(),
               combos.size(), out.c_str());
   if (samples.is_open()) std::printf("행동 이득 기록: 후보 %lld줄 → %s\n", samples.rows(), opt.samples.c_str());
+  return trained;
+}
+
+// V 진단(--check-value): 갈라 보기와 같은 지점·갈래를 판 끝까지 두고, 「h턴 뒤 V가 매긴 순서」가 실제 승패 순서와 맞는지 잰다.
+// 기준으로 특징 하나(life_diff)도 같은 식으로 잰다. 합계는 out(기본 ai/data/value_check.json)에 이어 쌓는다
+int run_check_value(const Options& opt) {
+  const std::string vpath = opt.value.empty() ? wxtest::data_dir() + "/ai/data/value.json" : opt.value;
+  const std::string out = opt.out.empty() ? wxtest::data_dir() + "/ai/data/value_check.json" : opt.out;
+  const std::string rep = opt.report.empty() ? wxtest::data_dir() + "/ai/reports/value_check.md" : opt.report;
+  const std::vector<std::string> pool = pool_of(opt);
+  if (pool.empty()) {
+    std::printf("FAIL check-value: 덱 풀(%s)이 비었음\n", opt.pool.c_str());
+    return 0;
+  }
+  Model m;
+  m.w.assign(wxai_features(nullptr, nullptr, 0), 0.0);
+  load(m, read_file(vpath));
+  if (m.games == 0) {
+    std::printf("FAIL check-value: 판 평가 함수가 없음(먼저 --learn-value)\n");
+    return 0;
+  }
+  const int H = std::max(1, opt.horizon);
+  size_t life_i = m.w.size();
+  for (size_t i = 0; i < m.w.size(); ++i)
+    if (std::string(wxai_feature_name(i)) == "life_diff") life_i = i;
+  // 판정자(0 = V, 1 = life_diff) × 비교 턴(1..H)마다 합계
+  struct Acc {
+    double pairs = 0, agree = 0, ties = 0;  // 승패가 갈린 갈래 쌍, 순서가 맞은 쌍, 값이 같은 쌍
+    double top = 0, top_n = 0;              // 값 1등 갈래 승 − 꼴등 갈래 승(값이 다 같지 않은 지점)
+    double n = 0, sv = 0, sw = 0, svv = 0, sww = 0, svw = 0;  // 지점 안에서 가운데로 맞춘 값·승패(상관계수)
+  };
+  std::vector<Acc> acc(2 * static_cast<size_t>(H));
+  long long games = 0, points = 0, split = 0;  // 누적 판, 갈래가 2개 이상 끝난 지점, 그중 승패가 갈린 지점
+  {
+    const std::string old = read_file(out);
+    if (!old.empty()) {
+      auto num = [&](const char* key) {
+        const size_t k = old.find(std::string("\"") + key + "\"");
+        return k == std::string::npos ? -1.0 : std::strtod(old.c_str() + old.find(':', k) + 1, nullptr);
+      };
+      const size_t at = old.find("\"rows\"");
+      if (at == std::string::npos || static_cast<int>(num("horizon")) != H) {
+        std::printf("FAIL check-value: %s의 비교 턴이 지금(%d)과 다름. 처음부터 하거나 같은 비교 턴으로\n", out.c_str(), H);
+        return 0;
+      }
+      games = static_cast<long long>(num("games"));
+      points = static_cast<long long>(num("points"));
+      split = static_cast<long long>(num("split"));
+      const char* p = old.c_str() + at + 6;
+      for (auto& a : acc)
+        for (double* f : {&a.pairs, &a.agree, &a.ties, &a.top, &a.top_n, &a.n, &a.sv, &a.sw, &a.svv, &a.sww, &a.svw}) {
+          while (*p && !(std::isdigit(static_cast<unsigned char>(*p)) || *p == '-')) ++p;
+          char* e = nullptr;
+          *f = std::strtod(p, &e);
+          p = e;
+        }
+    }
+  }
+  constexpr size_t kMaxAlts = 4;  // 고른 것 + 무작위 3개(갈래마다 판 끝까지 둔다)
+  int trained = 0, failed = 0;
+  const auto started = std::chrono::steady_clock::now();
+  struct Res {
+    bool failed = false;
+    // 갈래마다 (비교 턴마다 [V, life_diff], 이겼나)
+    std::vector<std::pair<std::vector<std::array<double, 2>>, double>> q;
+  };
+  auto compute = [&](int g, Res& res) {
+    const uint64_t seed = mix(opt.seed * 2147483647ull + games + g);
+    const uint64_t h = mix(seed);
+    const std::string& d0 = pool[h % pool.size()];
+    const std::string& d1 = pool[(h >> 32) % pool.size()];
+    std::vector<wxaimatch::Branch::Point> pts;
+    wxaimatch::Branch base;
+    base.points = &pts;
+    wxaimatch::Summary sum;
+    std::string why;
+    if (!wxaimatch::play(seed, d0, d1, true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &base)) {
+      res.failed = true;
+      return;
+    }
+    std::vector<size_t> cand;
+    for (size_t i = 0; i < pts.size(); ++i)
+      if (pts[i].type == WX_REQ_SELECT_ACTION && pts[i].kinds.size() >= 2) cand.push_back(i);
+    if (cand.empty()) return;
+    uint64_t r = mix(h ^ 0x5bd1e995);
+    const auto& pt = pts[cand[r % cand.size()]];
+    std::vector<uint32_t> alts;
+    for (uint32_t i = 0; i < pt.kinds.size(); ++i)
+      if (i != pt.chosen) alts.push_back(i);
+    for (size_t i = alts.size(); i > 1; --i) {
+      r = mix(r);
+      std::swap(alts[i - 1], alts[r % i]);
+    }
+    if (alts.size() > kMaxAlts - 1) alts.resize(kMaxAlts - 1);
+    alts.insert(alts.begin(), pt.chosen);
+    for (uint32_t a : alts) {
+      wxaimatch::Branch br;
+      br.at = pt.index;
+      br.pick = a;
+      br.horizon = H;
+      br.to_end = true;
+      wxaimatch::Summary s2;
+      std::string w2;
+      const bool ok = wxaimatch::play(seed, d0, d1, true, 0, w2, s2, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &br);
+      if (br.rejected || !ok || !br.ended) continue;
+      const double w = br.winner == pt.seat ? 1.0 : 0.0;
+      std::vector<std::array<double, 2>> vals(static_cast<size_t>(H));
+      for (int k = 0; k < H; ++k) {
+        if (k < static_cast<int>(br.xs.size())) {
+          const auto& x = br.xs[static_cast<size_t>(k)];
+          vals[static_cast<size_t>(k)] = {m.v(x), life_i < x.size() ? x[life_i] : 0.0};
+        } else {  // 판이 그 전에 끝났으면 승패 그대로
+          vals[static_cast<size_t>(k)] = {w, w ? 1e3 : -1e3};
+        }
+      }
+      res.q.emplace_back(std::move(vals), w);
+    }
+  };
+  auto conc = [](const Acc& c) { return c.pairs > 0 ? (c.agree + 0.5 * c.ties) / c.pairs : 0.5; };
+  auto apply = [&](int g, Res& res) {
+    emit_progress("V 진단", g + 1, opt.games, started);
+    if (res.failed) {
+      ++failed;
+      return;
+    }
+    ++trained;
+    const auto& q = res.q;
+    if (q.size() >= 2) {
+      ++points;
+      bool any_split = false;
+      for (size_t a = 0; a < q.size(); ++a)
+        for (size_t b = a + 1; b < q.size(); ++b) any_split |= q[a].second != q[b].second;
+      split += any_split;
+      double mw = 0;
+      for (const auto& e : q) mw += e.second / q.size();
+      for (int k = 0; k < H; ++k)
+        for (int j = 0; j < 2; ++j) {
+          Acc& c = acc[static_cast<size_t>(j * H + k)];
+          auto val = [&](size_t a) { return q[a].first[static_cast<size_t>(k)][static_cast<size_t>(j)]; };
+          for (size_t a = 0; a < q.size(); ++a)
+            for (size_t b = a + 1; b < q.size(); ++b) {
+              if (q[a].second == q[b].second) continue;
+              c.pairs += 1;
+              const double dv = val(a) - val(b), dw = q[a].second - q[b].second;
+              if (std::fabs(dv) < 1e-9) c.ties += 1;
+              else if ((dv > 0) == (dw > 0)) c.agree += 1;
+            }
+          size_t hi = 0, lo = 0;
+          for (size_t a = 1; a < q.size(); ++a) {
+            if (val(a) > val(hi)) hi = a;
+            if (val(a) < val(lo)) lo = a;
+          }
+          if (val(hi) - val(lo) > 1e-9) {
+            c.top += q[hi].second - q[lo].second;
+            c.top_n += 1;
+          }
+          if (j == 0) {  // 상관계수는 V만(life_diff는 끝난 갈래에 ±1000을 넣어 의미가 없다)
+            double mv = 0;
+            for (size_t a = 0; a < q.size(); ++a) mv += val(a) / q.size();
+            for (size_t a = 0; a < q.size(); ++a) {
+              const double v = val(a) - mv, w = q[a].second - mw;
+              c.n += 1, c.sv += v, c.sw += w, c.svv += v * v, c.sww += w * w, c.svw += v * w;
+            }
+          }
+        }
+    }
+    if ((g + 1) % 100 == 0) {
+      const Acc& v = acc[static_cast<size_t>(H - 1)];
+      const Acc& l = acc[static_cast<size_t>(2 * H - 1)];
+      std::printf("  %d판: 지점 %lld(승패 갈림 %lld), %d턴 뒤 순서 일치 V %.1f%% · life_diff %.1f%%\n", g + 1, points, split, H, 100 * conc(v),
+                  100 * conc(l));
+      std::fflush(stdout);
+      wxjob::emit(wxjob::Out("metric").num("games", static_cast<double>(games + trained)).num("concord", conc(v)).num("concord_life", conc(l)));
+    }
+  };
+  in_batches<Res>(opt.games, compute, apply);
+  games += trained;
+  {
+    std::ostringstream s;
+    s << "{\n  \"note\": \"V 진단 합계(wx_runner --check-value). rows: V 1..horizon, life_diff 1..horizon마다 [쌍, 맞음, 같음, 1등−꼴등 합, 그 지점 수, n, Σv, Σw, Σv², Σw², Σvw]\",\n"
+      << "  \"horizon\": " << H << ",\n  \"games\": " << games << ",\n  \"points\": " << points << ",\n  \"split\": " << split << ",\n  \"rows\": [";
+    for (size_t i = 0; i < acc.size(); ++i) {
+      const Acc& a = acc[i];
+      s << (i ? ",\n    [" : "\n    [");
+      bool first = true;
+      for (double f : {a.pairs, a.agree, a.ties, a.top, a.top_n, a.n, a.sv, a.sw, a.svv, a.sww, a.svw}) {
+        char buf[48];
+        std::snprintf(buf, sizeof buf, "%.17g", f);
+        s << (first ? "" : ", ") << buf;
+        first = false;
+      }
+      s << "]";
+    }
+    s << "\n  ]\n}\n";
+    if (std::filesystem::path(out).has_parent_path()) std::filesystem::create_directories(std::filesystem::path(out).parent_path());
+    std::ofstream(out, std::ios::binary) << s.str();
+  }
+  // 순서 일치율의 표준오차(쌍이 지점 안에서 묶여 있어 실제보다 조금 작게 나온다)
+  auto se = [&](const Acc& c) { return c.pairs > 0 ? std::sqrt(conc(c) * (1 - conc(c)) / c.pairs) : 0.0; };
+  if (std::filesystem::path(rep).has_parent_path()) std::filesystem::create_directories(std::filesystem::path(rep).parent_path());
+  std::ofstream rp(rep, std::ios::binary);
+  rp << "# V 진단\n\n- 셀프 플레이(덱 풀 " << pool.size() << "개) 누적 " << games << "판(이번 " << trained << "판, 실패 " << failed
+     << "판). 판마다 행동 선택 하나를 골라 고른 것 + 무작위 3개 갈래를 **판 끝까지** 두었다\n"
+     << "- V: `" << vpath << "`(학습 " << m.games << "판)\n"
+     << "- 지점 " << points << "개 중 갈래끼리 승패가 갈린 지점 " << split << "개(" << (points ? 100.0 * split / points : 0.0)
+     << "%). 나머지 지점은 무엇을 골라도 승패가 같았다\n\n"
+     << "## 순서 일치율(승패가 갈린 갈래 쌍에서, 이긴 갈래의 값이 더 높았나)\n\n"
+     << "50% = 동전 던지기. 갈래마다 판 끝까지 한 번만 두어서 승패에 운이 섞이므로 완벽한 판정자도 100%는 안 나온다. **life_diff 한 특징과 비교**해서 본다.\n\n"
+     << "| 비교 턴 | V | life_diff만 | 쌍 | V 상관계수 | V 1등−꼴등 승률 차 |\n| --- | --- | --- | --- | --- | --- |\n";
+  for (int k = 0; k < H; ++k) {
+    const Acc& v = acc[static_cast<size_t>(k)];
+    const Acc& l = acc[static_cast<size_t>(H + k)];
+    const double cov = v.n > 0 ? v.svw / v.n - (v.sv / v.n) * (v.sw / v.n) : 0;
+    const double vv = v.n > 0 ? v.svv / v.n - (v.sv / v.n) * (v.sv / v.n) : 0, ww = v.n > 0 ? v.sww / v.n - (v.sw / v.n) * (v.sw / v.n) : 0;
+    const double corr = vv > 0 && ww > 0 ? cov / std::sqrt(vv * ww) : 0;
+    char line[320];
+    std::snprintf(line, sizeof line, "| %d턴 뒤 | %.1f%% ± %.1f | %.1f%% ± %.1f | %.0f | %+.3f | %+.1f%%p |\n", k + 1, 100 * conc(v), 100 * se(v), 100 * conc(l),
+                  100 * se(l), v.pairs, corr, v.top_n > 0 ? 100 * v.top / v.top_n : 0.0);
+    rp << line;
+  }
+  rp << "\n## 읽는 법\n\n"
+     << "- V가 life_diff보다 확실히 높지 않으면 V는 라이프 차 이상을 거의 못 본다 → 갈라 보기 이득·카드 점수표·행동 이득 모델이 모두 이 수준에 묶인다.\n"
+     << "- 비교 턴이 늘수록 일치율이 오르면 갈라 보기 비교 턴(horizon)을 늘리는 게 싸게 먹힌다.\n"
+     << "- 「1등−꼴등」은 V가 가장 좋다고 본 갈래와 가장 나쁘다고 본 갈래의 실제 승률 차다(클수록 V로 고르면 이득).\n";
+  std::printf("V 진단: %d판(누적 %lld판), 지점 %lld(승패 갈림 %lld), %d턴 뒤 순서 일치 V %.1f%% · life_diff %.1f%% → %s\n", trained, games, points, split, H,
+              100 * conc(acc[static_cast<size_t>(H - 1)]), 100 * conc(acc[static_cast<size_t>(2 * H - 1)]), rep.c_str());
   return trained;
 }
 

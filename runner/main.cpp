@@ -55,7 +55,8 @@ static void print_stack() {
 //         wx_runner --fit-model 기록.wxs... [--out 파일] [--report 파일] [--trees N] [--depth N] [--lr x] [--min-leaf N]  — 행동 이득 모델(ai-design 3-6): 갈라 보기 --samples 기록으로 GBDT 학습
 //         wx_runner --fit-picks 표.json 통계.json... [--report 파일]  — 고르기 모델(A5k): --pick-stats 합계를 더해 회귀하고 표의 "pick_model"에 쓴다
 //         wx_runner --learn-tags [판 수] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 행동 태그(효과가 고른 카드에 한 일, ai/data/action_tags.json)
-//         --train·--learn-value·--learn-cards·--branch·--learn-tags는 --deck-list 파일(한 줄에 덱 하나)로 덱 풀을 줄 수 있다. --progress-json: 진행 한 줄 JSON(학습 앱 wx_trainer), --threads N: 대전을 N개 스레드로(결과는 같다)
+//         wx_runner --check-value [판 수] [--horizon 3] [--pool AI_ | --built] [--value 파일] [--out 파일] [--report 파일] [--seed N]  — V 진단(갈래를 판 끝까지 두고 V 순서 대 실제 승패)
+//         --train·--learn-value·--learn-cards·--branch·--learn-tags·--check-value는 --deck-list 파일(한 줄에 덱 하나)로 덱 풀을 줄 수 있다. --progress-json: 진행 한 줄 JSON(학습 앱 wx_trainer), --threads N: 대전을 N개 스레드로(결과는 같다)
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 // 리플레이 파일을 다시 돌린다: 응답이 모두 받아들여지고 기록된 승자와 같으면 0(A5a)
 static int run_replay(const char* path) {
@@ -139,7 +140,7 @@ int main(int argc, char** argv) {
       --argc;
       --i;
     }
-  // --threads N(어느 자리든): 학습 대전을 N개 스레드로(--train·--learn-value·--learn-cards·--branch). 결과는 스레드 수와 상관없이 같다
+  // --threads N(어느 자리든): 학습 대전을 N개 스레드로(--train·--learn-value·--learn-cards·--branch·--check-value). 결과는 스레드 수와 상관없이 같다
   for (int i = 1; i + 1 < argc; ++i)
     if (std::strcmp(argv[i], "--threads") == 0) {
       wxpar::set_threads(std::atoi(argv[i + 1]));
@@ -174,7 +175,7 @@ int main(int argc, char** argv) {
     return s.failed == 0 ? 0 : 1;
   }
   if (argc > 1 && (std::strcmp(argv[1], "--learn-value") == 0 || std::strcmp(argv[1], "--value-stats") == 0 || std::strcmp(argv[1], "--learn-cards") == 0 ||
-                   std::strcmp(argv[1], "--branch") == 0 || std::strcmp(argv[1], "--learn-tags") == 0)) {
+                   std::strcmp(argv[1], "--branch") == 0 || std::strcmp(argv[1], "--learn-tags") == 0 || std::strcmp(argv[1], "--check-value") == 0)) {
     const bool cards = std::strcmp(argv[1], "--learn-cards") == 0;
     const bool branch = std::strcmp(argv[1], "--branch") == 0;
     const bool stats = std::strcmp(argv[1], "--value-stats") == 0;
@@ -207,6 +208,7 @@ int main(int argc, char** argv) {
     if (stats) n = wxvalue::run_stats(o);
     else if (branch) n = wxvalue::run_branch(o);
     else if (std::strcmp(argv[1], "--learn-tags") == 0) n = wxvalue::run_tags(o);
+    else if (std::strcmp(argv[1], "--check-value") == 0) n = wxvalue::run_check_value(o);
     else if (cards) n = wxvalue::run_cards(o);
     else n = wxvalue::run(o);
     wxjob::emit(wxjob::Out("end").num("ok", n > 0).num("games", n));

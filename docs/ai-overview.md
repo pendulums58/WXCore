@@ -34,6 +34,7 @@
 | `--exec-ab`, `--weights-ab` | A/B: 한쪽만 executor·새 가중치로 붙여 효과를 잰다 |
 | `wx_runner --train` | 가중치 학습(진화 전략, 자리 바꿔 두 번 두기, 신뢰 하한으로 채택) |
 | `wx_runner --learn-value` | 판 평가 함수 V 학습(TD) |
+| `wx_runner --check-value` | V 진단: 갈래를 판 끝까지 두고 V가 매긴 순서가 실제 승패와 맞는지(life_diff 하나와 비교) |
 | `python tools/train_monitor.py` | 학습 진행 창 |
 | `wx_trainer` | AI 학습 앱(덱 고르기 → 종류·설정 → 시작, 채택·백업·되돌리기, `docs/ai-tools.md` 1절). 러너 학습은 `--threads N`으로 병렬(결과 같음) |
 | 프레임 「AI와 대전」 | AI와 대전, 관전(양쪽 AI) |

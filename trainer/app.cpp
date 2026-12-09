@@ -70,6 +70,7 @@ App::App(const std::string& root) {
   set_[2].units = 5, set_[2].games = 1000;
   set_[3].units = 1, set_[3].games = 2000;
   set_[4].units = 1;
+  set_[5].units = 1, set_[5].games = 500, set_[5].horizon = 3;
   // 대전 스레드: CPU 하나는 화면·다른 일에 남긴다
   const int cpus = static_cast<int>(std::thread::hardware_concurrency());
   for (auto& s : set_) s.threads = std::max(1, cpus - 1);
@@ -122,7 +123,7 @@ void App::load_staged(const std::string& kind) {
   wxjob::Job j;
   std::string err;
   if (!wxjob::load_job(paths_, kind, j, err)) return;
-  const auto k = static_cast<size_t>(kind == "train" ? 0 : kind == "value" ? 1 : kind == "branch" ? 2 : kind == "tags" ? 3 : 4);
+  const auto k = static_cast<size_t>(kind == "train" ? 0 : kind == "value" ? 1 : kind == "branch" ? 2 : kind == "tags" ? 3 : kind == "model" ? 4 : 5);
   Settings& s = set_[k];
   auto o = [&](const char* n, double def) {
     const auto it = j.opt.find(n);
@@ -157,6 +158,7 @@ void App::load_history(const std::string& kind) {
   if (kind == "branch") metric_[2].clear();
   if (kind == "tags") metric_[3].clear();
   if (kind == "model") metric_[4].clear();
+  if (kind == "vcheck") metric_[5].clear(), metric_[6].clear();
   std::ifstream f(paths_.staging(kind) / "history.jsonl", std::ios::binary);
   for (std::string line; std::getline(f, line);) {
     wxjob::Line l;
@@ -166,6 +168,7 @@ void App::load_history(const std::string& kind) {
     else if (l.type == "metric" && kind == "branch") metric_[2].push_back({l.num("games"), l.num("cells")});
     else if (l.type == "metric" && kind == "tags") metric_[3].push_back({l.num("games"), l.num("cells")});
     else if (l.type == "metric" && kind == "model") metric_[4].push_back({l.num("trees"), l.num("mse")});
+    else if (l.type == "metric" && kind == "vcheck") metric_[5].push_back({l.num("games"), l.num("concord")}), metric_[6].push_back({l.num("games"), l.num("concord_life")});
   }
 }
 
@@ -198,6 +201,8 @@ void App::start_new() {
     j.opt["depth"] = s.depth;
     j.opt["min_leaf"] = s.min_leaf;
     j.opt["lr"] = s.lr;
+  } else if (j.kind == "vcheck") {
+    j.opt["horizon"] = s.horizon;
   } else if (j.kind == "branch") {
     j.opt["horizon"] = s.horizon;
     j.opt["picks"] = s.picks;
@@ -311,6 +316,9 @@ void App::handle(const std::string& line) {
       metric_[1].push_back({l.num("games"), l.num("acc")});
     } else if (job_.kind == "model") {
       metric_[4].push_back({l.num("trees"), l.num("mse")});
+    } else if (job_.kind == "vcheck") {
+      metric_[5].push_back({l.num("games"), l.num("concord")});
+      metric_[6].push_back({l.num("games"), l.num("concord_life")});
     } else {
       metric_[job_.kind == "tags" ? 3 : 2].push_back({l.num("games"), l.num("cells")});
     }
@@ -493,6 +501,11 @@ void App::draw_settings() {
       ImGui::InputFloat("람다", &s.lambda, 0, 0, "%.2f");
       ImGui::SameLine();
       ImGui::InputFloat("학습률", &s.alpha, 0, 0, "%.3f");
+    } else if (kind_ == 5) {
+      ImGui::InputInt("비교 턴(horizon)", &s.horizon);
+      help("갈라진 뒤 1..이 턴까지 V를 잰다. 이어 할 때는 같아야 한다");
+      ImGui::TextColored(kDimText, "판마다 결정 하나를 갈래 4개로 판 끝까지 둔다. 「h턴 뒤 V 순서」가 실제 승패와 맞는지를 life_diff 하나와 비교한다");
+      ImGui::TextColored(kDimText, "학습이 아니라 진단이다. 채택하면 합계·보고서만 ai/data·ai/reports로 옮긴다(AI는 읽지 않음). V는 ai/data/value.json");
     } else if (kind_ == 3) {
       ImGui::TextColored(kDimText, "효과가 고른 카드에 실제로 한 일(배니시·패로 등)을 모은다. 갈라 보기 전에 한 번 돌리고 채택한다");
     } else {
@@ -618,6 +631,10 @@ void App::draw_run() {
   } else if (kind == "model") {
     ImGui::BeginChild("c1", ImVec2(0, h + 30));
     chart("mse", "검증 오차(나무 수, 낮을수록 좋음)", {metric_[4]}, {kBlue}, -1, false, h);
+    ImGui::EndChild();
+  } else if (kind == "vcheck") {
+    ImGui::BeginChild("c1", ImVec2(0, h + 30));
+    chart("vc", "마지막 비교 턴의 순서 일치율(파랑 V · 노랑 life_diff만, 50% = 동전)", {metric_[5], metric_[6]}, {kBlue, kGold}, 0.5, true, h);
     ImGui::EndChild();
   } else if (kind == "tags") {
     ImGui::BeginChild("c1", ImVec2(0, h + 30));

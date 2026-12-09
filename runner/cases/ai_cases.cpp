@@ -657,6 +657,64 @@ TEST_CASE("ai: 갈라 보기 — 같은 시드로 다시 두면 행동 선택 �
   CHECK(a.x == b.x);
 }
 
+TEST_CASE("ai: V 진단 갈래 — to_end면 판 끝까지 두며 비교 턴마다 판 특징을 남기고, horizon 턴 특징은 멈추는 갈래와 같다", "V 진단(--check-value)") {
+  std::vector<wxaimatch::Branch::Point> pts;
+  wxaimatch::Branch base;
+  base.points = &pts;
+  wxaimatch::Summary sum;
+  std::string why;
+  CHECK(wxaimatch::play(42, "AI_Tama", "AI_Aiyai", true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &base));
+  size_t k = 0;
+  while (k < pts.size() && (pts[k].kinds.size() < 2 || pts[k].turn < 3)) ++k;
+  CHECK(k < pts.size());
+  if (k >= pts.size()) return;
+  const uint32_t alt = pts[k].chosen == 0 ? 1 : 0;
+  wxaimatch::Branch stop, end, end2;
+  stop.at = end.at = end2.at = pts[k].index;
+  stop.pick = end.pick = end2.pick = alt;
+  end.to_end = end2.to_end = true;
+  wxaimatch::play(42, "AI_Tama", "AI_Aiyai", true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &stop);
+  CHECK(wxaimatch::play(42, "AI_Tama", "AI_Aiyai", true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &end));
+  wxaimatch::play(42, "AI_Tama", "AI_Aiyai", true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, nullptr, &end2);
+  CHECK(end.applied && end.ended && !end.stopped);
+  CHECK(end.xs.size() <= static_cast<size_t>(end.horizon));
+  CHECK(end.winner == end2.winner && end.xs == end2.xs);
+  if (stop.stopped) {
+    CHECK(end.xs.size() == static_cast<size_t>(end.horizon));
+    if (end.xs.size() == static_cast<size_t>(end.horizon)) CHECK(end.xs.back() == stop.x);
+  }
+}
+
+TEST_CASE("ai: V 진단 — 합계를 파일에 남기고 이어 쌓으며, 비교 턴이 다르면 거부한다", "V 진단(--check-value)") {
+  const auto dir = std::filesystem::temp_directory_path() / "wx_vcheck_case";
+  std::error_code ec;
+  std::filesystem::remove_all(dir, ec);
+  std::filesystem::create_directories(dir);
+  auto read = [&](const std::string& p) {
+    std::ifstream f(p, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(f)), {});
+  };
+  wxvalue::Options o;
+  o.games = 4;
+  o.pool = "AI_";
+  o.seed = 5;
+  o.horizon = 2;
+  o.out = (dir / "vc.json").string();
+  o.report = (dir / "vc.md").string();
+  CHECK(wxvalue::run_check_value(o) > 0);
+  const std::string t1 = read(o.out);
+  CHECK(t1.find("\"horizon\": 2") != std::string::npos);
+  CHECK(read(o.report).find("life_diff") != std::string::npos);
+  wxvalue::run_check_value(o);
+  const std::string t2 = read(o.out);
+  auto games = [](const std::string& t) { return std::atoi(t.c_str() + t.find(':', t.find("\"games\"")) + 1); };
+  CHECK(games(t2) == games(t1) + 4);
+  o.horizon = 3;
+  CHECK(wxvalue::run_check_value(o) == 0);
+  CHECK(read(o.out) == t2);
+  std::filesystem::remove_all(dir, ec);
+}
+
 TEST_CASE("ai: 연계 칸 — 갈라 보기가 같은 턴 직전 행동 → 다음 행동의 나머지 이득을 \"x…\" 칸으로 쓰고, 다시 읽어도 그대로다", "ai-design 3-4b: 연계 보너스(A5f)") {
   const auto dir = std::filesystem::temp_directory_path() / "wx_combo_case";
   std::error_code ec;

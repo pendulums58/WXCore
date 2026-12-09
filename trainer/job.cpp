@@ -159,6 +159,7 @@ const std::vector<Kind>& kinds() {
       {"branch", "갈라 보기(--branch)", "card_values.json", "branch.md"},
       {"tags", "행동 태그(--learn-tags)", "action_tags.json", "tags.md"},
       {"model", "행동 이득 모델(--fit-model)", "action_model.json", "action_model.md"},
+      {"vcheck", "V 진단(--check-value)", "value_check.json", "value_check.md"},
   };
   return k;
 }
@@ -297,6 +298,10 @@ std::vector<std::string> runner_args(const Paths& p, const Job& j) {
     a = {"--fit-model", (p.data() / "samples" / "branch.wxs").string(), "--out", (dir / "action_model.json").string(), "--report",
          (dir / "action_model.md").string(), "--trees", num_arg(opt("trees", 400)), "--depth", num_arg(opt("depth", 5)), "--lr",
          num_arg(opt("lr", 0.05)), "--min-leaf", num_arg(opt("min_leaf", 100))};
+  } else if (j.kind == "vcheck") {
+    // 갈래를 판 끝까지 두고 V 순서 대 실제 승패. V는 채택된 ai/data/value.json
+    a = {"--check-value", num_arg(opt("games", 500)), "--horizon", num_arg(opt("horizon", 3)), "--value", (p.data() / "value.json").string(),
+         "--out", (dir / "value_check.json").string(), "--report", (dir / "value_check.md").string()};
   } else if (j.kind == "tags") {
     a = {"--learn-tags", num_arg(opt("games", 2000)), "--out", (dir / "action_tags.json").string(), "--report", (dir / "tags.md").string()};
   } else {
