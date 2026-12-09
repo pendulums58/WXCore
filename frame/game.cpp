@@ -102,6 +102,7 @@ bool Game::start(const wxtest::DeckFile& p1, const wxtest::DeckFile& p2, uint64_
   for (auto& r : retry_) r.clear();
   for (auto& f : fx_) f.clear();
   fx_mute_ = false;
+  std::fill(std::begin(guard_open_), std::end(guard_open_), false);
   ended_ = false;
   winner_ = -1;
   practice_ = practice;
@@ -470,6 +471,12 @@ void Game::show(int v, const uint8_t* m, size_t len) {
     f.cid = card(v, f.handle).cid;
     fx_[v].push_back(f);
   }
+  if (const char* s = sound_of(v, m, len); s && !fx_mute_) {
+    FxEvent f;
+    f.kind = FxEvent::Sound;
+    f.sound = s;
+    fx_[v].push_back(f);
+  }
   if (type == WX_MSG_RESET) {
     log_[v].clear();
     LogLine l;
@@ -534,6 +541,65 @@ void Game::add_log(int view, LogLine line) {
     }
   }
   log.push_back(std::move(line));
+}
+
+// 효과음 자리. 로그 줄(describe)과 같은 구분을 쓴다. 가드는 메시지가 따로 없어 「루리그 어택 뒤 패 → 트래시」로 본다
+const char* Game::sound_of(int view, const uint8_t* m, size_t len) {
+  Reader r{m, len, 4};
+  const uint32_t type = r.get(2);
+  auto zname = [&](uint32_t z) -> std::string { return z < zones_.size() ? zones_[z].name : ""; };
+  bool& guard = guard_open_[view & 3];
+  switch (type) {
+    case WX_MSG_NEW_TURN: {
+      guard = false;
+      const int who = static_cast<int>(r.get(1));
+      return who == view || view >= 2 ? "turn" : nullptr;  // 대전자는 자기 턴만, 관전은 매 턴
+    }
+    case WX_MSG_NEW_PHASE:
+    case WX_MSG_BATTLE:
+    case WX_MSG_DAMAGE: guard = false; return nullptr;
+    case WX_MSG_ATTACK: {
+      const wx_card_info c = card(view, r.get(4));
+      guard = zname(c.zone).rfind("lrig", 0) == 0;
+      return "attack";
+    }
+    case WX_MSG_TRIGGER: {
+      r.get(1);
+      r.get(4);
+      return r.get(4) % 32 == 31 ? "burst" : nullptr;  // desc slot 31 = 라이프 버스트
+    }
+    case WX_MSG_WIN: {
+      const int w = static_cast<int>(r.get(1));
+      return view < 2 && w != view ? "lose" : "win";
+    }
+    case WX_MSG_MOVE: {
+      r.get(4);
+      r.get(4);
+      r.get(4);
+      const uint32_t from = r.get(2), to = r.get(2);
+      r.get(1);
+      const uint32_t kind = r.get(1);
+      if (from == 0xFFFF || kind != 0) return nullptr;
+      const std::string f = zname(from), t = zname(to);
+      auto signi = [](const std::string& z) { return z.rfind("signi", 0) == 0; };
+      if (f == "main_deck" && t == "hand") return "draw";
+      if (f == "life_cloth" && t == "check") {
+        guard = false;
+        return "crush";
+      }
+      if (f == "hand" && t == "trash" && guard) {
+        guard = false;
+        return "guard";
+      }
+      if (signi(t) && !signi(f)) return "summon";
+      if (signi(f) && (t == "trash" || t == "ena")) return "banish";
+      if (f == "lrig_deck" && (t == "lrig_center" || t.rfind("lrig_assist", 0) == 0)) return "grow";
+      if (t == "check" && (f == "hand" || f == "lrig_deck")) return "arts";
+      if (t == "ena") return "ena";
+      return nullptr;
+    }
+    default: return nullptr;
+  }
 }
 
 // 로그 한 줄. 그 뷰가 받은 메시지라 모르는 카드는 이미 가려져 있다

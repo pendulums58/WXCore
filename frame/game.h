@@ -52,10 +52,11 @@ struct MoveFx {
   uint16_t from = 0xFFFF, to = 0xFFFF;
 };
 
-// 화면 연출 사건: 선공 결정(코인토스), 능력·아츠·스펠 발동(MSG_TRIGGER)
+// 화면 연출 사건: 선공 결정(코인토스), 능력·아츠·스펠 발동(MSG_TRIGGER), 효과음(Sounds 자리 이름)
 struct FxEvent {
-  enum Kind : uint8_t { FirstPlayer, Activate };
+  enum Kind : uint8_t { FirstPlayer, Activate, Sound };
   Kind kind = Activate;
+  const char* sound = nullptr;  // Sound: 자리 이름(draw·summon 등)
   int who = -1;         // 선공 플레이어 / 발동한 플레이어
   uint32_t handle = 0;  // 발동한 카드
   uint32_t cid = 0;     // 그 뷰가 아는 cid(모르면 0)
@@ -153,6 +154,8 @@ class Game {
   // 메시지 하나를 로그 줄로. 로그에 남기지 않는 메시지면 text가 빈 줄
   LogLine describe(int view, const uint8_t* m, size_t len);
   void add_log(int view, LogLine line);
+  // 메시지에 붙는 효과음 자리(없으면 nullptr)
+  const char* sound_of(int view, const uint8_t* m, size_t len);
   int fixed(int view) const { return remote_ ? seat_ : watch_ ? 2 : view; }
 
   wxtest::CardDb& db_;
@@ -161,6 +164,7 @@ class Game {
   std::vector<LogLine> log_[4];
   std::vector<FxEvent> fx_[4];
   bool fx_mute_ = false;
+  bool guard_open_[4] = {};  // 루리그 어택 뒤 배틀·데미지 전: 패 → 트래시를 가드로 본다(효과음)
   std::string retry_[4];
   std::vector<ZoneMeta> zones_;
   FieldModel model_[3];  // P1·P2·관전. 코어 메시지를 바로 반영한다(UPDATE를 만들 때 쓴다)

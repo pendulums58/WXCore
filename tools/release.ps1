@@ -4,8 +4,8 @@
 #
 # 만드는 것(dist/):
 #   BatoruPath/             클라이언트 폴더(Release exe·DLL·동봉 코어, config/, formats/)
-#   BatoruPath-<버전>.zip    풀버전(처음 설치). 업데이트 zip + 기본 화면 그림 textures/
-#   BatoruPath-<버전>-update.zip  업데이트(update.json이 가리킨다). 화면 그림은 없다. 덱은 AI 덱(decks/AI_*.json, executor와 짝)만 넣는다
+#   BatoruPath-<버전>.zip    풀버전(처음 설치). 업데이트 zip + 기본 화면 그림 textures/·소리 sounds/
+#   BatoruPath-<버전>-update.zip  업데이트(update.json이 가리킨다). 화면 그림·소리는 없다. 덱은 AI 덱(decks/AI_*.json, executor와 짝)만 넣는다
 #                           (나머지 decks/는 스크립트 시험 덱이라 배포에 의미 없음, 사용자 결정 2026-12-03)
 #   update.json             {"version", "files":[{name,url,md5}]}  → 릴리즈 자산으로 올린다
 #   repo_core/bin/          코어 저장소(WXCore_Core)에 올릴 wxcore.dll
@@ -71,6 +71,10 @@ New-Item -ItemType Directory -Force "$client\textures" | Out-Null
 if (Test-Path "$root\assets\textures") { Copy-Item "$root\assets\textures\*" "$client\textures" }
 else { Write-Warning "assets\textures 없음: 풀버전에 기본 화면 그림이 빠진다" }
 foreach ($slot in 'bg', 'menu_bg', 'deck_bg', 'cover', 'cover_lrig') { New-Item -ItemType Directory -Force "$client\textures\$slot" | Out-Null }
+# 기본 소리(assets/sounds/<자리>.ogg|wav|mp3, git에 없음 → sounds/)와 자리 폴더 sounds/<자리>/, BGM 폴더 sounds/bgm/(기본 곡 없음)
+New-Item -ItemType Directory -Force "$client\sounds\bgm" | Out-Null
+if (Test-Path "$root\assets\sounds") { Copy-Item "$root\assets\sounds\*" "$client\sounds" -Exclude 'bgm' }
+foreach ($slot in 'draw', 'summon', 'grow', 'attack', 'banish', 'crush', 'burst', 'ena', 'arts', 'guard', 'turn', 'win', 'lose', 'click') { New-Item -ItemType Directory -Force "$client\sounds\$slot" | Out-Null }
 $full = "BatoruPath-$ver.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($client, "$dist\$full")
 

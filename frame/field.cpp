@@ -1164,7 +1164,13 @@ void App::update_fx() {
     for (int v = 0; v < 4; ++v)
       if (v != viewer_) game_.take_fx(v);
   const double now = ImGui::GetTime();
+  // 효과음: 한꺼번에 아주 많이 오면(관전 따라잡기·리플레이 건너뛰기) 틀지 않는다. 같은 자리가 몰리면 Sounds가 한 번만 튼다
+  const auto n_sound = std::count_if(ev.begin(), ev.end(), [](const FxEvent& f) { return f.kind == FxEvent::Sound; });
   for (const FxEvent& f : ev) {
+    if (f.kind == FxEvent::Sound) {
+      if (n_sound <= 24) sounds_.play(f.sound);
+      continue;
+    }
     if (f.kind == FxEvent::FirstPlayer) {
       // 대전이 이미 시작된 뒤(관전 중간 입장)에는 보여 주지 않는다
       if (game_.model(viewer_).game().turn_count == 0) {

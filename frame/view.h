@@ -14,6 +14,7 @@
 #include "pic_downloader.h"
 #include "repo_manager.h"
 #include "updater.h"
+#include "sounds.h"
 #include "textures.h"
 
 struct wxai;
@@ -196,6 +197,7 @@ class App {
   void load_settings();
   void save_settings();
   void draw_display_settings();
+  bool draw_sound_settings();  // 바뀌었으면 true
   void draw_menu_bg(ImVec2 size);
   // 화면 그림(자리 slot)을 배경에 pos·size를 덮도록 잘라 붙이고 dim만큼 어둡게 덮는다. 그림이 없으면 false
   bool draw_skin_bg(const char* slot, ImVec2 pos, ImVec2 size, int dim);
@@ -203,6 +205,7 @@ class App {
   std::string action_label(const ReqOption& o);
 
   Textures& tex_;
+  Sounds sounds_;  // 효과음·BGM(sounds/)
   IconMap icons_;  // 카드 텍스트의 아이콘 토큰 → 그림(데이터 폴더의 icons/icons.json)
   Screen screen_ = Screen::Menu;
   wxtest::CardDb db_;
