@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <set>
 #include <string>
 #include <vector>
@@ -1370,9 +1371,9 @@ namespace {
 
 // nn/make_parity.py와 같은 식의 토큰
 std::vector<wxai_token> parity_tokens() {
-  const uint8_t types[] = {0, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4};
+  const uint8_t types[] = {0, 1, 2, 2, 2, 2, 2, 5, 3, 3, 3, 3, 4};
   std::vector<wxai_token> out;
-  for (int t = 0; t < 12; ++t) {
+  for (int t = 0; t < 13; ++t) {
     wxai_token k{};
     k.type = types[t];
     k.cid = static_cast<uint32_t>(100 + 7 * t);
@@ -1477,6 +1478,42 @@ TEST_CASE("ai: 신경망 정책은 요청 모양에 맞게 답하고 토큰은 �
   wxai* b = wxai_create(&bad);
   CHECK(!std::string(wxai_error(b)).empty());
   wxai_destroy(b);
+}
+
+TEST_CASE("ai: 신경망 토큰 — 시그니의 정면 비었음, 내 덱에 남은 카드", "ai-design 3-7: 공개 사실(정면은 존 링크 core/src/zone.cpp, 덱 리스트 − 본 카드)") {
+  constexpr uint32_t kVanilla = 1860, kHell = 2549, kLrig5 = 3228;
+  AiBoard b({kVanilla, kVanilla, kVanilla, kVanilla, kHell});
+  b.put(kLrig5, 0, "lrig_center");
+  b.put(kLrig5, 1, "lrig_center");
+  b.put(kVanilla, 0, "hand");
+  b.put(kVanilla, 0, "trash");
+  b.put(kVanilla, 0, "signi_center");
+  b.put(kHell, 1, "signi_left");        // 정면 = 내 signi_right(빔)
+  b.put(kVanilla, 1, "signi_center");  // 정면 = 내 signi_center
+  b.begin(0);
+  std::vector<wxai_token> toks(wxai_tokens(b.ai, nullptr, 0, nullptr, 0));
+  wxai_tokens(b.ai, nullptr, 0, toks.data(), toks.size());
+  int front[2] = {-1, -1};
+  std::map<uint32_t, float> deck;
+  size_t first_deck = toks.size(), last_card = 0;
+  for (size_t i = 0; i < toks.size(); ++i) {
+    const auto& t = toks[i];
+    if (t.type == WXAI_TOKEN_CARD) last_card = i;
+    if (t.type == WXAI_TOKEN_DECK) {
+      deck[t.cid] = t.f[71];
+      first_deck = std::min(first_deck, i);
+    }
+    if (t.type == WXAI_TOKEN_CARD && t.f[1] == 0 && t.f[18 + 0] == 1) front[0] = static_cast<int>(t.f[70]);  // 상대 왼쪽
+    if (t.type == WXAI_TOKEN_CARD && t.f[1] == 0 && t.f[18 + 1] == 1) front[1] = static_cast<int>(t.f[70]);  // 상대 가운데
+  }
+  CHECK(front[0] == 1);
+  CHECK(front[1] == 0);
+  // 1860: 4장 − 패·트래시·장 3장 = 1, 2549: 1(상대 것은 안 센다)
+  CHECK(deck.size() == 2);
+  CHECK(deck[kVanilla] == 0.25f);
+  CHECK(deck[kHell] == 0.25f);
+  CHECK(first_deck > last_card);  // 카드 다음, 후보 앞
+  CHECK(toks[first_deck + deck.size()].type == WXAI_TOKEN_OPTION);
 }
 
 TEST_CASE("ai: 신경망 기록은 배우는 자리만, 버전 2(차례별 log 확률)", "ai-design 3-7: 리그 대전, PPO 재료") {

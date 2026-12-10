@@ -11,7 +11,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as Fn
 
-N_TYPES = 5
+N_TYPES = 6  # 판·요청·카드·후보·그만·남은 덱(wx_ai.h WXAI_TOKEN_*)
 
 
 class Layer(nn.Module):

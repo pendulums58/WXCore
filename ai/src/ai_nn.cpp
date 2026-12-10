@@ -22,7 +22,7 @@ struct Tensor {
   }
 };
 
-constexpr int kTokenTypes = 5;
+constexpr int kTokenTypes = 6;  // WXAI_TOKEN_GAME .. WXAI_TOKEN_DECK
 
 }  // namespace
 

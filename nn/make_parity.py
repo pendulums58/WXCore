@@ -12,7 +12,7 @@ import torch
 from wxnn.model import Net
 
 F = 72
-TYPES = [0, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4]
+TYPES = [0, 1, 2, 2, 2, 2, 2, 5, 3, 3, 3, 3, 4]
 
 
 class FixedVocab:

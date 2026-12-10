@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <unordered_map>
 
 namespace wxai_impl {
 
@@ -33,7 +34,10 @@ void card_part(const wxframe::FieldModel& f, const wx_card_info* c, uint8_t me, 
   x[tf::kKnown] = c->known ? 1.0f : 0.0f;
   x[tf::kMine] = c->controller == me ? 1.0f : 0.0f;
   if (z && z->kind < 16) x[tf::kZone + z->kind] = 1;
-  if (const int s = slot_of(z); s >= 0) x[tf::kSlot + s] = 1;
+  if (const int s = slot_of(z); s >= 0) {
+    x[tf::kSlot + s] = 1;
+    x[tf::kFrontOpen] = f.zone(z->front).empty() ? 1.0f : 0.0f;  // 정면은 존 링크(core/src/zone.cpp link_front)
+  }
   if (!c->known || !c->cid) return;
   t.cid = c->cid;
   for (int b = 0; b < 12; ++b) x[tf::kType + b] = static_cast<float>((c->type >> b) & 1);
@@ -66,7 +70,7 @@ size_t count_in(const wxframe::FieldModel& f, uint8_t owner, const char* name) {
 
 }  // namespace
 
-void build_tokens(const wxframe::FieldModel& f, const Request& r, uint8_t me, const StaticFn& st,
+void build_tokens(const wxframe::FieldModel& f, const Request& r, uint8_t me, const StaticFn& st, const std::vector<uint32_t>& deck,
                   const std::vector<uint8_t>& picked, const std::vector<uint8_t>& blocked, std::vector<Token>& out) {
   out.clear();
   const uint8_t opp = 1 - me;
@@ -119,15 +123,57 @@ void build_tokens(const wxframe::FieldModel& f, const Request& r, uint8_t me, co
     card_part(f, c, me, st, t);
     out.push_back(t);
   };
+  // 남은 덱을 세려고 본 내 카드도 센다(덱 리스트 순서대로 토큰을 내서 결정론)
+  std::unordered_map<uint32_t, int> left;
+  for (uint32_t cid : deck) ++left[cid];
+  auto seen = [&](uint32_t h) {
+    const wx_card_info* c = f.card(h);
+    if (c && c->known && c->owner == me)
+      if (auto it = left.find(c->cid); it != left.end()) --it->second;
+  };
   for (const auto& z : f.zones()) {
-    if (z.owner > 1 || z.kind == 0 /* 덱 */ || z.kind == 1 /* 라이프 */) continue;
+    if (z.kind == 0 /* 덱 */ || z.kind == 1 /* 라이프 */) continue;
+    const bool show = z.owner <= 1;
     for (uint32_t h : f.zone(z.id)) {
-      add_card(h);
-      for (uint32_t u : f.hosted(h, false)) add_card(u);
-      for (uint32_t u : f.hosted(h, true)) add_card(u);
+      if (show) add_card(h);
+      seen(h);
+      for (bool attached : {false, true})
+        for (uint32_t u : f.hosted(h, attached)) {
+          if (show) add_card(u);
+          seen(u);
+        }
     }
     for (uint32_t h : {f.trap(z.id), f.seed(z.id), f.magicbox(z.id)})
-      if (h) add_card(h);
+      if (h) {
+        if (show) add_card(h);
+        seen(h);
+      }
+  }
+  // 남은 덱: 덱 리스트에서 처음 나온 순서로 한 종류씩
+  for (uint32_t cid : deck) {
+    auto it = left.find(cid);
+    if (it == left.end()) continue;
+    if (it->second > 0) {
+      Token t = blank(WXAI_TOKEN_DECK);
+      t.cid = cid;
+      float* x = t.f;
+      x[tf::kKnown] = 1;
+      x[tf::kMine] = 1;
+      x[tf::kZone + 0] = 1;  // 덱
+      const CardStatic& s = st(cid);
+      for (int b = 0; b < 12; ++b) x[tf::kType + b] = static_cast<float>((s.type >> b) & 1);
+      for (int b = 0; b < 5; ++b) x[tf::kColor + b] = static_cast<float>((s.color >> b) & 1);
+      x[tf::kColor + 5] = s.color == 0 ? 1.0f : 0.0f;
+      x[tf::kLevel] = static_cast<float>(s.level) / 5;
+      x[tf::kLimit] = static_cast<float>(s.limit) / 12;
+      x[tf::kPower] = static_cast<float>(s.power) / 20000;
+      x[tf::kCost] = static_cast<float>(s.cost.size()) / 5;
+      x[tf::kGuard] = s.guard ? 1.0f : 0.0f;
+      x[tf::kBurst] = s.life_burst ? 1.0f : 0.0f;
+      x[tf::kDeckLeft] = static_cast<float>(it->second) / 4;
+      out.push_back(t);
+    }
+    left.erase(it);
   }
   // 후보
   const size_t n = token_options(r);

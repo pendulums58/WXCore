@@ -58,14 +58,15 @@ typedef struct wxai_options {
   float policy_temp;
 } wxai_options;
 
-/* 신경망 정책의 입력 토큰(ai-design 3-7). 순서: [판, 요청, 카드…, 후보(선택지 순)…, 그만]
-   cid·desc·aux는 임베딩 키(학습 덱에 없던 값은 「모름」), f는 수치 특징 */
+/* 신경망 정책의 입력 토큰(ai-design 3-7). 순서: [판, 요청, 카드…, 남은 덱…, 후보(선택지 순)…, 그만]
+   cid·desc·aux는 임베딩 키(학습 덱에 없던 값은 「모름」), f는 수치 특징. 장의 시그니는 f[70] = 정면이 비었다 */
 #define WXAI_TOKEN_F 72
 #define WXAI_TOKEN_GAME 0
 #define WXAI_TOKEN_REQUEST 1  /* cid 출처 카드, desc 출처 효과, aux 힌트 */
 #define WXAI_TOKEN_CARD 2     /* 이 뷰가 아는 카드 하나. cid */
 #define WXAI_TOKEN_OPTION 3   /* 선택지 하나. cid 학습 칸 카드, desc 능력 문장, aux 요청 종류 << 8 | 행동 종류(또는 값). f[69] = 반복 막기로 가림 */
 #define WXAI_TOKEN_STOP 4     /* 여러 장 고르기의 「그만」 */
+#define WXAI_TOKEN_DECK 5     /* 내 덱 리스트 − 내가 본 내 카드(덱·라이프 밖) = 덱이나 라이프에 남은 카드 한 종류. cid, f[71] = 장수 / 4 */
 typedef struct wxai_token {
   uint8_t type;
   uint32_t cid, desc, aux;

@@ -154,6 +154,7 @@ def main():
     ap.add_argument("--ent", type=float, default=0.01)
     ap.add_argument("--beta", type=float, default=0.05, help="증류 정책과의 KL 벌점")
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--deck-list", help="기록 덱 목록 파일(한 줄에 덱 이름). 없으면 AI_* 덱")
     a = ap.parse_args()
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     os.makedirs(a.run, exist_ok=True)
@@ -188,7 +189,8 @@ def main():
             o.write("".join(s + "\n" for s in state["snaps"]))
         out = runner(a, ["--nn-record", str(a.games), "--policy", cur_wxn, "--policy-temp", "1", "--league", league,
                          "--rule-frac", str(a.rule_frac), "--snap-frac", str(a.snap_frac if state["snaps"] else 0),
-                         "--seed", str(a.seed * 100000 + g), "--out", rec, "--threads", str(a.threads)])
+                         "--seed", str(a.seed * 100000 + g), "--out", rec, "--threads", str(a.threads)] +
+                     (["--deck-list", os.path.abspath(a.deck_list)] if a.deck_list else []))
         m = re.search(r"대 지금 AI (\d+)판 중 (\d+)승", out)
         if not os.path.exists(rec):
             print(out)

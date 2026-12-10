@@ -49,6 +49,7 @@ struct wxai {
   std::string load_error;
   // 신경망 정책(ai-design 3-7)
   wxai_impl::Net net;
+  std::vector<uint32_t> deck;  // 내 덱 리스트(남은 덱 토큰)
   bool from_nn = false;  // 마지막으로 낸 답이 신경망의 답이다
   float nn_logp = 0, nn_value = 0;
   std::vector<float> nn_steps;  // 차례마다 log 확률(고른 순서, 그만을 골랐으면 마지막)
@@ -117,7 +118,7 @@ struct wxai {
 
   void tokens(const std::vector<uint8_t>& picked, const std::vector<uint8_t>& blocked, std::vector<wxai_impl::Token>& out) {
     wxai_impl::build_tokens(field, req, opt.player, [this](uint32_t cid) -> const wxai_impl::CardStatic& { return brain.static_of(cid); },
-                            picked, blocked, out);
+                            deck, picked, blocked, out);
   }
 
   ActKey act_key(size_t i) const { return ActKey{req.options[i].kind, req.options[i].handle, req.options[i].desc}; }
@@ -262,6 +263,7 @@ wxai* wxai_create(const wxai_options* opt) {
   ai->opt = *opt;
   ai->rng.seed(opt->seed);
   std::vector<uint32_t> deck(opt->deck, opt->deck + (opt->deck ? opt->n_deck : 0));
+  ai->deck = deck;
   ai->brain.setup(opt->player, opt->card_reader, opt->text_reader, opt->card_user, deck, opt->weights_json);
   ai->brain.set_desc_reader(opt->desc_reader);
   if (opt->card_values_json) ai->brain.set_card_values(opt->card_values_json);
