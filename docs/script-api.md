@@ -320,7 +320,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `aux.AbilityGroup(c)` · `aux.SameAbility(g)` · `aux.ABILITY_GROUPS` | 「能力が同じシグニ」(WXK05-029): 텍스트 칸이 모두 같은 시그니 묶음 번호(없으면 nil) · g가 모두 같은 묶음인가 · 묶음 표(`tools/ability_groups.py <전체 DB>`가 utility.lua에 만든다. 능력 없는 시그니도 한 묶음, 오리카는 손으로 더한다) |
 | `Duel.SetTrap(c, p, zone)` `Duel.OpenTrap(c)` `Duel.GetTrap(zone)` `c:HasTrapIcon()` | 【トラップ】 설치(존은 p가 고른다. zone을 주면 그 존에: 「それがあったシグニゾーンに」) / 표면으로 하고 발동 / 그 존의 것 / 《トラップアイコン》를 가졌다. 능력은 `SetType(EFFECT_TYPE_TRAP)`, 위치는 `LOCATION_TRAP`, 발동하면 `EVENT_TRAP` |
 | `Duel.UseFree(c, p)` | 「コストを支払わずに(…手札にあるかのように)使用する」: 상대 패·덱의 스펠, 루리그 덱의 아츠도. 왼쪽 위 코스트·베트·앙코르 없음, 한정 조건은 보지 않는다. 사용하면 true |
-| `Duel.SwapSigni(a, b또는zone)` · `Duel.GetPaidEna()` · `Duel.IsPlayerAffected(p, code)` · `Duel.GetBattleOpponent()` · `c:HasTiming(t)` | 두 시그니 자리 바꾸기(같은 객체) · 사용 코스트로 낸 에나 · 플레이어에 걸린 효과 |
+| `Duel.SwapSigni(a, b또는zone)` · `Duel.GetPaidEna()`(【出】·【自】의 에나 코스트도) · `Duel.IsPlayerAffected(p, code)` · `Duel.GetBattleOpponent()` · `c:HasTiming(t)` | 두 시그니 자리 바꾸기(같은 객체) · 사용 코스트로 낸 에나 · 플레이어에 걸린 효과 |
 | `EFFECT_SIGNI_LIMIT` `EFFECT_DRAW_PHASE_COUNT` `EFFECT_MOVE_REDIRECT` + `aux.REDIRECT.ZERO_TO_TRASH` `EFFECT_DOUBLE_MINUS` `EFFECT_NO_REMOVE` `EFFECT_NO_NEGATE` | WX04 플레이어 효과(값은 effect.h). `EFFECT_DOUBLE_MINUS`는 플레이어(그 플레이어의 시그니가 상대 시그니에 거는 것)나 카드(그 카드에 걸리는 것)에 걸고, 코어가 파워 마이너스를 등록할 때 2배로 한다 |
 | `EFFECT_ATTACK_COUNT`(플레이어에, 값 1) `EFFECT_NO_MOVE`(`NOMOVE_BOUNCE`) `EFFECT_NO_DOWN_BY_OPP` `EFFECT_NO_DAMAGE` + `aux.DAMAGE.OPP_LRIG_ATTACK` | 시그니 어택 스텝에 합계 1번 / 장에서 패로 돌아가지 않는다 / 상대 효과로 다운하지 않는다 / 상대 루리그가 대미지를 주지 않는다 |
 | `Duel.GetBanishedCount(p)` `Duel.FireLifeBurst(c, p)` `c:GetCrossPartners()` | 이 턴에 바니시된 p의 시그니 수 / 그 카드의 라이프 버스트를 p가 발동(p 기본 = 주인. 「あなたは…発動させる」면 tp) / 크로스 짝 cid 표 |

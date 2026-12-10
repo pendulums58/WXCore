@@ -2995,6 +2995,7 @@ Task<> Duel::resolve_trigger(Pending t) {
       if (has_cost) {
         const auto paid = co_await pay_ena(t.player, ena, false, e->id);
         for (CardIdx c : paid) move_card(c, paid_to(c), REASON_COST, t.player);
+        chain.back().paid = paid;  // Duel.GetPaidEna()(「このコストでトラッシュに置いたカード」, SPDi01-24)
         for (CardIdx c : co_await pick_exceed(t.player, e->exceed, false, e->check_ref))
           move_card(c, state.zones.find(state.cards.get(c).owner, ZoneKind::LrigTrash), REASON_COST | REASON_EXCEED, t.player);
         pay_coin(t.player, coin_tech_cost(t.player, *e));
