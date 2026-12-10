@@ -281,6 +281,15 @@ class App {
   };
   Flash flash_;
   std::map<uint32_t, double> glow_until_;  // 발동한 카드 handle → 반짝임이 끝나는 시각
+  std::map<uint32_t, double> target_until_;  // 효과의 대상이 된 카드 handle → 깜빡임이 끝나는 시각(MSG_CHOICE)
+  int choice_mode_ = 1;  // 모드·선언 알림 팝업: 0 끔, 1 상대 것만, 2 전부. 대상 깜빡임은 늘 한다
+  struct Toast {
+    int who = -1;
+    uint32_t cid = 0;  // 그 효과의 카드(모르면 0)
+    std::string body;  // 고른 모드 문장·선언
+    double t0 = 0;
+  };
+  std::vector<Toast> toasts_;  // 알아서 사라지는 알림(위가 오래된 것)
   std::map<uint32_t, Spot> card_spot_, card_spot_prev_;  // 이번·지난 프레임에 그린 카드 자리
   std::map<int, Spot> zone_spot_, zone_spot_prev_;       // 존 자리(더미·칸·패 줄 가운데)
   int spot_frame_ = -1;  // 장을 마지막으로 그린 프레임

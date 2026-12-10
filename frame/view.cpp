@@ -1263,6 +1263,8 @@ void App::draw_settings() {
   ImGui::Checkbox("장 수가 정해진 선택은 다 고르면 바로 확정", &auto_confirm_);
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8);
   ImGui::Combo("발동한 카드 그림", &fx_mode_, "끔\0상대 것만\0전부\0");
+  ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8);
+  ImGui::Combo("모드·선언 알림", &choice_mode_, "끔\0상대 것만\0전부\0");
   ImGui::TextDisabled("우클릭·Esc: 창 닫기·배치 취소·고른 카드 풀기. 카드 더블클릭: 고르고 확정");
   if (!online()) ImGui::Checkbox("시점이 바뀔 때 넘기는 화면", &pass_screen_);
   ImGui::SeparatorText("화면");

@@ -57,13 +57,16 @@ struct MoveFx {
 
 // 화면 연출 사건: 선공 결정(코인토스), 능력·아츠·스펠 발동(MSG_TRIGGER), 효과음(Sounds 자리 이름)
 struct FxEvent {
-  enum Kind : uint8_t { FirstPlayer, Activate, Sound };
+  enum Kind : uint8_t { FirstPlayer, Activate, Sound, Choice };  // Choice: 받아들여진 모드·대상·선언(MSG_CHOICE)
   Kind kind = Activate;
   const char* sound = nullptr;  // Sound: 자리 이름(draw·summon 등)
   int who = -1;         // 선공 플레이어 / 발동한 플레이어
   uint32_t handle = 0;  // 발동한 카드
   uint32_t cid = 0;     // 그 뷰가 아는 cid(모르면 0)
   uint32_t desc = 0;    // 효과 설명 번호
+  // Choice: 고른 모드의 설명 번호, 대상 카드 handle, 선언(숫자·카드명)
+  std::vector<uint32_t> modes, targets;
+  std::string declared;
 };
 
 class Game {

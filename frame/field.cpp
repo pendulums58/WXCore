@@ -665,6 +665,15 @@ void App::card_widget(uint32_t handle, ImVec2 c, float w, const CardOpt& opt) {
     dl->AddPolyline(q, 4, ImGui::GetColorU32(ImVec4(1.0f, 0.85f, 0.3f, a)), ImDrawFlags_Closed, 4.0f);
   }
 
+  // 효과의 대상이 됐다(MSG_CHOICE): 붉은 테두리로 깜빡이고 「대상」 표시
+  if (auto g = target_until_.find(handle); g != target_until_.end() && ImGui::GetTime() < g->second) {
+    ImVec2 q[4];
+    quad(c, w * 1.08f, h * 1.08f, rot, q);
+    const float a = std::sin(static_cast<float>(ImGui::GetTime()) * 12) > 0 ? 1.0f : 0.3f;
+    dl->AddPolyline(q, 4, ImGui::GetColorU32(ImVec4(1.0f, 0.3f, 0.3f, a)), ImDrawFlags_Closed, 4.0f);
+    badge(dl, fs, ImVec2(c.x, c.y + box.y / 2 - fs * 0.8f), IM_COL32(190, 40, 40, 235), "대상");
+  }
+
   const bool can = selectable(handle);
   const bool act = !card_actions(handle).empty();
   const auto it = std::find(picks_.begin(), picks_.end(), handle);
@@ -1179,11 +1188,26 @@ void App::update_fx() {
       }
       continue;
     }
+    if (f.kind == FxEvent::Choice) {
+      // 대상: 장의 그 카드에 깜빡이는 테두리. 모드·선언: 알아서 사라지는 알림
+      for (uint32_t h : f.targets) target_until_[h] = now + 1.8;
+      const bool pop = choice_mode_ == 2 || (choice_mode_ == 1 && f.who != viewer_);
+      if (pop && (!f.modes.empty() || !f.declared.empty())) {
+        Toast t{f.who, f.cid, {}, now};
+        for (uint32_t d : f.modes)
+          if (const std::string s = game_.db().desc_text(d); !s.empty()) t.body += (t.body.empty() ? "" : "\n") + s;
+        if (!f.declared.empty()) t.body += (t.body.empty() ? "" : "\n") + ("선언: " + f.declared);
+        if (!t.body.empty()) toasts_.push_back(std::move(t));
+        if (toasts_.size() > 3) toasts_.erase(toasts_.begin());
+      }
+      continue;
+    }
     if (f.handle) glow_until_[f.handle] = now + 1.4;
     const bool show = fx_mode_ == 2 || (fx_mode_ == 1 && f.who != viewer_);
     if (show && f.cid) flash_ = Flash{f.cid, std::max<int>(1, game_.card(viewer_, f.handle).print), f.who, now};
   }
   std::erase_if(glow_until_, [&](const auto& kv) { return kv.second < now; });
+  std::erase_if(target_until_, [&](const auto& kv) { return kv.second < now; });
 }
 
 void App::draw_fx() {
@@ -1220,6 +1244,28 @@ void App::draw_fx() {
       std::string msg = "코인토스";
       if (t >= kSpin) msg = "P" + std::to_string(coin_first_ + 1) + " 선공" + (coin_first_ == viewer_ ? " (나)" : " (상대)");
       text_center(dl, fs, ImVec2(c.x, c.y + r + fs), tc, msg);
+    }
+  }
+  // 모드·선언 알림: 장 위쪽 가운데에 쌓이고, 3초쯤 뒤 알아서 사라진다
+  {
+    constexpr float kFadeIn = 0.15f, kHold = 2.6f, kEnd = 3.0f;
+    std::erase_if(toasts_, [&](const Toast& t) { return now - t.t0 > kEnd; });
+    const float width = std::min(fw * 0.55f, ImGui::GetFontSize() * 28), pad = 8;
+    float y = field_min_.y + fh * 0.04f;
+    for (const Toast& t : toasts_) {
+      const float e = static_cast<float>(now - t.t0);
+      const float alpha = e < kFadeIn ? e / kFadeIn : e > kHold ? 1.0f - (e - kHold) / (kEnd - kHold) : 1.0f;
+      const std::string head = std::string(t.who == viewer_ ? "나" : "상대") + " · " +
+                               (t.cid ? game_.db().text_of(t.cid).name : std::string("카드"));
+      const ImVec2 hs = rich_text_at(dl, ImVec2(0, 0), head, width, 0, false);
+      const ImVec2 bs = rich_text_at(dl, ImVec2(0, 0), t.body, width, 0, false);
+      const ImVec2 a(c.x - width / 2 - pad, y), b(c.x + width / 2 + pad, y + hs.y + bs.y + 2 + pad * 2);
+      dl->AddRectFilled(a, b, IM_COL32(12, 14, 22, static_cast<int>(215 * alpha)), 8.0f);
+      const ImVec4 edge = t.who == viewer_ ? ImVec4(0.45f, 0.75f, 1.0f, alpha) : ImVec4(1.0f, 0.55f, 0.45f, alpha);
+      dl->AddRect(a, b, ImGui::GetColorU32(edge), 8.0f, 0, 2.0f);
+      rich_text_at(dl, ImVec2(a.x + pad, a.y + pad), head, width, ImGui::GetColorU32(edge));
+      rich_text_at(dl, ImVec2(a.x + pad, a.y + pad + hs.y + 2), t.body, width, ImGui::GetColorU32(ImVec4(1, 1, 1, alpha)));
+      y = b.y + 6;
     }
   }
   // 발동한 카드 그림(YGOPro처럼): 살짝 커지며 나타났다가 흐려진다

@@ -462,6 +462,25 @@ void Game::show(int v, const uint8_t* m, size_t len) {
     f.kind = FxEvent::FirstPlayer;
     f.who = static_cast<int>(Reader{m, len, 6}.get(1));
     fx_[v].push_back(f);
+  } else if (!fx_mute_ && type == WX_MSG_CHOICE) {
+    // 모드·대상·선언만 연출에(에나 지불 등은 이동으로 보인다)
+    Reader r{m, len, 6};
+    FxEvent f;
+    f.kind = FxEvent::Choice;
+    f.who = static_cast<int>(r.get(1));
+    const uint32_t rtype = r.get(1), hint = r.get(4);
+    f.handle = r.get(4);
+    f.desc = r.get(4);
+    f.cid = f.handle ? card(v, f.handle).cid : 0;
+    const uint32_t n = r.get(2);
+    for (uint32_t i = 0; i < n; ++i) {
+      const uint32_t val = r.get(4), d = r.get(4);
+      if (hint == WX_HINT_MODE && d) f.modes.push_back(d);
+      else if (hint == WX_HINT_TARGET && rtype == WX_REQ_SELECT_CARDS && val) f.targets.push_back(val);
+      else if (hint == WX_HINT_DECLARE) f.declared += (f.declared.empty() ? "" : ", ") + std::to_string(val);
+      else if (hint == WX_HINT_ANNOUNCE || hint == WX_HINT_BOND) f.declared += (f.declared.empty() ? "" : ", ") + db_.text_of(val).name;
+    }
+    if (!f.modes.empty() || !f.targets.empty() || !f.declared.empty()) fx_[v].push_back(std::move(f));
   } else if (!fx_mute_ && type == WX_MSG_TRIGGER) {
     Reader r{m, len, 6};
     FxEvent f;
