@@ -39,6 +39,7 @@ void App::ai_start(int seat, const wxtest::DeckFile& deck, const std::string& de
   a.card_values = read_file(wxtest::data_dir() + "/ai/data/card_values.json");  // 카드 점수표(없으면 끔)
   a.action_tags = read_file(wxtest::data_dir() + "/ai/data/action_tags.json");  // 행동 태그(없으면 힌트 칸만)
   a.action_model = read_file(wxtest::data_dir() + "/ai/data/action_model.json");  // 행동 이득 모델(없으면 끔)
+  a.policy = read_file(wxtest::data_dir() + "/ai/data/policy.wxn");  // 신경망 정책(ai-design 3-7). 있으면 위 판단 대신 이걸로 둔다
   a.name = deck_name;
   wxai_options o{};
   o.seed = seed_ * 2 + 1 + static_cast<uint64_t>(seat);
@@ -55,9 +56,11 @@ void App::ai_start(int seat, const wxtest::DeckFile& deck, const std::string& de
   o.card_values_json = a.card_values.empty() ? nullptr : a.card_values.c_str();
   o.action_tags_json = a.action_tags.empty() ? nullptr : a.action_tags.c_str();
   o.action_model_json = a.action_model.empty() ? nullptr : a.action_model.c_str();
+  o.policy = a.policy.empty() ? nullptr : reinterpret_cast<const uint8_t*>(a.policy.data());
+  o.n_policy = a.policy.size();
   a.ai = wxai_create(&o);
   if (*wxai_error(a.ai))
-    chat_view_.push_back({"AI", "P" + std::to_string(seat + 1) + " executor 오류(점수 함수만 쓴다): " + wxai_error(a.ai), true});
+    chat_view_.push_back({"AI", "P" + std::to_string(seat + 1) + " AI 데이터 오류(그 부분은 빼고 둔다): " + wxai_error(a.ai), true});
   ai_serial_ = 0;
   game_.on_message = [this](int view, const uint8_t* m, size_t len) {
     if (view < 2 && ai_[view].ai) wxai_on_message(ai_[view].ai, m, len);

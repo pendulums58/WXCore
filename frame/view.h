@@ -231,7 +231,7 @@ class App {
   struct AiSeat {
     wxai* ai = nullptr;
     std::vector<uint32_t> deck;
-    std::string weights, executor, name, card_values, action_tags, action_model;
+    std::string weights, executor, name, card_values, action_tags, action_model, policy;
   };
   AiSeat ai_[2];
   void ai_explain(int seat, const Request& r);  // 방금 낸 답의 판단 보기 한 줄

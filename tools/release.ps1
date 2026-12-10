@@ -52,6 +52,8 @@ Copy-Item "$root\ai\data\card_values.json" "$client\ai\data"
 if (Test-Path "$root\ai\data\action_tags.json") { Copy-Item "$root\ai\data\action_tags.json" "$client\ai\data" }
 # 행동 이득 모델(wx_runner --fit-model, 없으면 AI가 쓰지 않는다)
 if (Test-Path "$root\ai\data\action_model.json") { Copy-Item "$root\ai\data\action_model.json" "$client\ai\data" }
+# 신경망 정책(nn/ppo.py, 있으면 AI가 위 판단 대신 쓴다). policy.pt는 학습용이라 넣지 않는다
+if (Test-Path "$root\ai\data\policy.wxn") { Copy-Item "$root\ai\data\policy.wxn" "$client\ai\data" }
 # 덱 전용 로직(executor)
 New-Item -ItemType Directory -Force "$client\ai\executors" | Out-Null
 Copy-Item "$root\ai\executors\*.lua" "$client\ai\executors"
