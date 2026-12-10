@@ -92,9 +92,9 @@ size_t wxai_explain(wxai* ai, wxai_explain_row* out, size_t cap);
 /* 판 특징(판 평가 함수 V의 입력): 지금 이 AI의 뷰로 계산해 out에 쓴다. 특징 수(cap이 모자라면 쓰지 않는다) */
 size_t wxai_features(wxai* ai, float* out, size_t cap);
 const char* wxai_feature_name(size_t i);
-/* 마지막으로 고른 행동(SELECT_ACTION)의 종류(WX_ACT_*)와 카드 cid(없으면 0). 아직 안 읽은 것이 있으면 1을 돌려주고 비운다(밸류 학습 기록용) */
+/* 마지막으로 고른 행동(SELECT_ACTION)의 종류(WX_ACT_*)와 학습 칸의 카드 cid(없으면 0, 【起】는 능력 문장이 적힌 카드). 아직 안 읽은 것이 있으면 1을 돌려주고 비운다(밸류 학습 기록용) */
 int wxai_take_action(wxai* ai, uint8_t* kind, uint32_t* cid);
-/* 지금 요청의 선택지 수. i < 수이면 그 선택지의 종류(SELECT_ACTION의 WX_ACT_*)와 카드 cid(없으면 0)를 채운다(갈라 보기용) */
+/* 지금 요청의 선택지 수. i < 수이면 그 선택지의 종류(SELECT_ACTION의 WX_ACT_*)와 학습 칸의 카드 cid(없으면 0)를 채운다(갈라 보기용). 【起】는 능력 문장이 적힌 카드(키가 준 【起】은 키) */
 size_t wxai_option_info(wxai* ai, size_t i, uint8_t* kind, uint32_t* cid);
 /* 갈라 보기: AI의 답 대신 다른 행동(종류·cid)을 냈을 때 AI가 기억하는 「이 턴의 직전 행동」을 그것으로 바꾼다(연계 보너스) */
 void wxai_override_action(wxai* ai, uint8_t kind, uint32_t cid);

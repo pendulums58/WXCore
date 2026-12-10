@@ -17,6 +17,11 @@ struct Option {
   uint32_t desc = 0;
 };
 
+// 학습 칸(카드 점수표·연계·갈라 보기 기록)의 카드. 【起】는 능력 문장이 적힌 카드(설명 번호 = cid × 32 + 줄)라
+// 키 등 다른 카드가 루리그에 준 【起】은 준 카드로 모인다(사용자 2026-12-10: 루리그 레벨마다 흩어지고 원래 【起】과 섞이던 것).
+// 그 밖은 행동의 카드(card_cid, 없으면 0)
+inline uint32_t table_cid(const Option& o, uint32_t card_cid) { return o.kind == WX_ACT_ABILITY && o.desc ? o.desc / 32 : card_cid; }
+
 struct Request {
   uint8_t type = 0, player = 0;
   uint32_t hint = 0, min = 0, max = 0;

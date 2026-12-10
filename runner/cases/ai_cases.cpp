@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "../../ai/src/ai_model.h"
+#include "../../ai/src/ai_request.h"
 #include "ai_match.h"
 #include "gbdt.h"
 #include "train.h"
@@ -817,6 +818,20 @@ TEST_CASE("ai: --action-model-ab — AI 자리만 그 행동 이득 모델을 �
   o.action_model_ab = wxtest::data_dir() + "/ai/data/없는_모델.json";
   const auto bad = wxaimatch::run(o);
   CHECK(bad.failed == 4);
+}
+
+TEST_CASE("ai: 학습 칸의 카드 — 【起】는 능력 문장이 적힌 카드(키가 루리그에 준 【起】은 키), 그 밖은 행동의 카드", "사용자 2026-12-10: 키가 준 【起】이 루리그 레벨마다 흩어지고 원래 【起】과 섞였다") {
+  wxai_impl::Option o;
+  o.kind = WX_ACT_ABILITY;
+  o.desc = 1234 * 32 + 3;  // 키(cid 1234)의 능력 줄 3
+  CHECK(wxai_impl::table_cid(o, 777) == 1234);  // 행동의 카드는 루리그(777)
+  o.desc = 777 * 32;        // 루리그 자신의 【起】: 지금과 같은 칸
+  CHECK(wxai_impl::table_cid(o, 777) == 777);
+  o.desc = 0;               // 설명 번호가 없으면 행동의 카드
+  CHECK(wxai_impl::table_cid(o, 777) == 777);
+  o.kind = WX_ACT_USE;      // 아츠 등은 행동의 카드 그대로
+  o.desc = 1234 * 32;
+  CHECK(wxai_impl::table_cid(o, 555) == 555);
 }
 
 TEST_CASE("ai: 연계 칸 — 갈라 보기가 같은 턴 직전 행동 → 다음 행동의 나머지 이득을 \"x…\" 칸으로 쓰고, 다시 읽어도 그대로다", "ai-design 3-4b: 연계 보너스(A5f)") {

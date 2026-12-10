@@ -238,7 +238,7 @@ size_t wxai_option_info(wxai* ai, size_t i, uint8_t* kind, uint32_t* cid) {
   if (i < opts.size()) {
     const wx_card_info* c = opts[i].handle ? ai->field.card(opts[i].handle) : nullptr;
     if (kind) *kind = opts[i].kind;
-    if (cid) *cid = c ? c->cid : 0;
+    if (cid) *cid = wxai_impl::table_cid(opts[i], c ? c->cid : 0);
   }
   return opts.size();
 }

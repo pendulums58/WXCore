@@ -478,7 +478,7 @@ void Brain::option_features(const wxframe::FieldModel& f, const Request& r, size
   x[4] = static_cast<float>(static_cast<int>(cards_in(me_, "ena").size()) - static_cast<int>(s.cost.size())) / 5;
   const ActKey key{o.kind, c->cid, o.kind == WX_ACT_PLAY_SIGNI ? o.zone : o.effect};
   if (auto u = used_.find(key); u != used_.end()) x[5] = static_cast<float>(std::min(u->second, 4)) / 4;
-  card_features(f, c, card_value(c->cid, o.kind), x + kOptionHead);
+  card_features(f, c, card_value(table_cid(o, c->cid), o.kind), x + kOptionHead);
 }
 
 bool Brain::set_action_model(const std::string& json) {
@@ -1104,9 +1104,9 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
     e.option = static_cast<uint32_t>(i);
     e.rule = sc;
     // 셀프 플레이에서 배운 카드 점수. 상대 턴(방어 아츠 등)은 몰릴 때 쓰는 선택 편향이 커서 따로 둔다
-    if (o.kind != WX_ACT_END && cid) {
-      e.table = w_[f_->game().turn_player == me_ ? "card_value" : "card_value_opp"] * card_value(cid, o.kind);
-      e.combo = w_["combo_value"] * combo_value(cid, o.kind);  // 같은 턴 직전 행동과의 연계(A5f)
+    if (const uint32_t tc = table_cid(o, cid); o.kind != WX_ACT_END && tc) {
+      e.table = w_[f_->game().turn_player == me_ ? "card_value" : "card_value_opp"] * card_value(tc, o.kind);
+      e.combo = w_["combo_value"] * combo_value(tc, o.kind);  // 같은 턴 직전 행동과의 연계(A5f)
       sc += e.table + e.combo;
     }
     // 행동 이득 모델(3-6): 끝내기도 후보로 예측한다
@@ -1133,7 +1133,8 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
     if (c && (card_static(c->cid).type & kArts) && !plan_targets_.empty() && best >= w_["arts_defend"] / 2)
       plan_turn_ = turn_;
   }
-  pick_ = {true, r.options[pick].kind, r.options[pick].handle && f_->card(r.options[pick].handle) ? f_->card(r.options[pick].handle)->cid : 0};
+  pick_ = {true, r.options[pick].kind,
+           table_cid(r.options[pick], r.options[pick].handle && f_->card(r.options[pick].handle) ? f_->card(r.options[pick].handle)->cid : 0)};
   note_pick();
   last_valid_ = r.options[pick].kind != WX_ACT_END;
   if (last_valid_) {
