@@ -93,6 +93,16 @@ struct TurnEnd {};
 // 확정 전 선택을 취소함. 사용 절차 맨 앞까지 되감는다
 struct Canceled {};
 
+// 받아들여진 선택(MSG_CHOICE). 선택지 고르기면 descs에 고른 선택지의 설명 번호
+struct Choice {
+  PlayerId player = 0;
+  uint8_t type = 0;
+  uint32_t hint = 0;
+  CardIdx source = kNoCard;
+  uint32_t source_desc = 0;
+  std::vector<uint32_t> picks, descs;
+};
+
 // 지금 처리 중인 사용·발동 하나(대상 지정 기록)
 struct ActCtx {
   EffectId effect = kNoEffect;
@@ -105,6 +115,7 @@ struct ActCtx {
   std::vector<CardIdx> paid;  // 사용 코스트로 낸 에나(WX04-063)
   EffectId bounce = kNoEffect;  // 打ち消し한 효과가 「トラッシュから手札に戻す」면 그 효과
   PlayerId recast = 2;          // 「その後、あなたはそれをトラッシュから…コストを支払わずに限定条件を無視して使用してもよい」(WX07-014)의 플레이어
+  std::vector<Choice> choices;  // 확정 전에 받아들인 선택(확정되면 MSG_CHOICE로 보낸다, 취소되면 버린다)
   bool bet = false;  // ベット했다(Duel.IsBet)
   uint32_t bet_coins = 0;  // ベット한 코인 수(Duel.GetBetCount)
   bool encore_fn = false;  // 함수로 낸 アンコール 코스트(확정 뒤에 낸다)
@@ -658,6 +669,8 @@ class Duel {
   void msg_player(uint16_t type, PlayerId p);
   void msg_trigger(const Pending& t);
   void msg_request();
+  void msg_choice(const Choice& c);
+  void flush_choices();  // 처리 중인 사용·그로우가 확정됐다: 모아 둔 선택을 보낸다
   std::vector<uint8_t> outbox_[4];
   static constexpr size_t kMaxOutbox = 16u << 20;  // 꺼내 가지 않은 메시지 상한(바이트, 뷰마다)
 

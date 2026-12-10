@@ -178,6 +178,96 @@ case("mode: 모드 선택 중 취소하면 처음으로", "faq 「スペルの�
   t:expect(t:is_in(sp, 0, "hand"))
 end)
 
+-- ── 선택 결과 알림(MSG_CHOICE, 설계: 선택 결과 알림) ──
+
+local MODE_SPELL_DESC = [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_ACTIVATE)
+  e1:SetDeclare(function(e,tp)
+    e:SetLabel(Duel.SelectOption(tp,id*32+0,id*32+1))
+  end)
+  e1:SetOperation(function(e,tp)
+    if e:GetLabel()==0 then Duel.Draw(tp,1) else Duel.EnaCharge(tp,1) end
+  end)
+  c:RegisterEffect(e1)
+end
+]]
+
+local function mode_choices(list)
+  local out = {}
+  for _, c in ipairs(list) do
+    if c.hint == HINT_MODE then out[#out + 1] = c end
+  end
+  return out
+end
+
+case("choice: 고른 모드는 확정될 때 상대에게도 알린다(선택지 문장 포함). 취소한 선택은 알리지 않는다", "설계: 선택 결과 알림(MSG_CHOICE)", function(t)
+  base(t)
+  t:card{cid = 400, type = TYPE_SPELL, cost = "{C}"}
+  t:script(400, MODE_SPELL_DESC)
+  local sp = t:put(400, 0, "hand")
+  t:fill(100, 0, "ena", 3)
+  t:begin(0, PHASE_MAIN)
+  t:expect(t:wait(HINT_MAIN))
+  t:choices(1)
+  -- 모드를 고르고 취소: 알림 없음
+  t:expect(t:answer(t:action(ACT_USE, sp)))
+  t:expect(t:wait(HINT_MODE))
+  t:expect(t:answer(0))
+  t:expect(t:wait(HINT_PAY_ENA), "코스트 선택(확정 전)")
+  t:expect(t:cancel(), "확정 전(코스트 선택)이라 취소")
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(#mode_choices(t:choices(1)) == 0, "취소한 모드는 알리지 않는다")
+  -- 다시 써서 확정: 상대 뷰에 모드 ②와 그 문장
+  t:expect(t:answer(t:action(ACT_USE, sp)))
+  t:expect(t:wait(HINT_MODE))
+  t:expect(t:answer(1))
+  t:expect(t:wait(HINT_MAIN))
+  local m = mode_choices(t:choices(1))
+  t:expect(#m == 1, "확정한 모드 하나")
+  if #m == 1 then
+    t:expect(m[1].player == 0 and m[1].picks[1] == 1 and m[1].descs[1] == 400 * 32 + 1, "값 1, 문장 400*32+1")
+    t:expect(m[1].source == t:oid(sp), "출처 카드")
+  end
+end)
+
+case("choice: 상대가 모르는 카드를 고르면 handle 0, 아는 카드는 handle", "설계: 선택 결과 알림(MSG_CHOICE), 가시성", function(t)
+  base(t)
+  t:signi(304, 1000)
+  t:script(304, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetCode(EVENT_ON_PLAY)
+  e1:SetOperation(function(e,tp)
+    local g=Duel.SelectCards(tp,Duel.GetMatchingGroup(nil,tp,LOCATION_HAND,0,nil),1,1)
+    Duel.SendToTrash(g)
+  end)
+  c:RegisterEffect(e1)
+end
+]])
+  local c = t:put(304, 0, "hand")
+  local h = t:put(100, 0, "hand")
+  t:begin(0, PHASE_MAIN)
+  t:expect(t:wait(HINT_MAIN))
+  play(t, c)
+  t:expect(t:wait(HINT_SELECT))
+  t:choices(0)
+  t:choices(1)
+  t:expect(t:answer(h))
+  t:expect(t:wait(HINT_MAIN))
+  local function picked(list)
+    for _, x in ipairs(list) do
+      if x.hint == HINT_SELECT then return x.picks[1] end
+    end
+  end
+  t:expect(picked(t:choices(0)) == t:oid(h), "고른 쪽은 handle")
+  t:expect(picked(t:choices(1)) == 0, "상대는 패의 카드를 모른다")
+end)
+
 -- ── 《ターン1回》 ──
 
 local ONCE = [[

@@ -381,6 +381,53 @@ int t_action(lua_State* L) {
   return 1;
 }
 
+// t:choices(view) → 그 뷰에 쌓인 MSG_CHOICE 목록 {player, type, hint, source, source_desc, picks = {…}, descs = {…}}.
+// 그 뷰의 메시지를 비운다(source·picks는 handle)
+int t_choices(lua_State* L) {
+  Duel& d = D(L);
+  const std::vector<uint8_t> buf = d.take_messages(static_cast<int>(luaL_checkinteger(L, 2)));
+  auto rd = [&](size_t at, int n) {
+    uint32_t v = 0;
+    for (int i = 0; i < n && at + i < buf.size(); ++i) v |= static_cast<uint32_t>(buf[at + i]) << (8 * i);
+    return v;
+  };
+  lua_newtable(L);
+  int k = 0;
+  for (size_t pos = 0; pos + 6 <= buf.size();) {
+    const size_t len = 4 + rd(pos, 4);
+    if (rd(pos + 4, 2) == WX_MSG_CHOICE) {
+      size_t at = pos + 6;
+      lua_newtable(L);
+      auto field = [&](const char* name, uint32_t v) {
+        lua_pushinteger(L, v);
+        lua_setfield(L, -2, name);
+      };
+      field("player", rd(at, 1));
+      field("type", rd(at + 1, 1));
+      field("hint", rd(at + 2, 4));
+      field("source", rd(at + 6, 4));
+      field("source_desc", rd(at + 10, 4));
+      const uint32_t n = rd(at + 14, 2);
+      at += 16;
+      lua_newtable(L);
+      for (uint32_t i = 0; i < n; ++i) {
+        lua_pushinteger(L, rd(at + 8 * i, 4));
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+      }
+      lua_setfield(L, -2, "picks");
+      lua_newtable(L);
+      for (uint32_t i = 0; i < n; ++i) {
+        lua_pushinteger(L, rd(at + 8 * i + 4, 4));
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+      }
+      lua_setfield(L, -2, "descs");
+      lua_rawseti(L, -2, ++k);
+    }
+    pos += len;
+  }
+  return 1;
+}
+
 int t_saw(lua_State* L) {
   lua_pushboolean(L, T(L).f.saw(u32_arg(L, 2)));
   return 1;
@@ -763,7 +810,7 @@ const luaL_Reg kMethods[] = {
     {"card", t_card}, {"signi", t_signi}, {"lrig", t_lrig}, {"script", t_script}, {"start", t_start},
     {"put", t_put}, {"fill", t_fill}, {"deck", t_deck}, {"begin", t_begin}, {"start_game", t_start_game},
     {"wait", t_wait}, {"answer", t_answer}, {"cancel", t_cancel}, {"request", t_request}, {"action", t_action},
-    {"saw", t_saw}, {"count", t_count}, {"at", t_at}, {"is_in", t_is_in}, {"power", t_power},
+    {"saw", t_saw}, {"choices", t_choices}, {"count", t_count}, {"at", t_at}, {"is_in", t_is_in}, {"power", t_power},
     {"power_raw", t_power_raw}, {"level", t_level}, {"limit", t_limit}, {"color", t_color}, {"text", t_text}, {"cid", t_cid},
     {"oid", t_oid}, {"flags", t_flags}, {"face_up", t_face_up}, {"turn_player", t_turn_player},
     {"ended", t_ended}, {"winner", t_winner}, {"refreshes", t_refreshes}, {"center", t_center}, {"cards", t_cards},

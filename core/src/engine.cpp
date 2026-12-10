@@ -90,6 +90,26 @@ bool Duel::respond(Response r, std::string* why) {
     msg_retry(pending_req_->player, reason);
     return false;
   }
+  // 선택 결과 알림(MSG_CHOICE): 행동 선택은 결과로 보이므로 뺀다. 확정 전 선택은 확정될 때 보낸다
+  const Request& q = *pending_req_;
+  if (q.type != ReqType::SelectAction && !r.cancel) {
+    Choice c;
+    c.player = q.player;
+    c.type = static_cast<uint8_t>(q.type);
+    c.hint = q.hint;
+    c.source = q.source;
+    c.source_desc = q.source_desc;
+    c.picks = r.picks;
+    for (uint32_t v : r.picks) {
+      uint32_t d = 0;
+      if (q.type == ReqType::SelectOption)
+        for (size_t i = 0; i < q.options.size() && i < q.option_descs.size(); ++i)
+          if (q.options[i] == v) d = q.option_descs[i];
+      c.descs.push_back(d);
+    }
+    if (!chain.empty() && chain.back().cancelable) chain.back().choices.push_back(std::move(c));
+    else if (!q.cancelable) msg_choice(c);  // 사용·그로우 밖의 취소할 수 있는 선택은 결과(이동 등)로 보인다
+  }
   response_ = std::move(r);
   pending_req_.reset();
   return true;
@@ -639,6 +659,7 @@ Task<bool> Duel::grow(PlayerId p, ZoneId z, CardIdx next, bool cancelable) {
   for (CardIdx e : paid) move_card(e, paid_to(e), REASON_COST, p);
   if (proc) {
     chain.back().cancelable = false;
+    flush_choices();
     if (proc->cost_ref) co_await run_lua(proc->cost_ref, t, true);
     chain.pop_back();
   }
@@ -2401,6 +2422,7 @@ Task<bool> Duel::use(Action a) {
   // ── 확정: 코스트를 실제로 낸다. 대상은 그 뒤에 고르고, 여기부터는 취소할 수 없다 ──
   // 코스트로 트래시에 간 카드도 대상이 될 수 있다(WD05-008 FAQ 2, WD05-018 FAQ 1). 에나를 떠났으니 에나 대상은 안 된다(WD04-007 FAQ 1)
   chain.back().cancelable = false;
+  flush_choices();
   chain.back().paid = paid;
   count_use(*effects.get(eid));
   // 「次にスペルを使用する場合…打ち消されない」(WX04-008)

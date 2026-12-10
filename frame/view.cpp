@@ -1035,8 +1035,18 @@ void App::draw_log() {
         dl->AddRect(img, ImVec2(img.x + tw, img.y + th), ImGui::GetColorU32(mine ? kMe : kOpp), 4.0f, 0, 1.5f);
         const std::string head = (l.cid ? game_.db().text_of(l.cid).name : std::string("카드")) + " " + l.text;
         const ImVec2 hs = rich_text_at(dl, ImVec2(tx, at.y), head, text_w, ImGui::GetColorU32(mine ? kMe : kOpp));
-        std::string body = l.desc ? game_.db().desc_text(l.desc) : std::string();
+        // 모드를 골랐으면 효과 전문 대신 고른 모드의 문장만(MSG_CHOICE)
+        std::string body;
+        for (uint32_t m : l.modes)
+          if (const std::string t = game_.db().desc_text(m); !t.empty()) body += (body.empty() ? "" : "\n") + t;
+        if (body.empty() && l.desc) body = game_.db().desc_text(l.desc);
         if (body.empty() && l.cid) body = game_.db().text_of(l.cid).ability;
+        if (!l.targets.empty()) {
+          std::string t = "대상:";
+          for (uint32_t c : l.targets) t += " " + (c ? game_.db().text_of(c).name : std::string("카드"));
+          body += (body.empty() ? "" : "\n") + t;
+        }
+        if (!l.declared.empty()) body += (body.empty() ? "" : "\n") + ("선언: " + l.declared);
         ImVec2 bs(0, 0);
         if (!body.empty())
           bs = rich_text_at(dl, ImVec2(tx, at.y + hs.y + 2), body, text_w, ImGui::GetColorU32(ImGuiCol_TextDisabled));

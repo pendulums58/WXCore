@@ -528,6 +528,29 @@ void Game::parse_request(const uint8_t* m, size_t len) {
   ++req_serial_;
 }
 
+void Game::attach_choice(int view, int who, uint32_t desc, const LogLine& add) {
+  auto merge = [&](LogLine& to) {
+    to.modes.insert(to.modes.end(), add.modes.begin(), add.modes.end());
+    to.targets.insert(to.targets.end(), add.targets.begin(), add.targets.end());
+    if (!add.declared.empty()) to.declared += (to.declared.empty() ? "" : ", ") + add.declared;
+  };
+  // 이미 있는 발동 줄(자동·【出】 등은 발동을 알린 뒤 처리 중에 고른다). 최근 몇 줄만 본다
+  auto& log = log_[view];
+  for (size_t k = 0; k < log.size() && k < 12; ++k) {
+    LogLine& l = log[log.size() - 1 - k];
+    if (l.kind == LogLine::Turn) break;
+    if (l.kind == LogLine::Activate && l.desc == desc && l.who == who) {
+      merge(l);
+      return;
+    }
+  }
+  LogLine& w = choice_wait_[view & 3];
+  if (w.desc != desc || w.who != who) w = LogLine{};
+  w.desc = desc;
+  w.who = who;
+  merge(w);
+}
+
 void Game::add_log(int view, LogLine line) {
   if (line.text.empty()) return;
   auto& log = log_[view];
@@ -712,6 +735,45 @@ LogLine Game::describe(int view, const uint8_t* m, size_t len) {
       l.print = std::max<uint16_t>(1, c.print);
       l.desc = r.get(4);
       l.text = "효과 발동";
+      // 먼저 온 선택(아츠·스펠: 모드는 선언 때, 대상은 확정 뒤 발동 전)
+      LogLine& w = choice_wait_[view & 3];
+      if (l.desc && w.desc == l.desc && w.who == l.who) {
+        l.modes = std::move(w.modes);
+        l.targets = std::move(w.targets);
+        l.declared = std::move(w.declared);
+      }
+      w = LogLine{};
+      return l;
+    }
+    case WX_MSG_CHOICE: {
+      // 받아들여진 선택: 모드·대상·선언만 로그에(에나 지불 등은 이동으로 보인다)
+      const int who = static_cast<int>(r.get(1));
+      const uint32_t rtype = r.get(1), hint = r.get(4);
+      r.get(4);
+      const uint32_t sd = r.get(4), n = r.get(2);
+      LogLine add;
+      for (uint32_t i = 0; i < n; ++i) {
+        const uint32_t v = r.get(4), d = r.get(4);
+        if (hint == WX_HINT_MODE && d) add.modes.push_back(d);
+        else if (hint == WX_HINT_TARGET && rtype == WX_REQ_SELECT_CARDS) add.targets.push_back(cid_of(v));
+        else if (hint == WX_HINT_DECLARE) add.declared += (add.declared.empty() ? "" : ", ") + std::to_string(v);
+        else if (hint == WX_HINT_ANNOUNCE || hint == WX_HINT_BOND) add.declared += (add.declared.empty() ? "" : ", ") + cname(v);
+      }
+      if (add.modes.empty() && add.targets.empty() && add.declared.empty()) return l;
+      if (sd) {
+        attach_choice(view, who, sd, add);
+        return l;
+      }
+      // 이 뷰가 모르는 카드의 효과: 줄로 남긴다
+      l.who = who;
+      if (!add.targets.empty()) {
+        l.text = "대상 지정";
+        for (uint32_t c : add.targets) l.text += " " + cname(c);
+      } else if (!add.declared.empty()) {
+        l.text = "선언: " + add.declared;
+      } else {
+        l.text = "모드 선택";
+      }
       return l;
     }
     case WX_MSG_REVEAL: {

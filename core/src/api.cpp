@@ -580,6 +580,20 @@ size_t wx_dump_message(const uint8_t* msg, size_t len, char* out, size_t cap) tr
       break;
     }
     case WX_MSG_WAITING: add("WAITING p%u", u8()); break;
+    case WX_MSG_CHOICE: {
+      const uint32_t p = u8(), t = u8(), hint = u32(), src = u32(), sd = u32(), n = u16();
+      add("CHOICE p%u type %u hint %u", p, t, hint);
+      if (src) add(" from #%u", src);
+      if (sd) add(" desc %u", sd);
+      s += " [";
+      for (uint32_t i = 0; i < n && need(8); ++i) {
+        const uint32_t v = u32(), d = u32();
+        add(i ? " %u" : "%u", v);
+        if (d) add("(desc %u)", d);
+      }
+      s += "]";
+      break;
+    }
     case WX_MSG_RETRY: {
       const uint32_t p = u8(), n = u16();
       std::string why;

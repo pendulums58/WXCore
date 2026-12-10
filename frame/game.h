@@ -44,6 +44,9 @@ struct LogLine {
   uint32_t desc = 0;   // 효과 설명 번호(발동 줄). 문장을 아래에 붙인다
   uint16_t print = 1;  // 카드 그림 판본(발동 줄)
   int count = 1;       // 같은 일이 이어지면 묶는다(×N)
+  // 발동 줄에 붙는 선택(MSG_CHOICE): 고른 모드의 설명 번호(있으면 효과 전문 대신), 대상 카드, 선언
+  std::vector<uint32_t> modes, targets;
+  std::string declared;
 };
 
 // 화면에 반영한 카드 이동(MSG_MOVE). 프레임이 날아가는 카드를 그린다
@@ -154,6 +157,8 @@ class Game {
   // 메시지 하나를 로그 줄로. 로그에 남기지 않는 메시지면 text가 빈 줄
   LogLine describe(int view, const uint8_t* m, size_t len);
   void add_log(int view, LogLine line);
+  // MSG_CHOICE를 그 효과의 발동 줄에 붙인다. 발동 줄이 아직 없으면(아츠는 확정 → 대상 → 발동 순) 모아 뒀다가 붙인다
+  void attach_choice(int view, int who, uint32_t desc, const LogLine& add);
   // 메시지에 붙는 효과음 자리(없으면 nullptr)
   const char* sound_of(int view, const uint8_t* m, size_t len);
   int fixed(int view) const { return remote_ ? seat_ : watch_ ? 2 : view; }
@@ -162,6 +167,7 @@ class Game {
   wx_duel* duel_ = nullptr;
   std::optional<Request> req_;
   std::vector<LogLine> log_[4];
+  LogLine choice_wait_[4];  // 아직 발동 줄이 없는 선택(who·desc·modes·targets·declared만 쓴다)
   std::vector<FxEvent> fx_[4];
   bool fx_mute_ = false;
   bool guard_open_[4] = {};  // 루리그 어택 뒤 배틀·데미지 전: 패 → 트래시를 가드로 본다(효과음)

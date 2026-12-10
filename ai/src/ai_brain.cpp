@@ -752,8 +752,10 @@ double Brain::threat(uint32_t handle) {
   if (!c || !c->cid) return 0;
   // 몸값: 파워·레벨·크러시 위험 키워드. 덱과 무관하다
   double body = c->power / 1000.0 + c->level;
-  // 상대 턴(라이프 버스트 등으로 치울 때): 서 있는 시그니는 이번 턴에 더 어택한다(사용자 관전: 다운된 레조나를 치웠다)
-  if (c->controller != me_ && f_->game().turn_player != me_ && !(c->flags & 1)) body += w_["threat_up_attacker"];
+  // 상대 턴(라이프 버스트 등으로 치울 때): 서 있는 시그니는 이번 턴에 더 어택한다(사용자 관전: 다운된 레조나를 치웠다).
+  // 어택 불가가 걸린 시그니는 다운과 같다(사용자 2026-12-10: 어택 금지를 같은 시그니에 또 걸지 않게)
+  if (c->controller != me_ && f_->game().turn_player != me_ && !(c->flags & 1) && !(c->keywords & WX_KW_CANNOT_ATTACK))
+    body += w_["threat_up_attacker"];
   if (c->keywords & (WX_KW_DOUBLE_CRUSH | WX_KW_TRIPLE_CRUSH | WX_KW_ASSASSIN | WX_KW_LANCER | WX_KW_S_LANCER)) body += 3;
   // 제약값 × 내 덱과의 관련도
   double restrict = 0;
