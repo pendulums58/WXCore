@@ -50,7 +50,27 @@ typedef struct wxai_options {
   const char* action_tags_json;
   /* 행동 이득 모델(ai/data/action_model.json, wx_runner --fit-model) 내용. 가중치 action_model이 크기. NULL이면 쓰지 않는다 */
   const char* action_model_json;
+  /* 신경망 정책(ai/data/policy.wxn, ai-design 3-7) 내용과 길이. 있으면 판단(점수 함수·executor) 대신 이것으로 고른다.
+     파일이 안 맞으면 쓰지 않고 wxai_error에 남긴다 */
+  const uint8_t* policy;
+  size_t n_policy;
+  /* 신경망 정책의 온도: 0이면 가장 높은 후보, 아니면 softmax(점수/온도)로 뽑는다(강화학습 셀프 플레이) */
+  float policy_temp;
 } wxai_options;
+
+/* 신경망 정책의 입력 토큰(ai-design 3-7). 순서: [판, 요청, 카드…, 후보(선택지 순)…, 그만]
+   cid·desc·aux는 임베딩 키(학습 덱에 없던 값은 「모름」), f는 수치 특징 */
+#define WXAI_TOKEN_F 72
+#define WXAI_TOKEN_GAME 0
+#define WXAI_TOKEN_REQUEST 1  /* cid 출처 카드, desc 출처 효과, aux 힌트 */
+#define WXAI_TOKEN_CARD 2     /* 이 뷰가 아는 카드 하나. cid */
+#define WXAI_TOKEN_OPTION 3   /* 선택지 하나. cid 학습 칸 카드, desc 능력 문장, aux 요청 종류 << 8 | 행동 종류(또는 값) */
+#define WXAI_TOKEN_STOP 4     /* 여러 장 고르기의 「그만」 */
+typedef struct wxai_token {
+  uint8_t type;
+  uint32_t cid, desc, aux;
+  float f[WXAI_TOKEN_F];
+} wxai_token;
 
 /* 판단 없이 후보 모양에 맞춘 무작위로 답한다(러너의 랜덤 상대, 학습 리그의 랜덤 상대) */
 #define WXAI_FLAG_RANDOM 0x1
@@ -112,6 +132,13 @@ const char* wxai_option_feature_name(size_t i);
 int wxai_tag_of(const char* func);
 const char* wxai_tag_name(int tag);
 int wxai_pick_tag(const char* const* funcs, const int* counts, size_t n);
+
+/* 지금 요청의 토큰(picked[i]가 0이 아니면 i번 선택지를 이미 고른 것으로 표시, NULL이면 없음). 토큰 수(cap이 모자라면 쓰지 않는다) */
+size_t wxai_tokens(wxai* ai, const uint8_t* picked, size_t n_picked, wxai_token* out, size_t cap);
+/* 마지막으로 낸 답의 선택지 번호(고른 순서대로). 개수(cap이 모자라면 쓰지 않는다) */
+size_t wxai_answer_indices(wxai* ai, uint32_t* out, size_t cap);
+/* 마지막 답이 신경망 정책의 답이면 1, log 확률(뽑은 차례마다 합)과 가치를 채운다 */
+int wxai_policy_info(wxai* ai, float* logp, float* value);
 
 /* 기본 가중치(ai/src/ai_weights.h의 v0)를 {"weights": {...}} JSON으로. 학습(--train)이 흔들 이름 목록. 쓴 바이트 수(cap이 모자라면 필요한 크기) */
 size_t wxai_default_weights(char* out, size_t cap);

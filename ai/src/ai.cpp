@@ -3,16 +3,20 @@
 #include "wx_ai.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <map>
 #include <set>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "ai_brain.h"
+#include "ai_nn.h"
 #include "ai_request.h"
 #include "ai_rng.h"
 #include "ai_tags.h"
+#include "ai_tokens.h"
 #include "ai_weights.h"
 #include "field_model.h"
 #include "wx_api.h"
@@ -21,6 +25,7 @@ namespace {
 
 constexpr int kRandomTries = 200;     // 거부된 뒤 무작위로 다시 내 보는 횟수
 constexpr int kMaxExhaustive = 20000;  // 그다음 조합을 차례로 내 보는 횟수
+constexpr int kNnMaxUses = 10;         // 신경망 정책: 같은 행동을 한 턴에 고르는 최대 횟수
 
 }  // namespace
 
@@ -42,6 +47,22 @@ struct wxai {
   int combo_tries = 0;
   uint64_t rejections = 0;
   std::string load_error;
+  // 신경망 정책(ai-design 3-7)
+  wxai_impl::Net net;
+  bool from_nn = false;  // 마지막으로 낸 답이 신경망의 답이다
+  float nn_logp = 0, nn_value = 0;
+  // 반복 막기(판단이 아니라 안전장치): 이 턴에 취소·거부된 행동은 가리고, 같은 행동은 한 턴에 kNnMaxUses번까지
+  using ActKey = std::tuple<uint8_t, uint32_t, uint32_t>;  // 행동 종류·카드 handle·효과 설명
+  uint32_t nn_turn = ~0u;
+  std::map<ActKey, int> nn_uses;
+  std::set<ActKey> nn_failed;
+  ActKey nn_last{};
+  bool nn_last_valid = false;
+  void nn_fail() {
+    if (nn_last_valid) nn_failed.insert(nn_last);
+    nn_last_valid = false;
+  }
+  std::vector<uint32_t> last_out;  // 마지막으로 낸 답(선택지 번호로 바꿀 때)
 
   // 선택지 하나를 응답 값으로(SELECT_CARDS는 handle, SELECT_ACTION은 번호, 그 외 값)
   uint32_t pick_value(size_t i) const {
@@ -92,9 +113,86 @@ struct wxai {
     return out;
   }
 
+  void tokens(const std::vector<uint8_t>& picked, std::vector<wxai_impl::Token>& out) {
+    wxai_impl::build_tokens(field, req, opt.player, [this](uint32_t cid) -> const wxai_impl::CardStatic& { return brain.static_of(cid); },
+                            picked, out);
+  }
+
+  // 신경망 정책: 한 장씩 고르고(고른 것은 가린다), 최소 개수를 채웠으면 「그만」도 후보
+  std::vector<uint32_t> nn_choose() {
+    const size_t n = option_count();
+    std::vector<uint8_t> picked(n, 0);
+    const bool action = req.type == WX_REQ_SELECT_ACTION;
+    if (field.game().turn_count != nn_turn) {
+      nn_turn = field.game().turn_count;
+      nn_uses.clear();
+      nn_failed.clear();
+    }
+    auto key = [&](size_t i) { return ActKey{req.options[i].kind, req.options[i].handle, req.options[i].desc}; };
+    std::vector<uint8_t> blocked(n, 0);
+    if (action)
+      for (size_t i = 0; i < n; ++i)
+        if (req.options[i].kind != WX_ACT_END) {
+          const auto it = nn_uses.find(key(i));
+          blocked[i] = nn_failed.count(key(i)) || (it != nn_uses.end() && it->second >= kNnMaxUses);
+        }
+    std::vector<wxai_impl::Token> toks;
+    std::vector<float> logits;
+    std::vector<uint32_t> out;
+    nn_logp = 0;
+    while (out.size() < hi()) {
+      tokens(picked, toks);
+      float v = 0;
+      net.forward(toks, logits, v);
+      if (out.empty()) nn_value = v;
+      if (logits.size() != n + 1) break;
+      std::vector<double> w(n + 1, 0.0);
+      double mx = -1e30;
+      for (size_t i = 0; i <= n; ++i) {
+        const bool ok = i < n ? !picked[i] && !blocked[i] : out.size() >= lo();
+        if (ok) mx = std::max(mx, static_cast<double>(logits[i]));
+        w[i] = ok ? 1.0 : 0.0;
+      }
+      double sum = 0;
+      const double temp = opt.policy_temp > 0 ? opt.policy_temp : 1.0;
+      for (size_t i = 0; i <= n; ++i)
+        if (w[i] > 0) sum += w[i] = std::exp((logits[i] - mx) / temp);
+      if (sum <= 0) break;
+      size_t pick = n + 1;
+      if (opt.policy_temp > 0) {
+        double u = static_cast<double>(rng.next() >> 11) * (1.0 / 9007199254740992.0) * sum;
+        for (size_t i = 0; i <= n && pick > n; ++i)
+          if (w[i] > 0 && (u -= w[i]) <= 0) pick = i;
+        if (pick > n)  // 반올림으로 남으면 마지막 후보
+          for (size_t i = n + 1; i-- > 0 && pick > n;)
+            if (w[i] > 0) pick = i;
+      } else {
+        for (size_t i = 0; i <= n; ++i)
+          if (w[i] > 0 && (pick > n || w[i] > w[pick])) pick = i;
+      }
+      nn_logp += static_cast<float>(std::log(w[pick] / sum));
+      if (pick == n) break;
+      if (action) {
+        nn_last = key(pick);
+        nn_last_valid = true;
+        ++nn_uses[nn_last];
+      }
+      picked[pick] = 1;
+      out.push_back(pick_value(pick));
+    }
+    return out;
+  }
+
   // 첫 응답. 판단이 못 고르거나 모양이 안 맞으면 무작위
   std::vector<uint32_t> choose() {
     if (opt.flags & WXAI_FLAG_RANDOM || !brain.enabled()) return random_picks();
+    if (!net.empty()) {
+      std::vector<uint32_t> out = nn_choose();
+      if (out.size() >= lo() && out.size() <= hi()) {
+        from_nn = true;
+        return out;
+      }
+    }
     std::vector<uint32_t> out;
     if (!brain.choose(field, req, rng, out) || out.size() < lo() || out.size() > hi()) return random_picks();
     std::vector<uint32_t> sorted = out;
@@ -131,7 +229,7 @@ struct wxai {
 
   // 아직 안 낸 다음 후보. 없으면 false
   bool next_candidate(std::vector<uint32_t>& out) {
-    from_brain = false;
+    from_brain = from_nn = false;
     while (attempt < 2 + kRandomTries) {
       const int a = attempt++;
       out = a == 0 ? choose() : a == 1 ? default_picks() : random_picks();
@@ -154,6 +252,10 @@ wxai* wxai_create(const wxai_options* opt) {
   if (opt->card_values_json) ai->brain.set_card_values(opt->card_values_json);
   if (opt->action_tags_json) ai->brain.set_action_tags(opt->action_tags_json);
   if (opt->action_model_json) ai->brain.set_action_model(opt->action_model_json);
+  if (opt->policy && opt->n_policy) {
+    std::string err;
+    if (!ai->net.load(opt->policy, opt->n_policy, err)) ai->load_error = "policy: " + err;
+  }
   if (opt->executor_lua)
     ai->brain.set_executor(opt->executor_lua, opt->executor_name ? opt->executor_name : "executor", ai->load_error);
   return ai;
@@ -191,23 +293,57 @@ int wxai_respond(wxai* ai, uint32_t* picks, size_t cap, size_t* n) {
   if (ai->answered) {
     ++ai->rejections;
     ai->answered = false;
-    if (ai->req.type == WX_REQ_SELECT_ACTION) ai->brain.on_failed(ai->req);
+    if (ai->req.type == WX_REQ_SELECT_ACTION) {
+      ai->brain.on_failed(ai->req);
+      ai->nn_fail();
+    }
   }
   std::vector<uint32_t> out;
   if (!ai->next_candidate(out)) {
     if (ai->req.cancelable && !ai->cancel_sent) {
       ai->cancel_sent = true;
       ai->brain.on_failed(ai->req);  // 그 행동은 이 턴에 다시 고르지 않는다
+      ai->nn_fail();
       return WXAI_CANCEL;
     }
     return WXAI_GIVE_UP;
   }
   if (out.size() > cap || (!out.empty() && !picks)) return WXAI_GIVE_UP;
   ai->tried.insert(out);
+  ai->last_out = out;
   ai->answered = true;
   std::copy(out.begin(), out.end(), picks);
   if (n) *n = out.size();
   return WXAI_ANSWER;
+}
+
+size_t wxai_tokens(wxai* ai, const uint8_t* picked, size_t n_picked, wxai_token* out, size_t cap) {
+  if (!ai || !ai->has_req) return 0;
+  std::vector<uint8_t> p(picked ? picked : nullptr, picked ? picked + n_picked : nullptr);
+  std::vector<wxai_impl::Token> toks;
+  ai->tokens(p, toks);
+  if (out && cap >= toks.size()) std::copy(toks.begin(), toks.end(), out);
+  return toks.size();
+}
+
+size_t wxai_answer_indices(wxai* ai, uint32_t* out, size_t cap) {
+  if (!ai || !ai->has_req) return 0;
+  std::vector<uint32_t> idx;
+  for (uint32_t v : ai->last_out)
+    for (size_t i = 0; i < ai->option_count(); ++i)
+      if (ai->pick_value(i) == v) {
+        idx.push_back(static_cast<uint32_t>(i));
+        break;
+      }
+  if (out && cap >= idx.size()) std::copy(idx.begin(), idx.end(), out);
+  return idx.size();
+}
+
+int wxai_policy_info(wxai* ai, float* logp, float* value) {
+  if (!ai || !ai->answered || !ai->from_nn) return 0;
+  if (logp) *logp = ai->nn_logp;
+  if (value) *value = ai->nn_value;
+  return 1;
 }
 
 uint64_t wxai_rejections(const wxai* ai) { return ai ? ai->rejections : 0; }

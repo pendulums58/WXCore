@@ -113,6 +113,7 @@ class Brain {
   bool set_action_model(const std::string& json);
   bool has_action_model() const { return !model_.empty(); }
   static int situation(uint32_t turn, bool my_turn) { return (turn <= 4 ? 0 : turn <= 8 ? 1 : 2) * 2 + (my_turn ? 1 : 0); }
+  const CardStatic& static_of(uint32_t cid) { return card_static(cid); }  // 신경망 토큰(ai_tokens)
   int effective_limit(const wxframe::FieldModel& f) {
     f_ = &f;
     return center_limit();

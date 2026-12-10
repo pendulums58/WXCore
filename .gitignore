@@ -49,3 +49,8 @@ ai/data/staging/
 # 행동 이득 모델 기록(갈라 보기 --samples, 크다)
 ai/data/samples/
 ai/data/backup/
+
+# 신경망 학습 가상환경·데이터(ai-design 3-7)
+nn/.venv/
+nn/runs/
+__pycache__/

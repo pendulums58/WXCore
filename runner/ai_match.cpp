@@ -15,6 +15,7 @@
 #include "card_db.h"
 #include "field_model.h"
 #include "fuzz.h"
+#include "parallel.h"
 #include "wx_ai.h"
 #include "wx_api.h"
 
@@ -48,6 +49,9 @@ std::string g_weights_path;  // --weights(비우면 ai/data/weights.json)
 std::string g_weights_ab;    // --weights-ab: AI 자리(판마다 번갈아)만 쓰는 가중치 내용(특징 추가 전후 비교)
 std::string g_card_values_ab;  // --card-values-ab: AI 자리만 쓰는 카드 점수표 내용(표끼리 비교)
 std::string g_action_model_ab;  // --action-model-ab: AI 자리만 쓰는 행동 이득 모델 내용(표·모델을 같이 바꿔 비교)
+// 신경망 정책(ai-design 3-7): --policy는 두 자리 모두, --policy-ab는 AI 자리만(파일 내용)
+std::string g_policy, g_policy_ab;
+float g_policy_temp = 0;
 
 const std::string& weights_json() {
   static std::string text = [] {
@@ -159,7 +163,8 @@ uint64_t mix(uint64_t z) {
 
 bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
           std::string& why, Summary& sum, std::vector<uint8_t>* all_view, Exec exec, const std::string* seat_weights,
-          const std::function<void(int seat, wxai* ai)>* on_decision, Branch* branch, TagLog* tags) {
+          const std::function<void(int seat, wxai* ai)>* on_decision, Branch* branch, TagLog* tags,
+          const std::function<void(int seat, wxai* ai)>* on_answer) {
   wxtest::DeckFile deck[2];
   if (!load(deck0, deck[0], why) || !load(deck1, deck[1], why)) return false;
 
@@ -215,9 +220,15 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     ao.action_tags_json = action_tags_json().empty() ? nullptr : action_tags_json().c_str();
     ao.action_model_json = action_model_json().empty() ? nullptr : action_model_json().c_str();
     if (!g_action_model_ab.empty() && p == ai_seat) ao.action_model_json = g_action_model_ab.c_str();
+    const std::string& pol = !g_policy_ab.empty() && p == ai_seat ? g_policy_ab : g_policy;
+    if (judged[p] && !pol.empty()) {
+      ao.policy = reinterpret_cast<const uint8_t*>(pol.data());
+      ao.n_policy = pol.size();
+      ao.policy_temp = g_policy_temp;
+    }
     ai[p] = wxai_create(&ao);
     if (*wxai_error(ai[p])) {
-      why = std::string("executor: ") + wxai_error(ai[p]);
+      why = std::string(ao.policy ? "" : "executor: ") + wxai_error(ai[p]);
       return false;
     }
     wx_add_deck(duel, p, deck[p].main.data(), deck[p].main.size(), deck[p].lrig.data(), deck[p].lrig.size());
@@ -331,7 +342,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
         branch->ended = true;
         branch->winner = winner;
       }
-      if (ai_vs_ai && exec != Exec::AB && g_weights_ab.empty() && g_card_values_ab.empty() && g_action_model_ab.empty() && !seat_weights ? winner == 0 : winner == ai_seat) ++sum.ai_wins;
+      if (ai_vs_ai && exec != Exec::AB && g_weights_ab.empty() && g_card_values_ab.empty() && g_action_model_ab.empty() && g_policy_ab.empty() && !seat_weights ? winner == 0 : winner == ai_seat) ++sum.ai_wins;
       sum.turns += turns;
       for (int p = 0; p < 2; ++p)
         if (judged[p]) sum.rejections += wxai_rejections(ai[p]);
@@ -472,7 +483,11 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
           std::fflush(stdout);
         }
         const int s = wx_set_response(duel, picks.data(), n);
-        if (s == WX_OK) done = true, note_answer(picks.data(), n);
+        if (s == WX_OK) {
+          done = true;
+          note_answer(picks.data(), n);
+          if (on_answer && judged[p]) (*on_answer)(p, ai[p]);
+        }
         else if (s != WX_ERR_INVALID) {
           why = "wx_set_response 오류 " + std::to_string(s);
           return false;
@@ -536,8 +551,30 @@ std::vector<std::string> deck_list(const std::string& path, int* skipped) {
   return pool;
 }
 
+bool set_policy(const std::string& both, const std::string& ab, float temp, std::string& why) {
+  g_policy.clear();
+  g_policy_ab.clear();
+  g_policy_temp = temp;
+  for (auto [path, out] : {std::pair{&both, &g_policy}, std::pair{&ab, &g_policy_ab}}) {
+    if (path->empty()) continue;
+    std::ifstream f(*path, std::ios::binary);
+    out->assign(std::istreambuf_iterator<char>(f), {});
+    if (out->empty()) {
+      why = "신경망 파일(" + *path + ")을 읽지 못함";
+      return false;
+    }
+  }
+  return true;
+}
+
 Summary run(const Options& opt) {
   g_trace = opt.trace;
+  if (std::string why; !set_policy(opt.policy, opt.policy_ab, opt.policy_temp, why)) {
+    std::printf("FAIL ai: %s\n", why.c_str());
+    Summary bad;
+    bad.failed = bad.games = opt.games;
+    return bad;
+  }
   g_weights_path = opt.weights;
   g_weights_ab.clear();
   if (!opt.weights_ab.empty()) {
@@ -570,14 +607,57 @@ Summary run(const Options& opt) {
       return sum;
     }
   }
-  for (int i = 0; i < opt.games; ++i) {
-    const uint64_t seed = opt.seed + static_cast<uint64_t>(i);
-    std::string d0 = opt.deck, d1 = opt.deck2.empty() ? opt.deck : opt.deck2;
+  auto decks_of = [&](uint64_t seed, std::string& d0, std::string& d1) {
+    d0 = opt.deck, d1 = opt.deck2.empty() ? opt.deck : opt.deck2;
     if (opt.deck.empty()) {
       const uint64_t h = mix(seed);
       d0 = pool[h % pool.size()];
       d1 = pool[(h >> 32) % pool.size()];
     }
+  };
+  if (!opt.verbose && !opt.trace && wxpar::threads() > 1) {
+    // --threads: 판마다 따로 두고 판 번호 순서대로 합친다(스레드 수와 상관없이 같은 결과)
+    struct Res {
+      Summary s;
+      bool ok = false;
+      std::string why;
+    };
+    const int batch = wxpar::threads() * 4;
+    for (int b = 0; b < opt.games; b += batch) {
+      const int k = std::min(batch, opt.games - b);
+      std::vector<Res> res(static_cast<size_t>(k));
+      wxpar::run(k, [&](int j) {
+        const int i = b + j;
+        const uint64_t seed = opt.seed + static_cast<uint64_t>(i);
+        std::string d0, d1;
+        decks_of(seed, d0, d1);
+        res[j].ok = play(seed, d0, d1, opt.ai_vs_ai, i % 2, res[j].why, res[j].s, nullptr, opt.exec);
+      });
+      for (int j = 0; j < k; ++j) {
+        const Summary& s = res[j].s;
+        ++sum.games;
+        sum.ai_wins += s.ai_wins;
+        sum.turns += s.turns;
+        sum.requests += s.requests;
+        sum.rejections += s.rejections;
+        sum.total_ms += s.total_ms;
+        sum.max_ms = std::max(sum.max_ms, s.max_ms);
+        if (!res[j].ok) {
+          ++sum.failed;
+          const uint64_t seed = opt.seed + static_cast<uint64_t>(b + j);
+          std::string d0, d1;
+          decks_of(seed, d0, d1);
+          std::printf("FAIL ai seed %llu (%s vs %s): %s\n", static_cast<unsigned long long>(seed), d0.c_str(), d1.c_str(),
+                      res[j].why.c_str());
+        }
+      }
+    }
+    return sum;
+  }
+  for (int i = 0; i < opt.games; ++i) {
+    const uint64_t seed = opt.seed + static_cast<uint64_t>(i);
+    std::string d0, d1;
+    decks_of(seed, d0, d1);
     const int ai_seat = i % 2;
     if (opt.verbose) {
       std::printf("seed %llu %s vs %s ...\n", static_cast<unsigned long long>(seed), d0.c_str(), d1.c_str());

@@ -1,5 +1,6 @@
 // 대전 AI(wx_ai.h) 케이스. 만든 요청 메시지를 넘겨 응답·재시도·결정론을 본다
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -9,6 +10,7 @@
 #include <vector>
 
 #include "../../ai/src/ai_model.h"
+#include "../../ai/src/ai_nn.h"
 #include "../../ai/src/ai_request.h"
 #include "ai_match.h"
 #include "gbdt.h"
@@ -1351,4 +1353,127 @@ TEST_CASE("ai: 효과로 장에 낼 존 — 내 턴은 패에서 낼 때와 같�
     if (tp == 0) CHECK(picks[0] != center);  // 내 턴: 정면이 빈 칸(다음 턴 어택)
     else CHECK(picks[0] == center);          // 상대 턴: 어택해 올 상대 시그니 정면을 막는다
   }
+}
+
+namespace {
+
+// 실패하면 그 케이스를 멈춘다(식은 한 번만 계산)
+#define NN_REQUIRE(expr)                                                  \
+  do {                                                                    \
+    if (!(expr)) {                                                        \
+      ++wxtest::failures();                                               \
+      std::printf("    CHECK 실패 %s:%d: %s\n", __FILE__, __LINE__, #expr); \
+      return;                                                             \
+    }                                                                     \
+  } while (0)
+
+// nn/make_parity.py와 같은 식의 토큰
+std::vector<wxai_token> parity_tokens() {
+  const uint8_t types[] = {0, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 4};
+  std::vector<wxai_token> out;
+  for (int t = 0; t < 12; ++t) {
+    wxai_token k{};
+    k.type = types[t];
+    k.cid = static_cast<uint32_t>(100 + 7 * t);
+    k.desc = static_cast<uint32_t>(3 * t);
+    k.aux = static_cast<uint32_t>(t % 4);
+    for (int j = 0; j < WXAI_TOKEN_F; ++j)
+      if ((t + j) % 3) k.f[j] = static_cast<float>(std::sin(0.37 * t + 0.11 * j));
+    out.push_back(k);
+  }
+  return out;
+}
+
+std::string read_bin(const std::string& path) {
+  std::ifstream f(path, std::ios::binary);
+  return std::string(std::istreambuf_iterator<char>(f), {});
+}
+
+}  // namespace
+
+TEST_CASE("ai: 신경망 순전파가 PyTorch와 같음", "ai-design 3-7 확인: C++ 순전파와 PyTorch 출력이 1e-4 안에서 같다(nn/make_parity.py)") {
+  const std::string blob = read_bin(std::string(WX_CASES_DIR) + "/nn/parity.wxn");
+  std::ifstream exp(std::string(WX_CASES_DIR) + "/nn/parity.txt");
+  int T = 0;
+  float value = 0;
+  exp >> T >> value;
+  std::vector<float> want;
+  for (float x; exp >> x;) want.push_back(x);
+  wxai_impl::Net net;
+  std::string err;
+  NN_REQUIRE(net.load(reinterpret_cast<const uint8_t*>(blob.data()), blob.size(), err));
+  const auto toks = parity_tokens();
+  NN_REQUIRE(static_cast<int>(toks.size()) == T);
+  std::vector<float> got;
+  float v = 0;
+  net.forward(toks, got, v);
+  CHECK(std::fabs(v - value) < 1e-4f);
+  NN_REQUIRE(got.size() == want.size());
+  for (size_t i = 0; i < got.size(); ++i) CHECK(std::fabs(got[i] - want[i]) < 1e-4f);
+  // 잘린 파일은 거부
+  CHECK(!net.load(reinterpret_cast<const uint8_t*>(blob.data()), blob.size() - 10, err));
+}
+
+TEST_CASE("ai: 신경망 정책은 요청 모양에 맞게 답하고 토큰은 후보 + 그만으로 끝난다", "ai-design 1: 모든 요청에 합법 응답, 3-7 입력 순서") {
+  const std::string blob = read_bin(std::string(WX_CASES_DIR) + "/nn/parity.wxn");
+  auto make = [&](uint64_t seed, float temp) {
+    wxai_options o{};
+    o.seed = seed;
+    o.card_reader = wxfuzz::read_real_card;
+    o.policy = reinterpret_cast<const uint8_t*>(blob.data());
+    o.n_policy = blob.size();
+    o.policy_temp = temp;
+    return wxai_create(&o);
+  };
+  wxai* ai = make(5, 0);
+  CHECK(std::string(wxai_error(ai)).empty());
+  uint32_t picks[8], idx[8];
+  size_t n = 0;
+  const auto sel = request(WX_REQ_SELECT_CARDS, 0, 2, 3, {21, 22, 23, 24}, false);
+  wxai_on_message(ai, sel.data(), sel.size());
+  std::vector<wxai_token> toks(wxai_tokens(ai, nullptr, 0, nullptr, 0));
+  wxai_tokens(ai, nullptr, 0, toks.data(), toks.size());
+  NN_REQUIRE(toks.size() >= 7);
+  CHECK(toks[0].type == WXAI_TOKEN_GAME);
+  CHECK(toks[1].type == WXAI_TOKEN_REQUEST);
+  CHECK(toks.back().type == WXAI_TOKEN_STOP);
+  for (size_t i = toks.size() - 5; i + 1 < toks.size(); ++i) CHECK(toks[i].type == WXAI_TOKEN_OPTION);
+  NN_REQUIRE(wxai_respond(ai, picks, 8, &n) == WXAI_ANSWER);
+  CHECK(n >= 2 && n <= 3);
+  float logp = 1, value = 9;
+  CHECK(wxai_policy_info(ai, &logp, &value) == 1);
+  CHECK(logp <= 0);
+  CHECK(value >= -1 && value <= 1);
+  CHECK(wxai_answer_indices(ai, idx, 8) == n);
+  for (size_t i = 0; i < n; ++i) CHECK(picks[i] == 21 + idx[i]);
+  const auto yn = request(WX_REQ_YES_NO, 0, 0, 0, {}, false);
+  wxai_on_message(ai, yn.data(), yn.size());
+  CHECK(wxai_respond(ai, picks, 8, &n) == WXAI_ANSWER);
+  CHECK(n == 1 && picks[0] <= 1);
+  const auto opt = request(WX_REQ_SELECT_OPTION, 0, 1, 1, {7, 9}, false);
+  wxai_on_message(ai, opt.data(), opt.size());
+  CHECK(wxai_respond(ai, picks, 8, &n) == WXAI_ANSWER);
+  CHECK(n == 1 && (picks[0] == 7 || picks[0] == 9));
+  wxai_destroy(ai);
+  // 온도를 주면 뽑는다: 같은 시드면 같은 답
+  std::vector<uint32_t> runs[2];
+  for (auto& run : runs) {
+    wxai* a = make(11, 1.0f);
+    for (int i = 0; i < 10; ++i) {
+      wxai_on_message(a, sel.data(), sel.size());
+      NN_REQUIRE(wxai_respond(a, picks, 8, &n) == WXAI_ANSWER);
+      run.insert(run.end(), picks, picks + n);
+      run.push_back(0);
+    }
+    wxai_destroy(a);
+  }
+  CHECK(runs[0] == runs[1]);
+  // 안 맞는 파일은 쓰지 않고 오류를 남긴다
+  wxai_options bad{};
+  bad.card_reader = wxfuzz::read_real_card;
+  bad.policy = reinterpret_cast<const uint8_t*>(blob.data());
+  bad.n_policy = 20;
+  wxai* b = wxai_create(&bad);
+  CHECK(!std::string(wxai_error(b)).empty());
+  wxai_destroy(b);
 }

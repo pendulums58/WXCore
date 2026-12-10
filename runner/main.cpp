@@ -41,13 +41,14 @@ static void print_stack() {
 #include "value.h"
 #include "gbdt.h"
 #include "lua_cases.h"
+#include "nn.h"
 #include "replay.h"
 #include "test.h"
 
 // 사용법: wx_runner [이름 일부]  — 인자가 있으면 이름(또는 Lua 파일 이름)에 그 문자열이 든 케이스만
 //         wx_runner --replay 파일  — 리플레이를 다시 돌려 같은 판(승자)인지 본다
 //         wx_runner --fuzz [판 수] [시작 시드] [--no-undo] [-v] [-t] [--deck 이름] [--deck2 이름]  — 랜덤 AI 대전
-//         wx_runner --ai [판 수] [시작 시드] [--vs-ai] [--built] [--pool 접두어] [--no-exec|--exec-ab] [--weights 파일] [--weights-ab 파일] [--card-values 파일] [--card-values-ab 파일] [--action-model-ab 파일] [-v] [-t] [--deck 이름] [--deck2 이름]  — AI 대 랜덤(AI 대 AI). 덱을 안 주면 모든 덱(--built면 구축덱만)에서
+//         wx_runner --ai [판 수] [시작 시드] [--vs-ai] [--built] [--pool 접두어] [--no-exec|--exec-ab] [--weights 파일] [--weights-ab 파일] [--card-values 파일] [--card-values-ab 파일] [--action-model-ab 파일] [--policy 파일] [--policy-ab 파일] [--policy-temp T] [-v] [-t] [--deck 이름] [--deck2 이름]  — AI 대 랜덤(AI 대 AI). 덱을 안 주면 모든 덱(--built면 구축덱만)에서
 //         wx_runner --train [세대 수] [--pairs 4] [--games 400] [--validate 2000] [--adopt-z 1.64] [--pool AI_] [--weights 파일] [--reports 폴더] [--seed N]  — 학습(ES)
 //         wx_runner --learn-value [판 수] [--holdout 400] [--lambda 0.7] [--alpha 0.05] [--pool AI_] [--out 파일] [--report 파일] [--seed N]  — 판 평가 함수 V(TD)
 //         wx_runner --learn-cards [판 수] [--pool AI_ | --built] [--out 파일] [--report 파일] [--seed N]  — 카드 점수표(V 고정)
@@ -58,6 +59,7 @@ static void print_stack() {
 //         wx_runner --value-states [판 수] [--states 파일] [--every 4] [--pool AI_ | --built] [--seed N]  — V 상태 기록(ai-design 3-4c, 기본 ai/data/samples/value.wxs)
 //         wx_runner --fit-value 기록.wxs... [--out 파일] [--report 파일] [--linear value.json] [--trees N] [--depth N] [--lr x] [--min-leaf N]  — 트리 V 학습
 //         wx_runner --check-value [판 수] [--horizon 3] [--pool AI_ | --built] [--value 파일] [--out 파일] [--report 파일] [--seed N]  — V 진단(갈래를 판 끝까지 두고 V 순서 대 실제 승패)
+//         wx_runner --nn-record [판 수] [--out 파일] [--every 1] [--pool AI_ | --built] [--seed N] [--policy 파일 [--policy-temp T]]  — 신경망 기록(ai-design 3-7, 기본 ai/data/samples/nn.wxn1)
 //         --train·--learn-value·--learn-cards·--branch·--learn-tags·--check-value·--value-states는 --deck-list 파일(한 줄에 덱 하나)로 덱 풀을 줄 수 있다. --progress-json: 진행 한 줄 JSON(학습 앱 wx_trainer), --threads N: 대전을 N개 스레드로(결과는 같다)
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 // 리플레이 파일을 다시 돌린다: 응답이 모두 받아들여지고 기록된 승자와 같으면 0(A5a)
@@ -270,6 +272,28 @@ int main(int argc, char** argv) {
     std::printf("학습 %d세대: 채택 %d\n", o.generations, adopted);
     return 0;
   }
+  if (argc > 1 && std::strcmp(argv[1], "--nn-record") == 0) {
+    wxnn::Options o;
+    int pos = 0;
+    for (int i = 2; i < argc; ++i) {
+      const std::string a = argv[i];
+      if (a == "--out" && i + 1 < argc) o.out = argv[++i];
+      else if (a == "--report" && i + 1 < argc) o.report = argv[++i];
+      else if (a == "--every" && i + 1 < argc) o.every = std::atoi(argv[++i]);
+      else if (a == "--pool" && i + 1 < argc) o.pool = argv[++i];
+      else if (a == "--deck-list" && i + 1 < argc) o.deck_list = argv[++i];
+      else if (a == "--built") o.pool.clear();
+      else if (a == "--seed" && i + 1 < argc) o.seed = std::strtoull(argv[++i], nullptr, 10);
+      else if (a == "--policy" && i + 1 < argc) o.policy = argv[++i];
+      else if (a == "--policy-temp" && i + 1 < argc) o.policy_temp = static_cast<float>(std::atof(argv[++i]));
+      else if (a == "--threads" && i + 1 < argc) ++i;
+      else if (a == "--progress-json") continue;
+      else if (pos++ == 0) o.games = std::atoi(argv[i]);
+    }
+    const int n = wxnn::run_record(o);
+    wxjob::emit(wxjob::Out("end").num("ok", n > 0).num("games", n));
+    return n > 0 ? 0 : 1;
+  }
   if (argc > 1 && std::strcmp(argv[1], "--arts-report") == 0) {
     const std::string path = argc > 2 ? argv[2] : wxtest::data_dir() + "/ai/reports/arts_profiles.md";
     std::filesystem::create_directories(std::filesystem::path(path).parent_path());
@@ -292,6 +316,12 @@ int main(int argc, char** argv) {
         o.weights_ab = argv[++i];
       else if (std::strcmp(argv[i], "--card-values-ab") == 0 && i + 1 < argc)
         o.card_values_ab = argv[++i];
+      else if (std::strcmp(argv[i], "--policy") == 0 && i + 1 < argc)
+        o.policy = argv[++i];
+      else if (std::strcmp(argv[i], "--policy-ab") == 0 && i + 1 < argc)
+        o.policy_ab = argv[++i];
+      else if (std::strcmp(argv[i], "--policy-temp") == 0 && i + 1 < argc)
+        o.policy_temp = static_cast<float>(std::atof(argv[++i]));
       else if (std::strcmp(argv[i], "--action-model-ab") == 0 && i + 1 < argc)
         o.action_model_ab = argv[++i];
       else if (std::strcmp(argv[i], "--card-values") == 0 && i + 1 < argc)
@@ -318,7 +348,7 @@ int main(int argc, char** argv) {
     if (s.skipped_decks) std::printf("못 읽은 덱 %d개(덱 풀에서 뺌)\n", s.skipped_decks);
     std::printf("ai %d판(%s): 실패 %d, %s %d승(%.1f%%), 평균 %.1f턴, 결정 평균 %.3fms·최대 %.1fms, 요청 %llu·거부 %llu\n",
                 s.games, o.ai_vs_ai ? "AI 대 AI" : "AI 대 랜덤", s.failed,
-                o.exec == wxaimatch::Exec::AB ? "executor 쪽" : !o.weights_ab.empty() ? "--weights-ab 쪽" : !o.card_values_ab.empty() || !o.action_model_ab.empty() ? "--card-values-ab·--action-model-ab 쪽" : o.ai_vs_ai ? "0번 자리" : "AI", s.ai_wins,
+                o.exec == wxaimatch::Exec::AB ? "executor 쪽" : !o.weights_ab.empty() ? "--weights-ab 쪽" : !o.card_values_ab.empty() || !o.action_model_ab.empty() ? "--card-values-ab·--action-model-ab 쪽" : !o.policy_ab.empty() ? "--policy-ab 쪽" : o.ai_vs_ai ? "0번 자리" : "AI", s.ai_wins,
                 ok ? 100.0 * s.ai_wins / ok : 0.0, ok ? double(s.turns) / ok : 0.0,
                 s.requests ? s.total_ms / s.requests : 0.0, s.max_ms, static_cast<unsigned long long>(s.requests),
                 static_cast<unsigned long long>(s.rejections));

@@ -25,6 +25,9 @@ struct Options {
   std::string weights_ab;   // AI 자리(판마다 번갈아)만 이 가중치. ai_wins는 그 자리의 승수
   std::string card_values_ab;  // AI 자리만 이 카드 점수표 파일(다른 자리는 --card-values). ai_wins는 그 자리의 승수
   std::string action_model_ab;  // AI 자리만 이 행동 이득 모델 파일(다른 자리는 ai/data/action_model.json). ai_wins는 그 자리의 승수
+  // 신경망 정책 파일(.wxn, ai-design 3-7): policy는 판단하는 두 자리 모두, policy_ab는 AI 자리만(ai_wins는 그 자리의 승수). temp 0 = 가장 높은 후보
+  std::string policy, policy_ab;
+  float policy_temp = 0;
   bool verbose = false;     // 판마다 시드·덱·결과
   bool trace = false;       // 전체 뷰 메시지·응답을 전부 찍는다
 };
@@ -75,12 +78,16 @@ struct TagLog {
   std::map<std::string, std::map<std::string, int>> picks, options;
 };
 
+// on_answer: 판단 자리의 응답이 받아들여질 때마다(신경망 기록)
 // 한 판. all_view가 있으면 전체 뷰 메시지를 모은다(결정론 확인). ai_seat은 AI 대 랜덤에서 AI 자리
 // seat_weights가 있으면 자리마다 그 가중치 JSON(AI 대 AI, ai_wins는 ai_seat의 승수. 학습이 쓴다)
 bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
           std::string& why, Summary& sum, std::vector<uint8_t>* all_view = nullptr, Exec exec = Exec::On,
           const std::string* seat_weights = nullptr, const std::function<void(int seat, wxai* ai)>* on_decision = nullptr,
-          Branch* branch = nullptr, TagLog* tags = nullptr);
+          Branch* branch = nullptr, TagLog* tags = nullptr, const std::function<void(int seat, wxai* ai)>* on_answer = nullptr);
+
+// 신경망 정책 파일을 읽어 둔다(다음 play부터). 빈 경로는 끈다. 못 읽으면 false
+bool set_policy(const std::string& both, const std::string& ab, float temp, std::string& why);
 
 // ai/data/action_tags.json(행동 태그, 없으면 AI가 힌트 칸만 쓴다)을 다시 읽는다(--learn-tags가 쓴 뒤)
 void reload_action_tags();
