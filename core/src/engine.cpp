@@ -2868,7 +2868,9 @@ Task<bool> Duel::ability_vetoed(EffectId eid, CardIdx handler, PlayerId p) {
   if (!src || !(ability_type_of(*src) & (ABILITY_AUTO | ABILITY_ON_PLAY | ABILITY_IGNITION))) co_return false;
   std::vector<EffectId> vetoes;
   effects.for_each([&](Effect& v) {
-    if (v.code == EFFECT_ABILITY_VETO && v.handler != kNoCard && (location_of(v.handler) & LOCATION_SIGNI) &&
+    // 장의 시그니, 또는 label 1이면 루리그(「対戦相手が《無》を支払わないかぎり、その能力は何もしない」, SPDi43-01)
+    if (v.code == EFFECT_ABILITY_VETO && v.handler != kNoCard &&
+        (location_of(v.handler) & (v.label == 1 ? (LOCATION_SIGNI | LOCATION_LRIG) : LOCATION_SIGNI)) &&
         state.cards.get(v.handler).controller != p && effect_live(v))
       vetoes.push_back(v.id);
   });
@@ -2879,6 +2881,20 @@ Task<bool> Duel::ability_vetoed(EffectId eid, CardIdx handler, PlayerId p) {
     vt.effect = id;
     vt.handler = v->handler;
     vt.player = state.cards.get(v->handler).controller;
+    if (v->label == 1) {
+      // 【自】만. 그 능력의 플레이어가 ena_cost를 내면 그대로, 안 내면(못 내면) 아무것도 하지 않는다. 발동은 한 것(FAQ 1)
+      if (!(ability_type_of(*src) & ABILITY_AUTO)) continue;
+      if (can_pay(p, v->ena_cost)) {
+        Request r = yesno_req(p, HINT_SCRIPT);
+        r.source = v->handler;
+        r.source_desc = v->desc;
+        if ((co_await ask(std::move(r))).picks[0] == 1) {
+          for (CardIdx c : co_await pay_ena(p, v->ena_cost, false)) move_card(c, paid_to(c), REASON_COST, p);
+          continue;
+        }
+      }
+      co_return true;
+    }
     if (v->cost_ref && !call_trigger_check(v->cost_ref, vt, true)) continue;
     Request r = yesno_req(vt.player, HINT_SCRIPT);
     r.source = v->handler;

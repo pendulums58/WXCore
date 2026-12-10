@@ -34,7 +34,7 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp)
     local h=e:GetHandler()
     local g=Duel.GetTargets():Filter(function(x) return x:IsRelateToEffect(e) end,nil)
-    if h:IsLocation(LOCATION_SZONE) and g:GetCount()>0 then Duel.PutUnder(g,h) end
+    if h:IsLocation(LOCATION_SZONE) and g:GetCount()>0 then Duel.PutUnder(h,g) end
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)

@@ -169,7 +169,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.PayCoin(p, n)` | 처리 중의 「《コインアイコン》を支払ってもよい」: 코인이 n장 이상이면 내고 true(모자라면 내지 않고 false) |
 | `Duel.HasGainedCoin(p)` · `EFFECT_NO_COIN_GAIN` | 이 게임에 《コインアイコン》을 얻은 적이 있는가(상한으로 늘지 않은 것은 아니다) · 「あなたは《コインアイコン》を得られない」(플레이어에. WXDi-P07-006) |
 | `aux.HARMONY[cid]` | 【ハーモニー】를 가진 카드(`aux.AddHarmony`가 표시. 「【　　】アイコンを持たない」) |
-| `EFFECT_ABILITY_VETO` | 「対戦相手のシグニの【自】【出】【起】能力が発動する場合、…てもよい。そうした場合、代わりに発動したその能力は何もしない」(장의 시그니에 SINGLE, `SetCost` = 대신 하는 것(chk==0이면 할 수 있는가). 상대가 그 능력의 코스트를 낸 뒤 묻는다. WXDi-P08-044) |
+| `EFFECT_ABILITY_VETO` | 「対戦相手のシグニの【自】【出】【起】能力が発動する場合、…てもよい。そうした場合、代わりに発動したその能力は何もしない」(장의 시그니에 SINGLE, `SetCost` = 대신 하는 것(chk==0이면 할 수 있는가). 상대가 그 능력의 코스트를 낸 뒤 묻는다. WXDi-P08-044). `SetLabel(1)` + `SetEnaCost`면 반대로 「対戦相手が…を支払わないかぎり、その（【自】）能力は何もしない」(그 능력의 플레이어가 묻고 낸다, 루리그에 걸어도 된다, SPDi43-01) |
 | `Duel.PutLrigFaceDown(c 또는 g)` · `LOCATION_LRIG_FACEDOWN` · `LOCATION_LRIGZONE` | 「ルリグゾーンに裏向きで置く」: 주인의 루리그 존 뒷면 칸에(주인만 본다). 그 카드가 쓰는 【起】는 `SetRange(LOCATION_LRIG_FACEDOWN)`으로 그 카드에 준다(WXDi-P09-066) · 루리그 존 전체(센터·어시스트·키·뒷면 카드) |
 | `EFFECT_PAY_AS_ENA` | 「…をエナゾーンにあるかのように（トラッシュに置いて）支払える」: FIELD로 `SetTargetRange`(그 카드가 있는 위치)·`SetTarget`(어느 카드)·`SetCondition`(기간). value = 이 효과로 한 턴에 낼 수 있는 장수(0 = 제한 없음, 효과·그 카드 객체마다 따로 센다). 낸 카드는 트래시로, 인쇄된 【マルチエナ】도 에나에 있는 것처럼 본다. 쓸 수 있는지 볼 때는 장수 제한을 세지 않고 낼 때 거부한다. 예: 「このシグニの下にあるカード…１ターンに３つまで」 = `SetTargetRange(LOCATION_UNDER,0)` + `x:GetHost()==e:GetHandler()` + value 3(WXDi-P10-041) |
 | `Duel.GetCrushedCount(p, true)` · `Duel.GetPiecesUsedCount(p)` | 직전 턴에 크러시된 p의 라이프 클로스 수(「直前のターンに…クラッシュされていた」 WXDi-P11-001) · 이 턴에 p가 쓴 피스 수(WXDi-P11-046) |

@@ -1,0 +1,42 @@
+-- SPDi43-11 MC.LION　3rdVerse-ULT
+-- 【起】《ダウン》：対戦相手のシグニ１体を対象とし、それを手札に戻す。
+-- 【起】《ゲーム１回》バイブスMAX《白×0》：ターン終了時まで、このルリグは「【自】《ターン２回》：あなたの効果１つによってカードが合計１枚以上あなたの手札に移動したとき、このルリグをアップする。」を得る。
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetRange(LOCATION_LRIG)
+  e1:SetCost(aux.SelfDownCost)
+  e1:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SIGNI,1,1,nil)
+  end)
+  e1:SetOperation(function(e)
+    local tc=Duel.GetFirstTarget()
+    if tc and tc:IsRelateToEffect(e) then Duel.SendToHand(tc,REASON_EFFECT) end
+  end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_IGNITION)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetRange(LOCATION_LRIG)
+  e2:SetCountLimit(1,true)
+  e2:SetOperation(function(e,tp)
+    local h=e:GetHandler()
+    -- [まで] ターン終了時まで 얻은 【自】. 업 상태여도 발동하고 횟수를 쓴다(FAQ 1)
+    local g=Effect.CreateEffect(h)
+    g:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+    g:SetDescription(aux.Ability(id,1))
+    g:SetCode(EVENT_EFFECT_TO_HAND)
+    g:SetRange(LOCATION_LRIG)
+    g:SetCountLimit(2)
+    g:SetCondition(function(e2,tp2,eg,ep,ev,re,r,rp)
+      return rp==tp2 and eg:Filter(function(x) return x:GetControler()==tp2 and x:IsLocation(LOCATION_HAND) end,nil):GetCount()>0
+    end)
+    g:SetOperation(function(e2) Duel.Up(e2:GetHandler()) end)
+    g:SetReset(RESET_PHASE+PHASE_END)
+    h:GrantEffect(g)
+  end)
+  c:RegisterEffect(e2)
+end

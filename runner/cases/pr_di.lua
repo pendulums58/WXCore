@@ -92,3 +92,53 @@ case("ウィーアー　WIXOSS！: 상대가 악수하면 서로 3장, 안 하�
   t:expect(settle(t), "메인 복귀")  -- 상대의 「예」(악수)
   t:expect(t:count(0, "hand") == 3 and t:count(1, "hand") == 3, "패 " .. t:count(0, "hand") .. "/" .. t:count(1, "hand"))
 end)
+
+-- 어택 페이즈의 첫 어택 요청까지(그 사이 요청은 「예」·앞에서부터)
+local function to_attack(t)
+  for _ = 1, 100 do
+    t:step()
+    local r = t:request()
+    if not r then return nil end
+    if (r.hint == HINT_ATTACK_SIGNI or r.hint == HINT_ATTACK_LRIG) and r.player == 0 then return r end
+    if r.hint == HINT_SCRIPT or r.hint == HINT_USE_TRIGGER or r.hint == HINT_LIFEBURST then t:answer(1)
+    else t:answer(table.unpack(r.options, 1, math.max(r.min, 1))) end
+  end
+end
+
+for _, v in ipairs{{"쓰면", true, 0}, {"안 쓰면", false, 1}} do
+  case("ゆかゆか☆さんさんきらきら: 상대가 《無》를 못 내면 상대 시그니의 【自】는 아무것도 안 한다(" .. v[1] .. ")", "SPDi43-01 FAQ 1", function(t)
+    base(t)
+    local TRIG = 250000
+    t:signi(TRIG, 1000, COLOR_RED, 1)
+    -- 어택 페이즈 개시 시마다 컨트롤러가 1장 뽑는 【自】
+    t:script(TRIG, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e1:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
+  e1:SetRange(LOCATION_SIGNI)
+  e1:SetOperation(function(e,tp) Duel.Draw(tp,1) end)
+  c:RegisterEffect(e1)
+end]])
+    t:put(TRIG, 1, "signi_left")
+    local lrig = t:put(t:no("SPDi43-01"), 0, "lrig_center")
+    main(t)
+    if v[2] then
+      t:expect(t:answer(t:action(ACT_ABILITY, lrig)))
+      t:expect(settle(t), "메인 복귀")
+    end
+    t:expect(t:answer(t:action(ACT_END)))
+    t:expect(to_attack(t), "어택 요청")
+    t:expect(t:count(1, "hand") == v[3], "상대 패 " .. t:count(1, "hand"))
+  end)
+end
+
+case("アンストッパブル　Dr.タマゴ: 공개한 시그니 레벨 합 3 이하면 4장 뽑는다", "SPDi43-25 FAQ 1", function(t)
+  base(t)
+  local lrig = t:put(t:no("SPDi43-25"), 0, "lrig_center")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, lrig)))
+  t:expect(settle(t), "메인 복귀")
+  t:expect(t:count(0, "hand") == 4, "패 " .. t:count(0, "hand"))
+end)
