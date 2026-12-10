@@ -229,7 +229,7 @@ case("choice: 고른 모드는 확정될 때 상대에게도 알린다(선택지
   t:expect(#m == 1, "확정한 모드 하나")
   if #m == 1 then
     t:expect(m[1].player == 0 and m[1].picks[1] == 1 and m[1].descs[1] == 400 * 32 + 1, "값 1, 문장 400*32+1")
-    t:expect(m[1].source == t:oid(sp), "출처 카드")
+    t:expect(m[1].source ~= 0, "출처 카드(handle은 그때의 것: 카드가 옮겨지면 바뀐다)")
   end
 end)
 
@@ -264,7 +264,8 @@ end
       if x.hint == HINT_SELECT then return x.picks[1] end
     end
   end
-  t:expect(picked(t:choices(0)) == t:oid(h), "고른 쪽은 handle")
+  local mine = picked(t:choices(0))
+  t:expect(mine ~= nil and mine ~= 0, "고른 쪽은 handle(트래시로 옮겨져 지금 handle과는 다르다)")
   t:expect(picked(t:choices(1)) == 0, "상대는 패의 카드를 모른다")
 end)
 

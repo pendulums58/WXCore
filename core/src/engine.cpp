@@ -2422,7 +2422,6 @@ Task<bool> Duel::use(Action a) {
   // ── 확정: 코스트를 실제로 낸다. 대상은 그 뒤에 고르고, 여기부터는 취소할 수 없다 ──
   // 코스트로 트래시에 간 카드도 대상이 될 수 있다(WD05-008 FAQ 2, WD05-018 FAQ 1). 에나를 떠났으니 에나 대상은 안 된다(WD04-007 FAQ 1)
   chain.back().cancelable = false;
-  flush_choices();
   chain.back().paid = paid;
   count_use(*effects.get(eid));
   // 「次にスペルを使用する場合…打ち消されない」(WX04-008)
@@ -2454,6 +2453,7 @@ Task<bool> Duel::use(Action a) {
   for (CardIdx c : paid) move_card(c, paid_to(c), REASON_COST, p);
   for (CardIdx c : exceed)
     move_card(c, state.zones.find(state.cards.get(c).owner, ZoneKind::LrigTrash), REASON_COST | REASON_EXCEED, p);
+  flush_choices();  // 확정 전 선택(모드 등)은 카드가 체크 존에 공개된 뒤에 알린다(출처 카드를 상대도 안다)
   if (!free_card) pay_coin(p, coins + chain.back().bet_coins + (encore ? effects.get(eid)->encore : 0));
   used_coin_tech(p, *effects.get(eid));
   if (free) delete_effect(free_id);  // 「次に」: 한 번
