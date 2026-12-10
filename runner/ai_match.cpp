@@ -47,6 +47,7 @@ const char* read_desc_ja(void*, uint32_t desc) { return wxfuzz::real_db().desc_j
 std::string g_weights_path;  // --weights(비우면 ai/data/weights.json)
 std::string g_weights_ab;    // --weights-ab: AI 자리(판마다 번갈아)만 쓰는 가중치 내용(특징 추가 전후 비교)
 std::string g_card_values_ab;  // --card-values-ab: AI 자리만 쓰는 카드 점수표 내용(표끼리 비교)
+std::string g_action_model_ab;  // --action-model-ab: AI 자리만 쓰는 행동 이득 모델 내용(표·모델을 같이 바꿔 비교)
 
 const std::string& weights_json() {
   static std::string text = [] {
@@ -213,6 +214,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     if (!g_card_values_ab.empty() && p == ai_seat) ao.card_values_json = g_card_values_ab.c_str();
     ao.action_tags_json = action_tags_json().empty() ? nullptr : action_tags_json().c_str();
     ao.action_model_json = action_model_json().empty() ? nullptr : action_model_json().c_str();
+    if (!g_action_model_ab.empty() && p == ai_seat) ao.action_model_json = g_action_model_ab.c_str();
     ai[p] = wxai_create(&ao);
     if (*wxai_error(ai[p])) {
       why = std::string("executor: ") + wxai_error(ai[p]);
@@ -329,7 +331,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
         branch->ended = true;
         branch->winner = winner;
       }
-      if (ai_vs_ai && exec != Exec::AB && g_weights_ab.empty() && g_card_values_ab.empty() && !seat_weights ? winner == 0 : winner == ai_seat) ++sum.ai_wins;
+      if (ai_vs_ai && exec != Exec::AB && g_weights_ab.empty() && g_card_values_ab.empty() && g_action_model_ab.empty() && !seat_weights ? winner == 0 : winner == ai_seat) ++sum.ai_wins;
       sum.turns += turns;
       for (int p = 0; p < 2; ++p)
         if (judged[p]) sum.rejections += wxai_rejections(ai[p]);
@@ -546,6 +548,17 @@ Summary run(const Options& opt) {
   if (!opt.card_values_ab.empty()) {
     std::ifstream f(opt.card_values_ab, std::ios::binary);
     g_card_values_ab.assign(std::istreambuf_iterator<char>(f), {});
+  }
+  g_action_model_ab.clear();
+  if (!opt.action_model_ab.empty()) {
+    std::ifstream f(opt.action_model_ab, std::ios::binary);
+    g_action_model_ab.assign(std::istreambuf_iterator<char>(f), {});
+    if (g_action_model_ab.empty()) {
+      std::printf("FAIL ai: --action-model-ab 파일(%s)을 읽지 못함\n", opt.action_model_ab.c_str());
+      Summary bad;
+      bad.failed = bad.games = opt.games;
+      return bad;
+    }
   }
   Summary sum;
   std::vector<std::string> pool;

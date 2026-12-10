@@ -31,7 +31,7 @@
 | 도구 | 용도 |
 | --- | --- |
 | `wx_runner --ai` | AI 대 랜덤 / AI 대 AI(`--vs-ai`). 덱 풀 `--built`(구축덱), `--pool AI_`(학습 덱) |
-| `--exec-ab`, `--weights-ab` | A/B: 한쪽만 executor·새 가중치로 붙여 효과를 잰다 |
+| `--exec-ab`, `--weights-ab`, `--card-values-ab`, `--action-model-ab` | A/B: 한쪽만 executor·새 가중치·새 카드 점수표·새 행동 이득 모델로 붙여 효과를 잰다 |
 | `wx_runner --train` | 가중치 학습(진화 전략, 자리 바꿔 두 번 두기, 신뢰 하한으로 채택) |
 | `wx_runner --learn-value` | 판 평가 함수 V 학습(TD) |
 | `wx_runner --value-states`·`--fit-value` | 트리 V(ai-design 3-4c): 셀프 플레이 상태 기록 → GBDT로 승률 예측(`value_tree.json`) |

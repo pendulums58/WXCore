@@ -803,6 +803,22 @@ TEST_CASE("ai: 트리 V — 상태 기록을 이어 쌓고(판 수 파일), --fi
   std::filesystem::remove_all(dir, ec);
 }
 
+TEST_CASE("ai: --action-model-ab — AI 자리만 그 행동 이득 모델을 쓰고, 같은 파일이면 판이 그대로다. 못 읽으면 전부 실패", "ai-design 3-6: 표·모델 A/B") {
+  wxaimatch::Options o;
+  o.games = 4;
+  o.seed = 4242;
+  o.ai_vs_ai = true;
+  o.pool = "AI_";
+  const auto base = wxaimatch::run(o);
+  o.action_model_ab = wxtest::data_dir() + "/ai/data/action_model.json";
+  const auto same = wxaimatch::run(o);
+  CHECK(base.failed == 0 && same.failed == 0);
+  CHECK(same.turns == base.turns && same.requests == base.requests);
+  o.action_model_ab = wxtest::data_dir() + "/ai/data/없는_모델.json";
+  const auto bad = wxaimatch::run(o);
+  CHECK(bad.failed == 4);
+}
+
 TEST_CASE("ai: 연계 칸 — 갈라 보기가 같은 턴 직전 행동 → 다음 행동의 나머지 이득을 \"x…\" 칸으로 쓰고, 다시 읽어도 그대로다", "ai-design 3-4b: 연계 보너스(A5f)") {
   const auto dir = std::filesystem::temp_directory_path() / "wx_combo_case";
   std::error_code ec;
