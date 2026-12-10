@@ -10,7 +10,7 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,1))
   e1:SetCode(EVENT_CRUSHED)
   e1:SetRange(LOCATION_SZONE)
-  e1:SetCondition(function(e,tp,eg,ep) local c=Duel.GetCrusher() return ep~=tp and c and c:GetControler()==tp and not c:IsType(TYPE_RESONA) end)
+  e1:SetCondition(function(e,tp,eg,ep) local c=Duel.GetCrusher() return ep~=tp and c and c:GetControler()==tp and c:IsSigni() and not c:IsType(TYPE_RESONA) end)
   e1:SetOperation(function(e,tp)
     local h=e:GetHandler()
     if h:IsLocation(LOCATION_SZONE) then Duel.Up(h) end

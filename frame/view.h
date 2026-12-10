@@ -351,6 +351,7 @@ class App {
   struct Editor {
     bool opened = false;  // 편집기를 한 번이라도 열었나(처음에만 첫 덱을 연다)
     int file = -1;  // decks_ 안의 번호(-1 = 새 덱, 아직 파일 없음)
+    bool show_ai = false;  // 덱 목록에 AI 덱(AI_*, 「AI와 대전」 상대)도 보이기
     wxtest::DeckFile deck;
     bool dirty = false;
     char name[128] = "";

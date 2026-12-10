@@ -142,3 +142,72 @@ case("アンストッパブル　Dr.タマゴ: 공개한 시그니 레벨 합 3 
   t:expect(settle(t), "메인 복귀")
   t:expect(t:count(0, "hand") == 4, "패 " .. t:count(0, "hand"))
 end)
+
+-- ── 사용자 보고 버그(2026-12-11) ──
+
+case("エルドラ×マークⅣ　ＨＹＰＥＲ: ＜水獣＞이 아닌 카드는 라이프 버스트를 얻지 않는다", "WXEX1-11 텍스트, 사용자 보고", function(t)
+  base(t)
+  t:put(t:no("WXEX1-11"), 0, "lrig_center")
+  local CRUSH = 250001
+  t:card{cid = CRUSH, type = TYPE_SPELL, color = COLOR_WHITE, cost = ""}
+  t:script(CRUSH, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e=Effect.CreateEffect(c)
+  e:SetType(EFFECT_TYPE_ACTIVATE)
+  e:SetOperation(function(e,tp) Duel.Crush(tp,1) end)
+  c:RegisterEffect(e)
+end]])
+  local sp = t:put(CRUSH, 0, "hand")
+  main(t)
+  t:expect(t:answer(t:action(ACT_USE, sp)))
+  local asked = false
+  for _ = 1, 30 do
+    t:step()
+    local r = t:request()
+    if not r or (r.hint == HINT_MAIN and r.player == 0) then break end
+    if r.hint == HINT_LIFEBURST then asked = true end
+    t:answer(r.options[1])
+  end
+  t:expect(not asked, "라이프의 WS(＜水獣＞ 아님)는 라이프 버스트가 없다")
+end)
+
+case("緑弐ノ遊　スイングライド: 루리그가 크러시하면 업하지 않는다", "WX13-019 텍스트(「レゾナではないあなたのシグニ１体が」), 사용자 보고", function(t)
+  base(t)
+  -- 한정 조건 ＜アイヤイ＞(맞지 않으면 룰 처리로 루리그 덱에 돌아간다)
+  t:lrig(300102, 4, 11, {"アイヤイ"}, COLOR_GREEN)
+  local lrig = t:put(300102, 0, "lrig_center")
+  local sw = t:put(t:no("WX13-019"), 0, "signi_left")
+  -- 메인 페이즈에 내 시그니를 전부 다운하는 스펠
+  local DOWN = 250002
+  t:card{cid = DOWN, type = TYPE_SPELL, color = COLOR_WHITE, cost = ""}
+  t:script(DOWN, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e=Effect.CreateEffect(c)
+  e:SetType(EFFECT_TYPE_ACTIVATE)
+  e:SetOperation(function(e,tp) for x in Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SIGNI,0,nil):Iter() do Duel.Down(x) end end)
+  c:RegisterEffect(e)
+end]])
+  local sp = t:put(DOWN, 0, "hand")
+  main(t)
+  t:expect(t:answer(t:action(ACT_USE, sp)))
+  t:expect(settle(t), "메인 복귀")
+  t:expect(t:flags(sw) & 1 == 1, "다운")
+  t:expect(t:answer(t:action(ACT_END)))
+  for _ = 1, 40 do
+    t:step()
+    local r = t:request()
+    if not r then break end
+    if r.player == 0 and r.hint == HINT_ATTACK_LRIG then t:answer(lrig) break end
+    t:answer(r.options[1])
+  end
+  for _ = 1, 40 do
+    t:step()
+    local r = t:request()
+    if not r or t:count(1, "life_cloth") < 5 and r.player == 0 then break end
+    t:answer(r.options[1])
+  end
+  t:expect(t:count(1, "life_cloth") == 4, "루리그가 1장 크러시: " .. t:count(1, "life_cloth"))
+  t:expect(t:flags(sw) & 1 == 1, "스윙라이드는 다운 그대로")
+end)

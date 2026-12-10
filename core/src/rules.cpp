@@ -161,7 +161,10 @@ Task<bool> Duel::rule_processing() {
           if (e->target_ref && call_filter(e->target_ref, e->id, c)) silent = true;
       if (data(card.cid).life_burst && !silent) sources.push_back(kNoEffect);
       for (Effect* g : player_effects(card.owner, EFFECT_GRANT_LIFEBURST))
-        if (!silent && g->label_effect != kNoEffect && (!data(card.cid).life_burst || g->value == 1)) sources.push_back(g->label_effect);
+        // SetTarget이 있으면 그 카드만(「＜水獣＞のカードは」, WXEX1-11)
+        if (!silent && g->label_effect != kNoEffect && (!data(card.cid).life_burst || g->value == 1) &&
+            (!g->target_ref || call_filter(g->target_ref, g->id, c)))
+          sources.push_back(g->label_effect);
       bool fired = false;
       for (const EffectId proto : sources) {
         Request r;

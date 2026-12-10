@@ -321,7 +321,10 @@ class Duel {
   std::vector<Effect*> player_effects(PlayerId p, uint32_t code);
   // 【ライフバースト】を持つか(부여 포함. 용어집: バーストアイコン)
   bool has_burst(CardIdx c) {
-    return data(text_of(c)).life_burst || player_affected(state.cards.get(c).owner, EFFECT_GRANT_LIFEBURST);
+    if (data(text_of(c)).life_burst) return true;
+    for (Effect* g : player_effects(state.cards.get(c).owner, EFFECT_GRANT_LIFEBURST))
+      if (!g->target_ref || call_filter(g->target_ref, g->id, c)) return true;  // SetTarget이 있으면 그 카드만(WXEX1-11)
+    return false;
   }
   // 장의 시그니 c가 효과 src를 받지 않는가(EFFECT_IMMUNE)
   bool immune(CardIdx c, const Effect& src);

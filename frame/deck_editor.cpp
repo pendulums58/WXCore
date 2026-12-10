@@ -20,6 +20,9 @@ namespace wxframe {
 
 namespace {
 
+// 「AI와 대전」 상대 덱(AI_*, 같은 이름의 executor). 편집기 목록에서는 기본으로 숨긴다
+bool is_ai_deck(const std::string& name) { return name.rfind("AI_", 0) == 0; }
+
 constexpr float kRatio = 88.0f / 63.0f;
 
 // 카드 그림을 세로 칸 a~b에. 가로 그림(키)은 시계 방향으로 90° 돌려 세로로 세운다
@@ -124,7 +127,9 @@ void App::draw_deck_editor(ImVec2 size) {
   if (!ed_.opened) {
     ed_.opened = true;
     reload_deck_list();
-    if (!decks_.empty()) ed_load(0);
+    // AI 덱(AI_*)은 숨겨 두므로 첫 일반 덱을 연다
+    const auto first = std::find_if(decks_.begin(), decks_.end(), [](const std::string& n) { return !is_ai_deck(n); });
+    if (first != decks_.end()) ed_load(static_cast<int>(first - decks_.begin()));
     else ed_new();
   }
   const float left_w = std::clamp(size.x * 0.22f, 240.0f, 420.0f);
@@ -338,9 +343,11 @@ void App::ed_toolbar() {
   // 1줄: 덱 고르기와 파일 조작
   ImGui::SetNextItemWidth(260);
   const char* cur = ed_.file >= 0 && ed_.file < static_cast<int>(decks_.size()) ? decks_[ed_.file].c_str() : "(새 덱)";
-  if (ImGui::BeginCombo("##decks", cur)) {
+  if (ImGui::BeginCombo("##decks", cur, ImGuiComboFlags_HeightLarge)) {
+    ImGui::Checkbox("AI 덱 보기", &ed_.show_ai);
+    ImGui::Separator();
     for (int i = 0; i < static_cast<int>(decks_.size()); ++i)
-      if (ImGui::Selectable(decks_[i].c_str(), i == ed_.file)) {
+      if ((ed_.show_ai || !is_ai_deck(decks_[i]) || i == ed_.file) && ImGui::Selectable(decks_[i].c_str(), i == ed_.file)) {
         if (ed_.dirty) ed_.pending_file = i;
         else ed_load(i);
       }
