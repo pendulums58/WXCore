@@ -51,6 +51,8 @@ struct wxai {
   wxai_impl::Net net;
   bool from_nn = false;  // 마지막으로 낸 답이 신경망의 답이다
   float nn_logp = 0, nn_value = 0;
+  std::vector<float> nn_steps;  // 차례마다 log 확률(고른 순서, 그만을 골랐으면 마지막)
+  bool nn_stopped = false;
   // 반복 막기(판단이 아니라 안전장치): 이 턴에 취소·거부된 행동은 가리고, 같은 행동은 한 턴에 kNnMaxUses번까지
   using ActKey = std::tuple<uint8_t, uint32_t, uint32_t>;  // 행동 종류·카드 handle·효과 설명
   uint32_t nn_turn = ~0u;
@@ -113,9 +115,28 @@ struct wxai {
     return out;
   }
 
-  void tokens(const std::vector<uint8_t>& picked, std::vector<wxai_impl::Token>& out) {
+  void tokens(const std::vector<uint8_t>& picked, const std::vector<uint8_t>& blocked, std::vector<wxai_impl::Token>& out) {
     wxai_impl::build_tokens(field, req, opt.player, [this](uint32_t cid) -> const wxai_impl::CardStatic& { return brain.static_of(cid); },
-                            picked, out);
+                            picked, blocked, out);
+  }
+
+  ActKey act_key(size_t i) const { return ActKey{req.options[i].kind, req.options[i].handle, req.options[i].desc}; }
+
+  // 반복 막기로 가린 행동(신경망 정책일 때만. 토큰에도 표시해 학습이 같은 후보를 가린다)
+  std::vector<uint8_t> nn_blocked() {
+    std::vector<uint8_t> blocked(option_count(), 0);
+    if (net.empty() || req.type != WX_REQ_SELECT_ACTION) return blocked;
+    if (field.game().turn_count != nn_turn) {
+      nn_turn = field.game().turn_count;
+      nn_uses.clear();
+      nn_failed.clear();
+    }
+    for (size_t i = 0; i < req.options.size(); ++i)
+      if (req.options[i].kind != WX_ACT_END) {
+        const auto it = nn_uses.find(act_key(i));
+        blocked[i] = nn_failed.count(act_key(i)) || (it != nn_uses.end() && it->second >= kNnMaxUses);
+      }
+    return blocked;
   }
 
   // 신경망 정책: 한 장씩 고르고(고른 것은 가린다), 최소 개수를 채웠으면 「그만」도 후보
@@ -123,25 +144,15 @@ struct wxai {
     const size_t n = option_count();
     std::vector<uint8_t> picked(n, 0);
     const bool action = req.type == WX_REQ_SELECT_ACTION;
-    if (field.game().turn_count != nn_turn) {
-      nn_turn = field.game().turn_count;
-      nn_uses.clear();
-      nn_failed.clear();
-    }
-    auto key = [&](size_t i) { return ActKey{req.options[i].kind, req.options[i].handle, req.options[i].desc}; };
-    std::vector<uint8_t> blocked(n, 0);
-    if (action)
-      for (size_t i = 0; i < n; ++i)
-        if (req.options[i].kind != WX_ACT_END) {
-          const auto it = nn_uses.find(key(i));
-          blocked[i] = nn_failed.count(key(i)) || (it != nn_uses.end() && it->second >= kNnMaxUses);
-        }
+    const std::vector<uint8_t> blocked = nn_blocked();
     std::vector<wxai_impl::Token> toks;
     std::vector<float> logits;
     std::vector<uint32_t> out;
     nn_logp = 0;
+    nn_steps.clear();
+    nn_stopped = false;
     while (out.size() < hi()) {
-      tokens(picked, toks);
+      tokens(picked, blocked, toks);
       float v = 0;
       net.forward(toks, logits, v);
       if (out.empty()) nn_value = v;
@@ -170,10 +181,14 @@ struct wxai {
         for (size_t i = 0; i <= n; ++i)
           if (w[i] > 0 && (pick > n || w[i] > w[pick])) pick = i;
       }
-      nn_logp += static_cast<float>(std::log(w[pick] / sum));
-      if (pick == n) break;
+      nn_steps.push_back(static_cast<float>(std::log(w[pick] / sum)));
+      nn_logp += nn_steps.back();
+      if (pick == n) {
+        nn_stopped = true;
+        break;
+      }
       if (action) {
-        nn_last = key(pick);
+        nn_last = act_key(pick);
         nn_last_valid = true;
         ++nn_uses[nn_last];
       }
@@ -321,7 +336,7 @@ size_t wxai_tokens(wxai* ai, const uint8_t* picked, size_t n_picked, wxai_token*
   if (!ai || !ai->has_req) return 0;
   std::vector<uint8_t> p(picked ? picked : nullptr, picked ? picked + n_picked : nullptr);
   std::vector<wxai_impl::Token> toks;
-  ai->tokens(p, toks);
+  ai->tokens(p, ai->nn_blocked(), toks);
   if (out && cap >= toks.size()) std::copy(toks.begin(), toks.end(), out);
   return toks.size();
 }
@@ -344,6 +359,13 @@ int wxai_policy_info(wxai* ai, float* logp, float* value) {
   if (logp) *logp = ai->nn_logp;
   if (value) *value = ai->nn_value;
   return 1;
+}
+
+size_t wxai_policy_steps(wxai* ai, float* out, size_t cap, int* stopped) {
+  if (!ai || !ai->answered || !ai->from_nn) return 0;
+  if (stopped) *stopped = ai->nn_stopped ? 1 : 0;
+  if (out && cap >= ai->nn_steps.size()) std::copy(ai->nn_steps.begin(), ai->nn_steps.end(), out);
+  return ai->nn_steps.size();
 }
 
 uint64_t wxai_rejections(const wxai* ai) { return ai ? ai->rejections : 0; }

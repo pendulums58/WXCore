@@ -67,7 +67,7 @@ size_t count_in(const wxframe::FieldModel& f, uint8_t owner, const char* name) {
 }  // namespace
 
 void build_tokens(const wxframe::FieldModel& f, const Request& r, uint8_t me, const StaticFn& st,
-                  const std::vector<uint8_t>& picked, std::vector<Token>& out) {
+                  const std::vector<uint8_t>& picked, const std::vector<uint8_t>& blocked, std::vector<Token>& out) {
   out.clear();
   const uint8_t opp = 1 - me;
   // 판
@@ -153,6 +153,7 @@ void build_tokens(const wxframe::FieldModel& f, const Request& r, uint8_t me, co
       }
     }
     x[tf::kPicked] = i < picked.size() && picked[i] ? 1.0f : 0.0f;
+    x[tf::kBlocked] = i < blocked.size() && blocked[i] ? 1.0f : 0.0f;
     out.push_back(t);
   }
   Token stop = blank(WXAI_TOKEN_STOP);

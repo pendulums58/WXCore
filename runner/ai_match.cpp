@@ -164,7 +164,7 @@ uint64_t mix(uint64_t z) {
 bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
           std::string& why, Summary& sum, std::vector<uint8_t>* all_view, Exec exec, const std::string* seat_weights,
           const std::function<void(int seat, wxai* ai)>* on_decision, Branch* branch, TagLog* tags,
-          const std::function<void(int seat, wxai* ai)>* on_answer) {
+          const std::function<void(int seat, wxai* ai)>* on_answer, const std::string* seat_policy) {
   wxtest::DeckFile deck[2];
   if (!load(deck0, deck[0], why) || !load(deck1, deck[1], why)) return false;
 
@@ -220,7 +220,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     ao.action_tags_json = action_tags_json().empty() ? nullptr : action_tags_json().c_str();
     ao.action_model_json = action_model_json().empty() ? nullptr : action_model_json().c_str();
     if (!g_action_model_ab.empty() && p == ai_seat) ao.action_model_json = g_action_model_ab.c_str();
-    const std::string& pol = !g_policy_ab.empty() && p == ai_seat ? g_policy_ab : g_policy;
+    const std::string& pol = seat_policy ? seat_policy[p] : !g_policy_ab.empty() && p == ai_seat ? g_policy_ab : g_policy;
     if (judged[p] && !pol.empty()) {
       ao.policy = reinterpret_cast<const uint8_t*>(pol.data());
       ao.n_policy = pol.size();

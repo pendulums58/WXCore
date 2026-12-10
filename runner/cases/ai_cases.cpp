@@ -16,6 +16,7 @@
 #include "gbdt.h"
 #include "train.h"
 #include "value.h"
+#include "nn.h"
 #include "field_model.h"
 #include "fuzz.h"
 #include "test.h"
@@ -1476,4 +1477,55 @@ TEST_CASE("ai: 신경망 정책은 요청 모양에 맞게 답하고 토큰은 �
   wxai* b = wxai_create(&bad);
   CHECK(!std::string(wxai_error(b)).empty());
   wxai_destroy(b);
+}
+
+TEST_CASE("ai: 신경망 기록은 배우는 자리만, 버전 2(차례별 log 확률)", "ai-design 3-7: 리그 대전, PPO 재료") {
+  const std::string dir = (std::filesystem::temp_directory_path() / "wx_nn_record_case").string();
+  std::filesystem::remove_all(dir);
+  std::filesystem::create_directories(dir);
+  wxnn::Options o;
+  o.games = 2;
+  o.seed = 5;
+  o.out = dir + "/r.wxn1";
+  o.policy = std::string(WX_CASES_DIR) + "/nn/parity.wxn";
+  o.policy_temp = 1;
+  o.rule_frac = 1;  // 늘 지금 AI 상대: 배우는 자리 하나만 기록
+  NN_REQUIRE(wxnn::run_record(o) == 2);
+  const std::string b = read_bin(o.out);
+  NN_REQUIRE(b.size() > 12);
+  uint32_t ver = 0;
+  std::memcpy(&ver, b.data() + 8, 4);
+  CHECK(b.compare(0, 4, "WXN1") == 0);
+  CHECK(ver == 2);
+  // 첫 판의 결정은 모두 같은 자리(배우는 자리)이고 신경망의 답이다
+  size_t pos = 12 + 17;
+  uint32_t n_dec = 0;
+  std::memcpy(&n_dec, b.data() + 12 + 13, 4);
+  CHECK(n_dec > 0);
+  int seat0 = -1;
+  bool same = true, by_nn = true;
+  for (uint32_t i = 0; i < n_dec && pos + 12 <= b.size(); ++i) {
+    const uint8_t seat = static_cast<uint8_t>(b[pos]);
+    uint16_t T = 0, K = 0;
+    std::memcpy(&T, b.data() + pos + 6, 2);
+    std::memcpy(&K, b.data() + pos + 10, 2);
+    if (seat0 < 0) seat0 = seat;
+    same = same && seat == seat0;
+    pos += 12 + 2 * K;
+    by_nn = by_nn && b[pos] == 1;
+    const uint8_t ns = static_cast<uint8_t>(b[pos + 6]);
+    pos += 7 + 4 * ns;
+    size_t nnz = 0;
+    for (uint16_t t = 0; t < T; ++t) nnz += static_cast<uint8_t>(b[pos + 13 * T + t]);
+    pos += 14 * static_cast<size_t>(T) + 3 * nnz;
+  }
+  CHECK(same);
+  CHECK(by_nn);
+  // 버전 1 파일에는 이어 쓰지 않는다
+  std::string v1 = b.substr(0, 12);
+  v1[8] = 1;
+  std::ofstream(dir + "/old.wxn1", std::ios::binary) << v1;
+  o.out = dir + "/old.wxn1";
+  CHECK(wxnn::run_record(o) == 0);
+  std::filesystem::remove_all(dir);
 }

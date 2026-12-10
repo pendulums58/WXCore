@@ -10,6 +10,7 @@ GAME_TAG = 0x454D4147
 TOKEN_OPTION, TOKEN_STOP = 3, 4
 F_PICKED = 60   # ai_tokens.h tf::kPicked
 REQ_N_PICKED = 8  # 요청 토큰 x[8] = 고른 수 / 5
+F_BLOCKED = 69  # 반복 막기로 가린 후보(ai_tokens.h tf::kBlocked)
 
 
 class Records:
@@ -25,9 +26,10 @@ def read(paths, max_games=None):
     r = Records()
     tok = {k: [] for k in ("type", "cid", "desc", "aux", "nnz")}
     idx_parts, val_parts = [], []
-    dec = {k: [] for k in ("tok_start", "T", "C", "seat", "rtype", "lo", "hi", "pick_start", "K", "z", "logp", "value",
-                           "by_nn", "game")}
+    dec = {k: [] for k in ("tok_start", "T", "C", "seat", "rtype", "lo", "hi", "pick_start", "K", "z", "value",
+                           "by_nn", "stopped", "step_start", "game")}
     picks = []
+    step_logp = []
     n_tok = 0
     n_games = 0
     for path in paths:
@@ -35,7 +37,7 @@ def read(paths, max_games=None):
         if data[:4] != b"WXN1":
             raise ValueError(f"{path}: WXN1 파일이 아님")
         F, ver = struct.unpack_from("<II", data, 4)
-        if ver != 1:
+        if ver not in (1, 2):
             raise ValueError(f"{path}: 버전 {ver}")
         if r.F and r.F != F:
             raise ValueError("파일마다 특징 수가 다름")
@@ -53,8 +55,16 @@ def read(paths, max_games=None):
                 pos += 12
                 pk = np.frombuffer(data, np.uint16, K, pos)
                 pos += 2 * K
-                logp, value, by_nn = struct.unpack_from("<ffB", data, pos)
-                pos += 9
+                dec["step_start"].append(len(step_logp))
+                if ver == 1:
+                    _, value, by_nn = struct.unpack_from("<ffB", data, pos)
+                    pos += 9
+                    stopped = int(K < hi and K >= lo)
+                else:
+                    by_nn, stopped, value, ns = struct.unpack_from("<BBfB", data, pos)
+                    pos += 7
+                    step_logp.extend(struct.unpack_from(f"<{ns}f", data, pos))
+                    pos += 4 * ns
                 tok["type"].append(np.frombuffer(data, np.uint8, T, pos)); pos += T
                 tok["cid"].append(np.frombuffer(data, np.uint32, T, pos)); pos += 4 * T
                 tok["desc"].append(np.frombuffer(data, np.uint32, T, pos)); pos += 4 * T
@@ -75,9 +85,9 @@ def read(paths, max_games=None):
                 dec["K"].append(K)
                 picks.extend(int(x) for x in pk)
                 dec["z"].append(1.0 if seat == winner else -1.0)
-                dec["logp"].append(logp)
                 dec["value"].append(value)
                 dec["by_nn"].append(by_nn)
+                dec["stopped"].append(stopped)
                 dec["game"].append(n_games)
                 n_tok += T
             n_games += 1
@@ -89,21 +99,29 @@ def read(paths, max_games=None):
     for k, v in dec.items():
         setattr(r, "dec_" + k, np.array(v))
     r.picks = np.array(picks, np.int64)
+    r.step_logp = np.array(step_logp, np.float32)
     r.n_games = n_games
     return r
 
 
-def steps(r, decisions):
-    """결정을 차례(한 장씩 고르기)로 펼친다: (결정, 지금까지 고른 수 s, 목표 후보 번호. C면 「그만」)"""
-    out = []
+def steps(r, decisions, with_logp=False):
+    """결정을 차례(한 장씩 고르기)로 펼친다: (결정, 지금까지 고른 수 s, 목표 후보 번호. C면 「그만」).
+    with_logp면 기록된 차례별 log 확률(신경망의 답만)도 돌려준다"""
+    out, lp = [], []
     for i in decisions:
-        K, C, lo, hi = int(r.dec_K[i]), int(r.dec_C[i]), int(r.dec_lo[i]), int(r.dec_hi[i])
+        K, C = int(r.dec_K[i]), int(r.dec_C[i])
         ps = r.picks[r.dec_pick_start[i]: r.dec_pick_start[i] + K]
+        n = K + int(r.dec_stopped[i])
         for s in range(K):
             out.append((i, s, int(ps[s])))
-        if K < hi and K >= lo:
+        if r.dec_stopped[i]:
             out.append((i, K, C))  # 그만
-    return np.array(out, np.int64).reshape(-1, 3)
+        if with_logp:
+            st = int(r.dec_step_start[i])
+            have = r.dec_by_nn[i] and st + n <= len(r.step_logp)
+            lp.extend(r.step_logp[st: st + n] if have else [np.nan] * n)
+    out = np.array(out, np.int64).reshape(-1, 3)
+    return (out, np.array(lp, np.float32)) if with_logp else out
 
 
 class Vocab:
@@ -156,7 +174,7 @@ def batch(r, items, vocabs, F):
         f[b, c0 + ps, F_PICKED] = 1.0
         f[b, 1, REQ_N_PICKED] = s / 5.0
         if s < int(r.dec_hi[i]):
-            legal[b, c0: c0 + C] = True
+            legal[b, c0: c0 + C] = f[b, c0: c0 + C, F_BLOCKED] == 0
             legal[b, c0 + ps] = False
         if s >= int(r.dec_lo[i]):
             legal[b, T - 1] = True

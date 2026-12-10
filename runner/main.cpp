@@ -59,7 +59,7 @@ static void print_stack() {
 //         wx_runner --value-states [판 수] [--states 파일] [--every 4] [--pool AI_ | --built] [--seed N]  — V 상태 기록(ai-design 3-4c, 기본 ai/data/samples/value.wxs)
 //         wx_runner --fit-value 기록.wxs... [--out 파일] [--report 파일] [--linear value.json] [--trees N] [--depth N] [--lr x] [--min-leaf N]  — 트리 V 학습
 //         wx_runner --check-value [판 수] [--horizon 3] [--pool AI_ | --built] [--value 파일] [--out 파일] [--report 파일] [--seed N]  — V 진단(갈래를 판 끝까지 두고 V 순서 대 실제 승패)
-//         wx_runner --nn-record [판 수] [--out 파일] [--every 1] [--pool AI_ | --built] [--seed N] [--policy 파일 [--policy-temp T]]  — 신경망 기록(ai-design 3-7, 기본 ai/data/samples/nn.wxn1)
+//         wx_runner --nn-record [판 수] [--out 파일] [--every 1] [--pool AI_ | --built] [--seed N] [--policy 파일 [--policy-temp T] [--league 목록 파일] [--rule-frac 0.3] [--snap-frac 0.2]]  — 신경망 기록(ai-design 3-7, 기본 ai/data/samples/nn.wxn1)
 //         --train·--learn-value·--learn-cards·--branch·--learn-tags·--check-value·--value-states는 --deck-list 파일(한 줄에 덱 하나)로 덱 풀을 줄 수 있다. --progress-json: 진행 한 줄 JSON(학습 앱 wx_trainer), --threads N: 대전을 N개 스레드로(결과는 같다)
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 // 리플레이 파일을 다시 돌린다: 응답이 모두 받아들여지고 기록된 승자와 같으면 0(A5a)
@@ -286,6 +286,9 @@ int main(int argc, char** argv) {
       else if (a == "--seed" && i + 1 < argc) o.seed = std::strtoull(argv[++i], nullptr, 10);
       else if (a == "--policy" && i + 1 < argc) o.policy = argv[++i];
       else if (a == "--policy-temp" && i + 1 < argc) o.policy_temp = static_cast<float>(std::atof(argv[++i]));
+      else if (a == "--league" && i + 1 < argc) o.league = argv[++i];
+      else if (a == "--rule-frac" && i + 1 < argc) o.rule_frac = std::atof(argv[++i]);
+      else if (a == "--snap-frac" && i + 1 < argc) o.snap_frac = std::atof(argv[++i]);
       else if (a == "--threads" && i + 1 < argc) ++i;
       else if (a == "--progress-json") continue;
       else if (pos++ == 0) o.games = std::atoi(argv[i]);

@@ -64,7 +64,7 @@ typedef struct wxai_options {
 #define WXAI_TOKEN_GAME 0
 #define WXAI_TOKEN_REQUEST 1  /* cid 출처 카드, desc 출처 효과, aux 힌트 */
 #define WXAI_TOKEN_CARD 2     /* 이 뷰가 아는 카드 하나. cid */
-#define WXAI_TOKEN_OPTION 3   /* 선택지 하나. cid 학습 칸 카드, desc 능력 문장, aux 요청 종류 << 8 | 행동 종류(또는 값) */
+#define WXAI_TOKEN_OPTION 3   /* 선택지 하나. cid 학습 칸 카드, desc 능력 문장, aux 요청 종류 << 8 | 행동 종류(또는 값). f[69] = 반복 막기로 가림 */
 #define WXAI_TOKEN_STOP 4     /* 여러 장 고르기의 「그만」 */
 typedef struct wxai_token {
   uint8_t type;
@@ -139,6 +139,8 @@ size_t wxai_tokens(wxai* ai, const uint8_t* picked, size_t n_picked, wxai_token*
 size_t wxai_answer_indices(wxai* ai, uint32_t* out, size_t cap);
 /* 마지막 답이 신경망 정책의 답이면 1, log 확률(뽑은 차례마다 합)과 가치를 채운다 */
 int wxai_policy_info(wxai* ai, float* logp, float* value);
+/* 마지막 신경망 답의 차례별 log 확률(고른 순서, 「그만」을 골랐으면 마지막에 그것, stopped = 1). 개수(cap이 모자라면 쓰지 않는다). 신경망의 답이 아니면 0 */
+size_t wxai_policy_steps(wxai* ai, float* out, size_t cap, int* stopped);
 
 /* 기본 가중치(ai/src/ai_weights.h의 v0)를 {"weights": {...}} JSON으로. 학습(--train)이 흔들 이름 목록. 쓴 바이트 수(cap이 모자라면 필요한 크기) */
 size_t wxai_default_weights(char* out, size_t cap);

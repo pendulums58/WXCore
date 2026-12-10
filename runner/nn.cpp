@@ -72,8 +72,9 @@ struct Decision {
   std::vector<wxai_token> toks;
   uint16_t C = 0;
   std::vector<uint16_t> picks;
-  float logp = 0, value = 0;
-  uint8_t by_nn = 0;
+  std::vector<float> steps;  // 차례별 log 확률(신경망의 답일 때만)
+  float value = 0;
+  uint8_t by_nn = 0, stopped = 0;
 };
 
 void encode(const Decision& d, Buf& o) {
@@ -86,9 +87,11 @@ void encode(const Decision& d, Buf& o) {
   o.put(d.C);
   o.put(static_cast<uint16_t>(d.picks.size()));
   for (uint16_t p : d.picks) o.put(p);
-  o.put(d.logp);
-  o.put(d.value);
   o.put(d.by_nn);
+  o.put(d.stopped);
+  o.put(d.value);
+  o.put(static_cast<uint8_t>(d.steps.size()));
+  for (float x : d.steps) o.put(x);
   for (const auto& t : d.toks) o.put(t.type);
   for (const auto& t : d.toks) o.put(t.cid);
   for (const auto& t : d.toks) o.put(t.desc);
@@ -112,10 +115,13 @@ void encode(const Decision& d, Buf& o) {
 struct Game {
   bool ok = false;
   int winner = 0;
+  int kind = 0;     // 0 배우는 신경망끼리(또는 증류), 1 대 지금 AI, 2 대 스냅숏
+  int learner = 0;  // kind 1·2에서 배우는 자리
   std::vector<Decision> dec;
 };
 
-bool play_game(uint64_t seed, const std::vector<std::string>& pool, int every, Game& g) {
+// seats: 자리마다 신경망 파일 내용(빈 문자열 = 지금 AI), learn: 기록할 자리
+bool play_game(uint64_t seed, const std::vector<std::string>& pool, int every, const std::string* seats, const bool* learn, Game& g) {
   const uint64_t h = mix(seed);
   const std::string& d0 = pool[h % pool.size()];
   const std::string& d1 = pool[(h >> 32) % pool.size()];
@@ -124,6 +130,7 @@ bool play_game(uint64_t seed, const std::vector<std::string>& pool, int every, G
   int seen[2]{};
   std::function<void(int, wxai*)> on_decision = [&](int seat, wxai* ai) {
     has[seat] = false;
+    if (!learn[seat]) return;
     const size_t T = wxai_tokens(ai, nullptr, 0, nullptr, 0);
     if (T < 3) return;
     Decision& d = pending[seat];
@@ -150,15 +157,24 @@ bool play_game(uint64_t seed, const std::vector<std::string>& pool, int every, G
     std::vector<uint32_t> idx(wxai_answer_indices(ai, nullptr, 0));
     wxai_answer_indices(ai, idx.data(), idx.size());
     d.picks.assign(idx.begin(), idx.end());
-    d.by_nn = static_cast<uint8_t>(wxai_policy_info(ai, &d.logp, &d.value));
-    if (!d.by_nn) d.logp = d.value = 0;
+    float logp = 0;
+    d.by_nn = static_cast<uint8_t>(wxai_policy_info(ai, &logp, &d.value));
+    if (d.by_nn) {
+      int stopped = 0;
+      d.steps.resize(wxai_policy_steps(ai, nullptr, 0, &stopped));
+      wxai_policy_steps(ai, d.steps.data(), d.steps.size(), &stopped);
+      d.stopped = static_cast<uint8_t>(stopped);
+    } else {
+      d.value = 0;
+      d.stopped = d.picks.size() < d.hi && d.picks.size() >= d.lo;
+    }
     g.dec.push_back(std::move(d));
     d = Decision();
   };
   wxaimatch::Summary sum;
   std::string why;
   if (!wxaimatch::play(seed, d0, d1, true, 0, why, sum, nullptr, wxaimatch::Exec::On, nullptr, &on_decision, nullptr, nullptr,
-                       &on_answer))
+                       &on_answer, seats))
     return false;
   g.winner = sum.ai_wins ? 0 : 1;  // AI 대 AI: ai_wins는 0번 자리가 이긴 판
   return true;
@@ -182,9 +198,28 @@ int run_record(const Options& opt) {
     return 0;
   }
   std::string why;
-  if (!wxaimatch::set_policy(opt.policy, "", opt.policy_temp, why)) {
-    std::printf("FAIL nn-record: %s\n", why.c_str());
+  if (!wxaimatch::set_policy("", "", opt.policy_temp, why)) return 0;
+  auto read_blob = [](const std::string& p) {
+    std::ifstream f(p, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(f), {});
+  };
+  const std::string learner = opt.policy.empty() ? std::string() : read_blob(opt.policy);
+  if (!opt.policy.empty() && learner.empty()) {
+    std::printf("FAIL nn-record: 신경망 파일(%s)을 읽지 못함\n", opt.policy.c_str());
     return 0;
+  }
+  std::vector<std::string> snaps;
+  if (!opt.league.empty()) {
+    std::ifstream lf(opt.league);
+    for (std::string line; std::getline(lf, line);) {
+      while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+      if (line.empty()) continue;
+      snaps.push_back(read_blob(line));
+      if (snaps.back().empty()) {
+        std::printf("FAIL nn-record: 리그 스냅숏(%s)을 읽지 못함\n", line.c_str());
+        return 0;
+      }
+    }
   }
   // 머리: 있으면 맞는지 보고 이어 쓴다
   std::error_code ec;
@@ -196,8 +231,8 @@ int run_record(const Options& opt) {
     uint32_t F = 0, ver = 0;
     std::memcpy(&F, head + 4, 4);
     std::memcpy(&ver, head + 8, 4);
-    if (std::memcmp(head, "WXN1", 4) != 0 || F != WXAI_TOKEN_F || ver != 1) {
-      std::printf("FAIL nn-record: %s는 형식이 다름(WXN1, 특징 %d개여야 함)\n", path.c_str(), WXAI_TOKEN_F);
+    if (std::memcmp(head, "WXN1", 4) != 0 || F != WXAI_TOKEN_F || ver != 2) {
+      std::printf("FAIL nn-record: %s는 형식이 다름(WXN1 버전 2, 특징 %d개여야 함)\n", path.c_str(), WXAI_TOKEN_F);
       return 0;
     }
   } else {
@@ -212,7 +247,7 @@ int run_record(const Options& opt) {
     Buf h;
     h.put("WXN1", 4);
     h.put(static_cast<uint32_t>(WXAI_TOKEN_F));
-    h.put(static_cast<uint32_t>(1));
+    h.put(static_cast<uint32_t>(2));
     out.write(reinterpret_cast<const char*>(h.b.data()), static_cast<std::streamsize>(h.b.size()));
   }
   const std::string count_path = path + ".games";
@@ -224,6 +259,7 @@ int run_record(const Options& opt) {
   const int every = std::max(1, opt.every);
   int done = 0, failed = 0;
   long long decisions = 0, bytes = 0;
+  int kind_games[3]{}, kind_wins[3]{};  // 상대 종류별 판 수·배우는 쪽 승수(대 지금 AI·스냅숏)
   const auto started = std::chrono::steady_clock::now();
   const int batch = std::max(1, wxpar::threads() * 4);
   for (int b = 0; b < opt.games; b += batch) {
@@ -231,7 +267,23 @@ int run_record(const Options& opt) {
     std::vector<Game> res(static_cast<size_t>(k));
     std::vector<uint64_t> seeds(static_cast<size_t>(k));
     for (int j = 0; j < k; ++j) seeds[j] = mix(opt.seed * 2862933555777941757ull + static_cast<uint64_t>(games0 + b + j));
-    wxpar::run(k, [&](int j) { res[j].ok = play_game(seeds[j], pool, every, res[j]); });
+    wxpar::run(k, [&](int j) {
+      Game& g = res[j];
+      std::string seats[2] = {learner, learner};
+      bool learn[2] = {true, true};
+      if (!learner.empty()) {
+        const uint64_t h = mix(seeds[j] ^ 0x5EA6ull);
+        const double u = static_cast<double>(h % 1000000) / 1000000.0;
+        g.learner = static_cast<int>((h >> 40) & 1);
+        if (u < opt.rule_frac) g.kind = 1;
+        else if (u < opt.rule_frac + opt.snap_frac && !snaps.empty()) g.kind = 2;
+        if (g.kind) {
+          seats[1 - g.learner] = g.kind == 1 ? std::string() : snaps[(h >> 20) % snaps.size()];
+          learn[1 - g.learner] = false;
+        }
+      }
+      g.ok = play_game(seeds[j], pool, every, seats, learn, g);
+    });
     for (int j = 0; j < k; ++j) {
       emit_progress(b + j + 1, opt.games, started);
       if (!res[j].ok) {
@@ -246,6 +298,8 @@ int run_record(const Options& opt) {
       for (const auto& d : res[j].dec) encode(d, o);
       out.write(reinterpret_cast<const char*>(o.b.data()), static_cast<std::streamsize>(o.b.size()));
       decisions += static_cast<long long>(res[j].dec.size());
+      ++kind_games[res[j].kind];
+      kind_wins[res[j].kind] += res[j].winner == res[j].learner;
       bytes += static_cast<long long>(o.b.size());
       ++done;
     }
@@ -262,6 +316,9 @@ int run_record(const Options& opt) {
   }
   std::printf("신경망 기록: %d판(누적 %lld판, 실패 %d), 결정 %lld개, %.1fMB → %s\n", done, games0 + done, failed, decisions,
               static_cast<double>(bytes) / (1024 * 1024), path.c_str());
+  if (kind_games[1] || kind_games[2])
+    std::printf("리그: 끼리 %d판, 대 지금 AI %d판 중 %d승, 대 스냅숏 %d판 중 %d승\n", kind_games[0], kind_games[1], kind_wins[1],
+                kind_games[2], kind_wins[2]);
   return done;
 }
 

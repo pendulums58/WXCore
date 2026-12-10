@@ -78,13 +78,14 @@ struct TagLog {
   std::map<std::string, std::map<std::string, int>> picks, options;
 };
 
-// on_answer: 판단 자리의 응답이 받아들여질 때마다(신경망 기록)
+// on_answer: 판단 자리의 응답이 받아들여질 때마다(신경망 기록). seat_policy가 있으면 자리마다 그 신경망 파일 내용(빈 문자열 = 지금 AI)
 // 한 판. all_view가 있으면 전체 뷰 메시지를 모은다(결정론 확인). ai_seat은 AI 대 랜덤에서 AI 자리
 // seat_weights가 있으면 자리마다 그 가중치 JSON(AI 대 AI, ai_wins는 ai_seat의 승수. 학습이 쓴다)
 bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, bool ai_vs_ai, int ai_seat,
           std::string& why, Summary& sum, std::vector<uint8_t>* all_view = nullptr, Exec exec = Exec::On,
           const std::string* seat_weights = nullptr, const std::function<void(int seat, wxai* ai)>* on_decision = nullptr,
-          Branch* branch = nullptr, TagLog* tags = nullptr, const std::function<void(int seat, wxai* ai)>* on_answer = nullptr);
+          Branch* branch = nullptr, TagLog* tags = nullptr, const std::function<void(int seat, wxai* ai)>* on_answer = nullptr,
+          const std::string* seat_policy = nullptr);
 
 // 신경망 정책 파일을 읽어 둔다(다음 play부터). 빈 경로는 끈다. 못 읽으면 false
 bool set_policy(const std::string& both, const std::string& ab, float temp, std::string& why);
