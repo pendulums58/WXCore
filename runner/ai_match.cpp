@@ -615,6 +615,10 @@ Summary run(const Options& opt) {
       d1 = pool[(h >> 32) % pool.size()];
     }
   };
+  // ai_wins를 세는 자리: AI 대 랜덤·비교(--*-ab, executor AB)는 AI 자리, 그냥 AI 대 AI는 0번 자리
+  const bool ab = opt.exec == Exec::AB || !g_weights_ab.empty() || !g_card_values_ab.empty() || !g_action_model_ab.empty() ||
+                  !g_policy_ab.empty();
+  auto counted_seat = [&](int ai_seat) { return opt.ai_vs_ai && !ab ? 0 : ai_seat; };
   if (!opt.verbose && !opt.trace && wxpar::threads() > 1) {
     // --threads: 판마다 따로 두고 판 번호 순서대로 합친다(스레드 수와 상관없이 같은 결과)
     struct Res {
@@ -642,6 +646,14 @@ Summary run(const Options& opt) {
         sum.rejections += s.rejections;
         sum.total_ms += s.total_ms;
         sum.max_ms = std::max(sum.max_ms, s.max_ms);
+        if (res[j].ok) {
+          const uint64_t seed = opt.seed + static_cast<uint64_t>(b + j);
+          std::string d0, d1;
+          decks_of(seed, d0, d1);
+          auto& e = sum.by_deck[counted_seat((b + j) % 2) == 0 ? d0 : d1];
+          ++e.first;
+          e.second += s.ai_wins;
+        }
         if (!res[j].ok) {
           ++sum.failed;
           const uint64_t seed = opt.seed + static_cast<uint64_t>(b + j);
@@ -668,6 +680,11 @@ Summary run(const Options& opt) {
     const int wins_before = sum.ai_wins;
     const uint64_t turns_before = sum.turns;
     const bool ok = play(seed, d0, d1, opt.ai_vs_ai, ai_seat, why, sum, nullptr, opt.exec);
+    if (ok) {
+      auto& e = sum.by_deck[counted_seat(ai_seat) == 0 ? d0 : d1];
+      ++e.first;
+      e.second += sum.ai_wins - wins_before;
+    }
     if (ok && opt.verbose)
       std::printf("  -> %s (AI 자리 %d, %llu턴)\n", sum.ai_wins > wins_before ? "AI 승" : "AI 패", ai_seat,
                   static_cast<unsigned long long>(sum.turns - turns_before));

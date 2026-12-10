@@ -1,8 +1,11 @@
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <string>
+#include <utility>
+#include <vector>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -349,6 +352,15 @@ int main(int argc, char** argv) {
     const auto s = wxaimatch::run(o);
     const int ok = s.games - s.failed;
     if (s.skipped_decks) std::printf("못 읽은 덱 %d개(덱 풀에서 뺌)\n", s.skipped_decks);
+    if (s.by_deck.size() > 1) {  // 덱별(승률 낮은 순). 요약 줄은 늘 마지막
+      std::vector<std::pair<std::string, std::pair<int, int>>> rows(s.by_deck.begin(), s.by_deck.end());
+      std::sort(rows.begin(), rows.end(), [](const auto& x, const auto& y) {
+        return x.second.second * y.second.first < y.second.second * x.second.first;
+      });
+      std::printf("덱별(승수를 세는 자리의 덱):\n");
+      for (const auto& [name, e] : rows)
+        std::printf("  %-24s %4d판 %5.1f%%\n", name.c_str(), e.first, e.first ? 100.0 * e.second / e.first : 0.0);
+    }
     std::printf("ai %d판(%s): 실패 %d, %s %d승(%.1f%%), 평균 %.1f턴, 결정 평균 %.3fms·최대 %.1fms, 요청 %llu·거부 %llu\n",
                 s.games, o.ai_vs_ai ? "AI 대 AI" : "AI 대 랜덤", s.failed,
                 o.exec == wxaimatch::Exec::AB ? "executor 쪽" : !o.weights_ab.empty() ? "--weights-ab 쪽" : !o.card_values_ab.empty() || !o.action_model_ab.empty() ? "--card-values-ab·--action-model-ab 쪽" : !o.policy_ab.empty() ? "--policy-ab 쪽" : o.ai_vs_ai ? "0번 자리" : "AI", s.ai_wins,

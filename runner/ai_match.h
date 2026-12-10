@@ -39,6 +39,8 @@ struct Summary {
   uint64_t requests = 0, rejections = 0;  // AI 자리의 요청 수, 그중 거부된 응답 수(끝내 답한 것 포함)
   double total_ms = 0, max_ms = 0;        // AI 자리의 결정 시간(요청 하나에 대한 wxai_respond 합)
   int skipped_decks = 0;                  // 덱 풀에서 못 읽은 덱
+  // 덱별(ai_wins를 세는 자리의 덱) 끝난 판 수·승수. 평균만 보면 몇 덱의 쏠림을 놓친다(ai-phase-b 0-1)
+  std::map<std::string, std::pair<int, int>> by_deck;
 };
 
 // 갈라 보기(설계 3-4b, A5g). 코어·AI가 결정론이라 같은 시드로 다시 두면 같은 판이 된다.
