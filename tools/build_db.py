@@ -61,6 +61,8 @@ DOUBLE_FACED = [
     ("WXK03-003A", "WXK03-003B"),        # 夢限 -P- → -E-
 ]
 REPORT = TOOLS / "build_report.txt"
+# 공식 사이트 데이터의 「ガード」 칸이 틀린 인쇄본: 카드 그림에 가드 아이콘이 없고 재록본(WX26-P1-116·117)은 「-」
+NO_GUARD = {"SPDi01-131", "SPDi01-132"}
 
 OFFICIAL_CID_MAX = 999_999  # 오리카는 1,000,000부터
 
@@ -610,7 +612,7 @@ def main():
                                           [t for p in cs for sk in (p.get("skills") or []) for t in re.findall(r"^【チーム】＜([^＞]+)＞", sk, re.M)])),
                        ensure_ascii=False),
             to_int(d.get("コイン"), "コイン", no),
-            1 if guard_v in ("あり", "ガード") else 0,
+            1 if guard_v in ("あり", "ガード") and not any(p["card_no"].rstrip("P") in NO_GUARD for p in cs) else 0,
             1 if lb_lines else 0,
             # 「…このアーツは《アタックフェイズアイコン》を得」(SP38-005): 타이밍을 넣고 스크립트의 조건으로 막는다
             # 종류가 둘인 카드(クラフト·ピース＋リレー, WXDi-CP01-001)는 使用タイミング이 「ガード」 칸에 밀려 있다
