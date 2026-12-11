@@ -414,26 +414,36 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   const FieldModel& m = game_.model(viewer_);
   const wx_player_info& info = m.player(p);
   const float fs = ImGui::GetFontSize(), pad = fs * 0.5f;
-  // 프사: 칸 오른쪽 위 정사각형(있을 때만). 그 높이까지의 줄은 그만큼 좁게
-  const std::string avatar = player_avatar(p);
-  const float av = avatar.empty() ? 0.0f : std::min(fs * 3.2f, (hi.y - lo.y) * 0.45f);
-  if (av > 0) draw_avatar(dl, avatar, ImVec2(hi.x - pad - av, lo.y + pad), ImVec2(hi.x - pad, lo.y + pad + av));
   float y = lo.y + pad;
   auto line = [&](float size, ImU32 col, const std::string& s) {
-    const float w = (hi.x - lo.x) - (av > 0 && y < lo.y + pad + av ? av + pad : 0.0f);
-    dl->AddText(nullptr, fit_size(size, s, w - 2 * pad), ImVec2(lo.x + pad, y), col, s.c_str());
+    dl->AddText(nullptr, fit_size(size, s, (hi.x - lo.x) - 2 * pad), ImVec2(lo.x + pad, y), col, s.c_str());
     y += size * 1.35f;
   };
   const float w = hi.x - lo.x;
   std::string name = player_name(p);
   if (name.empty()) name = "P" + std::to_string(p + 1);
-  line(fs, p == viewer_ ? IM_COL32(120, 200, 255, 255) : IM_COL32(255, 140, 120, 255),
-       name + (p == viewer_ ? wxstr(1122) : wxstr(1121)));
+  name += p == viewer_ ? wxstr(1122) : wxstr(1121);
+  const ImU32 name_col = p == viewer_ ? IM_COL32(120, 200, 255, 255) : IM_COL32(255, 140, 120, 255);
+  // 프사(있을 때): 칸 위쪽 정사각형, 이름은 그 왼쪽 아래 구석에 외곽선을 둘러 겹치고 코인은 바로 밑에
+  const std::string avatar = player_avatar(p);
+  if (const float av = avatar.empty() ? 0.0f : std::min(w - 2 * pad, (hi.y - lo.y) * 0.42f); av > 0) {
+    const ImVec2 a(lo.x + pad, y), b(a.x + av, a.y + av);
+    draw_avatar(dl, avatar, a, b);
+    const float size = fit_size(fs, name, av - pad);
+    const ImVec2 np(a.x + pad * 0.6f, b.y - size * 1.2f);
+    const float o = std::max(1.0f, size * 0.1f);
+    for (int k = 0; k < 16; ++k) {  // 외곽
+      const float t = k * 3.14159265f / 8;
+      dl->AddText(nullptr, size, ImVec2(np.x + std::cos(t) * o, np.y + std::sin(t) * o), IM_COL32(12, 14, 20, 255), name.c_str());
+    }
+    dl->AddText(nullptr, size, np, name_col, name.c_str());
+    y = b.y + pad * 0.6f;
+  } else {
+    line(fs, name_col, name);
+  }
 
   // 코인: 상한 5개 자리, 가진 만큼 밝게
-  // 프사 옆에 들어가면 그만큼 좁게
-  const float coin_w = w - 2 * pad - (av > 0 && y < lo.y + pad + av ? av + pad : 0.0f);
-  const float icon = std::min(fs * 1.3f, coin_w / 5.4f);
+  const float icon = std::min(fs * 1.3f, (w - 2 * pad) / 5.4f);
   std::string coin_path;
   for (const auto& seg : icons_.split("《コインアイコン》"))
     if (!seg.image.empty()) coin_path = seg.image;
@@ -450,22 +460,45 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   y += icon * 1.25f;
 
   line(fs * 0.85f, kFaint, wxstr(1150) + std::to_string(life) + wxstr(1149) + std::to_string(info.hand_limit));
+  // 플레이어에 붙는 것(배리어·라이버·登録者数·絆): 가진 것만 작은 배지로, 수는 오른쪽 아래, 마우스를 올리면 설명.
+  // 플레이어에 걸리는 효과가 늘면 여기에 배지를 더한다
+  struct Badge {
+    const char* glyph;
+    ImU32 col;
+    uint32_t count;
+    std::string tip;
+  };
+  std::vector<Badge> badges;
+  if (const uint32_t sb = m.barrier(p, 0)) badges.push_back({"シ", IM_COL32(70, 140, 210, 255), sb, wxstr(1146) + std::to_string(sb)});
+  if (const uint32_t lb = m.barrier(p, 1)) badges.push_back({"ル", IM_COL32(120, 90, 200, 255), lb, wxstr(1582) + std::to_string(lb)});
+  if (const uint32_t lv = m.barrier(p, 2)) badges.push_back({"コ", IM_COL32(210, 130, 60, 255), lv, wxstr(1573) + std::to_string(lv)});
   if (m.used(p, FieldModel::kUsedSubscribers))
-    line(fs * 0.85f, IM_COL32(230, 210, 150, 255), wxstr(1148) + std::to_string(info.subscribers) + wxstr(1147));
-  if (const uint32_t sb = m.barrier(p, 0), lb = m.barrier(p, 1); sb || lb)
-    line(fs * 0.85f, IM_COL32(150, 220, 255, 255), wxstr(1146) + std::to_string(sb) + wxstr(1145) + std::to_string(lb));
-  if (const uint32_t lv = m.barrier(p, 2))
-    line(fs * 0.85f, IM_COL32(255, 200, 140, 255), wxstr(1573) + std::to_string(lv));
-  // 絆(카드명): 많으면 칸에 들어가는 만큼만, 나머지는 개수로
+    badges.push_back({"登", IM_COL32(170, 150, 70, 255), info.subscribers, wxstr(1148) + std::to_string(info.subscribers) + wxstr(1147)});
   if (const auto& bonds = m.bonds(p); !bonds.empty()) {
-    line(fs * 0.85f, IM_COL32(255, 170, 200, 255), "絆 " + std::to_string(bonds.size()) + wxstr(1143));
-    for (size_t i = 0; i < bonds.size(); ++i) {
-      if (y + fs * 0.8f * 1.35f > hi.y - pad) {
-        line(fs * 0.8f, kFaint, wxstr(1144) + std::to_string(bonds.size() - i) + wxstr(1143));
-        break;
+    std::string tip = "絆 " + std::to_string(bonds.size()) + wxstr(1143);
+    for (const wx::Cid b : bonds) tip += "\n " + game_.db().text_of(b).name;
+    badges.push_back({"絆", IM_COL32(200, 90, 140, 255), static_cast<uint32_t>(bonds.size()), tip});
+  }
+  if (!badges.empty()) {
+    const float bs = std::min(fs * 1.5f, (w - 2 * pad) / 5.6f), gap = bs * 0.22f;
+    float x = lo.x + pad;
+    for (const Badge& bd : badges) {
+      if (x + bs > hi.x - pad) {  // 줄이 차면 다음 줄
+        x = lo.x + pad;
+        y += bs + gap;
       }
-      line(fs * 0.8f, IM_COL32(255, 200, 220, 255), " " + game_.db().text_of(bonds[i]).name);
+      const ImVec2 a(x, y), b(x + bs, y + bs);
+      dl->AddRectFilled(a, b, bd.col, bs * 0.22f);
+      dl->AddRect(a, b, IM_COL32(255, 255, 255, 70), bs * 0.22f);
+      const float gs = bs * 0.62f;
+      const ImVec2 gsz = ImGui::GetFont()->CalcTextSizeA(gs, FLT_MAX, 0, bd.glyph);
+      dl->AddText(nullptr, gs, ImVec2(a.x + (bs - gsz.x) / 2 - bs * 0.06f, a.y + (bs - gsz.y) / 2 - bs * 0.06f), IM_COL32_WHITE, bd.glyph);
+      icon_count(dl, b.x, b.y, bs * 0.5f, std::to_string(bd.count), true);
+      if (ImGui::IsMouseHoveringRect(a, b) && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem))
+        ImGui::SetTooltip("%s", bd.tip.c_str());
+      x += bs + gap;
     }
+    y += bs + gap;
   }
   // 플레이어가 얻은 【起】(「このゲームの間、あなたは以下の能力を得る」): 쓸 수 있으면 칸을 밝히고 누르면 고르기 창
   if (p == viewer_ && !card_actions(kPlayerAbility).empty()) {
