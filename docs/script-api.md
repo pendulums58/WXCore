@@ -86,6 +86,12 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 
 ## Duel
 
+**공용 파일**
+
+| 함수 | 설명 |
+| --- | --- |
+| `Duel.LoadScript(name)` | `script/<name>`(오리카 팩의 `<팩>_constant.lua` 같은 공용 파일)을 대전마다 한 번 읽는다. 카드 스크립트 맨 위에서 부른다. 없거나 오류면 `false`, 폴더가 든 이름은 거부 |
+
 **조회**
 
 | 함수 | 설명 |
@@ -249,7 +255,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `c:HasGuardIcon()` | 인쇄된 《ガードアイコン》を持つ |
 | `c:HasCrossIcon()` | 《クロスアイコン》を持つ(어느 위치든) |
 | `c:IsSameName(c2)` | 같은 이름(동명 취급 alias 포함) |
-| `c:IsSetCard(SET_X)` | 「カード名に《X》を含む」: 카드군(유프로 SetCard). 상수 `SET_*`는 카드 DB의 classes 표(kind 3, 정의는 `tools/setcodes.json`)에서 classes.lua로 |
+| `c:IsSetCard(SET_X)` | 「カード名に《X》を含む」: 카드군(유프로 SetCard). 상수 `SET_*`는 `script/constant.lua`의 클래스 블록(정의는 `tools/setcodes.json`) |
 | `Duel.RegisterEffect(e, p)` | 플레이어에 등록(「このターン、あなたの…」 같은 동적 효과) |
 
 **사용 순서**: 선언(ベット·`SetDeclare` 모드) → 에나 코스트 → 확정(코스트를 실제로 냄) → `SetCost` → `SetTarget` → 처리. 코스트로 트래시에 간 카드도 대상이 될 수 있고, 에나를 떠난 카드는 에나 대상이 아니다(WD05-008 FAQ 2, WD04-007 FAQ 1).
@@ -395,6 +401,8 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 `Group.CreateGroup(...)` `g:GetCount()` `g:GetFirst()` `g:IsContains(c)` `g:AddCard(c)` `g:Filter(f, ex, ...)` `for c in g:Iter() do … end`
 
 ## 상수
+
+모든 상수는 `script/constant.lua`(유프로 constant.lua)에 있다. 코어가 카드 스크립트보다 먼저 읽는다. 엔진 블록은 `wx_runner --write-constants`, 클래스 블록(`SYS_*`·`RACE_*`·`LRIG_*`·`SET_*`)은 `tools/build_db.py`가 다시 쓴다. 새 엔진 상수는 core/src/script.cpp의 `kConstants`에 넣고 `--write-constants`를 돌린다.
 
 ### 합친 효과 코드(API 3.12)
 

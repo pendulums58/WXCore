@@ -1,7 +1,7 @@
 file(GLOB WX_CASES CONFIGURE_DEPENDS cases/*.cpp)
 
 # 프레임의 대전 래퍼도 화면 없이 검증한다(SDL·ImGui에 의존하지 않는 파일)
-add_executable(wx_runner main.cpp lua_cases.cpp fuzz.cpp ai_match.cpp train.cpp value.cpp gbdt.cpp nn.cpp parallel.cpp ${CMAKE_SOURCE_DIR}/frame/game.cpp ${CMAKE_SOURCE_DIR}/frame/net.cpp ${CMAKE_SOURCE_DIR}/frame/online.cpp ${CMAKE_SOURCE_DIR}/frame/repo_manager.cpp ${CMAKE_SOURCE_DIR}/frame/auth.cpp ${CMAKE_SOURCE_DIR}/frame/pic_downloader.cpp ${CMAKE_SOURCE_DIR}/frame/updater.cpp ${CMAKE_SOURCE_DIR}/frame/icon_text.cpp ${WX_CASES})
+add_executable(wx_runner main.cpp lua_cases.cpp constants.cpp fuzz.cpp ai_match.cpp train.cpp value.cpp gbdt.cpp nn.cpp parallel.cpp ${CMAKE_SOURCE_DIR}/frame/game.cpp ${CMAKE_SOURCE_DIR}/frame/net.cpp ${CMAKE_SOURCE_DIR}/frame/online.cpp ${CMAKE_SOURCE_DIR}/frame/repo_manager.cpp ${CMAKE_SOURCE_DIR}/frame/auth.cpp ${CMAKE_SOURCE_DIR}/frame/pic_downloader.cpp ${CMAKE_SOURCE_DIR}/frame/updater.cpp ${CMAKE_SOURCE_DIR}/frame/icon_text.cpp ${WX_CASES})
 if(WIN32)
   target_sources(wx_runner PRIVATE ${CMAKE_SOURCE_DIR}/frame/utf8.manifest)
 endif()

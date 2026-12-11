@@ -181,24 +181,7 @@ std::string CardDb::lrig_type_name(uint32_t id) const {
   return it->second.ko.empty() ? it->second.ja : it->second.ko;
 }
 
-std::string CardDb::classes_lua() const {
-  static const char* kPrefix[] = {"SYS_", "RACE_", "LRIG_", "SET_"};
-  std::string s = "-- 카드 DB의 classes 표로 만든 상수(CardDb::classes_lua)\n";
-  for (const auto& [key, n] : class_names_) {
-    char hex[16];
-    std::snprintf(hex, sizeof hex, "0x%x", key.second);
-    // 카드군(SET_)은 유프로처럼 16진수
-    s += std::string(kPrefix[key.first]) + n.konst + "=" + (key.first == kClassSet ? std::string(hex) : std::to_string(key.second)) +
-         "  -- " + n.ja + "\n";
-  }
-  return s;
-}
-
 bool CardDb::read_script(const std::string& name, std::string& code) const {
-  if (name == "classes.lua") {
-    code = classes_lua();
-    return true;
-  }
   return read_script_file(name, code);
 }
 

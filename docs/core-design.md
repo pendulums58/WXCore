@@ -125,7 +125,8 @@ C++ 코어 + Lua 카드 스크립트로 된 위크로스 전용 시뮬레이터�
 - **코드:** 코어 안과 C API에서는 `系統 << 16 | 種族`. ID는 32767까지.
 - **ID 범위:** 공식 1~999(`tools/classes.json`, 한 번 준 ID는 바꾸지 않는다). 오리카는 1000부터 팩별 대역 없이 쓴다. 공식에 있는 系統·種族는 공식 ID를 그대로 쓰고, 팩 DB의 `classes` 표에는 새로 만든 것만 넣는다.
 - **합치기:** 데이터 폴더 순서로 모든 DB의 `classes`를 합친다. 같은 (kind, id)에 다른 이름, 같은 상수에 다른 ID가 오면 뒤의 것을 무시하고 메뉴에 경고를 띄운다.
-- **상수:** 코어는 파일을 열지 않으므로, 프레임·러너의 `CardDb`가 합친 표로 `classes.lua`(`SYS_SEIZOU=3` …)를 만들어 스크립트 콜백으로 넘긴다. 코어는 `utility.lua`보다 먼저 읽는다.
+- **상수(유프로 constant.lua, 2026-12-11):** 스크립트 상수는 전부 `script/constant.lua`에 있고, 코어는 대전을 만들 때 스크립트 콜백으로 `constant.lua` → `utility.lua` 순서로 읽는다(코어는 전역 상수를 직접 넣지 않는다). 파일은 두 블록이다: 엔진 블록(`EFFECT_*`·`EVENT_*`·`LOCATION_*`…)은 `wx_runner --write-constants`가 코어의 `kConstants`로, 클래스 블록(`SYS_*`·`RACE_*`·`LRIG_*`·`SET_*`)은 `build_db.py`가 `tools/classes.json`·`setcodes.json`으로 다시 쓴다. 손으로 고치지 않고, 러너 케이스(`constant_cases.cpp`)가 둘 다 원본과 맞는지 검사한다.
+- **오리카 상수:** 팩은 자기 상수를 `script/<팩>_constant.lua`에 두고, 카드 스크립트 맨 위에서 `Duel.LoadScript("<팩>_constant.lua")`로 읽는다(대전마다 한 번, 폴더가 든 이름은 거부). 표시 이름은 아직 팩 DB의 `classes` 표(strings.conf로 옮기는 2단계 전).
 - **공식 데이터 정리:** `tools/classes.json`의 `alias`(표기 흔들림: ウエポン→ウェポン, 空獸→空獣, ＬｏＶ→LoV, ？→?)와 `fix`(카드 번호별 수정: WXDi-P15-092 奏生：植物→奏羅：植物(그림 확인), WD22-024-U 줄바꿈 섞임, WX26-P1-121 「闘争派/奏羅：微菌」 나누기). 클래스는 인쇄본 합집합이다(프로모 인쇄본에 「-」로 빠진 것: PR-382, SP31-003). 표에 없는 이름이 나오면 `build_db.py`가 멈춘다.
 - **현재 수:** 系統 15(콜론 없는 5 포함), 種族 34, 클래스 조합 65, 루리그 타입 84.
 

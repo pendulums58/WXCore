@@ -4,6 +4,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "carddata.h"
@@ -91,12 +92,17 @@ class CardDb {
   bool parse_class(const std::string& name, uint32_t& code) const;
   std::string class_name(uint32_t code, bool ja = false) const;  // 「정상：악마」(한국어 이름이 없거나 ja면 「精像：悪魔」)
   std::string lrig_type_name(uint32_t id) const;
-  // 코어에 넘길 상수 스크립트: SYS_SEIZOU=3 … RACE_YUGU=4 … LRIG_UMR=12
-  std::string classes_lua() const;
-  // 스크립트 콜백용: classes.lua는 위 상수, 나머지는 read_script_file
+  // 스크립트 콜백용(script/ 폴더의 파일, read_script_file)
   bool read_script(const std::string& name, std::string& code) const;
   // 클래스 표 충돌(같은 ID에 다른 이름, 같은 상수에 다른 ID). 뒤에 연 DB의 것은 무시했다
   const std::vector<std::string>& warnings() const { return warnings_; }
+  // classes 표의 상수: (kind 0 SYS_·1 RACE_·2 LRIG_·3 SET_, ID, 상수 뒷부분). constant.lua 검사용
+  std::vector<std::tuple<int, uint32_t, std::string>> class_constants() const {
+    std::vector<std::tuple<int, uint32_t, std::string>> out;
+    for (const auto& [key, n] : class_names_)
+      if (!n.konst.empty()) out.emplace_back(key.first, key.second, n.konst);
+    return out;
+  }
 
  private:
   void load_classes(sqlite3* db, const std::string& path);

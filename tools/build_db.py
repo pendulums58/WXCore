@@ -108,6 +108,28 @@ def split_multi(v):
 
 
 CLASS_SYS, CLASS_RACE, CLASS_LRIG = 0, 1, 2  # classes.kind
+CONSTANT_LUA = ROOT / "script" / "constant.lua"
+CLASS_BEGIN = "-- [클래스 상수] tools/build_db.py가 tools/classes.json·setcodes.json으로 다시 쓴다. 손으로 고치지 않는다"
+CLASS_END = "-- [/클래스 상수]"
+
+
+def write_class_constants(rows, sets):
+    """script/constant.lua의 클래스 블록(SYS_·RACE_·LRIG_·SET_)을 다시 쓴다. 엔진 블록은 wx_runner --write-constants"""
+    lines = [CLASS_BEGIN]
+    for kind, title, prefix in ((CLASS_SYS, "系統", "SYS_"), (CLASS_RACE, "種族", "RACE_"), (CLASS_LRIG, "루리그 타입", "LRIG_")):
+        lines += ["", f"-- {title}"] + [f"{prefix}{const} = {i}  -- {ja}" for k, i, const, ja, _ in sorted(rows, key=lambda r: r[1]) if k == kind]
+    lines += ["", "-- 카드군(「カード名に《X》を含む」, c:IsSetCard)"]
+    lines += [f"SET_{s['const']} = 0x{int(s['code'], 16):x}  -- {s['ja']}" for s in sorted(sets, key=lambda s: int(s["code"], 16))]
+    lines.append(CLASS_END)
+    raw = CONSTANT_LUA.read_bytes().decode("utf-8")
+    nl = "\r\n" if "\r\n" in raw else "\n"
+    text = raw.replace("\r\n", "\n")
+    b, e = text.find(CLASS_BEGIN), text.find(CLASS_END)
+    if b < 0 or e < b:
+        sys.exit(f"{CONSTANT_LUA}: 클래스 블록 표시가 없다(wx_runner --write-constants로 파일을 만든다)")
+    new = text[:b] + "\n".join(lines) + text[e + len(CLASS_END):]
+    if new != text:
+        CONSTANT_LUA.write_bytes(new.replace("\n", nl).encode("utf-8"))
 
 
 class ClassTable:
@@ -483,6 +505,7 @@ def main():
     # 카드군(「カード名に《X》を含む」): cid → 코드 목록
     sets = json.loads(SETCODES.read_text(encoding="utf-8"))["sets"]
     db.executemany("INSERT INTO classes VALUES(3,?,?,?,?)", [(int(s["code"], 16), s["const"], s["ja"], s.get("ko")) for s in sets])
+    write_class_constants(classes.rows, sets)
     setcode_of = defaultdict(list)
     for s in sets:
         for c in s["cids"]:

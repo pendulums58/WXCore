@@ -75,7 +75,7 @@ struct Fixture {
         out = it->second;
         return true;
       }
-      if (name == "classes.lua") return db().read_script(name, out);  // 상수는 DB 없는 케이스에서도
+      if (name == "constant.lua") return read_script_file(name, out);  // 상수는 DB 없는 케이스에서도
       return use_db && read_script_file(name, out);
     };
     cfg.log = [this](const std::string& m) {

@@ -680,6 +680,10 @@ class Duel {
   // script.cpp
   void init_lua();
   bool load_script(Cid cid);
+ public:
+  // Duel.LoadScript: script/<name>(오리카 상수 등 공용 파일)를 대전마다 한 번 읽는다. 없거나 오류면 거짓
+  bool load_named_script(const std::string& name);
+ private:
   void run_initial_effect(CardIdx c, Cid text, EffectId copy_of);
  public:
   // 「裏返す」: 양면 카드 c가 다른 면(cid)이 된다. 거짓이면 아무 일도 없었다
@@ -704,6 +708,7 @@ class Duel {
   lua_State* L_ = nullptr;
   std::unordered_map<Cid, CardData> data_;
   std::unordered_set<Cid> loaded_scripts_;
+  std::unordered_set<std::string> loaded_named_;
   std::vector<std::string> strings_;
   std::unordered_map<std::string, uint32_t> string_ids_;
 
@@ -750,5 +755,8 @@ class Duel {
   EffectId deck_moved_effect_ = kNoEffect;
   PlayerId deck_moved_player_ = kNoPlayer;
 };
+
+// 스크립트 상수(script/constant.lua의 엔진 블록)의 원본: 이름과 값. 러너가 파일을 다시 쓰고 맞는지 검사한다
+std::vector<std::pair<const char*, long long>> script_constants();
 
 }  // namespace wx

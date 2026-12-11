@@ -43,6 +43,7 @@ static void print_stack() {
 #include "train.h"
 #include "value.h"
 #include "gbdt.h"
+#include "constants.h"
 #include "lua_cases.h"
 #include "nn.h"
 #include "replay.h"
@@ -64,6 +65,7 @@ static void print_stack() {
 //         wx_runner --check-value [판 수] [--horizon 3] [--pool AI_ | --built] [--value 파일] [--out 파일] [--report 파일] [--seed N]  — V 진단(갈래를 판 끝까지 두고 V 순서 대 실제 승패)
 //         wx_runner --nn-record [판 수] [--out 파일] [--every 1] [--pool AI_ | --built] [--seed N] [--policy 파일 [--policy-temp T] [--league 목록 파일] [--rule-frac 0.3] [--snap-frac 0.2]]  — 신경망 기록(ai-design 3-7, 기본 ai/data/samples/nn.wxn1)
 //         --train·--learn-value·--learn-cards·--branch·--learn-tags·--check-value·--value-states는 --deck-list 파일(한 줄에 덱 하나)로 덱 풀을 줄 수 있다. --progress-json: 진행 한 줄 JSON(학습 앱 wx_trainer), --threads N: 대전을 N개 스레드로(결과는 같다)
+//         wx_runner --write-constants [경로]  — script/constant.lua의 엔진 블록을 코어 상수로 다시 쓴다(클래스 블록은 build_db.py)
 //         wx_runner --arts-report [경로]  — 구축덱 아츠의 AI 효과 프로필 표(기본 ai/reports/arts_profiles.md)
 // 리플레이 파일을 다시 돌린다: 응답이 모두 받아들여지고 기록된 승자와 같으면 0(A5a)
 static int run_replay(const char* path) {
@@ -299,6 +301,11 @@ int main(int argc, char** argv) {
     const int n = wxnn::run_record(o);
     wxjob::emit(wxjob::Out("end").num("ok", n > 0).num("games", n));
     return n > 0 ? 0 : 1;
+  }
+  if (argc > 1 && std::strcmp(argv[1], "--write-constants") == 0) {
+    const std::string path = argc > 2 ? argv[2] : wxtest::data_dir() + "/script/constant.lua";
+    std::printf("%s: %s\n", path.c_str(), wxtest::write_constants(path) ? "엔진 상수를 다시 썼다" : "바뀐 것 없음");
+    return 0;
   }
   if (argc > 1 && std::strcmp(argv[1], "--arts-report") == 0) {
     const std::string path = argc > 2 ? argv[2] : wxtest::data_dir() + "/ai/reports/arts_profiles.md";

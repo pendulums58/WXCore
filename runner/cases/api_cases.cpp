@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "card_db.h"
 #include "field_model.h"
 #include "test.h"
 #include "wx_api.h"
@@ -361,6 +362,12 @@ const char* grant_script(void*, const char* name, size_t* len) {
       "  e1:SetLabelObject(g)\n"
       "  c:RegisterEffect(e1)\n"
       "end\n";
+  if (std::strcmp(name, "constant.lua") == 0) {
+    static std::string constants;
+    if (!wxtest::read_script_file(name, constants)) return nullptr;
+    *len = constants.size();
+    return constants.c_str();
+  }
   if (std::strcmp(name, "c102.lua") != 0) return nullptr;
   *len = src.size();
   return src.c_str();

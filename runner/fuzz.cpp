@@ -283,6 +283,12 @@ int read_card(void*, uint32_t cid, wx_card_data* out) {
 }
 
 const char* read_script(void*, const char* name, size_t* len) {
+  if (std::strcmp(name, "constant.lua") == 0) {  // 상수는 파일에서(utility.lua는 예전처럼 없음)
+    thread_local std::string code;
+    if (!wxtest::read_script_file(name, code)) return nullptr;
+    *len = code.size();
+    return code.c_str();
+  }
   if (name[0] != 'c') return nullptr;
   const uint32_t cid = static_cast<uint32_t>(std::strtoul(name + 1, nullptr, 10));
   // 키워드 시그니는 같은 틀에 코드만 바꾼다

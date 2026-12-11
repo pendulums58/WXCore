@@ -2802,7 +2802,19 @@ const Const kConstants[] = {
 };
 #undef WX_C
 
+// Duel.LoadScript(name): 오리카 팩의 상수 파일 같은 공용 스크립트. 카드 스크립트 맨 위에서 부른다
+int d_LoadScript(lua_State* L) {
+  lua_pushboolean(L, D(L).load_named_script(luaL_checkstring(L, 1)));
+  return 1;
+}
+
 }  // namespace
+
+std::vector<std::pair<const char*, long long>> script_constants() {
+  std::vector<std::pair<const char*, long long>> out;
+  for (const Const& k : kConstants) out.emplace_back(k.name, static_cast<long long>(k.value));
+  return out;
+}
 
 void Duel::init_lua() {
   L_ = luaL_newstate();
@@ -2850,7 +2862,7 @@ void Duel::init_lua() {
                                         {"SendToTrash", d_SendToTrash}, {"SendToHand", d_SendToHand},
                                         {"SendToEna", d_SendToEna}, {"SendToDeckBottom", d_SendToDeckBottom},
                                         {"Down", d_Down}, {"Freeze", d_Freeze},
-                                        {"GetDecktopGroup", d_GetDecktopGroup}, {"ConfirmCards", d_ConfirmCards},
+                                        {"GetDecktopGroup", d_GetDecktopGroup}, {"LoadScript", d_LoadScript}, {"ConfirmCards", d_ConfirmCards},
                                         {"GetLifetopGroup", d_GetLifetopGroup}, {"SendToLife", d_SendToLife},
                                         {"Crush", d_Crush},
                                         {"SelectCards", d_SelectCards}, {"SelectDiscard", d_SelectDiscard},
@@ -2886,21 +2898,28 @@ void Duel::init_lua() {
     log(std::string("prelude 오류: ") + lua_tostring(L_, -1));
     lua_pop(L_, 1);
   }
-  for (const Const& k : kConstants) {
-    lua_pushinteger(L_, k.value);
-    lua_setglobal(L_, k.name);
-  }
-  // 클래스·루리그 타입 상수(classes.lua: SYS_*·RACE_*·LRIG_*)는 프레임이 카드 DB의 classes 표로 만들어 넘긴다.
-  // 그다음 공용 헬퍼(utility.lua, aux 표). 둘 다 카드 스크립트보다 먼저 읽고, 없으면 건너뛴다.
+  // 유프로처럼 상수(constant.lua: EFFECT_*·LOCATION_*…·SYS_*·RACE_*·LRIG_*·SET_*)와 공용 헬퍼(utility.lua, aux 표)를
+  // 카드 스크립트보다 먼저 읽는다. 코어는 상수를 직접 넣지 않는다(값의 원본은 kConstants, 러너가 파일과 맞춰 본다).
   // 파일 이름이 aux가 아닌 건 Windows 예약 장치 이름이라서다
-  for (const char* name : {"classes.lua", "utility.lua"}) {
-    std::string code;
-    if (cfg_.script && cfg_.script(name, code) && (strip_bom(code), true) &&
-        (load_text(L_, code, name) != LUA_OK || lua_pcall(L_, 0, 0, 0) != LUA_OK)) {
-      log(std::string(name) + " 오류: " + lua_tostring(L_, -1));
-      lua_pop(L_, 1);
-    }
+  if (!load_named_script("constant.lua") && cfg_.script) log("constant.lua를 읽지 못함: 스크립트 상수가 없다");
+  load_named_script("utility.lua");  // 없으면 건너뛴다(헬퍼를 안 쓰는 케이스)
+}
+
+bool Duel::load_named_script(const std::string& name) {
+  if (loaded_named_.count(name)) return true;
+  // 이름만(폴더 없이) 받는다: script/ 밖을 읽지 못하게
+  const bool ok_name = name.size() > 4 && name.compare(name.size() - 4, 4, ".lua") == 0 &&
+                       name.find_first_of("/\\:") == std::string::npos && name.find("..") == std::string::npos;
+  std::string code;
+  if (!ok_name || !cfg_.script || !cfg_.script(name, code)) return false;
+  strip_bom(code);
+  if (load_text(L_, code, name.c_str()) != LUA_OK || lua_pcall(L_, 0, 0, 0) != LUA_OK) {
+    log(name + " 오류: " + lua_tostring(L_, -1));
+    lua_pop(L_, 1);
+    return false;
   }
+  loaded_named_.insert(name);
+  return true;
 }
 
 bool Duel::load_script(Cid cid) {
