@@ -160,7 +160,7 @@ class Duel {
   bool test_begin(PlayerId tp, uint32_t from_phase, bool first_turn = false);
   Result process();
   const Request* request() const { return pending_req_ ? &*pending_req_ : nullptr; }
-  bool respond(Response r, std::string* why = nullptr);
+  bool respond(Response r, Retry* why = nullptr);
   const std::vector<Action>& actions() const { return actions_; }
   bool ended() const { return ended_; }
   bool started() const { return started_; }
@@ -500,7 +500,7 @@ class Duel {
   void set_flags(CardIdx c, uint32_t flags);
   // 「アタックしているシグニとして場に出す」: 지금 어택 대신 배틀·데미지할 시그니(WDK-F03-15 FAQ 2)
   void add_extra_attacker(CardIdx c) { extra_attackers_.push_back({c, state.cards.get(c).oid}); }
-  void msg_retry(PlayerId p, const std::string& why);
+  void msg_retry(PlayerId p, const Retry& why);
 
   // Lua 코루틴이 선택을 요청할 때 쓴다(script.cpp)
   std::optional<Request> lua_request;
@@ -614,7 +614,7 @@ class Duel {
   // 레조나(용어집: レゾナ, 出現条件). 출현 조건 카드를 고르고(취소 가능) 체크 존 → 트래시 → 시그니 존
   Task<bool> play_resona(PlayerId p, CardIdx c, EffectId e);
   std::vector<CardIdx> resona_candidates(CardIdx c, Effect& e);
-  bool resona_ok(CardIdx c, Effect& e, const std::vector<CardIdx>& mats, std::string* why = nullptr,
+  bool resona_ok(CardIdx c, Effect& e, const std::vector<CardIdx>& mats, Retry* why = nullptr,
                  const std::vector<CardIdx>* cand = nullptr);
   bool resona_feasible(CardIdx c, Effect& e);
   std::vector<ZoneId> resona_zones(PlayerId p, const std::vector<CardIdx>& leaving);

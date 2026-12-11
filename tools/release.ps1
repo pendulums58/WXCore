@@ -3,13 +3,13 @@
 #   powershell -ExecutionPolicy Bypass -File tools/release.ps1 [-SkipBuild]
 #
 # 만드는 것(dist/):
-#   BatoruPath/             클라이언트 폴더(Release exe·DLL·동봉 코어, config/, formats/)
+#   BatoruPath/             클라이언트 폴더(Release exe·DLL·동봉 코어, config/, formats/, lang/의 화면 문구)
 #   BatoruPath-<버전>.zip    풀버전(처음 설치). 업데이트 zip + 기본 화면 그림 textures/·소리 sounds/
 #   BatoruPath-<버전>-update.zip  업데이트(update.json이 가리킨다). 화면 그림·소리는 없다. 덱은 AI 덱(decks/AI_*.json, executor와 짝)만 넣는다
 #                           (나머지 decks/는 스크립트 시험 덱이라 배포에 의미 없음, 사용자 결정 2026-12-03)
 #   update.json             {"version", "files":[{name,url,md5}]}  → 릴리즈 자산으로 올린다
 #   repo_core/bin/          코어 저장소(WXCore_Core)에 올릴 wxcore.dll
-#   repo_carddb/            카드 DB 저장소(WXCore_CardDB, 비공개)에 올릴 wixoss.db·script/·formats/·icons/(있으면).
+#   repo_carddb/            카드 DB 저장소(WXCore_CardDB, 비공개)에 올릴 wixoss.db·script/·formats/·lang/(클래스 이름)·icons/(있으면).
 #                           실제로 올리는 건 tools/push_carddb.py, 그림은 tools/push_pics.py(WXCore_Pics)
 # 버전은 CMakeLists.txt의 project(VERSION)
 param([switch]$SkipBuild)
@@ -43,6 +43,9 @@ Copy-Item "$bin\batoru_path.exe", "$bin\*.dll" $client
 # 예전 이름(0.13.22까지 wx_frame.exe): 예전 클라이언트는 업데이트 뒤 이 이름으로 다시 켜고, 새 exe는 그때 batoru_path.exe를 띄운다
 Copy-Item "$bin\batoru_path.exe" "$client\wx_frame.exe"
 Copy-Item "$root\formats\*.lua" "$client\formats"
+# 화면 문구(lang/<언어>/strings.conf의 프레임 블록만. 클래스 이름은 카드 DB 저장소에)
+& python "$root\tools\lang_blocks.py" "프레임" $client
+if ($LASTEXITCODE -ne 0) { throw "lang_blocks.py 프레임 실패" }
 # AI와 대전의 가중치(없으면 AI가 기본값을 쓴다)
 New-Item -ItemType Directory -Force "$client\ai\data" | Out-Null
 Copy-Item "$root\ai\data\weights.json" "$client\ai\data"
@@ -97,6 +100,9 @@ New-Item -ItemType Directory -Force "$db\script", "$db\formats" | Out-Null
 Copy-Item "$root\wixoss.db" $db
 Copy-Item "$root\script\*.lua" "$db\script"
 Copy-Item "$root\formats\*.lua" "$db\formats"
+# 클래스·루리그 타입·카드군 이름(lang/<언어>/strings.conf의 클래스 블록만)
+& python "$root\tools\lang_blocks.py" "클래스" $db
+if ($LASTEXITCODE -ne 0) { throw "lang_blocks.py 클래스 실패" }
 # 텍스트 아이콘(tools/copy_icons.py로 만든 최상단 icons/)
 if (Test-Path "$root\icons\icons.json") { Copy-Item -Recurse "$root\icons" "$db\icons" }
 

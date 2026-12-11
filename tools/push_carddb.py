@@ -20,6 +20,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+import lang_blocks
+
 ROOT = Path(__file__).resolve().parent.parent
 REPO = "https://github.com/pendulums58/WXCore_CardDB.git"
 GIT_AUTH = ["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"]
@@ -58,7 +60,7 @@ def main():
         shutil.copyfile(db_path, work / "wixoss.db")
         shutil.copytree(ROOT / "script", work / "script")
         shutil.copytree(ROOT / "formats", work / "formats")
-        shutil.copytree(ROOT / "lang", work / "lang")
+        lang_blocks.copy("클래스", work)  # 클래스 이름만(화면 문구는 클라이언트 zip에)
         if (ROOT / "icons" / "icons.json").exists():
             shutil.copytree(ROOT / "icons", work / "icons")
         git("add", "-A", cwd=work)

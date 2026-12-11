@@ -302,7 +302,7 @@ class App {
   // 온라인
   std::unique_ptr<OnlineHost> host_;
   std::unique_ptr<OnlineGuest> guest_;
-  char nick_[64] = "플레이어";
+  char nick_[64] = {};  // 비어 있으면 로비가 기본 이름(「플레이어」)을 넣는다
   char ip_[64] = "127.0.0.1";
   char room_name_[64] = "";
   char password_[64] = "";

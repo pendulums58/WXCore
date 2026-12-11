@@ -10,6 +10,7 @@
 #include "cost.h"
 #include "duel.h"
 #include "lua_sandbox.h"
+#include "wx_api.h"
 
 namespace wx {
 
@@ -854,7 +855,7 @@ bool has_valid_pick(const Request& r) {
   constexpr int kMaxChecks = 5000;
   const size_t n = r.options.size();
   int checks = 0;
-  std::string why;
+  Retry why;
   for (size_t k = std::max<uint32_t>(r.min, 1); k <= std::min<size_t>(r.max, n); ++k) {
     std::vector<bool> sel(n, false);
     std::fill(sel.begin(), sel.begin() + static_cast<std::ptrdiff_t>(k), true);
@@ -879,23 +880,23 @@ bool attach_select_check(Duel& d, Request& r) {
     luaL_unref(main, LUA_REGISTRYINDEX, *p);
     delete p;
   });
-  r.check = [&d, ref](const std::vector<uint32_t>& picks, std::string& why) {
+  r.check = [&d, ref](const std::vector<uint32_t>& picks, Retry& why) {
     lua_State* L = d.lua();
     lua_rawgeti(L, LUA_REGISTRYINDEX, *ref);
     push_group(L, std::vector<CardIdx>(picks.begin(), picks.end()));
     if (lua_pcall(L, 1, 1, 0) != LUA_OK) {
       d.log(std::string("선택 검증 오류: ") + lua_tostring(L, -1));
       lua_pop(L, 1);
-      why = "선택 검증 오류";
+      why = {WX_RETRY_CHECK_ERROR};
       return false;
     }
     const bool ok = lua_toboolean(L, -1);
     lua_pop(L, 1);
-    if (!ok) why = "카드 조건에 맞지 않는 조합";
+    if (!ok) why = {WX_RETRY_CHECK};
     return ok;
   };
   // 0장도 검증한다(「レベルの合計が…と同じになるように好きな数」은 빈 선택이 맞지 않을 수 있다, WXDi-P14-027)
-  std::string why;
+  Retry why;
   return (r.min == 0 && r.check({}, why)) || has_valid_pick(r);
 }
 
@@ -1484,11 +1485,11 @@ int select_target(lua_State* L, PlayerId sel, std::vector<CardIdx> cands, uint32
       if (d.state.cards.get(c).controller != sel && (by_signi ? d.has_keyword(c, EFFECT_MUST_TARGET) : d.must_target_any(c))) must.push_back(c);
     if (!must.empty()) {
       auto inner = std::move(r.check);
-      r.check = [must, inner](const std::vector<uint32_t>& picks, std::string& why) {
+      r.check = [must, inner](const std::vector<uint32_t>& picks, Retry& why) {
         if (!picks.empty() && std::none_of(picks.begin(), picks.end(), [&](uint32_t p) {
               return std::find(must.begin(), must.end(), static_cast<CardIdx>(p)) != must.end();
             })) {
-          why = "가능하면 대상으로 해야 하는 시그니";
+          why = {WX_RETRY_MUST_TARGET};
           return false;
         }
         return !inner || inner(picks, why);
@@ -2347,11 +2348,11 @@ int d_SelectEnaCost(lua_State* L) {
   r.hint = HINT_PAY_ENA;
   r.options.assign(ena.begin(), ena.end());
   r.min = r.max = static_cast<uint32_t>(sym.size());
-  r.check = [&d, sym](const std::vector<uint32_t>& picks, std::string& why) {
+  r.check = [&d, sym](const std::vector<uint32_t>& picks, Retry& why) {
     std::vector<uint8_t> colors;
     for (uint32_t c : picks) colors.push_back(d.pay_color(c));
     if (ena_pays(sym, colors)) return true;
-    why = "고른 에나가 비용 색과 맞지 않음";
+    why = {WX_RETRY_ENA_COLOR};
     return false;
   };
   d.lua_request = std::move(r);

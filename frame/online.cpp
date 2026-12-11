@@ -1,5 +1,6 @@
 #include "online.h"
 
+#include "strings.h"
 #include <algorithm>
 
 #include "deck_check.h"
@@ -76,8 +77,8 @@ bool OnlineHost::open(uint16_t port, const std::string& name, const std::string&
   if (!net_.listen(port, err, local_only)) return false;
   net_port_ = port;
   room_ = RoomState{};
-  room_.host_name = name.empty() ? "방장" : name;
-  room_.room_name = room_name.empty() ? room_.host_name + "의 방" : room_name;
+  room_.host_name = name.empty() ? wxstr(1312) : name;
+  room_.room_name = room_name.empty() ? room_.host_name + wxstr(1348) : room_name;
   room_.locked = !password.empty();
   password_ = password;
   seat_[0] = kHostPeer;
@@ -85,7 +86,7 @@ bool OnlineHost::open(uint16_t port, const std::string& name, const std::string&
   std::string lan_err;
   // 같은 PC에서 방을 두 개 열면 방 찾기 포트는 먼저 연 쪽만 쓴다(직접 IP 접속은 된다)
   lan_.open(lan_port, local_only, lan_err);
-  status = "포트 " + std::to_string(port) + "에서 기다리는 중" + (lan_.is_open() ? "" : " (LAN 방 찾기에는 안 보임)");
+  status = wxstr(1324) + std::to_string(port) + wxstr(1347) + (lan_.is_open() ? "" : wxstr(1346));
   send_room();  // 자리 이름(방장 P1)을 채운다. 아직 받을 사람은 없다
   return true;
 }
@@ -173,19 +174,19 @@ void OnlineHost::drop(int peer, const std::string& why) {
       back_to_room();
     }
   }
-  if (!name.empty()) status = name + " 님이 " + (why.empty() ? "나갔다" : "나갔다(" + why + ")");
+  if (!name.empty()) status = name + wxstr(1338) + (why.empty() ? wxstr(1345) : wxstr(1344) + why + ")");
   send_room();
 }
 
 void OnlineHost::kick_seat(int seat) {
-  if (seat >= 0 && seat < 2 && seat_[seat] > 0) drop(seat_[seat], "방장이 내보냈다");
+  if (seat >= 0 && seat < 2 && seat_[seat] > 0) drop(seat_[seat], wxstr(1341));
 }
 
 void OnlineHost::host_to_spectator() {
   const int seat = host_seat();
   if (seat < 0 || game_.running()) return;
   take_seat(seat, 0);
-  status = "관전으로 빠졌다";
+  status = wxstr(1343);
   send_room();
 }
 
@@ -193,12 +194,12 @@ void OnlineHost::host_to_duelist() {
   const int seat = free_seat();
   if (host_seat() >= 0 || seat < 0 || game_.running()) return;
   take_seat(seat, kHostPeer);
-  status = "P" + std::to_string(seat + 1) + " 자리에 앉았다";
+  status = "P" + std::to_string(seat + 1) + wxstr(1342);
   send_room();
 }
 
 void OnlineHost::kick_spectator(size_t index) {
-  if (index < spectators_.size()) drop(spectators_[index], "방장이 내보냈다");
+  if (index < spectators_.size()) drop(spectators_[index], wxstr(1341));
 }
 
 void OnlineHost::set_check_decks(bool on) {
@@ -267,9 +268,9 @@ void OnlineHost::on_packet(const Net::Event& e) {
     const uint32_t proto = r.u32(), schema = r.u32();
     const std::string name = r.str(), pass = r.str();
     const bool spectate = r.u8() != 0;
-    if (!r.ok || proto != kProtocol || schema != WX_SCHEMA_VERSION) return drop(e.peer, "버전이 다르다(프로토콜·스키마)");
-    if (pass != password_) return drop(e.peer, "비밀번호가 다르다");
-    m->name = name.empty() ? "게스트" : name;
+    if (!r.ok || proto != kProtocol || schema != WX_SCHEMA_VERSION) return drop(e.peer, wxstr(1340));
+    if (pass != password_) return drop(e.peer, wxstr(1339));
+    m->name = name.empty() ? wxstr(1311) : name;
     m->joined = true;
     const int free = !spectate && !game_.running() ? free_seat() : -1;
     const bool seat = free >= 0;
@@ -280,7 +281,7 @@ void OnlineHost::on_packet(const Net::Event& e) {
       spectators_.push_back(e.peer);
     }
     net_.send(e.peer, kWelcome, PacketWriter().u8(seat ? 1 : 2).u8(static_cast<uint8_t>(seat ? free : 0)).b);
-    status = m->name + " 님이 " + (seat ? "들어왔다" : "관전하러 왔다");
+    status = m->name + wxstr(1338) + (seat ? wxstr(1337) : wxstr(1336));
     send_room();
     for (const auto& c : chat_) net_.send(e.peer, kChatOut, PacketWriter().str(c.name).str(c.text).b);
     if (!seat && game_.running()) start_spectator(e.peer);
@@ -298,14 +299,14 @@ void OnlineHost::on_packet(const Net::Event& e) {
       SeatState& s = room_.seat[seat];
       s.problems.clear();
       s.ready = false;  // 덱을 바꾸면 준비를 다시
-      deck_loaded_[seat] = wxtest::load_deck_text(text, db_, d, err, "게스트 덱");
+      deck_loaded_[seat] = wxtest::load_deck_text(text, db_, d, err, wxstr(1335));
       if (!deck_loaded_[seat]) {
         s.problems.push_back(err);
       } else {
         deck_[seat] = std::move(d);
         const wxtest::DeckCheck c = wxtest::check_deck(db_, deck_[seat]);
         s.problems = c.problems;
-        if (!c.error.empty()) s.problems.push_back("검사 오류: " + c.error);
+        if (!c.error.empty()) s.problems.push_back(wxstr(1286) + c.error);
       }
       s.deck_ok = deck_loaded_[seat] && s.problems.empty();
       send_room();
@@ -356,7 +357,7 @@ void OnlineHost::on_packet(const Net::Event& e) {
 
 bool OnlineHost::start(const wxtest::DeckFile& mine, uint64_t seed, std::string& err) {
   if (!can_start()) {
-    err = "대전자가 준비되지 않았다";
+    err = wxstr(1334);
     return false;
   }
   for (auto& p : pending_) p.clear();
@@ -413,7 +414,7 @@ bool OnlineGuest::connect(const std::string& ip, uint16_t port, const std::strin
   spectate_ = spectate;
   peer_ = net_.connect(ip, port, err);
   if (!peer_) return false;
-  status = ip + ":" + std::to_string(port) + " 에 접속하는 중";
+  status = ip + ":" + std::to_string(port) + wxstr(1333);
   return true;
 }
 
@@ -456,14 +457,14 @@ void OnlineGuest::poll() {
     if (e.kind == Net::Event::Connected) {
       connected_ = true;
       net_.send(peer_, kJoin, PacketWriter().u32(kProtocol).u32(WX_SCHEMA_VERSION).str(name_).str(password_).u8(spectate_).b);
-      status = "접속함";
+      status = wxstr(1332);
     } else if (e.kind == Net::Event::Closed) {
       const bool was = connected_;
       peer_ = 0;
       role_ = 0;
       connected_ = false;
       if (game_.running()) game_.reset();
-      if (status.rfind("방장:", 0) != 0) status = was ? "방장과 연결이 끊겼다" : "접속하지 못했다";
+      if (status.rfind(wxstr(1331), 0) != 0) status = was ? wxstr(1330) : wxstr(1329);
     } else {
       on_packet(e);
     }
@@ -478,7 +479,7 @@ void OnlineGuest::on_packet(const Net::Event& e) {
       seat_ = static_cast<int>(r.u8());
       ready_ = false;
       if (role_ == 1 && !deck_json_.empty()) net_.send(peer_, kDeck, PacketWriter().str(deck_json_).b);
-      status = role_ == 1 ? "대전자로 들어왔다" : "관전자로 들어왔다";
+      status = role_ == 1 ? wxstr(1328) : wxstr(1327);
       break;
     case kRoom:
       room_ = decode_room(r);
@@ -497,7 +498,7 @@ void OnlineGuest::on_packet(const Net::Event& e) {
         for (uint32_t p : picks) w.u32(p);
         net_.send(peer_, kResponse, w.b);
       });
-      status = "대전 시작";
+      status = wxstr(1269);
       break;
     }
     case kMessages:
@@ -505,7 +506,7 @@ void OnlineGuest::on_packet(const Net::Event& e) {
       break;
     case kBackToRoom:
       if (game_.running()) game_.reset();
-      status = "방으로 돌아왔다";
+      status = wxstr(1326);
       break;
     case kChatOut: {
       ChatLine c;
@@ -516,7 +517,7 @@ void OnlineGuest::on_packet(const Net::Event& e) {
       if (chat_.size() > 200) chat_.erase(chat_.begin());
       break;
     }
-    case kError: status = "방장: " + r.str(); break;
+    case kError: status = wxstr(1325) + r.str(); break;
     default: break;
   }
 }

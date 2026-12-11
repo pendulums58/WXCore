@@ -1,5 +1,6 @@
 #include "repo_manager.h"
 
+#include "strings.h"
 #include <git2.h>
 
 #include <filesystem>
@@ -18,7 +19,7 @@ namespace fs = std::filesystem;
 
 std::string git_message(const char* what) {
   const git_error* e = git_error_last();
-  return std::string(what) + ": " + (e && e->message ? e->message : "알 수 없는 오류");
+  return std::string(what) + ": " + (e && e->message ? e->message : wxstr(1384));
 }
 
 struct Progress {
@@ -46,7 +47,7 @@ void auth_failed(RepoStatus& st, const Progress& pr, const std::string& url) {
   if (!pr.auth_tries) return;
   st.state = RepoStatus::NeedsAuth;
   // 토큰을 줬는데 실패: 틀린 토큰은 401로 다시 묻고(auth_tries 2), 권한이 없으면 403으로 끝난다(auth_tries 1)
-  st.message = pr.token && !pr.token->empty() ? token_problem(auth_key(url), *pr.token) : "비공개 저장소: 토큰이 필요하다";
+  st.message = pr.token && !pr.token->empty() ? token_problem(auth_key(url), *pr.token) : wxstr(1349);
 }
 
 // 네트워크 저장소만 이력 없이(depth 1) 받는다. libgit2의 로컬 전송은 얕은 받기를 못 한다(검사용 로컬 저장소)
@@ -73,14 +74,14 @@ bool safe_repo_path(const std::string& path) {
 bool load_repo_config(const std::string& path, std::vector<RepoConfig>& repos, std::string& update_url, std::string& err) {
   std::ifstream f(path, std::ios::binary);
   if (!f) {
-    err = path + ": 없음";
+    err = path + wxstr(1353);
     return false;
   }
   std::stringstream ss;
   ss << f.rdbuf();
   wxtest::Json j;
   if (!wxtest::parse_json(ss.str(), j) || !j.obj()) {
-    err = path + ": JSON 형식 오류";
+    err = path + wxstr(1352);
     return false;
   }
   if (auto* u = j.get("update_url"); u && u->str()) update_url = *u->str();
@@ -103,7 +104,7 @@ bool load_repo_config(const std::string& path, std::vector<RepoConfig>& repos, s
       if (c.name.empty()) c.name = c.url;
       if (c.url.empty() || c.path.empty()) continue;
       if (c.url.rfind("https://", 0) != 0 || !safe_repo_path(c.path)) {
-        err = path + ": " + c.name + "은 건너뜀(주소는 https://, repo_path는 repositories/ 아래여야 한다)";
+        err = path + ": " + c.name + wxstr(1383);
         continue;
       }
       repos.push_back(std::move(c));
@@ -149,16 +150,16 @@ RepoStatus RepoManager::update_one(const RepoConfig& cfg, const std::atomic<bool
     opts.fetch_opts.depth = fetch_depth(cfg.url);  // 이력은 받지 않는다(DB·그림 같은 큰 파일이 바뀔 때마다 쌓이므로)
     if (git_clone(&repo, cfg.url.c_str(), dir.string().c_str(), &opts) != 0) {
       st.state = RepoStatus::Failed;
-      st.message = git_message("받기 실패");
+      st.message = git_message(wxstr(1382));
       auth_failed(st, pr, cfg.url);
     } else {
       st.state = RepoStatus::Done;
       st.changed = !git_repository_is_empty(repo);
-      st.message = st.changed ? "새로 받음" : "비어 있음";
+      st.message = st.changed ? wxstr(1381) : wxstr(1378);
     }
   } else if (git_repository_open(&repo, dir.string().c_str()) != 0) {
     st.state = RepoStatus::Failed;
-    st.message = git_message("저장소를 못 엶");
+    st.message = git_message(wxstr(1380));
   } else {
     // 있으면: fetch 뒤 원격 최신으로(로컬 수정은 덮어쓴다)
     git_remote* remote = nullptr;
@@ -169,38 +170,38 @@ RepoStatus RepoManager::update_one(const RepoConfig& cfg, const std::atomic<bool
     fo.depth = fetch_depth(cfg.url);
     if (git_remote_lookup(&remote, repo, "origin") != 0 || git_remote_fetch(remote, nullptr, &fo, nullptr) != 0) {
       st.state = RepoStatus::Failed;
-      st.message = git_message("확인 실패");
+      st.message = git_message(wxstr(1379));
       auth_failed(st, pr, cfg.url);
     } else {
       git_oid target{}, head{};
       const bool has_head = git_reference_name_to_id(&head, repo, "HEAD") == 0;
       if (!remote_head(repo, target) && !has_head) {
         st.state = RepoStatus::Done;  // 아직 아무것도 올리지 않은 저장소
-        st.message = "비어 있음";
+        st.message = wxstr(1378);
       } else if (!remote_head(repo, target)) {
         st.state = RepoStatus::Failed;
-        st.message = "원격 기본 가지를 못 찾음";
+        st.message = wxstr(1377);
       } else if (has_head && git_oid_equal(&target, &head)) {
         // 예전 갱신이 파일을 못 바꾸고 HEAD만 옮겼을 수 있다(불러온 DLL이 잠겨 있던 때). 작업 폴더를 HEAD에 맞춘다
         git_checkout_options co = GIT_CHECKOUT_OPTIONS_INIT;
         co.checkout_strategy = GIT_CHECKOUT_FORCE;
         if (git_checkout_head(repo, &co) != 0) {
           st.state = RepoStatus::Failed;
-          st.message = git_message("파일 맞추기 실패");
+          st.message = git_message(wxstr(1376));
         } else {
           st.state = RepoStatus::Done;
-          st.message = "최신";
+          st.message = wxstr(1375);
         }
       } else {
         git_object* obj = nullptr;
         if (git_object_lookup(&obj, repo, &target, GIT_OBJECT_COMMIT) != 0 ||
             git_reset(repo, obj, GIT_RESET_HARD, nullptr) != 0) {
           st.state = RepoStatus::Failed;
-          st.message = git_message("갱신 실패");
+          st.message = git_message(wxstr(1374));
         } else {
           st.state = RepoStatus::Done;
           st.changed = true;
-          st.message = "갱신함";
+          st.message = wxstr(1373);
         }
         git_object_free(obj);
       }
@@ -224,7 +225,7 @@ void RepoManager::start(std::vector<RepoConfig> repos, int only, bool fresh) {
     std::lock_guard<std::mutex> lock(mu_);
     if (only >= 0 && status_.size() == repos.size() && static_cast<size_t>(only) < repos.size()) {
       status_[only].state = RepoStatus::Waiting;
-      status_[only].message = "기다리는 중";
+      status_[only].message = wxstr(1372);
       status_[only].changed = false;
       started_ = true;
       running_ = true;
@@ -238,7 +239,7 @@ void RepoManager::start(std::vector<RepoConfig> repos, int only, bool fresh) {
       RepoStatus s;
       s.name = r.name;
       s.has_core = r.has_core;
-      s.message = r.should_update ? "기다리는 중" : "받지 않음(설정)";
+      s.message = r.should_update ? wxstr(1372) : wxstr(1371);
       if (!r.should_update) s.state = RepoStatus::Done;
       status_.push_back(s);
     }
@@ -256,7 +257,7 @@ void RepoManager::run(std::vector<RepoConfig> repos, int only, bool fresh) {
       std::lock_guard<std::mutex> lock(mu_);
       current_ = i;
       status_[i].state = RepoStatus::Working;
-      status_[i].message = "받는 중";
+      status_[i].message = wxstr(1370);
     }
     percent_ = 0;
     RepoStatus r = update_one(repos[i], &stop_, &percent_, fresh);

@@ -1,5 +1,6 @@
 #include "net.h"
 
+#include "strings.h"
 #include <event2/buffer.h>
 #include <event2/bufferevent.h>
 #include <event2/event.h>
@@ -76,7 +77,7 @@ bool Net::listen(uint16_t port, std::string& err, bool local_only) {
       },
       this, LEV_OPT_CLOSE_ON_FREE | LEV_OPT_REUSEABLE, -1, reinterpret_cast<sockaddr*>(&sin), sizeof sin);
   if (!listener_) {
-    err = "포트 " + std::to_string(port) + "를 열 수 없음(이미 쓰는 중일 수 있다)";
+    err = wxstr(1324) + std::to_string(port) + wxstr(1323);
     return false;
   }
   return true;
@@ -96,13 +97,13 @@ int Net::connect(const std::string& ip, uint16_t port, std::string& err) {
   int len = sizeof ss;
   const std::string addr = ip + ":" + std::to_string(port);
   if (evutil_parse_sockaddr_port(addr.c_str(), reinterpret_cast<sockaddr*>(&ss), &len) != 0) {
-    err = "주소를 못 읽음: " + addr + "(숫자 IP로 적는다)";
+    err = wxstr(1322) + addr + wxstr(1321);
     return 0;
   }
   bufferevent* bev = bufferevent_socket_new(base_, -1, BEV_OPT_CLOSE_ON_FREE);
   const int id = add_peer(bev);
   if (bufferevent_socket_connect(bev, reinterpret_cast<sockaddr*>(&ss), len) != 0) {
-    err = "접속 시작 실패: " + addr;
+    err = wxstr(1320) + addr;
     close(id);
     return 0;
   }
@@ -221,7 +222,7 @@ bool UdpSocket::open(uint16_t port, bool local_only, std::string& err) {
   close();
   const evutil_socket_t s = socket(AF_INET, SOCK_DGRAM, 0);
   if (s == EVUTIL_INVALID_SOCKET) {
-    err = "UDP 소켓을 만들 수 없음";
+    err = wxstr(1319);
     return false;
   }
   evutil_make_socket_nonblocking(s);
@@ -234,7 +235,7 @@ bool UdpSocket::open(uint16_t port, bool local_only, std::string& err) {
   sin.sin_addr.s_addr = htonl(local_only ? INADDR_LOOPBACK : INADDR_ANY);
   if (bind(s, reinterpret_cast<sockaddr*>(&sin), sizeof sin) != 0) {
     evutil_closesocket(s);
-    err = "UDP 포트 " + std::to_string(port) + "를 열 수 없음";
+    err = wxstr(1318) + std::to_string(port) + wxstr(1317);
     return false;
   }
   fd_ = static_cast<intptr_t>(s);

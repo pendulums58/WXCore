@@ -9,6 +9,7 @@
 #include "view.h"
 #include "wx_ai.h"
 
+#include "strings.h"
 namespace wxframe {
 
 namespace {
@@ -60,7 +61,7 @@ void App::ai_start(int seat, const wxtest::DeckFile& deck, const std::string& de
   o.n_policy = a.policy.size();
   a.ai = wxai_create(&o);
   if (*wxai_error(a.ai))
-    chat_view_.push_back({"AI", "P" + std::to_string(seat + 1) + " AI 데이터 오류(그 부분은 빼고 둔다): " + wxai_error(a.ai), true});
+    chat_view_.push_back({"AI", "P" + std::to_string(seat + 1) + wxstr(1010) + wxai_error(a.ai), true});
   ai_serial_ = 0;
   game_.on_message = [this](int view, const uint8_t* m, size_t len) {
     if (view < 2 && ai_[view].ai) wxai_on_message(ai_[view].ai, m, len);
@@ -109,7 +110,7 @@ void App::ai_answer() {
     }
   }
   // 합법 응답을 못 냈다(코어·스크립트 쪽 문제). 사람이 대신 고를 수 있게 그 자리의 AI를 멈춘다
-  chat_view_.push_back({"AI", "P" + std::to_string(seat + 1) + " AI가 이 요청에 답하지 못해 멈췄습니다. 이제 직접 고릅니다", true});
+  chat_view_.push_back({"AI", "P" + std::to_string(seat + 1) + wxstr(1009), true});
   ai_stop(seat);
 }
 
@@ -122,7 +123,7 @@ void App::ai_explain(int seat, const Request& r) {
     return a.picked != b.picked ? a.picked > b.picked : a.total > b.total;
   });
   constexpr size_t kShow = 4;
-  std::string line = r.type == WX_REQ_SELECT_ACTION ? "행동" : "카드 고르기";
+  std::string line = r.type == WX_REQ_SELECT_ACTION ? wxstr(1008) : wxstr(1007);
   for (size_t i = 0; i < rows.size() && i < kShow; ++i) {
     const auto& e = rows[i];
     if (e.option >= r.options.size()) continue;
@@ -130,20 +131,20 @@ void App::ai_explain(int seat, const Request& r) {
     const std::string name = r.type == WX_REQ_SELECT_ACTION ? action_label(o) : game_.card_label(viewer_, o.handle);
     line += std::string("\n") + (e.picked ? "> " : "   ") + name;
     if (e.direct) {
-      line += "  (executor가 직접)";
+      line += wxstr(1006);
       continue;
     }
     char buf[160];
-    std::snprintf(buf, sizeof buf, "  %.1f = 규칙 %.1f", e.total, e.rule);
+    std::snprintf(buf, sizeof buf, wxstr(1005), e.total, e.rule);
     line += buf;
-    const std::pair<const char*, double> parts[] = {{"표", e.table}, {"연계", e.combo}, {"모델", e.model}, {"exec", e.exec}};
+    const std::pair<const char*, double> parts[] = {{wxstr(1004), e.table}, {wxstr(1003), e.combo}, {wxstr(1002), e.model}, {"exec", e.exec}};
     for (const auto& [label, v] : parts)
       if (v > 0.05 || v < -0.05) {
         std::snprintf(buf, sizeof buf, " · %s %+.1f", label, v);
         line += buf;
       }
   }
-  if (rows.size() > kShow) line += "\n   ... 후보 " + std::to_string(rows.size()) + "개";
+  if (rows.size() > kShow) line += wxstr(1001) + std::to_string(rows.size()) + wxstr(1000);
   chat_view_.push_back({"AI P" + std::to_string(seat + 1), line});
 }
 

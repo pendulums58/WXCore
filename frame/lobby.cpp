@@ -10,6 +10,7 @@
 #include "deck_check.h"
 #include "view.h"
 
+#include "strings.h"
 namespace wxframe {
 
 namespace {
@@ -18,7 +19,7 @@ const ImVec4 kGood(0.5f, 0.9f, 0.5f, 1), kBad(1, 0.5f, 0.4f, 1), kWarn(1, 0.8f, 
 
 void problems_list(const std::vector<std::string>& problems) {
   if (problems.empty()) {
-    ImGui::TextColored(kGood, "덱 검사 통과");
+    ImGui::TextColored(kGood, wxstr(1313));
     return;
   }
   for (const auto& p : problems) ImGui::TextColored(kBad, "· %s", p.c_str());
@@ -29,7 +30,7 @@ void problems_list(const std::vector<std::string>& problems) {
 void App::dev_host(int port) {
   reload_deck_list();
   port_ = port;
-  std::snprintf(nick_, sizeof nick_, "방장");
+  std::snprintf(nick_, sizeof nick_, wxstr(1312));
   host_ = std::make_unique<OnlineHost>(db_, game_);
   if (!host_->open(static_cast<uint16_t>(port), nick_, "", "", online_error_, true, static_cast<uint16_t>(port + 1)))
     host_.reset();
@@ -39,7 +40,7 @@ void App::dev_host(int port) {
 
 void App::dev_join(const std::string& ip, int port) {
   reload_deck_list();
-  std::snprintf(nick_, sizeof nick_, "게스트");
+  std::snprintf(nick_, sizeof nick_, wxstr(1311));
   std::snprintf(ip_, sizeof ip_, "%s", ip.c_str());
   port_ = port;
   online_deck_ = decks_.size() > 1 ? 1 : 0;
@@ -107,7 +108,7 @@ bool App::chat_input(float width) {
   const bool can = online();
   ImGui::BeginDisabled(!can);
   ImGui::SetNextItemWidth(width);
-  const bool enter = ImGui::InputTextWithHint("##chat", can ? "Enter로 보내기" : "채팅은 온라인 대전에서",
+  const bool enter = ImGui::InputTextWithHint("##chat", can ? wxstr(1310) : wxstr(1309),
                                               chat_input_, sizeof chat_input_, ImGuiInputTextFlags_EnterReturnsTrue);
   ImGui::EndDisabled();
   if (!enter) return false;
@@ -135,7 +136,7 @@ void App::sync_chat() {
     if (l.kind != LogLine::Error) continue;
     if (++errors <= error_seen_) continue;
     if (!chat_view_.empty() && chat_view_.back().error && chat_view_.back().text == l.text) ++chat_view_.back().count;
-    else chat_view_.push_back({"오류", l.text, true});
+    else chat_view_.push_back({wxstr(1308), l.text, true});
   }
   error_seen_ = errors;
   if (chat_view_.size() > 300) chat_view_.erase(chat_view_.begin(), chat_view_.end() - 300);
@@ -147,7 +148,7 @@ void App::draw_chat_bar(ImVec2 pos, ImVec2 size) {
   ImGui::SetNextWindowSize(size);
   // 장 배경 그림이 깔렸으면 비치게(글자가 읽히도록 장보다 조금 더 어둡게)
   ImGui::PushStyleColor(ImGuiCol_WindowBg, field_bg_ ? IM_COL32(8, 10, 16, 140) : IM_COL32(12, 14, 22, 255));
-  ImGui::Begin("채팅", nullptr,
+  ImGui::Begin(wxstr(1307), nullptr,
                ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
                    ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBringToFrontOnFocus);
   ImGui::PopStyleColor();
@@ -180,23 +181,24 @@ void App::draw_host(ImVec2 size) {
     return;
   }
   ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-  ImGui::Begin("방 만들기", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove);
+  ImGui::Begin(wxstr(1306), nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove);
   ImGui::SetNextItemWidth(220);
-  ImGui::InputText("이름", nick_, sizeof nick_);
+  if (!nick_[0]) std::snprintf(nick_, sizeof nick_, "%s", wxstr(1300));
+  ImGui::InputText(wxstr(1299), nick_, sizeof nick_);
   ImGui::SetNextItemWidth(220);
-  ImGui::InputTextWithHint("방 이름", "비우면 「이름의 방」", room_name_, sizeof room_name_);
+  ImGui::InputTextWithHint(wxstr(1305), wxstr(1304), room_name_, sizeof room_name_);
   ImGui::SetNextItemWidth(220);
-  ImGui::InputTextWithHint("비밀번호", "비우면 누구나", password_, sizeof password_);
+  ImGui::InputTextWithHint(wxstr(1292), wxstr(1303), password_, sizeof password_);
   ImGui::SetNextItemWidth(220);
-  ImGui::InputInt("포트", &port_);
-  if (ImGui::Button("방 열기", ImVec2(140, 0))) {
+  ImGui::InputInt(wxstr(1293), &port_);
+  if (ImGui::Button(wxstr(1302), ImVec2(140, 0))) {
     host_ = std::make_unique<OnlineHost>(db_, game_);
     online_error_.clear();
     my_deck_cached_ = -1;
     if (!host_->open(static_cast<uint16_t>(port_), nick_, room_name_, password_, online_error_)) host_.reset();
   }
   ImGui::SameLine();
-  if (ImGui::Button("메뉴로", ImVec2(140, 0))) screen_ = Screen::Menu;
+  if (ImGui::Button(wxstr(1086), ImVec2(140, 0))) screen_ = Screen::Menu;
   if (!online_error_.empty()) ImGui::TextColored(kBad, "%s", online_error_.c_str());
   ImGui::End();
 }
@@ -208,25 +210,26 @@ void App::draw_join(ImVec2 size) {
   }
   ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
   ImGui::SetNextWindowSize(ImVec2(620, 0));
-  ImGui::Begin("참가", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove);
+  ImGui::Begin(wxstr(1301), nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove);
   ImGui::SetNextItemWidth(220);
-  ImGui::InputText("이름", nick_, sizeof nick_);
+  if (!nick_[0]) std::snprintf(nick_, sizeof nick_, "%s", wxstr(1300));
+  ImGui::InputText(wxstr(1299), nick_, sizeof nick_);
   // LAN 방 목록
-  ImGui::SeparatorText("같은 네트워크의 방");
+  ImGui::SeparatorText(wxstr(1298));
   if (!finder_) {
     finder_ = std::make_unique<LanFinder>();
     finder_->search(online_error_);
   }
-  if (ImGui::Button("다시 찾기")) {
+  if (ImGui::Button(wxstr(1297))) {
     online_error_.clear();
     finder_->search(online_error_);
   }
   ImGui::BeginChild("rooms", ImVec2(0, 160), ImGuiChildFlags_Borders);
-  if (finder_->rooms().empty()) ImGui::TextDisabled("찾은 방이 없다(방화벽이 막았거나 다른 네트워크일 수 있다. 아래에 IP를 직접 적는다)");
+  if (finder_->rooms().empty()) ImGui::TextDisabled(wxstr(1296));
   for (const auto& r : finder_->rooms()) {
     char label[256];
-    std::snprintf(label, sizeof label, "%s%s  (%s)  %d/2%s  %s:%u", r.locked ? "[잠김] " : "", r.room_name.c_str(), r.host_name.c_str(),
-                  r.players, r.in_duel ? "  대전 중" : "", r.ip.c_str(), r.port);
+    std::snprintf(label, sizeof label, "%s%s  (%s)  %d/2%s  %s:%u", r.locked ? wxstr(1288) : "", r.room_name.c_str(), r.host_name.c_str(),
+                  r.players, r.in_duel ? wxstr(1295) : "", r.ip.c_str(), r.port);
     if (ImGui::Selectable(label)) {
       std::snprintf(ip_, sizeof ip_, "%s", r.ip.c_str());
       port_ = r.port;
@@ -234,20 +237,20 @@ void App::draw_join(ImVec2 size) {
     }
   }
   ImGui::EndChild();
-  ImGui::SeparatorText("접속");
+  ImGui::SeparatorText(wxstr(1289));
   ImGui::SetNextItemWidth(220);
-  ImGui::InputText("방장 IP", ip_, sizeof ip_);
+  ImGui::InputText(wxstr(1294), ip_, sizeof ip_);
   ImGui::SetNextItemWidth(220);
-  ImGui::InputInt("포트", &port_);
+  ImGui::InputInt(wxstr(1293), &port_);
   ImGui::SetNextItemWidth(220);
-  ImGui::InputText("비밀번호", password_, sizeof password_);
-  ImGui::Checkbox("관전으로 들어가기", &join_spectate_);
-  ImGui::TextUnformatted("덱");
+  ImGui::InputText(wxstr(1292), password_, sizeof password_);
+  ImGui::Checkbox(wxstr(1291), &join_spectate_);
+  ImGui::TextUnformatted(wxstr(1099));
   ImGui::SameLine();
   deck_combo("##joindeck", online_deck_);
   const bool busy = guest_ && guest_->connecting();
   ImGui::BeginDisabled(busy);
-  if (ImGui::Button(busy ? "접속하는 중" : "접속", ImVec2(140, 0))) {
+  if (ImGui::Button(busy ? wxstr(1290) : wxstr(1289), ImVec2(140, 0))) {
     if (!guest_) guest_ = std::make_unique<OnlineGuest>(db_, game_);
     online_error_.clear();
     std::string text;
@@ -258,7 +261,7 @@ void App::draw_join(ImVec2 size) {
   }
   ImGui::EndDisabled();
   ImGui::SameLine();
-  if (ImGui::Button("메뉴로", ImVec2(140, 0))) {
+  if (ImGui::Button(wxstr(1086), ImVec2(140, 0))) {
     leave_online();
     finder_.reset();
     screen_ = Screen::Menu;
@@ -274,7 +277,7 @@ void App::draw_room(ImVec2 size) {
   const int my_seat = hosting ? host_->host_seat() : guest_->spectating() ? -1 : guest_->seat();
   ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
   ImGui::SetNextWindowSize(ImVec2(std::min(size.x - 40, 980.0f), std::min(size.y - 40, 640.0f)));
-  const std::string title = (room.locked ? "[잠김] " : "") + room.room_name + "###room";
+  const std::string title = (room.locked ? wxstr(1288) : "") + room.room_name + "###room";
   ImGui::Begin(title.c_str(), nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize);
   ImGui::TextDisabled("%s", (hosting ? host_->status : guest_->status).c_str());
   if (hosting) {
@@ -286,7 +289,7 @@ void App::draw_room(ImVec2 size) {
       asked = ImGui::GetTime();
     }
     for (const auto& ip : found) ips += (ips.empty() ? "" : ", ") + ip;
-    ImGui::TextDisabled("내 IP: %s  포트 %d   (인터넷 너머라면 포트포워딩이나 가상 LAN이 필요하다)", ips.empty() ? "?" : ips.c_str(), port_);
+    ImGui::TextDisabled(wxstr(1287), ips.empty() ? "?" : ips.c_str(), port_);
   }
 
   ImGui::BeginChild("left", ImVec2(ImGui::GetContentRegionAvail().x * 0.55f, -ImGui::GetFrameHeightWithSpacing() * 1.4f));
@@ -301,7 +304,7 @@ void App::draw_room(ImVec2 size) {
     if (my_deck_loaded_) {
       const wxtest::DeckCheck c = wxtest::check_deck(db_, my_deck_);
       my_deck_problems_ = c.problems;
-      if (!c.error.empty()) my_deck_problems_.push_back("검사 오류: " + c.error);
+      if (!c.error.empty()) my_deck_problems_.push_back(wxstr(1286) + c.error);
     } else {
       my_deck_problems_.push_back(err);
     }
@@ -314,30 +317,30 @@ void App::draw_room(ImVec2 size) {
     const SeatState& s = room.seat[i];
     const bool mine = my_seat == i;
     if (s.name.empty()) {
-      ImGui::TextDisabled("(비어 있음)");
-      if (i_watch && !room.in_duel && ImGui::Button("대전자로")) {
+      ImGui::TextDisabled(wxstr(1138));
+      if (i_watch && !room.in_duel && ImGui::Button(wxstr(1285))) {
         if (hosting) host_->host_to_duelist();
         else guest_->to_duelist();
       }
     } else if (s.host) {
-      ImGui::Text("%s (방장)%s", s.name.c_str(), mine ? " (나)" : "");
+      ImGui::Text(wxstr(1277), s.name.c_str(), mine ? wxstr(1122) : "");
       if (mine) {
         ImGui::SameLine();
         deck_combo("##mydeck", online_deck_);
         problems_list(my_deck_problems_);
-        if (!room.in_duel && ImGui::Button("관전으로", ImVec2(120, 0))) host_->host_to_spectator();
+        if (!room.in_duel && ImGui::Button(wxstr(1279), ImVec2(120, 0))) host_->host_to_spectator();
       }
     } else {
-      ImGui::Text("%s%s", s.name.c_str(), mine ? " (나)" : "");
+      ImGui::Text("%s%s", s.name.c_str(), mine ? wxstr(1122) : "");
       ImGui::SameLine();
-      if (s.ready) ImGui::TextColored(kGood, "준비 완료");
-      else ImGui::TextColored(kWarn, "준비 안 됨");
+      if (s.ready) ImGui::TextColored(kGood, wxstr(1284));
+      else ImGui::TextColored(kWarn, wxstr(1283));
       if (hosting && !room.in_duel) {
         ImGui::SameLine();
-        if (ImGui::SmallButton("강퇴")) host_->kick_seat(i);
+        if (ImGui::SmallButton(wxstr(1276))) host_->kick_seat(i);
       }
       if (mine && !room.in_duel) {
-        ImGui::TextUnformatted("덱");
+        ImGui::TextUnformatted(wxstr(1099));
         ImGui::SameLine();
         if (deck_combo("##joindeck2", online_deck_)) {
           std::string text;
@@ -345,14 +348,14 @@ void App::draw_room(ImVec2 size) {
         }
       }
       if (s.deck_ok || !s.problems.empty()) problems_list(s.problems);
-      else ImGui::TextDisabled("덱을 기다리는 중");
+      else ImGui::TextDisabled(wxstr(1282));
       if (mine && !room.in_duel) {
         const bool can_ready = s.deck_ok || (!room.check_decks && !s.problems.empty());
         ImGui::BeginDisabled(!can_ready && !guest_->ready());
-        if (ImGui::Button(guest_->ready() ? "준비 취소" : "준비", ImVec2(120, 0))) guest_->set_ready(!guest_->ready());
+        if (ImGui::Button(guest_->ready() ? wxstr(1281) : wxstr(1280), ImVec2(120, 0))) guest_->set_ready(!guest_->ready());
         ImGui::EndDisabled();
         ImGui::SameLine();
-        if (ImGui::Button("관전으로", ImVec2(120, 0))) guest_->to_spectator();
+        if (ImGui::Button(wxstr(1279), ImVec2(120, 0))) guest_->to_spectator();
         // 확인용(--join): 덱 검사가 끝나면 바로 준비
         if (dev_auto_start_ && s.deck_ok && !guest_->ready()) {
           guest_->set_ready(true);
@@ -364,30 +367,30 @@ void App::draw_room(ImVec2 size) {
   }
   // 관전자
   const size_t watchers = room.spectators.size() + (room.host_watching ? 1 : 0);
-  ImGui::SeparatorText(("관전 " + std::to_string(watchers) + "명").c_str());
-  if (room.host_watching) ImGui::BulletText("%s (방장)%s", room.host_name.c_str(), hosting ? " (나)" : "");
+  ImGui::SeparatorText((wxstr(1278) + std::to_string(watchers) + wxstr(1143)).c_str());
+  if (room.host_watching) ImGui::BulletText(wxstr(1277), room.host_name.c_str(), hosting ? wxstr(1122) : "");
   for (size_t i = 0; i < room.spectators.size(); ++i) {
     ImGui::BulletText("%s", room.spectators[i].c_str());
     if (hosting) {
       ImGui::SameLine();
       ImGui::PushID(static_cast<int>(i));
-      if (ImGui::SmallButton("강퇴")) host_->kick_spectator(i);
+      if (ImGui::SmallButton(wxstr(1276))) host_->kick_spectator(i);
       ImGui::PopID();
     }
   }
   // 방 설정
-  ImGui::SeparatorText("방 설정");
+  ImGui::SeparatorText(wxstr(1275));
   if (hosting) {
     bool check = room.check_decks;
-    if (ImGui::Checkbox("덱 검사(끄면 문제가 있어도 시작)", &check)) host_->set_check_decks(check);
+    if (ImGui::Checkbox(wxstr(1274), &check)) host_->set_check_decks(check);
   } else {
-    ImGui::TextDisabled("덱 검사: %s", room.check_decks ? "켬" : "끔");
+    ImGui::TextDisabled(wxstr(1273), room.check_decks ? wxstr(1272) : wxstr(1271));
   }
   ImGui::EndChild();
 
   ImGui::SameLine();
   ImGui::BeginChild("right", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() * 1.4f));
-  ImGui::SeparatorText("대화");
+  ImGui::SeparatorText(wxstr(1270));
   draw_chat(ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() - 4);
   ImGui::EndChild();
 
@@ -396,7 +399,7 @@ void App::draw_room(ImVec2 size) {
     const bool my_ok = my_seat < 0 || (my_deck_loaded_ && (!room.check_decks || my_deck_problems_.empty()));
     const bool ready = host_->can_start() && my_ok;
     ImGui::BeginDisabled(!ready);
-    if (ImGui::Button("대전 시작", ImVec2(160, 0)) || (dev_auto_start_ && ready)) {
+    if (ImGui::Button(wxstr(1269), ImVec2(160, 0)) || (dev_auto_start_ && ready)) {
       dev_auto_start_ = false;
       std::random_device rd;
       const uint64_t seed = (static_cast<uint64_t>(rd()) << 32) | rd();
@@ -412,17 +415,17 @@ void App::draw_room(ImVec2 size) {
     ImGui::EndDisabled();
     if (!host_->can_start()) {
       ImGui::SameLine();
-      ImGui::TextDisabled(room.seat[0].name.empty() || room.seat[1].name.empty() ? "대전자를 기다리는 중" : "대전자가 준비하면 시작할 수 있다");
+      ImGui::TextDisabled(room.seat[0].name.empty() || room.seat[1].name.empty() ? wxstr(1268) : wxstr(1267));
     }
     ImGui::SameLine(ImGui::GetWindowWidth() - 170);
-    if (ImGui::Button("방 닫기", ImVec2(160, 0))) {
+    if (ImGui::Button(wxstr(1266), ImVec2(160, 0))) {
       leave_online();
       screen_ = Screen::Menu;
     }
   } else {
-    ImGui::TextDisabled(room.in_duel ? "대전 중(관전으로 따라잡는 중)" : "방장이 대전을 시작하기를 기다리는 중");
+    ImGui::TextDisabled(room.in_duel ? wxstr(1265) : wxstr(1264));
     ImGui::SameLine(ImGui::GetWindowWidth() - 170);
-    if (ImGui::Button("나가기", ImVec2(160, 0))) {
+    if (ImGui::Button(wxstr(1171), ImVec2(160, 0))) {
       leave_online();
       screen_ = Screen::Menu;
     }

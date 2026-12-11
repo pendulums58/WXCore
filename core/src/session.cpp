@@ -13,7 +13,7 @@ Session::Session(DuelConfig cfg) : cfg_(std::move(cfg)) {
   duel_ = std::make_unique<Duel>(cfg_);
 }
 
-bool Session::respond(Response r, std::string* why) {
+bool Session::respond(Response r, Retry* why) {
   if (!duel_->respond(r, why)) return false;
   Entry e;
   e.res = std::move(r);

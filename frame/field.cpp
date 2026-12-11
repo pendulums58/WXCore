@@ -17,6 +17,7 @@
 
 #include "view.h"
 
+#include "strings.h"
 namespace wxframe {
 
 namespace {
@@ -152,7 +153,7 @@ void App::draw_field(ImVec2 pos, ImVec2 size) {
   // 장 배경 그림(textures/bg)이 깔렸으면 바탕을 비운다(그림은 run()이 장·채팅 뒤에 깐다)
   ImGui::PushStyleColor(ImGuiCol_WindowBg, field_bg_ ? IM_COL32(0, 0, 0, 0) : IM_COL32(16, 19, 28, 255));
   // 배경 창: 눌러도 앞으로 올라오지 않는다(요청·더미 창이 뒤에 숨지 않게)
-  ImGui::Begin("장", nullptr,
+  ImGui::Begin(wxstr(1140), nullptr,
                ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
                    ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
                    ImGuiWindowFlags_NoBringToFrontOnFocus);
@@ -185,7 +186,7 @@ void App::draw_field(ImVec2 pos, ImVec2 size) {
 void App::draw_exit_button(ImVec2 right_top) {
   // 온라인: 방장은 방으로 돌아가고, 게스트는 나간다
   const bool hosting = host_ && host_->is_open();
-  const char* label = hosting ? "방으로" : game_.remote() ? "나가기" : game_.replaying() ? "목록으로" : "새 대전";
+  const char* label = hosting ? wxstr(1172) : game_.remote() ? wxstr(1171) : game_.replaying() ? wxstr(1170) : wxstr(1169);
   ImGui::SetCursorScreenPos(ImVec2(right_top.x - ImGui::CalcTextSize(label).x - ImGui::GetStyle().FramePadding.x * 2, right_top.y));
   if (!ImGui::SmallButton(label)) return;
   if (hosting) {
@@ -209,14 +210,14 @@ void App::draw_middle_bar(ImVec2 a, ImVec2 b) {
   dl->AddRectFilled(a, b, IM_COL32(34, 40, 60, 255));
   const wx_game_info& g = game_.model(viewer_).game();
   char buf[128];
-  std::snprintf(buf, sizeof buf, "%u턴  P%d", g.turn_count, g.turn_player + 1);
+  std::snprintf(buf, sizeof buf, wxstr(1168), g.turn_count, g.turn_player + 1);
   const float fs = ImGui::GetFontSize();
   dl->AddText(ImVec2(a.x + 12, (a.y + b.y - fs) / 2),
               g.turn_player == viewer_ ? IM_COL32(120, 200, 255, 255) : IM_COL32(255, 140, 120, 255), buf);
   // 페이즈 줄: 지금 페이즈를 밝게
   static const std::pair<uint32_t, const char*> kPhases[] = {
-      {WX_PHASE_UP, "업"},     {WX_PHASE_DRAW, "드로"},   {WX_PHASE_ENA, "에나"}, {WX_PHASE_GROW, "그로우"},
-      {WX_PHASE_MAIN, "메인"}, {WX_PHASE_ATTACK, "어택"}, {WX_PHASE_END, "엔드"}};
+      {WX_PHASE_UP, wxstr(1167)},     {WX_PHASE_DRAW, wxstr(1166)},   {WX_PHASE_ENA, wxstr(1152)}, {WX_PHASE_GROW, wxstr(1128)},
+      {WX_PHASE_MAIN, wxstr(1034)}, {WX_PHASE_ATTACK, wxstr(1033)}, {WX_PHASE_END, wxstr(1165)}};
   float px = a.x + 12 + ImGui::CalcTextSize(buf).x + 20;
   const bool compact = b.x - a.x < 1000;  // 좁으면 지금 페이즈만
   for (const auto& [bit, name] : kPhases) {
@@ -228,7 +229,7 @@ void App::draw_middle_bar(ImVec2 a, ImVec2 b) {
     px = p1.x + 4;
   }
   if (game_.ended()) {
-    std::snprintf(buf, sizeof buf, "승리: P%d", game_.winner() + 1);
+    std::snprintf(buf, sizeof buf, wxstr(1164), game_.winner() + 1);
     text_center(dl, fs * 1.2f, ImVec2((a.x + b.x) / 2, (a.y + b.y) / 2), IM_COL32(255, 215, 60, 255), buf);
   }
   // 오른쪽 버튼
@@ -241,7 +242,7 @@ void App::draw_middle_bar(ImVec2 a, ImVec2 b) {
     x -= 6;
     return ImGui::Button(label, ImVec2(w, bh));
   };
-  if (game_.practice() && !game_.replaying() && button("되돌리기")) {
+  if (game_.practice() && !game_.replaying() && button(wxstr(1163))) {
     if (ai_active()) ai_undo();
     else game_.undo();
     picks_.clear();
@@ -260,7 +261,7 @@ void App::draw_bar_request(ImVec2 a, ImVec2 b) {
   ImGui::PushClipRect(a, b, true);
   ImGui::AlignTextToFramePadding();
   if (!mine(r)) {
-    ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.5f, 1), "P%d 고르는 중: %s", r.player + 1, hint_name(r.hint));
+    ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.5f, 1), wxstr(1162), r.player + 1, hint_name(r.hint));
     ImGui::PopClipRect();
     return;
   }
@@ -272,9 +273,9 @@ void App::draw_bar_request(ImVec2 a, ImVec2 b) {
     return pressed;
   };
   if (place_handle_) {
-    ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.25f, 1), "%s: 낼 시그니 존을 누른다",
+    ImGui::TextColored(ImVec4(1.0f, 0.85f, 0.25f, 1), wxstr(1161),
                        game_.card_label(viewer_, place_handle_).c_str());
-    if (button("배치 취소")) place_handle_ = 0;
+    if (button(wxstr(1160))) place_handle_ = 0;
     ImGui::PopClipRect();
     return;
   }
@@ -289,8 +290,8 @@ void App::draw_bar_request(ImVec2 a, ImVec2 b) {
       if (o.handle) continue;
       // 프리어택·디펜스 스텝의 끝내기는 어택 페이즈를 끝내는 것이 아니라 어택 스텝으로 넘어간다
       std::string label = o.kind != WX_ACT_END ? action_label(o)
-                          : (r.hint == WX_HINT_PRE_ATTACK || r.hint == WX_HINT_DEFENSE) ? std::string("어택 스텝으로")
-                                                                                       : std::string(phase_name(g.phase)) + " 끝내기";
+                          : (r.hint == WX_HINT_PRE_ATTACK || r.hint == WX_HINT_DEFENSE) ? std::string(wxstr(1159))
+                                                                                       : std::string(phase_name(g.phase)) + wxstr(1158);
       label += "##a" + std::to_string(o.value);
       if (button(label.c_str())) {
         picks_.clear();
@@ -305,18 +306,18 @@ void App::draw_bar_request(ImVec2 a, ImVec2 b) {
       ImGui::Text("%zu/%u", picks_.size(), r.max);
     else
       ImGui::Text("%zu (%u~%u)", picks_.size(), r.min, r.max);
-    if (button(picks_.empty() && r.min == 0 ? "고르지 않고 진행" : "확정", picks_ok())) confirm_picks();
-    if (!picks_.empty() && button("지우기")) picks_.clear();
+    if (button(picks_.empty() && r.min == 0 ? wxstr(1157) : wxstr(1156), picks_ok())) confirm_picks();
+    if (!picks_.empty() && button(wxstr(1080))) picks_.clear();
   }
-  if (r.cancelable && button("취소")) {
+  if (r.cancelable && button(wxstr(1077))) {
     picks_.clear();
     game_.cancel();
   }
-  if (prompt_needed_ && button(prompt_collapsed_ ? "창 펼치기 (Tab)" : "창 접기 (Tab)")) prompt_collapsed_ = !prompt_collapsed_;
+  if (prompt_needed_ && button(prompt_collapsed_ ? wxstr(1155) : wxstr(1154))) prompt_collapsed_ = !prompt_collapsed_;
   const std::string& retry = game_.retry(viewer_);
   if (!retry.empty()) {
     ImGui::SameLine();
-    ImGui::TextColored(ImVec4(1, 0.5f, 0.4f, 1), "다시: %s", retry.c_str());
+    ImGui::TextColored(ImVec4(1, 0.5f, 0.4f, 1), wxstr(1153), retry.c_str());
   }
   ImGui::PopClipRect();
 }
@@ -341,12 +342,12 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
   const float ena_span = g + 2 * S;
   const ImVec2 ena_c = at(-4.5f, g + ena_span / 2);
   slot_rect(dl, ena_c, ImVec2(0.8f * cw * kRatio + 6, ena_span), kSlotFill);
-  if (ena.empty()) text_center(dl, ImGui::GetFontSize() * 0.8f, ena_c, kFaint, "에나");
+  if (ena.empty()) text_center(dl, ImGui::GetFontSize() * 0.8f, ena_c, kFaint, wxstr(1152));
   note_zone(game_.zone(static_cast<uint8_t>(p), "ena"), ena_c, 0.8f * cw, true);
   card_row(ena, ena_c, ena_span - 6, 0.8f * cw, eo);
   if (!ena.empty())
     badge(dl, ImGui::GetFontSize() * 0.8f, at(-4.5f, g + ImGui::GetFontSize() * 0.6f), IM_COL32(0, 0, 0, 200),
-          "에나 " + std::to_string(ena.size()));
+          wxstr(1151) + std::to_string(ena.size()));
 
   // 시그니 줄. 치어 존은 그 플레이어가 처음 쓴 뒤부터(용어집: チアゾーン)
   if (game_.model(viewer_).used(p, FieldModel::kUsedCheer)) field_slot(p, "cheer", at(-3.0f, y_signi), cw);
@@ -414,7 +415,7 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   std::string name = player_name(p);
   if (name.empty()) name = "P" + std::to_string(p + 1);
   line(fs, p == viewer_ ? IM_COL32(120, 200, 255, 255) : IM_COL32(255, 140, 120, 255),
-       name + (p == viewer_ ? " (나)" : " (상대)"));
+       name + (p == viewer_ ? wxstr(1122) : wxstr(1121)));
 
   // 코인: 상한 5개 자리, 가진 만큼 밝게
   const float icon = std::min(fs * 1.3f, (w - 2 * pad) / 5.4f);
@@ -433,17 +434,17 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   }
   y += icon * 1.25f;
 
-  line(fs * 0.85f, kFaint, "라이프 " + std::to_string(life) + "   패 상한 " + std::to_string(info.hand_limit));
+  line(fs * 0.85f, kFaint, wxstr(1150) + std::to_string(life) + wxstr(1149) + std::to_string(info.hand_limit));
   if (m.used(p, FieldModel::kUsedSubscribers))
-    line(fs * 0.85f, IM_COL32(230, 210, 150, 255), "등록자 수 " + std::to_string(info.subscribers) + "만 명");
+    line(fs * 0.85f, IM_COL32(230, 210, 150, 255), wxstr(1148) + std::to_string(info.subscribers) + wxstr(1147));
   if (const uint32_t sb = m.barrier(p, 0), lb = m.barrier(p, 1); sb || lb)
-    line(fs * 0.85f, IM_COL32(150, 220, 255, 255), "시그니 배리어 " + std::to_string(sb) + "   루리그 배리어 " + std::to_string(lb));
+    line(fs * 0.85f, IM_COL32(150, 220, 255, 255), wxstr(1146) + std::to_string(sb) + wxstr(1145) + std::to_string(lb));
   // 絆(카드명): 많으면 칸에 들어가는 만큼만, 나머지는 개수로
   if (const auto& bonds = m.bonds(p); !bonds.empty()) {
-    line(fs * 0.85f, IM_COL32(255, 170, 200, 255), "絆 " + std::to_string(bonds.size()) + "명");
+    line(fs * 0.85f, IM_COL32(255, 170, 200, 255), "絆 " + std::to_string(bonds.size()) + wxstr(1143));
     for (size_t i = 0; i < bonds.size(); ++i) {
       if (y + fs * 0.8f * 1.35f > hi.y - pad) {
-        line(fs * 0.8f, kFaint, "외 " + std::to_string(bonds.size() - i) + "명");
+        line(fs * 0.8f, kFaint, wxstr(1144) + std::to_string(bonds.size() - i) + wxstr(1143));
         break;
       }
       line(fs * 0.8f, IM_COL32(255, 200, 220, 255), " " + game_.db().text_of(bonds[i]).name);
@@ -452,7 +453,7 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   // 플레이어가 얻은 【起】(「このゲームの間、あなたは以下の能力を得る」): 쓸 수 있으면 칸을 밝히고 누르면 고르기 창
   if (p == viewer_ && !card_actions(kPlayerAbility).empty()) {
     dl->AddRect(lo, hi, IM_COL32(255, 210, 90, 255), 6.0f, 0, 2.5f);
-    line(fs * 0.85f, IM_COL32(255, 210, 90, 255), "【起】 발동 (누르기)");
+    line(fs * 0.85f, IM_COL32(255, 210, 90, 255), wxstr(1142));
     const ImVec2 back = ImGui::GetCursorScreenPos();
     ImGui::SetCursorScreenPos(lo);
     ImGui::PushID(p);
@@ -479,7 +480,7 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
     const ImU32 red = IM_COL32(220, 70, 70, 230);
     dl->AddLine(ImVec2(c.x - h, c.y - h), ImVec2(c.x + h, c.y + h), red, th);
     dl->AddLine(ImVec2(c.x - h, c.y + h), ImVec2(c.x + h, c.y - h), red, th);
-    text_center(dl, fit_size(fs, "지워진 존", S * 0.9f), ImVec2(c.x, c.y + h + fs * 0.6f), red, "지워진 존");
+    text_center(dl, fit_size(fs, wxstr(1141), S * 0.9f), ImVec2(c.x, c.y + h + fs * 0.6f), red, wxstr(1141));
     return;
   }
   if (cards.empty()) text_center(dl, fit_size(fs, zone_label(name), S * 0.9f), c, kFaint, zone_label(name));
@@ -513,7 +514,7 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
   if (!cards.empty()) card_widget(cards.back(), c, cw, opt);
   // 키를 여러 장 낼 수 있을 때(夢限 -Ｐ-): 맨 위 키만 그리고 장 수 배지를 누르면 모두 펼쳐 본다
   if (cards.size() > 1) {
-    const std::string label = zone_label(name) + " " + std::to_string(cards.size()) + "장";
+    const std::string label = zone_label(name) + " " + std::to_string(cards.size()) + wxstr(1140);
     const ImVec2 bc(c.x, c.y + S / 2 - fs * 0.7f);
     badge(dl, fs, bc, IM_COL32(0, 0, 0, 200), label);
     const float bw = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, label.c_str()).x + fs;
@@ -671,7 +672,7 @@ void App::card_widget(uint32_t handle, ImVec2 c, float w, const CardOpt& opt) {
     quad(c, w * 1.08f, h * 1.08f, rot, q);
     const float a = std::sin(static_cast<float>(ImGui::GetTime()) * 12) > 0 ? 1.0f : 0.3f;
     dl->AddPolyline(q, 4, ImGui::GetColorU32(ImVec4(1.0f, 0.3f, 0.3f, a)), ImDrawFlags_Closed, 4.0f);
-    badge(dl, fs, ImVec2(c.x, c.y + box.y / 2 - fs * 0.8f), IM_COL32(190, 40, 40, 235), "대상");
+    badge(dl, fs, ImVec2(c.x, c.y + box.y / 2 - fs * 0.8f), IM_COL32(190, 40, 40, 235), wxstr(1139));
   }
 
   const bool can = selectable(handle);
@@ -783,7 +784,7 @@ void App::draw_zone_window() {
   if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
     const auto all = game_.zone_cards(viewer_, open_zone_);
     draw_thumbs(std::vector<uint32_t>(all.rbegin(), all.rend()), 90.0f);  // 위(마지막) 카드부터
-    if (all.empty()) ImGui::TextDisabled("(비어 있음)");
+    if (all.empty()) ImGui::TextDisabled(wxstr(1138));
   }
   ImGui::End();
   if (!open) open_zone_ = -1;
@@ -806,11 +807,11 @@ void App::draw_host_window() {
   const std::string title = game_.card_label(viewer_, open_host_) + "###host";
   if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
     if (!attached.empty()) {
-      ImGui::Text("붙은 카드 %d장", static_cast<int>(attached.size()));
+      ImGui::Text(wxstr(1137), static_cast<int>(attached.size()));
       draw_thumbs(attached, 90.0f);
     }
     if (!under.empty()) {
-      ImGui::Text("밑의 카드 %d장", static_cast<int>(under.size()));
+      ImGui::Text(wxstr(1136), static_cast<int>(under.size()));
       std::reverse(under.begin(), under.end());  // 위 카드부터
       draw_thumbs(under, 90.0f);
     }
@@ -970,7 +971,7 @@ void App::draw_ability_picker() {
   ImGui::SetNextWindowPos(ImVec2(field_center_.x, field_center_.y - 30), ImGuiCond_Appearing, ImVec2(0.5f, 1.0f));
   ImGui::SetNextWindowFocus();
   ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(24, 28, 40, 255));
-  const bool shown = ImGui::Begin("【起】 능력###ability", nullptr,
+  const bool shown = ImGui::Begin(wxstr(1135), nullptr,
                                   ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
   ImGui::PopStyleColor();
   if (!shown) {
@@ -978,14 +979,14 @@ void App::draw_ability_picker() {
     return;
   }
   if (ability_handle_ == kPlayerAbility) {
-    ImGui::TextColored(ImVec4(0.95f, 0.8f, 0.45f, 1), "플레이어가 얻은 능력");
-    ImGui::TextDisabled("발동할 능력을 누른다");
+    ImGui::TextColored(ImVec4(0.95f, 0.8f, 0.45f, 1), wxstr(1134));
+    ImGui::TextDisabled(wxstr(1133));
   } else {
     option_card(ability_handle_, 48.0f);
     ImGui::SameLine();
     ImGui::BeginGroup();
     source_label(ability_handle_);
-    ImGui::TextDisabled("발동할 능력을 누른다");
+    ImGui::TextDisabled(wxstr(1133));
     ImGui::EndGroup();
   }
   ImGui::Separator();
@@ -995,7 +996,7 @@ void App::draw_ability_picker() {
     if (i) ImGui::Separator();
     if (o.desc && !game_.db().desc_text(o.desc).empty()) desc_text(o.desc, 420.0f);
     else ImGui::Text("【起】 %zu", i + 1);
-    const bool pressed = ImGui::Button("발동", ImVec2(140, 0));
+    const bool pressed = ImGui::Button(wxstr(1132), ImVec2(140, 0));
     ImGui::PopID();
     if (pressed) {
       ability_handle_ = 0;
@@ -1005,7 +1006,7 @@ void App::draw_ability_picker() {
     }
   }
   ImGui::Separator();
-  if (ImGui::Button("취소", ImVec2(140, 0))) ability_handle_ = 0;
+  if (ImGui::Button(wxstr(1077), ImVec2(140, 0))) ability_handle_ = 0;
   ImGui::End();
 }
 
@@ -1032,24 +1033,24 @@ void App::draw_action_menu() {
       case WX_ACT_PLAY_SIGNI:
         if (placed_item) continue;
         placed_item = true;
-        if (ImGui::Selectable("배치")) {
+        if (ImGui::Selectable(wxstr(1131))) {
           place_handle_ = menu_handle_;
           menu_handle_ = 0;
         }
         continue;
-      case WX_ACT_USE: label = "사용"; break;
+      case WX_ACT_USE: label = wxstr(1130); break;
       case WX_ACT_ABILITY:
         // 【起】 능력은 하나여도 고르기 창에서 전문을 보고 발동한다
         if (ability_item) continue;
         ability_item = true;
-        if (ImGui::Selectable("【起】 발동")) {
+        if (ImGui::Selectable(wxstr(1129))) {
           ability_handle_ = menu_handle_;
           menu_handle_ = 0;
         }
         continue;
-      case WX_ACT_GROW: label = "그로우"; break;
-      case WX_ACT_KEY: label = "키 내기"; break;
-      case WX_ACT_RESONA: label = "레조나 내기"; break;
+      case WX_ACT_GROW: label = wxstr(1128); break;
+      case WX_ACT_KEY: label = wxstr(1127); break;
+      case WX_ACT_RESONA: label = wxstr(1126); break;
       default: label = action_label(o); break;
     }
     label += "##" + std::to_string(o.value);
@@ -1196,7 +1197,7 @@ void App::update_fx() {
         Toast t{f.who, f.cid, {}, now};
         for (uint32_t d : f.modes)
           if (const std::string s = game_.db().desc_text(d); !s.empty()) t.body += (t.body.empty() ? "" : "\n") + s;
-        if (!f.declared.empty()) t.body += (t.body.empty() ? "" : "\n") + ("선언: " + f.declared);
+        if (!f.declared.empty()) t.body += (t.body.empty() ? "" : "\n") + (wxstr(1125) + f.declared);
         if (!t.body.empty()) toasts_.push_back(std::move(t));
         if (toasts_.size() > 3) toasts_.erase(toasts_.begin());
       }
@@ -1241,8 +1242,8 @@ void App::draw_fx() {
       if (sx > 0.35f) text_center(dl, r * 0.9f * sx, c, edge, face == 0 ? "P1" : "P2");
       const float fs = ImGui::GetFontSize() * 1.6f;
       const ImU32 tc = ImGui::GetColorU32(ImVec4(1, 1, 1, alpha));
-      std::string msg = "코인토스";
-      if (t >= kSpin) msg = "P" + std::to_string(coin_first_ + 1) + " 선공" + (coin_first_ == viewer_ ? " (나)" : " (상대)");
+      std::string msg = wxstr(1124);
+      if (t >= kSpin) msg = "P" + std::to_string(coin_first_ + 1) + wxstr(1123) + (coin_first_ == viewer_ ? wxstr(1122) : wxstr(1121));
       text_center(dl, fs, ImVec2(c.x, c.y + r + fs), tc, msg);
     }
   }
@@ -1255,8 +1256,8 @@ void App::draw_fx() {
     for (const Toast& t : toasts_) {
       const float e = static_cast<float>(now - t.t0);
       const float alpha = e < kFadeIn ? e / kFadeIn : e > kHold ? 1.0f - (e - kHold) / (kEnd - kHold) : 1.0f;
-      const std::string head = std::string(t.who == viewer_ ? "나" : "상대") + " · " +
-                               (t.cid ? game_.db().text_of(t.cid).name : std::string("카드"));
+      const std::string head = std::string(t.who == viewer_ ? wxstr(1120) : wxstr(1119)) + " · " +
+                               (t.cid ? game_.db().text_of(t.cid).name : std::string(wxstr(1118)));
       const ImVec2 hs = rich_text_at(dl, ImVec2(0, 0), head, width, 0, false);
       const ImVec2 bs = rich_text_at(dl, ImVec2(0, 0), t.body, width, 0, false);
       const ImVec2 a(c.x - width / 2 - pad, y), b(c.x + width / 2 + pad, y + hs.y + bs.y + 2 + pad * 2);
@@ -1291,7 +1292,7 @@ void App::draw_fx() {
         dl->AddRectFilled(a, b, IM_COL32(60, 66, 84, static_cast<int>(255 * alpha)), 8.0f);
       dl->AddRect(a, b, ImGui::GetColorU32(ImVec4(1.0f, 0.85f, 0.35f, alpha)), 8.0f, 0, 3.0f);
       const float fs = ImGui::GetFontSize() * 1.1f;
-      const std::string label = (flash_.who == viewer_ ? "발동: " : "상대 발동: ") + game_.db().text_of(flash_.cid).name;
+      const std::string label = (flash_.who == viewer_ ? wxstr(1117) : wxstr(1116)) + game_.db().text_of(flash_.cid).name;
       const float tw = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, label.c_str()).x;
       const ImVec2 lp(c.x - tw / 2, b.y + 8);
       dl->AddRectFilled(ImVec2(lp.x - 8, lp.y - 4), ImVec2(lp.x + tw + 8, lp.y + fs + 4),

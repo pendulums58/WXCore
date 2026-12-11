@@ -19,6 +19,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+import lang_blocks
+
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "carddb_test"
 ZIP = ROOT / "carddb_test.zip"
@@ -38,7 +40,7 @@ def main():
     shutil.copyfile(db_path, OUT / "wixoss.db")
     shutil.copytree(ROOT / "script", OUT / "script")
     shutil.copytree(ROOT / "formats", OUT / "formats")
-    shutil.copytree(ROOT / "lang", OUT / "lang")
+    lang_blocks.copy("클래스", OUT)  # 클래스 이름만(화면 문구는 클라이언트 zip에)
     if (ROOT / "icons" / "icons.json").exists():
         shutil.copytree(ROOT / "icons", OUT / "icons")
     missing = []

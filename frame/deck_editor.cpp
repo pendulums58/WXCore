@@ -16,6 +16,7 @@
 #include "deck_check.h"
 #include "view.h"
 
+#include "strings.h"
 namespace wxframe {
 
 namespace {
@@ -35,22 +36,22 @@ void card_image(ImDrawList* dl, const Texture& t, ImVec2 a, ImVec2 b) {
 }
 
 const char* const kFormats[] = {"diva", "key", "allstar"};
-const char* const kFormatLabels[] = {"디바 셀렉션", "키 셀렉션", "올스타"};
+const char* const kFormatLabels[] = {wxstr(1115), wxstr(1114), wxstr(1113)};
 
 struct TypeFilter {
   const char* label;
   uint32_t bits;  // 0 = 전부
 };
 const TypeFilter kTypeFilters[] = {
-    {"전부", 0},
-    {"루리그", wx::TYPE_LRIG},
-    {"어시스트 루리그", wx::TYPE_ASSIST_LRIG},
-    {"아츠", wx::TYPE_ARTS},
-    {"피스", wx::TYPE_PIECE},
-    {"키", wx::TYPE_KEY},
-    {"레조나", wx::TYPE_RESONA},
-    {"시그니", wx::TYPE_SIGNI},
-    {"스펠", wx::TYPE_SPELL},
+    {wxstr(1043), 0},
+    {wxstr(1112), wx::TYPE_LRIG},
+    {wxstr(1111), wx::TYPE_ASSIST_LRIG},
+    {wxstr(1110), wx::TYPE_ARTS},
+    {wxstr(1109), wx::TYPE_PIECE},
+    {wxstr(1108), wx::TYPE_KEY},
+    {wxstr(1107), wx::TYPE_RESONA},
+    {wxstr(1106), wx::TYPE_SIGNI},
+    {wxstr(1105), wx::TYPE_SPELL},
 };
 
 const struct {
@@ -58,9 +59,9 @@ const struct {
   const char* label;
   ImVec4 col;
 } kColors[] = {
-    {wx::COLOR_WHITE, "백", {0.92f, 0.92f, 0.85f, 1}}, {wx::COLOR_RED, "적", {0.95f, 0.35f, 0.35f, 1}},
-    {wx::COLOR_BLUE, "청", {0.35f, 0.6f, 1.0f, 1}},    {wx::COLOR_GREEN, "녹", {0.35f, 0.85f, 0.45f, 1}},
-    {wx::COLOR_BLACK, "흑", {0.7f, 0.5f, 0.85f, 1}},
+    {wx::COLOR_WHITE, wxstr(1104), {0.92f, 0.92f, 0.85f, 1}}, {wx::COLOR_RED, wxstr(1103), {0.95f, 0.35f, 0.35f, 1}},
+    {wx::COLOR_BLUE, wxstr(1102), {0.35f, 0.6f, 1.0f, 1}},    {wx::COLOR_GREEN, wxstr(1101), {0.35f, 0.85f, 0.45f, 1}},
+    {wx::COLOR_BLACK, wxstr(1100), {0.7f, 0.5f, 0.85f, 1}},
 };
 constexpr uint8_t kColorMask = 31;
 // 검색 필터 전용 비트(MTG 아레나의 무색·다색 버튼처럼)
@@ -93,7 +94,7 @@ std::string color_label(uint8_t color) {
   std::string s;
   for (const auto& c : kColors)
     if (color & c.bit) s += c.label;
-  return s.empty() ? "무" : s;
+  return s.empty() ? wxstr(1059) : s;
 }
 
 // 덱 포맷 → 검색 포맷(올스타는 모든 카드라 「전부」)
@@ -144,7 +145,7 @@ void App::draw_deck_editor(ImVec2 size) {
       ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar;
   ImGui::SetNextWindowPos(ImVec2(left_w, 0));
   ImGui::SetNextWindowSize(ImVec2(size.x - left_w - right_w, size.y));
-  ImGui::Begin("덱", nullptr, fixed);
+  ImGui::Begin(wxstr(1099), nullptr, fixed);
   ed_toolbar();
   ImGui::Separator();
   ed_deck_area();
@@ -152,7 +153,7 @@ void App::draw_deck_editor(ImVec2 size) {
 
   ImGui::SetNextWindowPos(ImVec2(size.x - right_w, 0));
   ImGui::SetNextWindowSize(ImVec2(right_w, size.y));
-  ImGui::Begin("검색", nullptr, fixed);
+  ImGui::Begin(wxstr(1098), nullptr, fixed);
   ed_search_panel();
   ImGui::End();
   if (bg) ImGui::PopStyleColor();
@@ -168,7 +169,7 @@ void App::ed_new() {
   ed_.deck.format = "diva";
   ed_.pool = pool_of(ed_.deck.format);
   ed_.sel = -1;
-  std::snprintf(ed_.name, sizeof ed_.name, "새 덱");
+  std::snprintf(ed_.name, sizeof ed_.name, wxstr(1089));
   ed_.save_as[0] = 0;
   ed_.dirty = false;
   ed_.results_dirty = true;
@@ -181,7 +182,7 @@ void App::ed_load(int file) {
   wxtest::DeckFile d;
   std::string err;
   if (!wxtest::load_deck(wxtest::data_dir() + "/decks/" + decks_[file] + ".json", db_, d, err)) {
-    ed_.message = "읽기 실패: " + err;
+    ed_.message = wxstr(1097) + err;
     return;
   }
   ed_.file = file;
@@ -202,20 +203,20 @@ bool App::ed_save(const std::string& file_stem) {
   for (char& c : stem)
     if (std::strchr("\\/:*?\"<>|", c)) c = '_';
   if (stem.empty()) {
-    ed_.message = "파일 이름이 비었음";
+    ed_.message = wxstr(1096);
     return false;
   }
   ed_.deck.name = ed_.name;
   std::string err;
   if (!wxtest::save_deck(wxtest::data_dir() + "/decks/" + stem + ".json", ed_.deck, err)) {
-    ed_.message = "저장 실패: " + err;
+    ed_.message = wxstr(1095) + err;
     return false;
   }
   reload_deck_list();
   ed_.file = static_cast<int>(std::find(decks_.begin(), decks_.end(), stem) - decks_.begin());
   std::snprintf(ed_.save_as, sizeof ed_.save_as, "%s", stem.c_str());
   ed_.dirty = false;
-  ed_.message = "저장함: decks/" + stem + ".json";
+  ed_.message = wxstr(1094) + stem + ".json";
   return true;
 }
 
@@ -300,10 +301,10 @@ void App::ed_print_strip() {
   const wx::Cid cid = cards[ed_.sel];
   const int n = db_.print_count(cid);
   int& cur = idx[ed_.sel];
-  ImGui::Text("판본 %d / %d", cur, n);
+  ImGui::Text(wxstr(1093), cur, n);
   if (n > 1) {
     ImGui::SameLine();
-    if (ImGui::SmallButton("이 카드 전부"))  // 덱의 같은 카드를 모두 이 판본으로
+    if (ImGui::SmallButton(wxstr(1092)))  // 덱의 같은 카드를 모두 이 판본으로
       for (size_t i = 0; i < cards.size(); ++i)
         if (cards[i] == cid && idx[i] != cur) {
           idx[i] = cur;
@@ -342,9 +343,9 @@ void App::ed_print_strip() {
 void App::ed_toolbar() {
   // 1줄: 덱 고르기와 파일 조작
   ImGui::SetNextItemWidth(260);
-  const char* cur = ed_.file >= 0 && ed_.file < static_cast<int>(decks_.size()) ? decks_[ed_.file].c_str() : "(새 덱)";
+  const char* cur = ed_.file >= 0 && ed_.file < static_cast<int>(decks_.size()) ? decks_[ed_.file].c_str() : wxstr(1091);
   if (ImGui::BeginCombo("##decks", cur, ImGuiComboFlags_HeightLarge)) {
-    ImGui::Checkbox("AI 덱 보기", &ed_.show_ai);
+    ImGui::Checkbox(wxstr(1090), &ed_.show_ai);
     ImGui::Separator();
     for (int i = 0; i < static_cast<int>(decks_.size()); ++i)
       if ((ed_.show_ai || !is_ai_deck(decks_[i]) || i == ed_.file) && ImGui::Selectable(decks_[i].c_str(), i == ed_.file)) {
@@ -354,23 +355,23 @@ void App::ed_toolbar() {
     ImGui::EndCombo();
   }
   ImGui::SameLine();
-  if (ImGui::Button("새 덱")) {
+  if (ImGui::Button(wxstr(1089))) {
     if (ed_.dirty) ed_.pending_file = -1;
     else ed_new();
   }
   ImGui::SameLine();
-  if (ImGui::Button("저장")) {
+  if (ImGui::Button(wxstr(1082))) {
     if (ed_.file >= 0) ed_save(decks_[ed_.file]);
     else ImGui::OpenPopup("save_as");
   }
   ImGui::SameLine();
-  if (ImGui::Button("다른 이름으로")) ImGui::OpenPopup("save_as");
+  if (ImGui::Button(wxstr(1088))) ImGui::OpenPopup("save_as");
   ImGui::SameLine();
   ImGui::BeginDisabled(ed_.file < 0);
-  if (ImGui::Button("삭제")) ImGui::OpenPopup("delete");
+  if (ImGui::Button(wxstr(1087))) ImGui::OpenPopup("delete");
   ImGui::EndDisabled();
   ImGui::SameLine();
-  if (ImGui::Button("메뉴로")) {
+  if (ImGui::Button(wxstr(1086))) {
     if (ed_.dirty) ed_.pending_file = -3;  // -3 = 메뉴로
     else screen_ = Screen::Menu;
   }
@@ -389,9 +390,9 @@ void App::ed_toolbar() {
     ed_validate();
   }
   ImGui::SameLine();
-  if (ImGui::Button("정렬")) ed_sort();
+  if (ImGui::Button(wxstr(1060))) ed_sort();
   ImGui::SameLine();
-  if (ImGui::Button("비우기")) {
+  if (ImGui::Button(wxstr(1085))) {
     ed_.deck.lrig.clear();
     ed_.deck.main.clear();
     ed_.deck.start_center = 0;
@@ -400,22 +401,22 @@ void App::ed_toolbar() {
     ed_validate();
   }
   ImGui::SameLine();
-  if (ed_.dirty) ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), "저장 안 함");
+  if (ed_.dirty) ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), wxstr(1084));
   else if (!ed_.message.empty()) ImGui::TextDisabled("%s", ed_.message.c_str());
 
   // 다른 이름으로 저장
   if (ImGui::BeginPopup("save_as")) {
-    ImGui::TextUnformatted("파일 이름(decks/○○.json)");
+    ImGui::TextUnformatted(wxstr(1083));
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
     const bool enter = ImGui::InputText("##file", ed_.save_as, sizeof ed_.save_as, ImGuiInputTextFlags_EnterReturnsTrue);
-    if ((ImGui::Button("저장") || enter) && ed_save(ed_.save_as)) ImGui::CloseCurrentPopup();
+    if ((ImGui::Button(wxstr(1082)) || enter) && ed_save(ed_.save_as)) ImGui::CloseCurrentPopup();
     ImGui::SameLine();
-    if (ImGui::Button("취소")) ImGui::CloseCurrentPopup();
+    if (ImGui::Button(wxstr(1077))) ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
   }
   if (ImGui::BeginPopup("delete")) {
-    ImGui::Text("decks/%s.json 을 지울까?", ed_.file >= 0 ? decks_[ed_.file].c_str() : "");
-    if (ImGui::Button("지우기")) {
+    ImGui::Text(wxstr(1081), ed_.file >= 0 ? decks_[ed_.file].c_str() : "");
+    if (ImGui::Button(wxstr(1080))) {
       std::error_code ec;
       std::filesystem::remove(wxtest::data_dir() + "/decks/" + decks_[ed_.file] + ".json", ec);
       reload_deck_list();
@@ -424,14 +425,14 @@ void App::ed_toolbar() {
       ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    if (ImGui::Button("취소")) ImGui::CloseCurrentPopup();
+    if (ImGui::Button(wxstr(1077))) ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
   }
   // 저장 안 한 변경이 있을 때 넘어가기
   if (ed_.pending_file != -2) ImGui::OpenPopup("discard");
   if (ImGui::BeginPopupModal("discard", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::TextUnformatted("저장하지 않은 변경이 있다. 버리고 넘어갈까?");
-    if (ImGui::Button("버리기")) {
+    ImGui::TextUnformatted(wxstr(1079));
+    if (ImGui::Button(wxstr(1078))) {
       const int to = ed_.pending_file;
       ed_.pending_file = -2;
       ed_.dirty = false;
@@ -441,7 +442,7 @@ void App::ed_toolbar() {
       ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    if (ImGui::Button("취소")) {
+    if (ImGui::Button(wxstr(1077))) {
       ed_.pending_file = -2;
       ImGui::CloseCurrentPopup();
     }
@@ -479,7 +480,7 @@ void App::ed_card_grid(const char* id, std::vector<wx::Cid>& cards, bool lrig, i
     const bool assist = lrig && std::count(ed_.deck.start_assists.begin(), ed_.deck.start_assists.end(), cid) > 0;
     if (center || assist) {
       dl->AddRect(a, b, center ? IM_COL32(255, 200, 60, 255) : IM_COL32(120, 200, 255, 255), 0, 0, 3.0f);
-      const char* tag = center ? "센터" : "어시스트";
+      const char* tag = center ? wxstr(1076) : wxstr(1075);
       const float fs = ImGui::GetFontSize() * 0.75f;
       const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, tag);
       dl->AddRectFilled(ImVec2(a.x, b.y - ts.y - 4), ImVec2(a.x + ts.x + 8, b.y), IM_COL32(0, 0, 0, 200));
@@ -523,17 +524,17 @@ void App::ed_card_grid(const char* id, std::vector<wx::Cid>& cards, bool lrig, i
     ImGui::TextDisabled("%s", e ? e->name.c_str() : "");
     auto& as = ed_.deck.start_assists;
     const bool in_assist = std::count(as.begin(), as.end(), c) > 0;
-    if (e && (e->type & wx::TYPE_LRIG) && ImGui::Selectable("시작 센터 루리그로")) {
+    if (e && (e->type & wx::TYPE_LRIG) && ImGui::Selectable(wxstr(1074))) {
       std::erase(as, c);
       ed_.deck.start_center = c;
       ed_.dirty = true;
     }
-    if (e && !in_assist && as.size() < 2 && ImGui::Selectable("시작 어시스트 루리그로")) {
+    if (e && !in_assist && as.size() < 2 && ImGui::Selectable(wxstr(1073))) {
       if (ed_.deck.start_center == c) ed_.deck.start_center = 0;
       as.push_back(c);
       ed_.dirty = true;
     }
-    if ((ed_.deck.start_center == c || in_assist) && ImGui::Selectable("시작 루리그에서 빼기")) {
+    if ((ed_.deck.start_center == c || in_assist) && ImGui::Selectable(wxstr(1072))) {
       if (ed_.deck.start_center == c) ed_.deck.start_center = 0;
       std::erase(as, c);
       ed_.dirty = true;
@@ -551,16 +552,16 @@ void App::ed_deck_area() {
   int lb = 0;
   for (wx::Cid c : ed_.deck.main)
     if (const wxtest::CardEntry* e = db_.entry(c); e && e->life_burst) ++lb;
-  ImGui::Text("루리그 덱  %zu장", ed_.deck.lrig.size());
+  ImGui::Text(wxstr(1071), ed_.deck.lrig.size());
   ImGui::SameLine();
-  ImGui::TextDisabled("(카드를 누르면 왼쪽에서 판본 바꾸기, 레벨 0 루리그는 시작 루리그 지정, 우클릭으로 빼기)");
+  ImGui::TextDisabled(wxstr(1070));
   ed_card_grid("lrig", ed_.deck.lrig, true, 12);
   ImGui::Spacing();
-  ImGui::Text("메인 덱  %zu장   라이프 버스트 %d장", ed_.deck.main.size(), lb);
+  ImGui::Text(wxstr(1069), ed_.deck.main.size(), lb);
   ed_card_grid("main", ed_.deck.main, false, 10);
   ImGui::Spacing();
   if (ed_.problems.empty()) {
-    ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.5f, 1), "덱 검사 통과 (%s)", kFormatLabels[format_index(ed_.deck.format)]);
+    ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.5f, 1), wxstr(1068), kFormatLabels[format_index(ed_.deck.format)]);
   } else {
     for (const auto& p : ed_.problems) ImGui::TextColored(ImVec4(1, 0.5f, 0.4f, 1), "· %s", p.c_str());
   }
@@ -695,17 +696,17 @@ bool range_input(const char* label, int& lo, int& hi) {
 
 void App::ed_search_panel() {
   ImGui::SetNextItemWidth(-1);
-  if (ImGui::InputTextWithHint("##q", "이름·클래스·텍스트", ed_.query, sizeof ed_.query)) ed_.results_dirty = true;
+  if (ImGui::InputTextWithHint("##q", wxstr(1067), ed_.query, sizeof ed_.query)) ed_.results_dirty = true;
   if (!ed_.lists_ready && db_.is_open()) ed_build_lists();
   bool& dirty = ed_.results_dirty;
   ImGui::SetNextItemWidth(150);
   const char* labels[std::size(kTypeFilters)];
   for (size_t i = 0; i < std::size(kTypeFilters); ++i) labels[i] = kTypeFilters[i].label;
-  if (ImGui::Combo("종류", &ed_.type, labels, static_cast<int>(std::size(kTypeFilters)))) dirty = true;
+  if (ImGui::Combo(wxstr(1066), &ed_.type, labels, static_cast<int>(std::size(kTypeFilters)))) dirty = true;
   ImGui::SameLine();
   ImGui::SetNextItemWidth(110);
-  const char* sorts[] = {"번호순", "레벨순", "파워순", "코스트순", "이름순"};
-  if (ImGui::Combo("정렬", &ed_.sort, sorts, 5)) dirty = true;
+  const char* sorts[] = {wxstr(1065), wxstr(1064), wxstr(1063), wxstr(1062), wxstr(1061)};
+  if (ImGui::Combo(wxstr(1060), &ed_.sort, sorts, 5)) dirty = true;
   for (const auto& c : kColors) {
     ImGui::PushStyleColor(ImGuiCol_Text, c.col);
     bool on = (ed_.colors & c.bit) != 0;
@@ -722,8 +723,8 @@ void App::ed_search_panel() {
     ImVec4 col;
     const char* tip;
   } extras[] = {
-      {kFilterColorless, "무", {0.65f, 0.65f, 0.65f, 1}, "색이 없는 카드"},
-      {kFilterMulti, "다색", {0.95f, 0.8f, 0.3f, 1}, "2색 이상인 카드만. 색을 같이 고르면 그 색을 전부 가진 카드"},
+      {kFilterColorless, wxstr(1059), {0.65f, 0.65f, 0.65f, 1}, wxstr(1058)},
+      {kFilterMulti, wxstr(1057), {0.95f, 0.8f, 0.3f, 1}, wxstr(1056)},
   };
   for (const auto& x : extras) {
     ImGui::PushStyleColor(ImGuiCol_Text, x.col);
@@ -739,31 +740,31 @@ void App::ed_search_panel() {
   ImGui::NewLine();
   // 포맷: 그 포맷에서 쓸 수 있는 카드만(유프로의 금지 목록 필터처럼). 덱 포맷과 따로 바꿀 수 있다
   {
-    const char* fl[] = {"전부", kFormatLabels[0], kFormatLabels[1]};
+    const char* fl[] = {wxstr(1043), kFormatLabels[0], kFormatLabels[1]};
     int sel = ed_.pool + 1;
     ImGui::SetNextItemWidth(150);
-    if (ImGui::Combo("포맷", &sel, fl, 3)) {
+    if (ImGui::Combo(wxstr(1055), &sel, fl, 3)) {
       ed_.pool = sel - 1;
       dirty = true;
     }
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("그 포맷에서 쓸 수 있는 카드만 검색한다(올스타는 「전부」)");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip(wxstr(1054));
   }
   ImGui::SameLine();
-  if (ImGui::Checkbox("구현된 카드만", &ed_.scripted)) dirty = true;
-  if (ImGui::IsItemHovered()) ImGui::SetTooltip("스크립트가 있거나 능력이 없는 카드(바닐라)");
+  if (ImGui::Checkbox(wxstr(1053), &ed_.scripted)) dirty = true;
+  if (ImGui::IsItemHovered()) ImGui::SetTooltip(wxstr(1052));
 
-  if (ImGui::CollapsingHeader("상세 필터")) {
-    dirty |= range_input("레벨", ed_.level_min, ed_.level_max);
-    dirty |= range_input("파워", ed_.power_min, ed_.power_max);
-    dirty |= range_input("코스트", ed_.cost_min, ed_.cost_max);
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("에나 코스트 합계(그로우 코스트 포함, 《無》도 센다)");
+  if (ImGui::CollapsingHeader(wxstr(1051))) {
+    dirty |= range_input(wxstr(1050), ed_.level_min, ed_.level_max);
+    dirty |= range_input(wxstr(1049), ed_.power_min, ed_.power_max);
+    dirty |= range_input(wxstr(1048), ed_.cost_min, ed_.cost_max);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip(wxstr(1047));
 
     // 시그니 클래스
-    ImGui::TextUnformatted("클래스");
+    ImGui::TextUnformatted(wxstr(1046));
     ImGui::SameLine(90);
     ImGui::SetNextItemWidth(-1);
-    if (ImGui::BeginCombo("##class", ed_.signi_class.empty() ? "전부" : ed_.signi_class.c_str(), ImGuiComboFlags_HeightLarge)) {
-      if (ImGui::Selectable("전부", ed_.signi_class.empty())) ed_.signi_class.clear(), dirty = true;
+    if (ImGui::BeginCombo("##class", ed_.signi_class.empty() ? wxstr(1043) : ed_.signi_class.c_str(), ImGuiComboFlags_HeightLarge)) {
+      if (ImGui::Selectable(wxstr(1043), ed_.signi_class.empty())) ed_.signi_class.clear(), dirty = true;
       for (const auto& c : ed_.class_list)
         if (ImGui::Selectable(c.c_str(), c == ed_.signi_class)) ed_.signi_class = c, dirty = true;
       ImGui::EndCombo();
@@ -774,43 +775,43 @@ void App::ed_search_panel() {
         if (t == id) return n;
       return "?";
     };
-    ImGui::TextUnformatted("루리그 타입");
+    ImGui::TextUnformatted(wxstr(1045));
     ImGui::SameLine(90);
     ImGui::SetNextItemWidth(-1);
-    if (ImGui::BeginCombo("##ltype", ed_.lrig_type ? type_name(ed_.lrig_type).c_str() : "전부", ImGuiComboFlags_HeightLarge)) {
-      if (ImGui::Selectable("전부", ed_.lrig_type == 0)) ed_.lrig_type = 0, dirty = true;
+    if (ImGui::BeginCombo("##ltype", ed_.lrig_type ? type_name(ed_.lrig_type).c_str() : wxstr(1043), ImGuiComboFlags_HeightLarge)) {
+      if (ImGui::Selectable(wxstr(1043), ed_.lrig_type == 0)) ed_.lrig_type = 0, dirty = true;
       for (const auto& [t, n] : ed_.lrig_type_list)
         if (ImGui::Selectable(n.c_str(), t == ed_.lrig_type)) ed_.lrig_type = t, dirty = true;
       ImGui::EndCombo();
     }
-    ImGui::TextUnformatted("한정 조건");
+    ImGui::TextUnformatted(wxstr(1044));
     ImGui::SameLine(90);
     ImGui::SetNextItemWidth(-1);
-    const std::string lim = ed_.limit < 0 ? "전부" : ed_.limit == 0 ? "한정 없음" : type_name(static_cast<uint32_t>(ed_.limit)) + " 한정";
+    const std::string lim = ed_.limit < 0 ? wxstr(1043) : ed_.limit == 0 ? wxstr(1042) : type_name(static_cast<uint32_t>(ed_.limit)) + wxstr(1041);
     if (ImGui::BeginCombo("##limit", lim.c_str(), ImGuiComboFlags_HeightLarge)) {
-      if (ImGui::Selectable("전부", ed_.limit < 0)) ed_.limit = -1, dirty = true;
-      if (ImGui::Selectable("한정 없음", ed_.limit == 0)) ed_.limit = 0, dirty = true;
+      if (ImGui::Selectable(wxstr(1043), ed_.limit < 0)) ed_.limit = -1, dirty = true;
+      if (ImGui::Selectable(wxstr(1042), ed_.limit == 0)) ed_.limit = 0, dirty = true;
       for (const auto& [t, n] : ed_.lrig_type_list)
-        if (ImGui::Selectable((n + " 한정").c_str(), static_cast<int64_t>(t) == ed_.limit)) ed_.limit = t, dirty = true;
+        if (ImGui::Selectable((n + wxstr(1041)).c_str(), static_cast<int64_t>(t) == ed_.limit)) ed_.limit = t, dirty = true;
       ImGui::EndCombo();
     }
     // 라이프 버스트·가드
-    ImGui::TextUnformatted("라이프 버스트");
+    ImGui::TextUnformatted(wxstr(1040));
     ImGui::SameLine(90);
-    dirty |= ImGui::RadioButton("전부##lb", &ed_.life_burst, 0);
+    dirty |= ImGui::RadioButton(wxstr(1039), &ed_.life_burst, 0);
     ImGui::SameLine();
-    dirty |= ImGui::RadioButton("있음##lb", &ed_.life_burst, 1);
+    dirty |= ImGui::RadioButton(wxstr(1038), &ed_.life_burst, 1);
     ImGui::SameLine();
-    dirty |= ImGui::RadioButton("없음##lb", &ed_.life_burst, 2);
+    dirty |= ImGui::RadioButton(wxstr(1037), &ed_.life_burst, 2);
     ImGui::SameLine();
-    dirty |= ImGui::Checkbox("가드", &ed_.guard);
+    dirty |= ImGui::Checkbox(wxstr(1036), &ed_.guard);
     // 사용 타이밍(아츠·스펠·【起】)
-    ImGui::TextUnformatted("사용 타이밍");
+    ImGui::TextUnformatted(wxstr(1035));
     ImGui::SameLine(90);
     const struct {
       uint32_t bit;
       const char* label;
-    } timings[] = {{1u << 0, "메인"}, {1u << 1, "어택"}, {1u << 2, "스펠 컷인"}};
+    } timings[] = {{1u << 0, wxstr(1034)}, {1u << 1, wxstr(1033)}, {1u << 2, wxstr(1032)}};
     for (const auto& t : timings) {
       bool on = (ed_.timing & t.bit) != 0;
       if (ImGui::Checkbox(t.label, &on)) {
@@ -820,7 +821,7 @@ void App::ed_search_panel() {
       ImGui::SameLine();
     }
     ImGui::NewLine();
-    if (ImGui::Button("필터 초기화")) {
+    if (ImGui::Button(wxstr(1031))) {
       ed_.type = ed_.colors = ed_.life_burst = ed_.sort = 0;
       ed_.level_min = ed_.level_max = ed_.power_min = ed_.power_max = ed_.cost_min = ed_.cost_max = -1;
       ed_.signi_class.clear();
@@ -832,7 +833,7 @@ void App::ed_search_panel() {
     }
   }
   if (ed_.results_dirty) ed_refresh_results();
-  ImGui::TextDisabled("%zu장  (우클릭·더블클릭으로 넣기, 휠클릭으로 판본 고르기)", ed_.results.size());
+  ImGui::TextDisabled(wxstr(1030), ed_.results.size());
   ImGui::Separator();
 
   bool open_picker = false;
@@ -871,11 +872,11 @@ void App::ed_search_panel() {
       if (e->type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG | wx::TYPE_SIGNI | wx::TYPE_RESONA))
         line += "  Lv" + std::to_string(e->level);
       if (e->type & (wx::TYPE_SIGNI | wx::TYPE_RESONA)) line += "  " + std::to_string(e->power);
-      if (e->type & wx::TYPE_LRIG) line += "  리미트 " + std::to_string(e->limit);
+      if (e->type & wx::TYPE_LRIG) line += wxstr(1029) + std::to_string(e->limit);
       if (e->life_burst) line += "  LB";
       dl->AddText(ImVec2(tx, a.y + 4 + ImGui::GetFontSize() + 2), IM_COL32(150, 158, 180, 255), line.c_str());
       std::string tag = "[" + std::to_string(e->cid) + "]";
-      if (const int n = db_.print_count(cid); n > 1) tag += "  일러 " + std::to_string(n) + "종";
+      if (const int n = db_.print_count(cid); n > 1) tag += wxstr(1028) + std::to_string(n) + wxstr(1027);
       dl->AddText(ImVec2(tx, a.y + 4 + (ImGui::GetFontSize() + 2) * 2), IM_COL32(110, 118, 140, 255), tag.c_str());
       ImGui::PopID();
     }
@@ -893,7 +894,7 @@ void App::ed_print_picker() {
   const int n = db_.print_count(cid);
   ImGui::TextUnformatted(e ? e->name.c_str() : "");
   ImGui::SameLine();
-  ImGui::TextDisabled("일러 %d종  (누르면 그 판본으로 넣기)", n);
+  ImGui::TextDisabled(wxstr(1026), n);
   const float th = ImGui::GetTextLineHeight() * 9.0f, tw = th / kRatio;
   const int per_row = std::clamp(n, 1, 6);
   ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -925,7 +926,7 @@ void App::ed_print_picker() {
 void App::ed_validate() {
   const wxtest::DeckCheck r = wxtest::check_deck(db_, ed_.deck);
   ed_.problems = r.problems;
-  if (!r.error.empty()) ed_.problems.insert(ed_.problems.begin(), "검사 스크립트 오류: " + r.error);
+  if (!r.error.empty()) ed_.problems.insert(ed_.problems.begin(), wxstr(1025) + r.error);
 }
 
 }  // namespace wxframe

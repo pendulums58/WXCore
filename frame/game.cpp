@@ -1,5 +1,6 @@
 #include "game.h"
 
+#include "strings.h"
 #include <algorithm>
 #include <cstring>
 #include <ctime>
@@ -39,7 +40,7 @@ void on_log(void*, const char* msg) {
   if (!g_core_log) return;
   LogLine l;
   l.kind = LogLine::Error;
-  l.text = std::string("[코어] ") + msg;
+  l.text = std::string(wxstr(1263)) + msg;
   g_core_log->push_back(std::move(l));
 }
 
@@ -117,7 +118,7 @@ bool Game::start(const wxtest::DeckFile& p1, const wxtest::DeckFile& p2, uint64_
   o.log_handler = on_log;
   o.user = &db_;
   if (wx_create_duel(&o, &duel_) != WX_OK) {
-    err = "대전 생성 실패";
+    err = wxstr(1262);
     return false;
   }
   g_core_log = &log_[WX_VIEW_ALL];
@@ -184,7 +185,7 @@ void Game::save_record() {
   const std::string path = wxtest::replay_dir() + "/" + stamp + "_" + clean(rec_.side[0].deck) + "_vs_" + clean(rec_.side[1].deck) + ".json";
   std::string err;
   if (wxtest::save_replay(path, rec_, err)) saved_path_ = path;
-  else log_[WX_VIEW_ALL].push_back(LogLine{LogLine::Error, -1, "리플레이 저장 실패: " + err});
+  else log_[WX_VIEW_ALL].push_back(LogLine{LogLine::Error, -1, wxstr(1261) + err});
 }
 
 bool Game::start_replay(const wxtest::Replay& r, std::string& err) {
@@ -210,7 +211,7 @@ bool Game::replay_step() {
   const int r = s.cancel ? wx_cancel(duel_) : wx_set_response(duel_, s.picks.data(), s.picks.size());
   if (r != WX_OK) {
     pull();
-    log_[WX_VIEW_ALL].push_back(LogLine{LogLine::Error, -1, "리플레이가 이 코어·카드 DB와 맞지 않는다(" + std::to_string(replay_pos_ + 1) + "번째 응답)"});
+    log_[WX_VIEW_ALL].push_back(LogLine{LogLine::Error, -1, wxstr(1260) + std::to_string(replay_pos_ + 1) + wxstr(1259)});
     return false;
   }
   ++replay_pos_;
@@ -261,7 +262,7 @@ std::vector<uint32_t> Game::zone_cards(int view, int zone) {
 
 std::string Game::card_label(int view, uint32_t handle) {
   const wx_card_info info = card(view, handle);
-  if (!info.known) return "(뒷면)";
+  if (!info.known) return wxstr(1258);
   return db_.text_of(info.cid).name;
 }
 
@@ -383,8 +384,8 @@ void Game::handle(int v, const uint8_t* m, size_t len) {
   } else if (type == WX_MSG_RETRY) {
     Reader r{m, len, 6};
     r.get(1);
-    const uint32_t n = r.get(2);
-    retry_[v].assign(reinterpret_cast<const char*>(m + r.pos), std::min<size_t>(n, len - r.pos));
+    const auto code = static_cast<int>(r.get(2));
+    retry_[v] = wxretry(code, static_cast<int32_t>(r.get(4)));  // 문장은 strings.conf의 !retry
   } else if (type == WX_MSG_WIN) {
     ended_ = true;
     winner_ = static_cast<int>(Reader{m, len, 6}.get(1));
@@ -500,13 +501,13 @@ void Game::show(int v, const uint8_t* m, size_t len) {
     log_[v].clear();
     LogLine l;
     l.kind = LogLine::System;
-    l.text = "── 되돌리기 ──";
+    l.text = wxstr(1257);
     log_[v].push_back(std::move(l));
   } else if (type == WX_MSG_WIN) {
     LogLine l;
     l.kind = LogLine::System;
     l.who = static_cast<int>(Reader{m, len, 6}.get(1));
-    l.text = "■ 승리";
+    l.text = wxstr(1256);
     log_[v].push_back(std::move(l));
   } else if (type != kMsgUpdate) {
     add_log(v, describe(v, m, len));
@@ -654,18 +655,18 @@ LogLine Game::describe(int view, const uint8_t* m, size_t len) {
   auto zowner = [&](uint32_t z) { return z < zones_.size() ? static_cast<int>(zones_[z].owner) : -1; };
   // handle로 지금 이 뷰가 아는 카드(모르면 0)
   auto cid_of = [&](uint32_t handle) { return card(view, handle).cid; };
-  auto cname = [&](uint32_t cid) -> std::string { return cid ? db_.text_of(cid).name : "카드"; };
+  auto cname = [&](uint32_t cid) -> std::string { return cid ? db_.text_of(cid).name : wxstr(1118); };
   switch (type) {
     case WX_MSG_NEW_TURN: {
       l.kind = LogLine::Turn;
       l.who = static_cast<int>(r.get(1));
-      l.text = std::to_string(r.get(4)) + "턴";
+      l.text = std::to_string(r.get(4)) + wxstr(1255);
       return l;
     }
     case WX_MSG_START:
       l.kind = LogLine::System;
       l.who = static_cast<int>(r.get(1));
-      l.text = "코인토스: 선공";
+      l.text = wxstr(1254);
       return l;
     case WX_MSG_NEW_PHASE:
       l.kind = LogLine::Phase;
@@ -683,25 +684,25 @@ LogLine Game::describe(int view, const uint8_t* m, size_t len) {
       if (f == "check" && t != "hand") return l;
       l.who = zowner(to) >= 0 ? zowner(to) : zowner(from);
       l.cid = cid;
-      if (f == "main_deck" && t == "hand") l.text = "드로";
-      else if (f == "main_deck" && t == "life_cloth") l.text = "라이프 클로스에 놓음";
-      else if (f == "life_cloth" && t == "check") l.text = "크러시";
-      else if (f == "trash" && t == "main_deck") l.text = "리프레시: 트래시 → 덱";
-      else if (kind == 5) l.text = "【시드】(" + zlabel(to) + ")";
-      else if (starts_with(t, "signi") && kind == 0 && from == to) l.text = "개화(" + zlabel(to) + ")";
-      else if (kind == 4) l.text = "【트랩】 설치(" + zlabel(to) + ")";
-      else if (starts_with(t, "signi") && !starts_with(f, "signi")) l.text = "시그니 배치(" + zlabel(to) + ")";
-      else if (starts_with(t, "signi")) l.text = "시그니 이동(" + zlabel(from) + " → " + zlabel(to) + ")";
-      else if (f == "lrig_deck" && (t == "lrig_center" || starts_with(t, "lrig_assist"))) l.text = "그로우(" + zlabel(to) + ")";
-      else if (f == "lrig_deck" && t == "key") l.text = "키";
-      else if (t == "check" && f == "hand") l.text = "스펠 사용";
-      else if (t == "check" && f == "lrig_deck") l.text = "아츠 사용";
-      else if (t == "check") l.text = "체크 존에(" + zlabel(from) + ")";
-      else if (t == "ena" && starts_with(f, "signi")) l.text = "에나로(" + zlabel(from) + ")";
-      else if (t == "ena") l.text = "에나 차지(" + zlabel(from) + ")";
-      else if (t == "trash" && f == "hand") l.text = "버림";
-      else if (t == "trash") l.text = "트래시로(" + zlabel(from) + ")";
-      else if (t == "hand") l.text = "패에(" + zlabel(from) + ")";
+      if (f == "main_deck" && t == "hand") l.text = wxstr(1166);
+      else if (f == "main_deck" && t == "life_cloth") l.text = wxstr(1253);
+      else if (f == "life_cloth" && t == "check") l.text = wxstr(1252);
+      else if (f == "trash" && t == "main_deck") l.text = wxstr(1251);
+      else if (kind == 5) l.text = wxstr(1250) + zlabel(to) + ")";
+      else if (starts_with(t, "signi") && kind == 0 && from == to) l.text = wxstr(1249) + zlabel(to) + ")";
+      else if (kind == 4) l.text = wxstr(1248) + zlabel(to) + ")";
+      else if (starts_with(t, "signi") && !starts_with(f, "signi")) l.text = wxstr(1247) + zlabel(to) + ")";
+      else if (starts_with(t, "signi")) l.text = wxstr(1246) + zlabel(from) + " → " + zlabel(to) + ")";
+      else if (f == "lrig_deck" && (t == "lrig_center" || starts_with(t, "lrig_assist"))) l.text = wxstr(1245) + zlabel(to) + ")";
+      else if (f == "lrig_deck" && t == "key") l.text = wxstr(1108);
+      else if (t == "check" && f == "hand") l.text = wxstr(1244);
+      else if (t == "check" && f == "lrig_deck") l.text = wxstr(1243);
+      else if (t == "check") l.text = wxstr(1242) + zlabel(from) + ")";
+      else if (t == "ena" && starts_with(f, "signi")) l.text = wxstr(1241) + zlabel(from) + ")";
+      else if (t == "ena") l.text = wxstr(1240) + zlabel(from) + ")";
+      else if (t == "trash" && f == "hand") l.text = wxstr(1239);
+      else if (t == "trash") l.text = wxstr(1238) + zlabel(from) + ")";
+      else if (t == "hand") l.text = wxstr(1237) + zlabel(from) + ")";
       else l.text = zlabel(from) + " → " + zlabel(to);
       return l;
     }
@@ -710,7 +711,7 @@ LogLine Game::describe(int view, const uint8_t* m, size_t len) {
       const wx_card_info c = card(view, r.get(4));
       l.who = c.controller;
       l.cid = c.cid;
-      l.text = "어택";
+      l.text = wxstr(1033);
       return l;
     }
     case WX_MSG_BATTLE: {
@@ -718,32 +719,32 @@ LogLine Game::describe(int view, const uint8_t* m, size_t len) {
       const int32_t ap = static_cast<int32_t>(r.get(4)), dp = static_cast<int32_t>(r.get(4));
       l.who = a.controller;
       l.cid = a.cid;
-      l.text = "배틀: " + cname(a.cid) + " " + std::to_string(ap) + " vs " + cname(d.cid) + " " + std::to_string(dp);
+      l.text = wxstr(1236) + cname(a.cid) + " " + std::to_string(ap) + " vs " + cname(d.cid) + " " + std::to_string(dp);
       return l;
     }
     case WX_MSG_DAMAGE:
       l.who = static_cast<int>(r.get(1));
-      l.text = "데미지";
+      l.text = wxstr(1235);
       return l;
     case WX_MSG_REFRESH:
       l.who = static_cast<int>(r.get(1));
-      l.text = "리프레시";
+      l.text = wxstr(1234);
       return l;
     case WX_MSG_COIN: {
       l.who = static_cast<int>(r.get(1));
-      l.text = "코인 " + std::to_string(r.get(1)) + "개";
+      l.text = wxstr(1233) + std::to_string(r.get(1)) + wxstr(1000);
       return l;
     }
     case WX_MSG_SUBSCRIBERS: {
       l.who = static_cast<int>(r.get(1));
-      l.text = "등록자 수 " + std::to_string(r.get(4)) + "만 명";
+      l.text = wxstr(1148) + std::to_string(r.get(4)) + wxstr(1147);
       return l;
     }
     case WX_MSG_MARKER: {
       const uint32_t z = r.get(2), kind = r.get(1);
       l.who = zowner(z);
-      const std::string name = kind == 2 ? "【바이러스】" : "【게이트】";
-      l.text = name + (r.get(1) ? " 놓음(" : " 치움(") + zlabel(z) + ")";
+      const std::string name = kind == 2 ? wxstr(1232) : wxstr(1231);
+      l.text = name + (r.get(1) ? wxstr(1230) : wxstr(1229)) + zlabel(z) + ")";
       return l;
     }
     case WX_MSG_TRIGGER: {
@@ -753,7 +754,7 @@ LogLine Game::describe(int view, const uint8_t* m, size_t len) {
       l.cid = c.cid;
       l.print = std::max<uint16_t>(1, c.print);
       l.desc = r.get(4);
-      l.text = "효과 발동";
+      l.text = wxstr(1228);
       // 먼저 온 선택(아츠·스펠: 모드는 선언 때, 대상은 확정 뒤 발동 전)
       LogLine& w = choice_wait_[view & 3];
       if (l.desc && w.desc == l.desc && w.who == l.who) {
@@ -786,12 +787,12 @@ LogLine Game::describe(int view, const uint8_t* m, size_t len) {
       // 이 뷰가 모르는 카드의 효과: 줄로 남긴다
       l.who = who;
       if (!add.targets.empty()) {
-        l.text = "대상 지정";
+        l.text = wxstr(1227);
         for (uint32_t c : add.targets) l.text += " " + cname(c);
       } else if (!add.declared.empty()) {
-        l.text = "선언: " + add.declared;
+        l.text = wxstr(1125) + add.declared;
       } else {
-        l.text = "모드 선택";
+        l.text = wxstr(1208);
       }
       return l;
     }
@@ -800,7 +801,7 @@ LogLine Game::describe(int view, const uint8_t* m, size_t len) {
       l.cid = r.get(4);
       if (!l.cid) return l;
       l.who = card(view, h).owner;
-      l.text = "공개";
+      l.text = wxstr(1226);
       return l;
     }
     default: return l;
@@ -809,65 +810,65 @@ LogLine Game::describe(int view, const uint8_t* m, size_t len) {
 
 const char* hint_name(uint32_t hint) {
   switch (hint) {
-    case WX_HINT_MULLIGAN: return "引き直し: 되돌릴 카드를 고른다";
-    case WX_HINT_START_LRIG: return "시작 루리그(1장 또는 3장)";
-    case WX_HINT_CENTER_LRIG: return "센터 루리그";
-    case WX_HINT_ENA_CHARGE: return "에나 페이즈: 에나에 놓을 카드";
-    case WX_HINT_GROW: return "그로우할 루리그";
-    case WX_HINT_PAY_ENA: return "에나 코스트 지불";
-    case WX_HINT_MAIN: return "메인 페이즈";
-    case WX_HINT_REMOVE: return "리무브할 시그니";
-    case WX_HINT_ATTACK_SIGNI: return "어택할 시그니";
-    case WX_HINT_ATTACK_LRIG: return "루리그 어택";
-    case WX_HINT_GUARD: return "가드";
-    case WX_HINT_DISCARD: return "버릴 카드";
-    case WX_HINT_TRIGGER_ORDER: return "트리거 처리 순서";
-    case WX_HINT_USE_TRIGGER: return "능력을 발동할까?";
-    case WX_HINT_LIFEBURST: return "라이프 버스트를 발동할까?";
-    case WX_HINT_RULE_TRASH: return "룰 처리: 트래시에 놓을 시그니";
-    case WX_HINT_SCRIPT: return "효과: 할까?";
-    case WX_HINT_PRE_ATTACK: return "프리어택 스텝";
-    case WX_HINT_DEFENSE: return "디펜스 스텝";
-    case WX_HINT_CUTIN: return "스펠 컷인";
-    case WX_HINT_TARGET: return "대상";
-    case WX_HINT_MODE: return "모드 선택";
-    case WX_HINT_SELECT: return "카드 선택";
-    case WX_HINT_ZONE: return "존 선택";
-    case WX_HINT_EXCEED: return "엑시드: 루리그 아래 카드";
-    case WX_HINT_ENCORE: return "앙코르 코스트를 낼까?";
-    case WX_HINT_DECLARE: return "숫자 선언";
-    case WX_HINT_ORDER: return "순서(고른 순서대로)";
-    case WX_HINT_BET: return "ベット할까? (코인을 더 내고 효과를 강하게)";
-    case WX_HINT_TRAP: return "【트랩】을 표면으로 할까";
-    case WX_HINT_ANNOUNCE: return "카드명 선언";
-    case WX_HINT_PILE: return "묶음 하나를 고른다";
-    case WX_HINT_BOND: return "絆을 얻을 카드명 선언";
-    case WX_HINT_RESONA: return "출현 조건: 트래시에 둘 카드";
-    default: return "선택";
+    case WX_HINT_MULLIGAN: return wxstr(1225);
+    case WX_HINT_START_LRIG: return wxstr(1224);
+    case WX_HINT_CENTER_LRIG: return wxstr(1223);
+    case WX_HINT_ENA_CHARGE: return wxstr(1222);
+    case WX_HINT_GROW: return wxstr(1221);
+    case WX_HINT_PAY_ENA: return wxstr(1220);
+    case WX_HINT_MAIN: return wxstr(1190);
+    case WX_HINT_REMOVE: return wxstr(1219);
+    case WX_HINT_ATTACK_SIGNI: return wxstr(1218);
+    case WX_HINT_ATTACK_LRIG: return wxstr(1217);
+    case WX_HINT_GUARD: return wxstr(1036);
+    case WX_HINT_DISCARD: return wxstr(1216);
+    case WX_HINT_TRIGGER_ORDER: return wxstr(1215);
+    case WX_HINT_USE_TRIGGER: return wxstr(1214);
+    case WX_HINT_LIFEBURST: return wxstr(1213);
+    case WX_HINT_RULE_TRASH: return wxstr(1212);
+    case WX_HINT_SCRIPT: return wxstr(1211);
+    case WX_HINT_PRE_ATTACK: return wxstr(1210);
+    case WX_HINT_DEFENSE: return wxstr(1209);
+    case WX_HINT_CUTIN: return wxstr(1032);
+    case WX_HINT_TARGET: return wxstr(1139);
+    case WX_HINT_MODE: return wxstr(1208);
+    case WX_HINT_SELECT: return wxstr(1207);
+    case WX_HINT_ZONE: return wxstr(1206);
+    case WX_HINT_EXCEED: return wxstr(1205);
+    case WX_HINT_ENCORE: return wxstr(1204);
+    case WX_HINT_DECLARE: return wxstr(1203);
+    case WX_HINT_ORDER: return wxstr(1202);
+    case WX_HINT_BET: return wxstr(1201);
+    case WX_HINT_TRAP: return wxstr(1200);
+    case WX_HINT_ANNOUNCE: return wxstr(1199);
+    case WX_HINT_PILE: return wxstr(1198);
+    case WX_HINT_BOND: return wxstr(1197);
+    case WX_HINT_RESONA: return wxstr(1196);
+    default: return wxstr(1195);
   }
 }
 
 const char* phase_name(uint32_t phase) {
   switch (phase) {
-    case WX_PHASE_UP: return "업 페이즈";
-    case WX_PHASE_DRAW: return "드로 페이즈";
-    case WX_PHASE_ENA: return "에나 페이즈";
-    case WX_PHASE_GROW: return "그로우 페이즈";
-    case WX_PHASE_MAIN: return "메인 페이즈";
-    case WX_PHASE_ATTACK: return "어택 페이즈";
-    case WX_PHASE_END: return "엔드 페이즈";
+    case WX_PHASE_UP: return wxstr(1194);
+    case WX_PHASE_DRAW: return wxstr(1193);
+    case WX_PHASE_ENA: return wxstr(1192);
+    case WX_PHASE_GROW: return wxstr(1191);
+    case WX_PHASE_MAIN: return wxstr(1190);
+    case WX_PHASE_ATTACK: return wxstr(1189);
+    case WX_PHASE_END: return wxstr(1188);
     default: return "";
   }
 }
 
 std::string zone_label(const std::string& name) {
   static const std::map<std::string, std::string> m = {
-      {"main_deck", "덱"},          {"life_cloth", "라이프"},         {"lrig_deck", "루리그 덱"},
-      {"hand", "패"},               {"trash", "트래시"},              {"lrig_trash", "루리그 트래시"},
-      {"ena", "에나"},              {"check", "체크"},                {"exclude", "제외"},          {"beat", "비트"}, {"lrig_facedown", "뒷면"},
-      {"lrig_center", "센터"},      {"lrig_assist_left", "어시스트 좌"}, {"lrig_assist_right", "어시스트 우"},
-      {"key", "키"},                {"signi_left", "시그니 좌"},      {"signi_center", "시그니 중앙"},
-      {"signi_right", "시그니 우"}, {"cheer", "치어"},
+      {"main_deck", wxstr(1099)},          {"life_cloth", wxstr(1187)},         {"lrig_deck", wxstr(1186)},
+      {"hand", wxstr(1185)},               {"trash", wxstr(1184)},              {"lrig_trash", wxstr(1183)},
+      {"ena", wxstr(1152)},              {"check", wxstr(1182)},                {"exclude", wxstr(1181)},          {"beat", wxstr(1180)}, {"lrig_facedown", wxstr(1179)},
+      {"lrig_center", wxstr(1076)},      {"lrig_assist_left", wxstr(1178)}, {"lrig_assist_right", wxstr(1177)},
+      {"key", wxstr(1108)},                {"signi_left", wxstr(1176)},      {"signi_center", wxstr(1175)},
+      {"signi_right", wxstr(1174)}, {"cheer", wxstr(1173)},
   };
   auto it = m.find(name);
   return it != m.end() ? it->second : name;

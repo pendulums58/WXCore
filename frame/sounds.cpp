@@ -1,5 +1,6 @@
 #include "sounds.h"
 
+#include "strings.h"
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -36,10 +37,10 @@ bool is_sound(const fs::path& p) {
 
 const std::vector<Sounds::Slot>& Sounds::slots() {
   static const std::vector<Slot> s = {
-      {"draw", "드로"},          {"summon", "시그니 배치"}, {"grow", "그로우"},     {"attack", "어택"},
-      {"banish", "배니시"},      {"crush", "크러시"},       {"burst", "라이프 버스트"}, {"ena", "에나 차지"},
-      {"arts", "아츠·스펠"},     {"guard", "가드"},         {"turn", "턴 시작"},    {"win", "승리"},
-      {"lose", "패배"},          {"click", "누르기"}};
+      {"draw", wxstr(1166)},          {"summon", wxstr(1414)}, {"grow", wxstr(1128)},     {"attack", wxstr(1033)},
+      {"banish", wxstr(1413)},      {"crush", wxstr(1252)},       {"burst", wxstr(1040)}, {"ena", wxstr(1412)},
+      {"arts", wxstr(1411)},     {"guard", wxstr(1036)},         {"turn", wxstr(1410)},    {"win", wxstr(1409)},
+      {"lose", wxstr(1408)},          {"click", wxstr(1407)}};
   return s;
 }
 

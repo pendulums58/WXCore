@@ -82,9 +82,9 @@ Duel::Result Duel::process() {
   return pending_req_ ? Result::NeedResponse : Result::Continue;
 }
 
-bool Duel::respond(Response r, std::string* why) {
+bool Duel::respond(Response r, Retry* why) {
   if (!pending_req_) return false;
-  std::string reason;
+  Retry reason;
   if (!validate(*pending_req_, r, reason)) {
     if (why) *why = reason;
     msg_retry(pending_req_->player, reason);
@@ -152,13 +152,13 @@ Task<> Duel::setup() {
     std::vector<CardIdx> chosen = zero;
     if (zero.size() > 1) {
       Request r = cards_req(p, HINT_START_LRIG, zero, 1, zero.size() >= 3 ? 3 : 1);
-      r.check = [is_lrig](const std::vector<uint32_t>& picks, std::string& why) {
+      r.check = [is_lrig](const std::vector<uint32_t>& picks, Retry& why) {
         if (picks.size() == 2) {
-          why = "시작 루리그는 1장 또는 3장";
+          why = {WX_RETRY_START_LRIG_COUNT};
           return false;
         }
         if (std::none_of(picks.begin(), picks.end(), is_lrig)) {
-          why = "센터가 될 루리그가 없음";
+          why = {WX_RETRY_NO_CENTER};
           return false;
         }
         return true;
@@ -701,7 +701,7 @@ Task<std::vector<CardIdx>> Duel::pay_ena(PlayerId p, const std::string& cost, bo
       effects.for_each([&](Effect& e) {
         if (e.code == EFFECT_PAY_AS_ENA && pay_as_ena_key(e) == s.via) via_left[s.via] = pay_as_ena_left(e);
       });
-  r.check = [sym, srcs, via_left](const std::vector<uint32_t>& picks, std::string& why) {
+  r.check = [sym, srcs, via_left](const std::vector<uint32_t>& picks, Retry& why) {
     std::vector<PaySource> picked;
     std::map<uint64_t, uint32_t> per_via;
     for (uint32_t c : picks)
@@ -709,12 +709,12 @@ Task<std::vector<CardIdx>> Duel::pay_ena(PlayerId p, const std::string& cost, bo
         if (s.card == c) {
           picked.push_back(s);
           if (s.via && ++per_via[s.via] > via_left.at(s.via)) {
-            why = "에나처럼 낼 수 있는 카드는 한 턴에 정해진 장수까지만 낸다";
+            why = {WX_RETRY_AS_ENA_LIMIT};
             return false;
           }
         }
     if (picked.size() == picks.size() && pay_exact(sym, picked)) return true;
-    why = "고른 에나가 비용 색과 맞지 않음";
+    why = {WX_RETRY_ENA_COLOR};
     return false;
   };
   Response res = co_await ask(std::move(r));
@@ -1492,29 +1492,29 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
           }
           if (!guards.empty() && most > 0) {
             Request gr = cards_req(opp, HINT_GUARD, guards, 0, by_three ? static_cast<uint32_t>(guards.size()) : most * per);
-            gr.check = [this, opp, per, by_three, most, alt_cost](const std::vector<uint32_t>& picks, std::string& why) {
+            gr.check = [this, opp, per, by_three, most, alt_cost](const std::vector<uint32_t>& picks, Retry& why) {
               if (picks.empty()) return true;
               std::string more;
               for (uint32_t c : picks)
                 if (auto it = alt_cost.find(c); it != alt_cost.end()) more += it->second;
               if (!more.empty() && !can_pay(opp, more)) {
-                why = "추가 코스트를 낼 수 없음";
+                why = {WX_RETRY_EXTRA_COST};
                 return false;
               }
               if (by_three) {
                 const auto ok = static_cast<uint32_t>(std::count_if(picks.begin(), picks.end(), [&](uint32_t c) { return has_guard(c) && !cannot_guard(opp, c); }));
                 const uint32_t rest = static_cast<uint32_t>(picks.size()) - ok;
                 if (rest % 3 == 0 && ok + rest / 3 <= most) return true;
-                why = "가드 아이콘 카드 1장 또는 패 3장이 가드 1번";
+                why = {WX_RETRY_GUARD_BY_THREE};
                 return false;
               }
               if (picks.size() % per) {
-                why = "가드 한 번에 " + std::to_string(per) + "장을 버려야 함";
+                why = {WX_RETRY_GUARD_PER, static_cast<int32_t>(per)};
                 return false;
               }
               const auto ok = std::count_if(picks.begin(), picks.end(), [&](uint32_t c) { return !cannot_guard(opp, c); });
               if (static_cast<size_t>(ok) >= picks.size() / per) return true;
-              why = "그 카드로는 가드할 수 없음";
+              why = {WX_RETRY_GUARD_CARD};
               return false;
             };
             Response g = co_await ask(std::move(gr));
@@ -2108,9 +2108,9 @@ Task<std::vector<CardIdx>> Duel::pick_exceed(PlayerId p, uint32_t n, bool cancel
   if (n == 0) co_return std::vector<CardIdx>{};
   Request r = cards_req(p, HINT_EXCEED, exceed_cards(p), n, n);
   if (check)
-    r.check = [this, check](const std::vector<uint32_t>& picks, std::string& why) {
+    r.check = [this, check](const std::vector<uint32_t>& picks, Retry& why) {
       if (call_group_check(check, std::vector<CardIdx>(picks.begin(), picks.end()))) return true;
-      why = "엑시드 조건에 맞지 않는 카드";
+      why = {WX_RETRY_EXCEED};
       return false;
     };
   r.cancelable = cancelable;
@@ -2179,29 +2179,29 @@ std::vector<ZoneId> Duel::resona_zones(PlayerId p, const std::vector<CardIdx>& l
 }
 
 // 레벨은 루리그 레벨 이하, 낸 뒤 장의 레벨 합계가 리미트 이하(사용자 결정 2026-11-24. 출현 조건으로 떠나는 시그니는 빼고 센다)
-bool Duel::resona_ok(CardIdx c, Effect& e, const std::vector<CardIdx>& mats, std::string* why,
+bool Duel::resona_ok(CardIdx c, Effect& e, const std::vector<CardIdx>& mats, Retry* why,
                      const std::vector<CardIdx>* known) {
-  auto fail = [&](const char* m) {
-    if (why) *why = m;
+  auto fail = [&](uint16_t code) {
+    if (why) *why = {code};
     return false;
   };
   const PlayerId p = state.cards.get(c).controller;
   const size_t max = static_cast<size_t>(e.value);
   const size_t min = e.label > 0 ? static_cast<size_t>(e.label) : max;
-  if (mats.size() < min || mats.size() > max) return fail("출현 조건 장수가 맞지 않음");
+  if (mats.size() < min || mats.size() > max) return fail(WX_RETRY_RESONA_COUNT);
   const auto cand = known ? *known : resona_candidates(c, e);
   for (CardIdx m : mats)
-    if (std::find(cand.begin(), cand.end(), m) == cand.end()) return fail("출현 조건에 맞지 않는 카드");
-  if (e.check_ref && !call_group_check(e.check_ref, mats)) return fail("출현 조건에 맞지 않는 조합");
+    if (std::find(cand.begin(), cand.end(), m) == cand.end()) return fail(WX_RETRY_RESONA_CARD);
+  if (e.check_ref && !call_group_check(e.check_ref, mats)) return fail(WX_RETRY_RESONA_GROUP);
   const CardIdx center = center_lrig(p);
-  if (center == kNoCard || level_of(c) > level_of(center)) return fail("루리그 레벨보다 높음");
-  if (!limit_cond_ok(c, p)) return fail("한정 조건");
+  if (center == kNoCard || level_of(c) > level_of(center)) return fail(WX_RETRY_RESONA_LEVEL);
+  if (!limit_cond_ok(c, p)) return fail(WX_RETRY_RESONA_LIMIT_COND);
   int32_t sum = limit_cost_of(c);
   for (ZoneId s : state.zones.zones_of(p, ZoneKind::Signi))
     if (CardIdx o = occupant(s); o != kNoCard && std::find(mats.begin(), mats.end(), o) == mats.end())
       sum += limit_cost_of(o);
-  if (sum > total_limit(p)) return fail("리미트를 넘음");
-  if (resona_zones(p, mats).empty()) return fail("놓을 시그니 존이 없음");
+  if (sum > total_limit(p)) return fail(WX_RETRY_RESONA_LIMIT);
+  if (resona_zones(p, mats).empty()) return fail(WX_RETRY_RESONA_ZONE);
   return true;
 }
 
@@ -2256,14 +2256,14 @@ Task<bool> Duel::pick_rise(CardIdx c, ZoneId z, PlayerId p, bool cancelable) {
   Request r = cards_req(p, HINT_SELECT, rise_candidates(c, z, p, *e), need, need);
   r.source = c;
   r.cancelable = cancelable;
-  r.check = [this, c, z, p, eid](const std::vector<uint32_t>& picks, std::string& why) {
+  r.check = [this, c, z, p, eid](const std::vector<uint32_t>& picks, Retry& why) {
     const std::vector<CardIdx> extra(picks.begin(), picks.end());
     if (!rise_mats_ok(z, *effects.get(eid), extra)) {
-      why = "ライズ 조건에 맞지 않는 조합";
+      why = {WX_RETRY_RISE};
       return false;
     }
     if (!play_limit_ok(c, z, p, extra)) {
-      why = "리미트를 넘는다";
+      why = {WX_RETRY_LIMIT};
       return false;
     }
     return true;
@@ -2289,7 +2289,7 @@ Task<bool> Duel::play_resona(PlayerId p, CardIdx c, EffectId eid) {
   Request r = cards_req(p, HINT_RESONA, cand, e.label > 0 ? static_cast<uint32_t>(e.label) : n, n);
   r.source = c;
   r.cancelable = true;
-  r.check = [this, c, eid](const std::vector<uint32_t>& picks, std::string& why) {
+  r.check = [this, c, eid](const std::vector<uint32_t>& picks, Retry& why) {
     return resona_ok(c, *effects.get(eid), std::vector<CardIdx>(picks.begin(), picks.end()), &why);
   };
   std::vector<CardIdx> mats;

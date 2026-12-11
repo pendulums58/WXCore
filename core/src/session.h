@@ -26,7 +26,7 @@ class Session {
   }
 
   // 받아들여진 응답만 기록한다
-  bool respond(Response r, std::string* why = nullptr);
+  bool respond(Response r, Retry* why = nullptr);
 
   // 마지막 응답을 되돌려 그 요청을 다시 기다리는 상태로 만든다. 새 대전은 MSG_RESET부터 다시 보낸다.
   // 테스트 모드가 아니거나 되돌릴 응답이 없으면 false

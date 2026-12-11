@@ -197,7 +197,7 @@ int wx_set_response(wx_duel* duel, const uint32_t* picks, size_t n) try {
     if (req->type == ReqType::SelectCards) {
       Card* c = d.state.cards.by_oid(v);  // handle → 카드
       if (!c) {
-        d.msg_retry(req->player, "모르는 카드 handle");
+        d.msg_retry(req->player, Retry{WX_RETRY_BAD_HANDLE});
         return WX_ERR_INVALID;
       }
       v = c->idx;
@@ -595,11 +595,10 @@ size_t wx_dump_message(const uint8_t* msg, size_t len, char* out, size_t cap) tr
       break;
     }
     case WX_MSG_RETRY: {
-      const uint32_t p = u8(), n = u16();
-      std::string why;
-      for (uint32_t i = 0; i < n && need(1); ++i) why += static_cast<char>(msg[pos++]);
+      const uint32_t p = u8(), code = u16();
+      const auto arg = static_cast<int32_t>(u32());
       add("RETRY p%u ", p);
-      s += why;
+      s += retry_text(Retry{static_cast<uint16_t>(code), arg});
       break;
     }
     case WX_MSG_WIN: add("WIN p%u", u8()); break;

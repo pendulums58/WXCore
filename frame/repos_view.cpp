@@ -4,6 +4,7 @@
 #include "auth.h"
 #include "view.h"
 
+#include "strings.h"
 namespace wxframe {
 
 void App::open_auth(const std::string& key, const std::string& name, const std::string& message, bool manual) {
@@ -31,7 +32,7 @@ void App::draw_repo_section() {
   const auto status = repos_.status();
   bool needs_auth = false;
   for (const auto& s : status) needs_auth |= s.state == RepoStatus::NeedsAuth;
-  if (!ImGui::CollapsingHeader("저장소", repos_.running() || needs_auth ? ImGuiTreeNodeFlags_DefaultOpen : 0)) return;
+  if (!ImGui::CollapsingHeader(wxstr(1406), repos_.running() || needs_auth ? ImGuiTreeNodeFlags_DefaultOpen : 0)) return;
   const bool busy = repos_.running() || !repo_queue_.empty();
   for (size_t i = 0; i < status.size(); ++i) {
     const auto& s = status[i];
@@ -47,47 +48,47 @@ void App::draw_repo_section() {
     if (i < repo_cfgs_.size()) {
       const std::string key = auth_key(repo_cfgs_[i].url);
       ImGui::SameLine();
-      if (ImGui::SmallButton("토큰")) open_auth(key, s.name, s.message, true);
+      if (ImGui::SmallButton(wxstr(1401))) open_auth(key, s.name, s.message, true);
       ImGui::BeginDisabled(busy);
       ImGui::SameLine();
-      if (ImGui::SmallButton("다시 받기")) repo_queue_.push_back({static_cast<int>(i), false});
+      if (ImGui::SmallButton(wxstr(1405))) repo_queue_.push_back({static_cast<int>(i), false});
       ImGui::SameLine();
-      if (ImGui::SmallButton("지우고 새로 받기")) fresh_confirm_ = static_cast<int>(i);
+      if (ImGui::SmallButton(wxstr(1399))) fresh_confirm_ = static_cast<int>(i);
       ImGui::EndDisabled();
     }
     ImGui::PopID();
   }
-  if (status.empty()) ImGui::TextDisabled("받을 저장소가 없다(config/configs.json)");
+  if (status.empty()) ImGui::TextDisabled(wxstr(1404));
   // 카드 그림 받기
   const auto pics = pics_.states();
   for (size_t i = 0; i < pics.size(); ++i) {
     const auto& p = pics[i];
     ImGui::PushID(1000 + static_cast<int>(i));
     const ImVec4 col = p.needs_auth ? ImVec4(1, 0.8f, 0.3f, 1) : ImVec4(0.8f, 0.8f, 0.8f, 1);
-    ImGui::TextColored(col, "그림 %s: 받음 %d, 없음 %d%s%s%s", p.name.c_str(), p.saved, p.missing, p.skipped ? ", 건너뜀" : "",
+    ImGui::TextColored(col, wxstr(1403), p.name.c_str(), p.saved, p.missing, p.skipped ? wxstr(1402) : "",
                        p.message.empty() ? "" : " - ", p.message.c_str());
     ImGui::SameLine();
-    if (ImGui::SmallButton("토큰")) open_auth(p.key, p.name, p.message, true);
+    if (ImGui::SmallButton(wxstr(1401))) open_auth(p.key, p.name, p.message, true);
     ImGui::SameLine();
-    if (ImGui::SmallButton("다시 시도")) {
+    if (ImGui::SmallButton(wxstr(1400))) {
       auth_dismissed_.erase(p.key);
       pics_.retry();
       tex_.reload();
     }
     ImGui::PopID();
   }
-  if (fresh_confirm_ >= 0) ImGui::OpenPopup("지우고 새로 받기");
-  if (ImGui::BeginPopupModal("지우고 새로 받기", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+  if (fresh_confirm_ >= 0) ImGui::OpenPopup(wxstr(1399));
+  if (ImGui::BeginPopupModal(wxstr(1399), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
     const int i = fresh_confirm_;
-    ImGui::Text("%s 폴더를 지우고 처음부터 다시 받을까?", i >= 0 && i < static_cast<int>(repo_cfgs_.size()) ? repo_cfgs_[i].name.c_str() : "");
-    ImGui::TextDisabled("저장소 안에 직접 고친 파일이 있으면 없어진다");
-    if (ImGui::Button("지우고 받기") && i >= 0) {
+    ImGui::Text(wxstr(1398), i >= 0 && i < static_cast<int>(repo_cfgs_.size()) ? repo_cfgs_[i].name.c_str() : "");
+    ImGui::TextDisabled(wxstr(1397));
+    if (ImGui::Button(wxstr(1396)) && i >= 0) {
       repo_queue_.push_back({i, true});
       fresh_confirm_ = -1;
       ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    if (ImGui::Button("취소")) {
+    if (ImGui::Button(wxstr(1077))) {
       fresh_confirm_ = -1;
       ImGui::CloseCurrentPopup();
     }
@@ -107,8 +108,8 @@ void App::draw_auth_popup() {
       if (!auth_.open && want(a.key)) open_auth(a.key, a.name, a.message, false);
     if (!auth_.open) return;
   }
-  if (!ImGui::IsPopupOpen("비공개 저장소")) ImGui::OpenPopup("비공개 저장소");
-  if (!ImGui::BeginPopupModal("비공개 저장소", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
+  if (!ImGui::IsPopupOpen(wxstr(1395))) ImGui::OpenPopup(wxstr(1395));
+  if (!ImGui::BeginPopupModal(wxstr(1395), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
   auto close = [&] {
     auth_.open = false;
     auth_.token[0] = '\0';
@@ -117,8 +118,8 @@ void App::draw_auth_popup() {
   ImGui::Text("%s", auth_.name.c_str());
   ImGui::TextDisabled("%s", auth_.key.c_str());
   if (!auth_.message.empty()) ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), "%s", auth_.message.c_str());
-  ImGui::TextUnformatted("이 저장소를 읽을 수 있는 토큰을 넣는다(GitHub: Settings → Developer settings → Personal access tokens).");
-  ImGui::TextDisabled("토큰은 Windows 자격 증명 관리자에 저장된다");
+  ImGui::TextUnformatted(wxstr(1394));
+  ImGui::TextDisabled(wxstr(1393));
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 28);
   if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
   const bool enter = ImGui::InputText("##token", auth_.token, sizeof auth_.token,
@@ -126,11 +127,11 @@ void App::draw_auth_popup() {
   const std::string token = auth_.token;
   const std::string owner = auth_owner(auth_.key);
   if (!owner.empty()) {
-    const std::string label = "같은 주인(" + owner + ")의 다른 저장소에도 이 토큰 쓰기";
+    const std::string label = wxstr(1392) + owner + wxstr(1391);
     ImGui::Checkbox(label.c_str(), &auth_.same_owner);
   }
   ImGui::BeginDisabled(token.empty());
-  if (ImGui::Button("저장하고 받기") || (enter && !token.empty())) {
+  if (ImGui::Button(wxstr(1390)) || (enter && !token.empty())) {
     std::string previous;  // 이 저장소의 예전 토큰(같이 넣었던 저장소를 찾는다)
     token_get(auth_.key, previous);
     if (token_set(auth_.key, token)) {
@@ -160,12 +161,12 @@ void App::draw_auth_popup() {
       save_auth_skip(auth_skip_path(), auth_skip_);
       close();
     } else {
-      auth_.message = "토큰을 저장하지 못했다(자격 증명 관리자)";
+      auth_.message = wxstr(1389);
     }
   }
   ImGui::EndDisabled();
   ImGui::SameLine();
-  if (ImGui::Button(auth_.manual ? "닫기" : "이번엔 건너뛰기")) {
+  if (ImGui::Button(auth_.manual ? wxstr(1388) : wxstr(1387))) {
     if (!auth_.manual) {
       auth_dismissed_.insert(auth_.key);
       pics_.skip(auth_.key);
@@ -174,7 +175,7 @@ void App::draw_auth_popup() {
   }
   if (!auth_.manual) {
     ImGui::SameLine();
-    if (ImGui::Button("다시 묻지 않기")) {
+    if (ImGui::Button(wxstr(1386))) {
       auth_skip_.insert(auth_.key);
       save_auth_skip(auth_skip_path(), auth_skip_);
       pics_.skip(auth_.key);
@@ -182,7 +183,7 @@ void App::draw_auth_popup() {
     }
   } else if (std::string old; token_get(auth_.key, old)) {
     ImGui::SameLine();
-    if (ImGui::Button("저장된 토큰 지우기")) {
+    if (ImGui::Button(wxstr(1385))) {
       token_erase(auth_.key);
       for (auto& r : repo_cfgs_)
         if (auth_key(r.url) == auth_.key) r.token.clear();

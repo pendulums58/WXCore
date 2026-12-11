@@ -1,5 +1,6 @@
 #include "core_loader.h"
 
+#include "strings.h"
 #include <filesystem>
 #include <vector>
 
@@ -61,7 +62,7 @@ CoreInfo g_info;
 bool try_load(const std::string& path, Table& t, Lib& lib, unsigned& major, unsigned& minor, std::string& why) {
   lib = open_lib(path);
   if (!lib) {
-    why = "파일을 열지 못함(없거나 필요한 DLL이 없음)";
+    why = wxstr(1024);
     return false;
   }
   bool all = true;
@@ -70,7 +71,7 @@ bool try_load(const std::string& path, Table& t, Lib& lib, unsigned& major, unsi
   all &= t.f != nullptr;
   WX_CORE_FUNCS(LOAD)
 #undef LOAD
-  if (!all) why = "이 프레임이 쓰는 함수가 없음(옛 코어)";
+  if (!all) why = wxstr(1023);
   if (all) {
     const uint32_t v = t.wx_api_version();
     major = v >> 16;
@@ -78,7 +79,7 @@ bool try_load(const std::string& path, Table& t, Lib& lib, unsigned& major, unsi
     // major가 같고, 이 프레임이 아는 minor 이상이며, 스키마가 같아야 한다
     all = major == WX_API_VERSION_MAJOR && minor >= WX_API_VERSION_MINOR && t.wx_schema_version() == WX_SCHEMA_VERSION;
     if (!all)
-      why = "버전이 안 맞음(API " + std::to_string(major) + "." + std::to_string(minor) + ", 스키마 " +
+      why = wxstr(1022) + std::to_string(major) + "." + std::to_string(minor) + wxstr(1021) +
             std::to_string(t.wx_schema_version()) + ")";
   }
   if (!all) {
@@ -130,7 +131,7 @@ bool load_core(CoreInfo& info, std::string& err) {
     std::string why;
     const std::string load_path = from_repo ? repo_copy(path) : path;
     if (load_path.empty()) {
-      if (info.skipped.empty()) info.skipped = path + ": 복사하지 못함";
+      if (info.skipped.empty()) info.skipped = path + wxstr(1020);
       continue;
     }
     if (try_load(load_path, t, lib, major, minor, why)) {
@@ -144,7 +145,7 @@ bool load_core(CoreInfo& info, std::string& err) {
       return true;
     }
     if (from_repo && info.skipped.empty()) info.skipped = path + ": " + why;
-    err = std::string("코어(") + kDll + ")를 불러오지 못했다: " + why + ". exe 옆에 있어야 한다";
+    err = std::string(wxstr(1019)) + kDll + wxstr(1018) + why + wxstr(1017);
   }
   g_info = info;
   return false;

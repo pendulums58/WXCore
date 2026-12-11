@@ -285,10 +285,10 @@ int t_answer(lua_State* L) {
     for (int i = 2; i <= lua_gettop(L); ++i) picks.push_back(static_cast<uint32_t>(luaL_checkinteger(L, i)));
   }
   D(L);
-  std::string why;
+  Retry why;
   const bool ok = T(L).f.session->respond(Response{picks}, &why);
   lua_pushboolean(L, ok);
-  lua_pushstring(L, why.c_str());
+  lua_pushstring(L, ok ? "" : retry_text(why).c_str());
   return 2;
 }
 
@@ -296,9 +296,10 @@ int t_cancel(lua_State* L) {
   D(L);
   Response r;
   r.cancel = true;
-  std::string why;
-  lua_pushboolean(L, T(L).f.session->respond(r, &why));
-  lua_pushstring(L, why.c_str());
+  Retry why;
+  const bool ok = T(L).f.session->respond(r, &why);
+  lua_pushboolean(L, ok);
+  lua_pushstring(L, ok ? "" : retry_text(why).c_str());
   return 2;
 }
 

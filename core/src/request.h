@@ -55,6 +55,12 @@ enum ReqHint : uint32_t {
   HINT_BOND,      // 絆を獲得する: 카드명 선언. 선택지 = 고를 수 있는 cid(생도 카드명)뿐(용어집: 絆)
 };
 
+// 응답 거부 사유(WX_RETRY_*)와 문장의 숫자(없으면 0). MSG_RETRY로 보낸다
+struct Retry {
+  uint16_t code = 0;
+  int32_t arg = 0;
+};
+
 struct Request {
   ReqType type = ReqType::YesNo;
   PlayerId player = 0;
@@ -72,7 +78,7 @@ struct Request {
   // 있으면 후보 목록 대신 이것으로 판정한다(카드명 선언)
   std::function<bool(uint32_t)> accept;
   // 개수·후보 검사 뒤의 추가 검증(에나 지불 등). 거부하면 이유를 채운다.
-  std::function<bool(const std::vector<uint32_t>&, std::string&)> check;
+  std::function<bool(const std::vector<uint32_t>&, Retry&)> check;
 };
 
 struct Response {
@@ -80,7 +86,9 @@ struct Response {
   bool cancel = false;
 };
 
-bool validate(const Request& req, const Response& res, std::string& why);
+bool validate(const Request& req, const Response& res, Retry& why);
+// 로그·러너용 한국어 문장(화면 문장은 프레임이 strings.conf의 !retry로 만든다)
+std::string retry_text(const Retry& r);
 
 enum class ActionKind : uint8_t { EndPhase, PlaySigni, Remove, UseCard, UseAbility, Grow, PlayKey, PlayResona };
 

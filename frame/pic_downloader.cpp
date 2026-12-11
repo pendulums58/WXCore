@@ -1,5 +1,6 @@
 #include "pic_downloader.h"
 
+#include "strings.h"
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -34,14 +35,14 @@ std::string pic_url(const std::string& tmpl, const std::string& stem) {
 bool load_pic_sources(const std::string& path, std::vector<PicSource>& out, std::string& err) {
   std::ifstream f(path, std::ios::binary);
   if (!f) {
-    err = path + ": 없음";
+    err = path + wxstr(1353);
     return false;
   }
   std::stringstream ss;
   ss << f.rdbuf();
   wxtest::Json j;
   if (!wxtest::parse_json(ss.str(), j) || !j.obj()) {
-    err = path + ": JSON 형식 오류";
+    err = path + wxstr(1352);
     return false;
   }
   if (auto* list = j.get("urls"); list && list->arr())
@@ -57,7 +58,7 @@ bool load_pic_sources(const std::string& path, std::vector<PicSource>& out, std:
       if (s.name.empty()) s.name = s.url;
       const std::string ext = extension_of(s.url);
       if (s.url.rfind("https://", 0) != 0 || s.url.find("{cid}") == std::string::npos || (ext != ".jpg" && ext != ".png")) {
-        err = path + ": 그림 주소 " + s.name + "은 건너뜀(https://…/{cid}.jpg 또는 .png여야 한다)";
+        err = path + wxstr(1351) + s.name + wxstr(1350);
         continue;
       }
       s.key = auth_key(s.url);
@@ -202,7 +203,7 @@ bool PicDownloader::fetch(const std::string& stem, bool& waiting) {
       std::lock_guard<std::mutex> lock(mu_);
       if (!saved || ec) {
         fs::remove(tmp, ec);
-        sources_[i].message = "저장 실패: " + dst.string();
+        sources_[i].message = wxstr(1095) + dst.string();
         continue;
       }
       ++sources_[i].saved;
@@ -223,7 +224,7 @@ bool PicDownloader::fetch(const std::string& stem, bool& waiting) {
     }
     if (a == Access::NeedsAuth) {
       live.access = Access::NeedsAuth;
-      live.message = s.token.empty() ? "비공개 저장소: 토큰이 필요하다" : why;
+      live.message = s.token.empty() ? wxstr(1349) : why;
       waiting = true;
       continue;
     }

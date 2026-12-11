@@ -6,6 +6,7 @@
 #include "replay.h"
 #include "view.h"
 
+#include "strings.h"
 namespace wxframe {
 
 void App::reload_replay_list() {
@@ -21,23 +22,23 @@ void App::reload_replay_list() {
 void App::draw_replay_list(ImVec2 size) {
   ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
   ImGui::SetNextWindowSize(ImVec2(std::min(760.0f, size.x - 40), std::min(560.0f, size.y - 40)), ImGuiCond_Always);
-  ImGui::Begin("리플레이", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
-  ImGui::TextDisabled("대전이 끝나거나 중간에 나가면 replays/ 폴더에 저장된다");
+  ImGui::Begin(wxstr(1369), nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
+  ImGui::TextDisabled(wxstr(1368));
   const float list_h = ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() * 2;
-  if (ImGui::BeginChild("목록", ImVec2(0, list_h), ImGuiChildFlags_Borders)) {
+  if (ImGui::BeginChild(wxstr(1367), ImVec2(0, list_h), ImGuiChildFlags_Borders)) {
     for (int i = 0; i < static_cast<int>(replays_.size()); ++i)
       if (ImGui::Selectable(replays_[i].c_str(), i == replay_sel_, ImGuiSelectableFlags_AllowDoubleClick)) {
         replay_sel_ = i;
         if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) open_replay(replays_[i]);
       }
-    if (replays_.empty()) ImGui::TextDisabled("저장된 리플레이가 없다");
+    if (replays_.empty()) ImGui::TextDisabled(wxstr(1366));
   }
   ImGui::EndChild();
-  if (ImGui::Button("보기") && replay_sel_ >= 0 && replay_sel_ < static_cast<int>(replays_.size())) open_replay(replays_[replay_sel_]);
+  if (ImGui::Button(wxstr(1365)) && replay_sel_ >= 0 && replay_sel_ < static_cast<int>(replays_.size())) open_replay(replays_[replay_sel_]);
   ImGui::SameLine();
-  if (ImGui::Button("새로 읽기")) reload_replay_list();
+  if (ImGui::Button(wxstr(1364))) reload_replay_list();
   ImGui::SameLine();
-  if (ImGui::Button("메뉴로")) screen_ = Screen::Menu;
+  if (ImGui::Button(wxstr(1086))) screen_ = Screen::Menu;
   if (!replay_error_.empty()) ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "%s", replay_error_.c_str());
   ImGui::End();
 }
@@ -68,13 +69,13 @@ void App::replay_tick() {
 
 void App::draw_replay_controls(ImVec2 pos) {
   ImGui::SetNextWindowPos(pos, ImGuiCond_Always, ImVec2(0.5f, 0.0f));
-  ImGui::Begin("리플레이 재생", nullptr,
+  ImGui::Begin(wxstr(1363), nullptr,
                ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
   const wxtest::Replay& r = game_.replay();
   ImGui::Text("%s  %s vs %s", r.date.c_str(), r.side[0].deck.c_str(), r.side[1].deck.c_str());
   ImGui::Text("%zu / %zu", game_.replay_pos(), game_.replay_size());
   ImGui::SameLine();
-  if (ImGui::Button("처음부터")) {
+  if (ImGui::Button(wxstr(1362))) {
     const wxtest::Replay copy = r;
     std::string err;
     if (!game_.start_replay(copy, err)) replay_error_ = err;
@@ -82,23 +83,23 @@ void App::draw_replay_controls(ImVec2 pos) {
   }
   ImGui::SameLine();
   ImGui::BeginDisabled(replay_auto_ || game_.replay_pos() >= game_.replay_size());
-  if (ImGui::Button("다음 한 수")) {
+  if (ImGui::Button(wxstr(1361))) {
     game_.flush();
     game_.replay_step();
   }
   ImGui::EndDisabled();
   ImGui::SameLine();
-  if (ImGui::Button(replay_auto_ ? "멈춤" : "자동 재생")) replay_auto_ = !replay_auto_;
+  if (ImGui::Button(replay_auto_ ? wxstr(1360) : wxstr(1359))) replay_auto_ = !replay_auto_;
   ImGui::SameLine();
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6);
-  ImGui::SliderFloat("간격(초)", &replay_delay_, 0.0f, 2.0f, "%.1f");
+  ImGui::SliderFloat(wxstr(1358), &replay_delay_, 0.0f, 2.0f, "%.1f");
   ImGui::SameLine();
-  if (ImGui::Button(viewer_ == 0 ? "P2 시점으로" : "P1 시점으로")) {
+  if (ImGui::Button(viewer_ == 0 ? wxstr(1357) : wxstr(1356))) {
     viewer_ = 1 - viewer_;
     open_zone_ = -1;
   }
   if (game_.replay_pos() >= game_.replay_size())
-    ImGui::TextDisabled(r.winner >= 0 ? "끝(승리: P%d)" : "기록 끝(대전 도중에 저장된 리플레이)", r.winner + 1);
+    ImGui::TextDisabled(r.winner >= 0 ? wxstr(1355) : wxstr(1354), r.winner + 1);
   ImGui::End();
 }
 

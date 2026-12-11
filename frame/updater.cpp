@@ -1,5 +1,6 @@
 #include "updater.h"
 
+#include "strings.h"
 #include <curl/curl.h>
 #include <miniz.h>
 
@@ -103,7 +104,7 @@ int Updater::compare_versions(const std::string& a, const std::string& b) {
 bool Updater::parse_info(const std::string& json, UpdateInfo& out, std::string& err) {
   wxtest::Json j;
   if (!wxtest::parse_json(json, j) || !j.obj()) {
-    err = "update.json 형식 오류";
+    err = wxstr(1433);
     return false;
   }
   out = UpdateInfo{};
@@ -117,7 +118,7 @@ bool Updater::parse_info(const std::string& json, UpdateInfo& out, std::string& 
       if (!u.name.empty() && !u.url.empty()) out.files.push_back(std::move(u));
     }
   if (out.version.empty()) {
-    err = "update.json에 version이 없음";
+    err = wxstr(1432);
     return false;
   }
   return true;
@@ -148,13 +149,13 @@ std::string Updater::md5_hex(const std::vector<uint8_t>& data) {
 bool Updater::extract_zip(const std::string& zip_path, const std::string& dir, std::string& err) {
   std::ifstream f(fs::path(zip_path), std::ios::binary);
   if (!f) {
-    err = zip_path + ": 열 수 없음";
+    err = zip_path + wxstr(1431);
     return false;
   }
   std::vector<char> data((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
   mz_zip_archive zip{};
   if (!mz_zip_reader_init_mem(&zip, data.data(), data.size(), 0)) {
-    err = zip_path + ": zip 형식 오류";
+    err = zip_path + wxstr(1430);
     return false;
   }
   bool ok = true;
@@ -166,14 +167,14 @@ bool Updater::extract_zip(const std::string& zip_path, const std::string& dir, s
     const std::string name = st.m_filename;
     total += st.m_uncomp_size;
     if (total > kMaxUnzipped) {
-      err = zip_path + ": 푼 크기가 너무 크다";
+      err = zip_path + wxstr(1429);
       ok = false;
       break;
     }
     // 폴더 밖을 가리키는 항목(zip slip)은 거부
     const fs::path rel = u8(name).lexically_normal();
     if (rel.has_root_path() || (!rel.empty() && *rel.begin() == "..")) {
-      err = "zip에 폴더 밖 경로가 있다: " + name;
+      err = wxstr(1428) + name;
       ok = false;
       break;
     }
@@ -186,7 +187,7 @@ bool Updater::extract_zip(const std::string& zip_path, const std::string& dir, s
     size_t size = 0;
     void* p = mz_zip_reader_extract_to_heap(&zip, i, &size, 0);
     if (!p) {
-      err = name + ": 풀기 실패";
+      err = name + wxstr(1427);
       ok = false;
       break;
     }
@@ -202,7 +203,7 @@ bool Updater::extract_zip(const std::string& zip_path, const std::string& dir, s
     out.write(static_cast<const char*>(p), static_cast<std::streamsize>(size));
     mz_free(p);
     if (!out) {
-      err = name + ": 쓰기 실패";
+      err = name + wxstr(1426);
       ok = false;
     }
   }
@@ -232,7 +233,7 @@ bool Updater::download(const std::string& url, std::vector<uint8_t>& out, std::s
   (void)inited;
   CURL* c = curl_easy_init();
   if (!c) {
-    err = "curl 초기화 실패";
+    err = wxstr(1425);
     return false;
   }
   out.clear();
@@ -256,7 +257,7 @@ bool Updater::download(const std::string& url, std::vector<uint8_t>& out, std::s
   curl_slist* headers = header.empty() ? nullptr : curl_slist_append(nullptr, header.c_str());
   if (headers) curl_easy_setopt(c, CURLOPT_HTTPHEADER, headers);
   const CURLcode r = curl_easy_perform(c);
-  if (r != CURLE_OK) err = std::string("받기 실패: ") + curl_easy_strerror(r) + " (" + url + ")";
+  if (r != CURLE_OK) err = std::string(wxstr(1424)) + curl_easy_strerror(r) + " (" + url + ")";
   if (status) {
     *status = 0;
     curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, status);
@@ -306,7 +307,7 @@ std::string Updater::message() const {
 void Updater::check(const std::string& url, const std::string& current) {
   if (url.empty() || state_ == Checking || state_ == Downloading) return;
   join();
-  set(Checking, "새 버전 확인 중");
+  set(Checking, wxstr(1423));
   worker_ = std::thread([this, url, current] {
     std::vector<uint8_t> data;
     std::string err;
@@ -319,15 +320,15 @@ void Updater::check(const std::string& url, const std::string& current) {
       std::lock_guard<std::mutex> lock(mu_);
       info_ = info;
     }
-    if (compare_versions(current, info.version) < 0) set(Available, "새 버전 " + info.version);
-    else set(UpToDate, "최신 버전");
+    if (compare_versions(current, info.version) < 0) set(Available, wxstr(1422) + info.version);
+    else set(UpToDate, wxstr(1421));
   });
 }
 
 void Updater::apply(const std::string& client_dir) {
   if (state_ != Available) return;
   join();
-  set(Downloading, "내려받는 중");
+  set(Downloading, wxstr(1420));
   worker_ = std::thread([this, client_dir] {
     const fs::path dir = fs::path(client_dir) / "updates";
     std::error_code ec;
@@ -336,9 +337,9 @@ void Updater::apply(const std::string& client_dir) {
       std::vector<uint8_t> data;
       std::string err;
       percent_ = 0;
-      set(Downloading, f.name + " 내려받는 중");
+      set(Downloading, f.name + wxstr(1419));
       if (!valid_file(f)) {
-        set(Failed, f.name + ": update.json의 파일 이름·주소·md5가 올바르지 않다");
+        set(Failed, f.name + wxstr(1418));
         return;
       }
       if (!download(f.url, data, err, &percent_, &stop_)) {
@@ -346,19 +347,19 @@ void Updater::apply(const std::string& client_dir) {
         return;
       }
       if (md5_hex(data) != f.md5) {
-        set(Failed, f.name + ": md5가 다르다(받다가 깨졌을 수 있다)");
+        set(Failed, f.name + wxstr(1417));
         return;
       }
       const fs::path zip = dir / u8(f.name);
       std::ofstream(zip, std::ios::binary).write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
-      set(Downloading, f.name + " 푸는 중");
+      set(Downloading, f.name + wxstr(1416));
       if (!extract_zip(zip.string(), client_dir, err)) {
         set(Failed, err);
         return;
       }
       fs::remove(zip, ec);
     }
-    set(Ready, info_.version + " 설치함. 다시 시작하면 적용");
+    set(Ready, info_.version + wxstr(1415));
   });
 }
 

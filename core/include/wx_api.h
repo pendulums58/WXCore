@@ -34,7 +34,7 @@
  *                  kind: 0 페이즈 종료, 1 시그니 내기, 2 리무브, 3 카드 사용, 4 【起】, 5 그로우(어시스트), 6 키 내기
  *                  cancelable이면 wx_cancel로 사용 절차를 처음으로 되돌릴 수 있다(확정 전)
  *   MSG_WAITING    u8 player                    (다른 플레이어가 고르는 중)
- *   MSG_RETRY      u8 player, u16 len, char reason[len]
+ *   MSG_RETRY      u8 player, u16 reason(WX_RETRY_*), i32 arg(문장의 %d, 없으면 0). 문장은 프레임이 strings.conf의 !retry로(스키마 8)
  *   MSG_WIN        u8 winner
  *   MSG_COIN       u8 player, u8 coins          (가진 코인 수)
  *   MSG_MARKER     u16 zone, u8 kind(1 ゲート, 2 ウィルス, 3 ハスターリク), u8 count
@@ -56,7 +56,7 @@
 extern "C" {
 #endif
 
-#define WX_SCHEMA_VERSION 7  /* 7: MSG_SUBSCRIBERS, 6: MOVE kind 4(【トラップ】 설치), 2: 요청에 source·선택지 카드·desc, 3: MSG_TRIGGER에 desc, 4: MOVE·REVEAL에 print, 5: MARKER 2 ウィルス */
+#define WX_SCHEMA_VERSION 8  /* 8: MSG_RETRY가 문장 대신 사유 번호(WX_RETRY_*), 7: MSG_SUBSCRIBERS, 6: MOVE kind 4(【トラップ】 설치), 2: 요청에 source·선택지 카드·desc, 3: MSG_TRIGGER에 desc, 4: MOVE·REVEAL에 print, 5: MARKER 2 ウィルス */
 
 /* 코어 API 버전. 프레임은 major가 같은 코어 DLL만 쓴다(저장소로 받은 코어가 안 맞으면 동봉 코어).
  * 함수·구조체를 바꾸거나 빼면 major, 덧붙이기만 하면 minor를 올린다 */
@@ -164,6 +164,34 @@ WX_API uint32_t wx_schema_version(void);
 #define WX_HINT_TRAP 31
 #define WX_HINT_ANNOUNCE 32 /* 카드명 선언: 선택지 값 = 제안할 cid. 있는 카드의 cid면 다른 값도 된다 */
 #define WX_HINT_PILE 33 /* 두 묶음 중 하나: 선택지 값 = 장수 * 2 + 묶음 번호(0·1). 3.22 */
+/* 응답 거부 사유(MSG_RETRY). 화면 문장은 lang/<언어>/strings.conf의 「!retry 번호 문장」(%d = arg) */
+#define WX_RETRY_NO_CANCEL 1  /* 취소할 수 없는 선택 */
+#define WX_RETRY_COUNT 2  /* 개수가 맞지 않음 */
+#define WX_RETRY_NOT_OPTION 3  /* 후보에 없는 선택 */
+#define WX_RETRY_TWICE 4  /* 같은 것을 두 번 고름 */
+#define WX_RETRY_START_LRIG_COUNT 5  /* 시작 루리그는 1장 또는 3장 */
+#define WX_RETRY_NO_CENTER 6  /* 센터가 될 루리그가 없음 */
+#define WX_RETRY_AS_ENA_LIMIT 7  /* 에나처럼 낼 수 있는 카드는 한 턴에 정해진 장수까지만 낸다 */
+#define WX_RETRY_ENA_COLOR 8  /* 고른 에나가 비용 색과 맞지 않음 */
+#define WX_RETRY_EXTRA_COST 9  /* 추가 코스트를 낼 수 없음 */
+#define WX_RETRY_GUARD_BY_THREE 10  /* 가드 아이콘 카드 1장 또는 패 3장이 가드 1번 */
+#define WX_RETRY_GUARD_PER 11  /* 가드 한 번에 %d장을 버려야 함 */
+#define WX_RETRY_GUARD_CARD 12  /* 그 카드로는 가드할 수 없음 */
+#define WX_RETRY_EXCEED 13  /* 엑시드 조건에 맞지 않는 카드 */
+#define WX_RETRY_RISE 14  /* ライズ 조건에 맞지 않는 조합 */
+#define WX_RETRY_LIMIT 15  /* 리미트를 넘는다 */
+#define WX_RETRY_CHECK_ERROR 16  /* 선택 검증 오류 */
+#define WX_RETRY_CHECK 17  /* 카드 조건에 맞지 않는 조합 */
+#define WX_RETRY_MUST_TARGET 18  /* 가능하면 대상으로 해야 하는 시그니 */
+#define WX_RETRY_BAD_HANDLE 19  /* 모르는 카드 handle */
+#define WX_RETRY_RESONA_COUNT 20  /* 출현 조건 장수가 맞지 않음 */
+#define WX_RETRY_RESONA_CARD 21  /* 출현 조건에 맞지 않는 카드 */
+#define WX_RETRY_RESONA_GROUP 22  /* 출현 조건에 맞지 않는 조합 */
+#define WX_RETRY_RESONA_LEVEL 23  /* 루리그 레벨보다 높음 */
+#define WX_RETRY_RESONA_LIMIT_COND 24  /* 한정 조건 */
+#define WX_RETRY_RESONA_LIMIT 25  /* 리미트를 넘음 */
+#define WX_RETRY_RESONA_ZONE 26  /* 놓을 시그니 존이 없음 */
+
 #define WX_HINT_BOND 34 /* 絆を獲得する: 선택지 값 = 선언할 수 있는 cid(그 밖은 거부). 3.24 */
 
 /* 페이즈(MSG_NEW_PHASE) */

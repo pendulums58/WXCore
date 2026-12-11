@@ -1,5 +1,6 @@
 #include "auth.h"
 
+#include "strings.h"
 #include <cctype>
 #include <fstream>
 #include <sstream>
@@ -90,16 +91,16 @@ std::string auth_header(const std::string& url, const std::string& token) {
 
 std::string token_message(long user_status, long repo_status, const std::string& key) {
   const std::string repo = key.rfind("github.com/", 0) == 0 ? key.substr(11) : key;
-  if (user_status == 401) return "토큰이 맞지 않거나 만료됐다(새 토큰을 넣는다)";
-  if (user_status != 200) return "토큰을 확인하지 못했다(네트워크). 잠시 뒤 다시 받기";
+  if (user_status == 401) return wxstr(1016);
+  if (user_status != 200) return wxstr(1012);
   if (repo_status == 404 || repo_status == 403)
-    return "토큰은 맞는데 " + repo + " 권한이 없다(토큰 설정 → Repository access에 이 저장소 추가, Contents: Read-only)";
-  if (repo_status == 200) return "저장소는 보이는데 내용을 읽을 권한이 없다(토큰 설정 → Permissions → Contents: Read-only)";
-  return "토큰을 확인하지 못했다(네트워크). 잠시 뒤 다시 받기";
+    return wxstr(1015) + repo + wxstr(1014);
+  if (repo_status == 200) return wxstr(1013);
+  return wxstr(1012);
 }
 
 std::string token_problem(const std::string& key, const std::string& token) {
-  if (key.rfind("github.com/", 0) != 0) return "토큰이 맞지 않거나 이 저장소 권한이 없다";
+  if (key.rfind("github.com/", 0) != 0) return wxstr(1011);
   auto status = [&](const std::string& url) {
     std::vector<uint8_t> body;
     std::string err;

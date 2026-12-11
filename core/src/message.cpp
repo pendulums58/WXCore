@@ -297,12 +297,12 @@ void Duel::flush_choices() {
   chain.back().choices.clear();
 }
 
-void Duel::msg_retry(PlayerId p, const std::string& why) {
+void Duel::msg_retry(PlayerId p, const Retry& why) {
   for (int v : {static_cast<int>(p), static_cast<int>(WX_VIEW_ALL)})
     emit_to(v, WX_MSG_RETRY, [&](Writer& w) {
       w.u8(p);
-      w.u16(static_cast<uint16_t>(std::min<size_t>(why.size(), 0xFFFF)));
-      w.str(why, 0xFFFF);
+      w.u16(why.code);
+      w.u32(static_cast<uint32_t>(why.arg));
     });
 }
 
