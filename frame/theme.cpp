@@ -313,10 +313,12 @@ bool plate_button(const char* label, ImVec2 size) {
 namespace {
 ImDrawList* box_dl = nullptr;
 float box_l = 0, box_r = 0;
+bool box_solid = false;
 }  // namespace
 
-void begin_box() {
+void begin_box(bool solid) {
   box_dl = ImGui::GetWindowDrawList();
+  box_solid = solid;
   box_l = ImGui::GetCursorScreenPos().x;
   box_r = box_l + ImGui::GetContentRegionAvail().x;
   box_dl->ChannelsSplit(2);
@@ -335,6 +337,7 @@ void end_box() {
   box_dl->ChannelsSetCurrent(0);
   // 유리 박스 + 왼쪽 강조 선
   const ImVec2 ba(box_l, a.y - 5 * u), bb(box_r, b.y + 5 * u);
+  if (box_solid) chamfer(box_dl, ba, bb, 6 * u, bg(0.88f), 0);
   chamfer(box_dl, ba, bb, 6 * u, glass(0.06f), line(0.18f), 1);
   box_dl->AddLine(ImVec2(ba.x + u, ba.y + 7 * u), ImVec2(ba.x + u, bb.y - 2 * u), hi(0.8f), 2 * u);
   box_dl->ChannelsMerge();

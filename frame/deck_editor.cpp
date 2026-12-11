@@ -14,6 +14,7 @@
 #include <set>
 
 #include "deck_check.h"
+#include "theme.h"
 #include "view.h"
 
 #include "strings.h"
@@ -139,16 +140,21 @@ void App::draw_deck_editor(ImVec2 size) {
   const bool bg = draw_skin_bg("deck_bg", ImVec2(left_w, 0), ImVec2(size.x - left_w, size.y), 120) ||
                   draw_skin_bg("menu_bg", ImVec2(0, 0), size, 90);
   draw_info_panel(ImVec2(0, 0), ImVec2(left_w, size.y));
-  if (bg) ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(16, 19, 28, 150));
+  // 배경 그림이 있으면 덱 창은 비치게(카드 그림 구간), 글자 줄(툴바·덱 머리줄·검사 결과)은 불투명한 유리 띠를 따로 깐다.
+  // 검색 창은 전부 글자라 테마 창 바탕 그대로(거의 불투명)
+  if (bg) ImGui::PushStyleColor(ImGuiCol_WindowBg, theme::bg(0.55f));
 
   const ImGuiWindowFlags fixed =
       ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoTitleBar;
   ImGui::SetNextWindowPos(ImVec2(left_w, 0));
   ImGui::SetNextWindowSize(ImVec2(size.x - left_w - right_w, size.y));
   ImGui::Begin(wxstr(1099), nullptr, fixed);
+  if (bg) ImGui::PopStyleColor();
+  theme::begin_box(bg);
   ed_toolbar();
-  ImGui::Separator();
-  ed_deck_area();
+  theme::end_box();
+  if (!bg) ImGui::Separator();
+  ed_deck_area(bg);
   ImGui::End();
 
   ImGui::SetNextWindowPos(ImVec2(size.x - right_w, 0));
@@ -156,7 +162,6 @@ void App::draw_deck_editor(ImVec2 size) {
   ImGui::Begin(wxstr(1098), nullptr, fixed);
   ed_search_panel();
   ImGui::End();
-  if (bg) ImGui::PopStyleColor();
   // 판본 줄(왼쪽 클릭으로 고른 덱 카드)은 어디든 우클릭하거나 Esc로 닫는다
   if (ImGui::IsMouseClicked(ImGuiMouseButton_Right) ||
       (ImGui::IsKeyPressed(ImGuiKey_Escape) && !ImGui::GetIO().WantTextInput))
@@ -547,24 +552,31 @@ void App::ed_card_grid(const char* id, std::vector<wx::Cid>& cards, bool lrig, i
   else if (add >= 0) ed_add(cards[add], ed_.deck.print_of(lrig, static_cast<size_t>(add)));
 }
 
-void App::ed_deck_area() {
+void App::ed_deck_area(bool solid) {
   ImGui::BeginChild("deck_area");
   int lb = 0;
   for (wx::Cid c : ed_.deck.main)
     if (const wxtest::CardEntry* e = db_.entry(c); e && e->life_burst) ++lb;
+  // 글자 줄은 유리 띠 위에(배경 그림이 있으면 불투명하게)
+  theme::begin_box(solid);
   ImGui::Text(wxstr(1071), ed_.deck.lrig.size());
   ImGui::SameLine();
   ImGui::TextDisabled(wxstr(1070));
+  theme::end_box();
   ed_card_grid("lrig", ed_.deck.lrig, true, 12);
   ImGui::Spacing();
+  theme::begin_box(solid);
   ImGui::Text(wxstr(1069), ed_.deck.main.size(), lb);
+  theme::end_box();
   ed_card_grid("main", ed_.deck.main, false, 10);
   ImGui::Spacing();
+  theme::begin_box(solid);
   if (ed_.problems.empty()) {
     ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.5f, 1), wxstr(1068), kFormatLabels[format_index(ed_.deck.format)]);
   } else {
     for (const auto& p : ed_.problems) ImGui::TextColored(ImVec4(1, 0.5f, 0.4f, 1), "· %s", p.c_str());
   }
+  theme::end_box();
   ImGui::EndChild();
 }
 

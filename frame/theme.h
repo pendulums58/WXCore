@@ -45,8 +45,9 @@ void circle_badge(ImDrawList* dl, ImVec2 c, float r, const char* text, ImU32 tex
 // 깎은 판 버튼. 마우스를 올리면 강조색 테두리 + 빛
 bool plate_button(const char* label, ImVec2 size);
 
-// 묶음 뒤에 유리 박스 깔기: begin 다음에 내용을 그리고 end에서 그 크기만큼 뒤에 깐다(겹쳐 부를 수 없다)
-void begin_box();
+// 묶음 뒤에 유리 박스 깔기: begin 다음에 내용을 그리고 end에서 그 크기만큼 뒤에 깐다(겹쳐 부를 수 없다).
+// solid면 밑에 어두운 바탕을 한 번 더 깔아 배경 그림 위에서도 글자가 읽히게 한다
+void begin_box(bool solid = false);
 void end_box();
 
 }  // namespace wxframe::theme

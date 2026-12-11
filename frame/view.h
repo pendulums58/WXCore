@@ -90,7 +90,7 @@ class App {
   void reload_deck_list();
   // 덱 편집(deck_editor.cpp)
   void ed_toolbar();
-  void ed_deck_area();
+  void ed_deck_area(bool solid);  // solid: 배경 그림이 있다(글자 줄 뒤를 불투명하게)
   void ed_search_panel();
   void ed_load(int file);
   void ed_new();
