@@ -174,6 +174,7 @@ void App::draw_field(ImVec2 pos, ImVec2 size) {
   draw_side(1 - viewer_, ImVec2(cx, cy - kBar / 2), -1, cw);
   draw_side(viewer_, ImVec2(cx, cy + kBar / 2), 1, cw);
   draw_middle_bar(ImVec2(o.x, cy - kBar / 2), ImVec2(o.x + W, cy + kBar / 2));
+  draw_speech();
   draw_exit_button(ImVec2(pos.x + size.x - 8, pos.y + 8));
   ImGui::End();
   draw_zone_window();
@@ -394,6 +395,13 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
   }
   player_panel(p, ImVec2(std::min(a.x, b.x), std::min(a.y, b.y)), ImVec2(std::max(a.x, b.x), std::max(a.y, b.y)),
                static_cast<int>(life.size()));
+  // SD 캐릭터 칸: 에나 줄 바깥(장 가장자리)의 시그니·루리그 줄 높이. 그리기는 draw_speech가 장 맨 위에
+  {
+    const ImVec2 c0 = at(-6.15f, g), c1 = at(-5.1f, y_life - L / 2 - g / 2);
+    const int k = p == viewer_ ? 0 : 1;
+    sd_lo_[k] = ImVec2(std::min(c0.x, c1.x), std::min(c0.y, c1.y));
+    sd_hi_[k] = ImVec2(std::max(c0.x, c1.x), std::max(c0.y, c1.y));
+  }
   ImGui::PopID();
 }
 
@@ -403,6 +411,47 @@ float App::avatar_side(float w, float h, bool whole) const {
   const float pad = ImGui::GetFontSize() * 0.5f, k = 0.58f;
   const float by_w = whole ? k * (w - pad) / (1 + k) : k * w;
   return std::max(0.0f, std::min(h - pad, by_w));
+}
+
+// SD 캐릭터와 말풍선: 고른 그림이 있는 자리만. 말풍선은 장 쪽으로 펼치고 3초쯤 뒤 흐려지며 사라진다
+void App::draw_speech() {
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  const double now = ImGui::GetTime();
+  const float fs = ImGui::GetFontSize();
+  for (int k = 0; k < 2; ++k) {
+    if (sd_[k].empty() || sd_hi_[k].x <= sd_lo_[k].x) continue;
+    const auto [lo, hi] = draw_sd(dl, sd_[k], sd_lo_[k], sd_hi_[k]);
+    const Speech& sp = speech_[k];
+    const double age = now - sp.t0, life = 3.2;
+    if (sp.text.empty() || age < 0 || age > life || hi.x <= lo.x) continue;
+    const float alpha = age > life - 0.5 ? static_cast<float>((life - age) / 0.5) : 1.0f;
+    auto col = [&](int r, int g, int b, int a) { return IM_COL32(r, g, b, static_cast<int>(a * alpha)); };
+    // 말풍선: 캐릭터 머리 높이에서 장 쪽(화면 가운데 쪽)으로
+    const bool right = (lo.x + hi.x) / 2 < field_center_.x;
+    const float wrap = std::max(fs * 6, std::min(fs * 16, std::abs(field_center_.x - (right ? hi.x : lo.x)) - fs));
+    const std::string head = sp.cid ? game_.db().text_of(sp.cid).name : std::string();
+    const float hs = fs * 0.8f;
+    const ImVec2 hsz = head.empty() ? ImVec2(0, 0) : ImGui::GetFont()->CalcTextSizeA(hs, FLT_MAX, wrap, head.c_str());
+    const ImVec2 tsz = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, wrap, sp.text.c_str());
+    const float pad = fs * 0.5f, bw = std::max(hsz.x, tsz.x) + 2 * pad;
+    const float bh = hsz.y + (head.empty() ? 0.0f : fs * 0.2f) + tsz.y + 2 * pad;
+    const float gap = fs * 0.6f;
+    const float top = std::clamp(lo.y + (hi.y - lo.y) * 0.1f, field_min_.y + 4, std::max(field_min_.y + 4, field_max_.y - bh - 4));
+    const ImVec2 a(right ? hi.x + gap : lo.x - gap - bw, top), b(a.x + bw, a.y + bh);
+    dl->AddRectFilled(a, b, col(250, 250, 245, 240), fs * 0.6f);
+    dl->AddRect(a, b, col(60, 60, 70, 255), fs * 0.6f, 0, 2.0f);
+    // 꼬리: 캐릭터 쪽
+    const float ty = a.y + std::min(bh * 0.5f, fs * 1.2f), tx = right ? a.x : b.x, d = right ? -gap : gap;
+    dl->AddTriangleFilled(ImVec2(tx, ty - fs * 0.35f), ImVec2(tx + d, ty + fs * 0.1f), ImVec2(tx, ty + fs * 0.35f), col(250, 250, 245, 240));
+    dl->AddLine(ImVec2(tx, ty - fs * 0.35f), ImVec2(tx + d, ty + fs * 0.1f), col(60, 60, 70, 255), 2.0f);
+    dl->AddLine(ImVec2(tx + d, ty + fs * 0.1f), ImVec2(tx, ty + fs * 0.35f), col(60, 60, 70, 255), 2.0f);
+    float y = a.y + pad;
+    if (!head.empty()) {
+      dl->AddText(nullptr, hs, ImVec2(a.x + pad, y), col(110, 110, 125, 255), head.c_str(), nullptr, wrap);
+      y += hsz.y + fs * 0.2f;
+    }
+    dl->AddText(nullptr, fs, ImVec2(a.x + pad, y), col(25, 25, 35, 255), sp.text.c_str(), nullptr, wrap);
+  }
 }
 
 std::string App::player_name(int p) const {
@@ -1260,6 +1309,19 @@ void App::update_fx() {
     if (f.kind == FxEvent::Choice) {
       // 대상: 장의 그 카드에 깜빡이는 테두리. 모드·선언: 알아서 사라지는 알림
       for (uint32_t h : f.targets) target_until_[h] = now + 1.8;
+      // SD 캐릭터 말풍선: 그 자리의 마지막 선택
+      if (f.who == 0 || f.who == 1) {
+        Speech& sp = speech_[f.who == viewer_ ? 0 : 1];
+        sp = Speech{f.cid, {}, now};
+        if (!f.targets.empty()) {
+          sp.text = wxstr(1476);
+          for (uint32_t h : f.targets)
+            if (const wx_card_info c = game_.card(viewer_, h); c.known) sp.text += " 「" + game_.db().text_of(c.cid).name + "」";
+        }
+        for (uint32_t d : f.modes)
+          if (const std::string s = game_.db().desc_text(d); !s.empty()) sp.text += (sp.text.empty() ? "" : "\n") + s;
+        if (!f.declared.empty()) sp.text += (sp.text.empty() ? "" : "\n") + (wxstr(1125) + f.declared);
+      }
       const bool pop = choice_mode_ == 2 || (choice_mode_ == 1 && f.who != viewer_);
       if (pop && (!f.modes.empty() || !f.declared.empty())) {
         Toast t{f.who, f.cid, {}, now};

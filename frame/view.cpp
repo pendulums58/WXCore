@@ -98,6 +98,8 @@ void App::load_settings() {
   if (const wxtest::Json* v = j.get("bgm_on"); v && v->boolean()) sounds_.bgm_on = *v->boolean();
   if (const wxtest::Json* v = j.get("nickname"); v && v->str()) std::snprintf(nick_, sizeof nick_, "%s", v->str()->c_str());
   if (const wxtest::Json* v = j.get("avatar"); v && v->str()) avatar_ = *v->str();
+  if (const wxtest::Json* v = j.get("sd"); v && v->str()) sd_[0] = *v->str();
+  if (const wxtest::Json* v = j.get("sd_opponent"); v && v->str()) sd_[1] = *v->str();
 }
 
 void App::save_settings() {
@@ -120,7 +122,8 @@ void App::save_settings() {
   }
   f << "\n  },\n  \"sfx_volume\": " << sounds_.sfx_volume << ",\n  \"bgm_volume\": " << sounds_.bgm_volume
     << ",\n  \"bgm_on\": " << (sounds_.bgm_on ? "true" : "false") << ",\n  \"nickname\": \"" << json_escape(nick_)
-    << "\",\n  \"avatar\": \"" << json_escape(avatar_) << "\"\n}\n";
+    << "\",\n  \"avatar\": \"" << json_escape(avatar_) << "\",\n  \"sd\": \"" << json_escape(sd_[0])
+    << "\",\n  \"sd_opponent\": \"" << json_escape(sd_[1]) << "\"\n}\n";
 }
 
 // 설정 탭 「화면」(그림 자리 고르기·이동 연출)과 「소리」. 바꾸면 바로 저장한다.
@@ -209,11 +212,11 @@ void App::draw_display_settings() {
   if (changed) save_settings();
 }
 
-// 데이터 폴더 avatars/의 그림(프사)
-static std::vector<std::string> avatar_files() {
+// 데이터 폴더 <folder>/의 그림(avatars/ 프사, sd/ SD 캐릭터)
+static std::vector<std::string> picture_files(const char* folder) {
   std::vector<std::string> out;
   std::error_code ec;
-  for (const auto& e : std::filesystem::directory_iterator(std::filesystem::path(wxtest::data_dir()) / "avatars", ec)) {
+  for (const auto& e : std::filesystem::directory_iterator(std::filesystem::path(wxtest::data_dir()) / folder, ec)) {
     std::string ext = e.path().extension().string();
     std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     if (e.is_regular_file() && (ext == ".jpg" || ext == ".jpeg" || ext == ".png")) out.push_back(e.path().filename().string());
@@ -233,6 +236,16 @@ void App::draw_avatar(ImDrawList* dl, const std::string& file, ImVec2 a, ImVec2 
   dl->AddRect(a, b, IM_COL32(90, 100, 130, 255), 6.0f);
 }
 
+std::pair<ImVec2, ImVec2> App::draw_sd(ImDrawList* dl, const std::string& file, ImVec2 a, ImVec2 b) {
+  if (file.empty()) return {a, a};
+  const Texture& t = tex_.path(wxtest::data_dir() + "/sd/" + file);
+  if (!t.id) return {a, a};
+  const float s = std::min((b.x - a.x) / t.w, (b.y - a.y) / t.h), w = t.w * s, h = t.h * s;
+  const ImVec2 lo((a.x + b.x - w) / 2, b.y - h), hi(lo.x + w, b.y);
+  dl->AddImage(t.id, lo, hi);
+  return {lo, hi};
+}
+
 // 설정 「플레이어」: 닉네임(방 만들기·들어가기에 쓴다)과 프사(avatars/의 그림, 플레이어 칸에 보인다)
 bool App::draw_player_settings() {
   bool changed = false;
@@ -243,26 +256,42 @@ bool App::draw_player_settings() {
   ImGui::PushTextWrapPos(0.0f);
   ImGui::TextDisabled(wxstr(1575));
   ImGui::PopTextWrapPos();
-  std::vector<std::string> files = avatar_files();
+  changed |= pick_picture("avatar", "avatars", avatar_, false);
+  // SD 캐릭터: 대상 지정·선택을 말풍선으로 말한다. 이 PC에서만 보인다(상대 쪽 캐릭터도 여기서 고른다)
+  ImGui::SeparatorText(wxstr(1586));
+  ImGui::PushTextWrapPos(0.0f);
+  ImGui::TextDisabled(wxstr(1585));
+  ImGui::PopTextWrapPos();
+  ImGui::TextUnformatted(wxstr(1584));
+  changed |= pick_picture("sd_me", "sd", sd_[0], true);
+  ImGui::TextUnformatted(wxstr(1583));
+  changed |= pick_picture("sd_opp", "sd", sd_[1], true);
+  return changed;
+}
+
+bool App::pick_picture(const char* id, const char* folder, std::string& cur, bool sd) {
+  bool changed = false;
+  std::vector<std::string> files = picture_files(folder);
   files.insert(files.begin(), "");  // 없음
   const float ts = 72, spacing = ImGui::GetStyle().ItemSpacing.x;
   const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
   ImDrawList* dl = ImGui::GetWindowDrawList();
-  ImGui::PushID("avatar");
+  ImGui::PushID(id);
   for (size_t i = 0; i < files.size(); ++i) {
     if (i > 0 && ImGui::GetItemRectMax().x + spacing + ts <= right) ImGui::SameLine();
     const ImVec2 a = ImGui::GetCursorScreenPos(), b(a.x + ts, a.y + ts);
     ImGui::PushID(static_cast<int>(i));
-    if (ImGui::InvisibleButton("tile", ImVec2(ts, ts)) && files[i] != avatar_) {
-      avatar_ = files[i];
+    if (ImGui::InvisibleButton("tile", ImVec2(ts, ts)) && files[i] != cur) {
+      cur = files[i];
       changed = true;
     }
     const bool hovered = ImGui::IsItemHovered();
     ImGui::PopID();
     dl->AddRectFilled(a, b, IM_COL32(28, 32, 44, 255), 6.0f);
     if (files[i].empty()) dl->AddText(ImVec2(a.x + 8, a.y + ts / 2 - ImGui::GetFontSize() / 2), IM_COL32(170, 175, 190, 255), wxstr(1574));
+    else if (sd) draw_sd(dl, files[i], ImVec2(a.x + 4, a.y + 4), ImVec2(b.x - 4, b.y - 4));
     else draw_avatar(dl, files[i], a, b);
-    if (files[i] == avatar_) dl->AddRect(ImVec2(a.x - 2, a.y - 2), ImVec2(b.x + 2, b.y + 2), IM_COL32(255, 160, 40, 255), 6.0f, 0, 3.0f);
+    if (files[i] == cur) dl->AddRect(ImVec2(a.x - 2, a.y - 2), ImVec2(b.x + 2, b.y + 2), IM_COL32(255, 160, 40, 255), 6.0f, 0, 3.0f);
     else if (hovered) dl->AddRect(a, b, IM_COL32(200, 210, 230, 200), 6.0f, 0, 1.5f);
     if (hovered && !files[i].empty()) ImGui::SetTooltip("%s", files[i].c_str());
   }
