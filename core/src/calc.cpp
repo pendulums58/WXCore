@@ -119,6 +119,13 @@ bool Duel::effect_source(const Effect& src, CardIdx& from, bool& burst) {
   return true;
 }
 
+// 그 효과를 쓰는 플레이어: 처리 중인 효과면 처리하는 플레이어(다른 플레이어의 라이프 버스트를 발동시킨 경우 그 플레이어,
+// WXEX1-11 FAQ 「起動能力を使用したプレイヤーがライフバーストを発動させます」), 아니면 효과 주인
+PlayerId Duel::effect_player(const Effect& src) const {
+  if (!chain.empty() && chain.back().effect == src.id && chain.back().player <= 1) return chain.back().player;
+  return src.owner_player;
+}
+
 bool Duel::immune_by(CardIdx c, const Effect& src, uint32_t code) {
   if (!effects.seen(code) || !(location_of(c) & (LOCATION_SZONE | LOCATION_LRIG))) return false;
   std::vector<Effect*> list = affecting(c, code);
@@ -127,7 +134,7 @@ bool Duel::immune_by(CardIdx c, const Effect& src, uint32_t code) {
   bool burst;
   if (!effect_source(src, from, burst)) return false;
   for (Effect* e : list)
-    if (e->value_ref && call_immune(e->value_ref, e->id, from, src.owner_player, burst)) return true;
+    if (e->value_ref && call_immune(e->value_ref, e->id, from, effect_player(src), burst)) return true;
   return false;
 }
 
@@ -141,7 +148,7 @@ bool Duel::shadowed(CardIdx c, PlayerId sel) {
   const bool known = src && effect_source(*src, from, burst);
   for (Effect* e : list) {
     if (!e->value_ref) return true;
-    if (known && call_immune(e->value_ref, e->id, from, src->owner_player, burst)) return true;
+    if (known && call_immune(e->value_ref, e->id, from, effect_player(*src), burst)) return true;
   }
   return list.empty();
 }

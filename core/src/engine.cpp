@@ -544,16 +544,32 @@ void Duel::fire_lifeburst(CardIdx c, PlayerId p) {
   t.event.code = EVENT_CRUSHED;
   t.event.cards = {c};
   t.event.player = card.owner;
+  std::vector<EffectId> list;  // 원래 라이프 버스트와, 발동하는 플레이어의 효과로 얻은 라이프 버스트(WXEX1-11 FAQ 8: 둘 다)
   effects.for_each([&](Effect& e) {
-    if (e.handler == c && (e.type & EFFECT_TYPE_LIFEBURST) && t.effect == kNoEffect) t.effect = e.id;
+    if (e.handler == c && (e.type & EFFECT_TYPE_LIFEBURST) && list.empty()) list.push_back(e.id);
   });
-  if (t.effect == kNoEffect) return;
-  pending_[p].push_back(t);
-  Event lb;
-  lb.code = EVENT_LIFEBURST;
-  lb.cards = {c};
-  lb.player = card.owner;
-  raise(lb);
+  const bool printed = !list.empty();
+  for (Effect* g : player_effects(p, EFFECT_GRANT_LIFEBURST))
+    if (g->label_effect != kNoEffect && (!printed || g->value == 1) && (!g->target_ref || call_filter(g->target_ref, g->id, c))) {
+      // 얻은 라이프 버스트: 원형을 그 카드의 능력으로 복제한다(룰 처리의 크러시와 같다)
+      const Effect tmpl = *effects.get(g->label_effect);
+      const EffectId id = effects.create();
+      Effect& n = *effects.get(id);
+      n = tmpl;
+      n.id = id;
+      n.handler = c;
+      n.owner_player = card.owner;
+      list.push_back(id);
+    }
+  for (EffectId id : list) {
+    t.effect = id;
+    pending_[p].push_back(t);
+    Event lb;
+    lb.code = EVENT_LIFEBURST;
+    lb.cards = {c};
+    lb.player = card.owner;
+    raise(lb);
+  }
 }
 
 bool Duel::next_attack_negated() {
@@ -940,7 +956,7 @@ Task<> Duel::attack_phase() {
 // 대신하면 바니시가 아니다: 【ランサー】도 트리거하지 않는다(용어집: ランサー 例１). 여러 개면 컨트롤러가 하나를 고른다
 Task<bool> Duel::replace_banish(CardIdx c, uint32_t reason, EffectId re) {
   const Effect* rsrc = effects.get(re);
-  if (!(location_of(c) & LOCATION_SZONE) || move_blocked(c, LOCATION_ENA, reason | REASON_BANISH, rsrc ? rsrc->owner_player : kNoPlayer))
+  if (!(location_of(c) & LOCATION_SZONE) || move_blocked(c, LOCATION_ENA, reason | REASON_BANISH, rsrc ? effect_player(*rsrc) : kNoPlayer))
     co_return false;
   if (const Effect* src = effects.get(re); src && (reason & REASON_EFFECT) && (immune(c, *src) || banish_immune(c, *src)))
     co_return false;

@@ -211,3 +211,84 @@ end]])
   t:expect(t:count(1, "life_cloth") == 4, "루리그가 1장 크러시: " .. t:count(1, "life_cloth"))
   t:expect(t:flags(sw) & 1 == 1, "스윙라이드는 다운 그대로")
 end)
+
+-- ── エルドラ×マークⅣ　ＨＹＰＥＲ로 발동시킨 라이프 버스트(2026-12-12 사용자 보고) ──
+
+-- 엘도라의 【起】를 쓰고 요청에 답한다. pick(r) → 답(nil이면 첫 후보). 다음 내 메인까지
+local function eldora_run(t, pick)
+  for _ = 1, 40 do
+    t:step()
+    local r = t:request()
+    if not r or (r.hint == HINT_MAIN and r.player == 0) then break end
+    local a = pick(r)
+    if a then t:answer(a) else t:answer(table.unpack(r.options, 1, math.max(r.min, 1))) end
+  end
+end
+
+case("エルドラ×マークⅣ　ＨＹＰＥＲ: 발동시킨 상대 카드의 라이프 버스트는 발동시킨 플레이어의 것(《アークゲイン》은 받지 않는다)",
+     "WXEX1-11 FAQ 5(起動能力を使用したプレイヤーが発動), WD13-013 FAQ 1(対戦相手のライフバーストを受けない), 사용자 보고", function(t)
+  base(t)
+  local el = t:put(t:no("WXEX1-11"), 0, "lrig_center")
+  t:add_coin(0, 1)
+  local ramiel = t:put(t:no("WXEX1-29"), 1, "life_cloth")  -- 맨 위: 「対戦相手のシグニ１体を対象とし、それをトラッシュに置く」
+  local arc = t:put(t:no("WD13-013"), 1, "signi_center")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, el, 0)))
+  local targeted = false
+  eldora_run(t, function(r)
+    for _, o in ipairs(r.options) do
+      if o == ramiel and r.player == 0 then return ramiel end
+      if o == arc and r.player == 0 then targeted = true return arc end
+    end
+  end)
+  t:expect(targeted, "《アークゲイン》을 대상으로 골랐다(대상은 된다)")
+  t:expect(t:is_in(arc, 1, "signi_center"), "상대(발동시킨 플레이어)의 라이프 버스트 효과를 받지 않아 장에 남는다")
+end)
+
+case("エルドラ×マークⅣ　ＨＹＰＥＲ: 원래 라이프 버스트가 있는 ＜水獣＞은 발동시키면 둘 다, 얻은 것은 엘도라의 문장으로 보인다",
+     "WXEX1-11 FAQ 2·8, 사용자 보고(둘 다 원래 문장으로 보임)", function(t)
+  base(t)
+  local el = t:put(t:no("WXEX1-11"), 0, "lrig_center")
+  local dai = t:no("WD23-021-E")
+  local life = t:put(dai, 0, "life_cloth")
+  -- 크러시: 라이프 버스트 두 개를 따로 묻고, 설명이 다르다(얻은 것 = 엘도라 능력 줄 0)
+  local CRUSH = 250002
+  t:card{cid = CRUSH, type = TYPE_SPELL, color = COLOR_WHITE, cost = ""}
+  t:script(CRUSH, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e=Effect.CreateEffect(c)
+  e:SetType(EFFECT_TYPE_ACTIVATE)
+  e:SetOperation(function(e,tp) Duel.Crush(tp,1) end)
+  c:RegisterEffect(e)
+end]])
+  local sp = t:put(CRUSH, 0, "hand")
+  main(t)
+  t:expect(t:answer(t:action(ACT_USE, sp)))
+  local descs = {}
+  eldora_run(t, function(r)
+    if r.hint == HINT_LIFEBURST then descs[#descs + 1] = r.source_desc return 0 end  -- 묻기만 하고 발동하지 않는다
+  end)
+  local eldora_desc = t:no("WXEX1-11") * 32 + 16
+  t:expect(#descs == 2 and descs[1] ~= descs[2], "두 번 묻고 문장이 다르다: " .. #descs)
+  t:expect(descs[1] == eldora_desc or descs[2] == eldora_desc, "얻은 것은 엘도라의 문장")
+  t:expect(life ~= nil)
+end)
+
+case("エルドラ×マークⅣ　ＨＹＰＥＲ: 【起】로 상대 라이프의 ＜水獣＞을 발동시키면 원래 것과 얻은 것 둘 다", "WXEX1-11 FAQ 8", function(t)
+  base(t)
+  local el = t:put(t:no("WXEX1-11"), 0, "lrig_center")
+  local eldora_desc = t:no("WXEX1-11") * 32 + 16
+  local d2 = t:put(t:no("WD23-021-E"), 1, "life_cloth")
+  t:add_coin(0, 1)
+  main(t)
+  local hand0 = t:count(0, "hand")
+  t:expect(t:answer(t:action(ACT_ABILITY, el, 0)))
+  local mode = false
+  eldora_run(t, function(r)
+    for _, o in ipairs(r.options) do if o == d2 and r.player == 0 then return d2 end end
+    if r.source_desc == eldora_desc then mode = true return r.options[1] end  -- 얻은 것의 「①カードを１枚引く」
+  end)
+  t:expect(mode, "얻은 라이프 버스트도 발동했다")
+  t:expect(t:count(0, "hand") >= hand0 + 2, "원래 것(1~2장)과 얻은 것(1장)으로 뽑았다: " .. t:count(0, "hand") - hand0)
+end)

@@ -410,7 +410,7 @@ std::vector<EffectId> Duel::leave_guards(CardIdx c) {
 bool Duel::can_charm_guard(CardIdx c, uint32_t reason, EffectId re) {
   if (!effects.seen(EFFECT_CHARM_GUARD) || !(location_of(c) & LOCATION_SZONE) || state.charm_of(c) == kNoCard) return false;
   const Effect* src = effects.get(re);
-  if (move_blocked(c, LOCATION_ENA, reason | REASON_BANISH, src ? src->owner_player : kNoPlayer) || !has_keyword(c, EFFECT_CHARM_GUARD)) return false;
+  if (move_blocked(c, LOCATION_ENA, reason | REASON_BANISH, src ? effect_player(*src) : kNoPlayer) || !has_keyword(c, EFFECT_CHARM_GUARD)) return false;
   return !(src && (reason & REASON_EFFECT) && immune(c, *src));
 }
 

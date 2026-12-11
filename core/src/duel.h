@@ -328,6 +328,7 @@ class Duel {
   }
   // 장의 시그니 c가 효과 src를 받지 않는가(EFFECT_IMMUNE)
   bool immune(CardIdx c, const Effect& src);
+  PlayerId effect_player(const Effect& src) const;  // 그 효과를 쓰는 플레이어(처리 중이면 처리하는 플레이어)
   void crushed_to_ena(CardIdx c);      // 크러시된 카드를 에나로(CF_CRUSH_REFILL 대체 포함)
   const std::vector<CardIdx>& crushed_list() const { return crushed_; }
   // 효과로 시그니를 장에 낼 수 있는 존(빈 시그니 존, 레벨·리미트·한정 조건. 용어집: リミット)
