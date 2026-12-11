@@ -690,6 +690,7 @@ void App::quick_start() {
   if (error_.empty() && game_.start(d[0], d[1], seed_, practice_, error_)) {
     if (ai_opponent_) game_.record().side[kAiSeat].name = "AI";
     if (ai_opponent_ && ai_spectate_) game_.record().side[0].name = "AI";
+    if (ai_opponent_ && !ai_spectate_ && nick_[0]) game_.record().side[1 - kAiSeat].name = nick_;  // AI전의 내 자리는 닉네임
     viewer_ = ai_spectating() ? 0 : ai_active() ? 1 - kAiSeat : game_.request() ? game_.request()->player : 0;
     picks_.clear();
     open_zone_ = -1;

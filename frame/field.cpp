@@ -408,6 +408,10 @@ float App::avatar_side(float w, float h, bool whole) const {
 std::string App::player_name(int p) const {
   if (host_) return host_->room().seat[p & 1].name;
   if (guest_) return guest_->room().seat[p & 1].name;
+  // 리플레이: 기록된 이름(온라인 이름·닉네임·「AI」)
+  if (game_.replaying()) return game_.replay().side[p & 1].name;
+  // AI전: 기록에 넣은 이름(AI 자리는 「AI」)
+  if (ai_opponent_) return game_.record().side[p & 1].name;
   if (p == viewer_ && nick_[0]) return nick_;  // 혼자 하기: 내 자리는 설정의 닉네임
   return "P" + std::to_string(p + 1);
 }
