@@ -44,26 +44,25 @@ TEST_CASE("constant.lua: 엔진 블록은 코어 상수 그대로(wx_runner --wr
   }
 }
 
-TEST_CASE("constant.lua: 클래스 블록은 classes 표의 상수 그대로(SYS_·RACE_·LRIG_·SET_, build_db.py)", "결정 2026-12-11: 유프로식 constant.lua") {
+TEST_CASE("constant.lua 클래스 블록과 lang/ja/strings.conf 이름이 하나씩 맞는다(SYS_·RACE_·LRIG_·SET_, build_db.py)", "결정 2026-12-11: 유프로식 constant.lua·strings.conf") {
   std::string code;
   CHECK(wxtest::read_script_file("constant.lua", code));
   const auto got = load_constants(code);
   static const char* kPrefix[] = {"SYS_", "RACE_", "LRIG_", "SET_"};
-  std::set<std::string> want;
-  for (const auto& [kind, id, konst] : wxtest::Fixture::db().class_constants()) {
-    if (id >= 1000) continue;  // 공식만(오리카는 팩의 <팩>_constant.lua)
-    const std::string name = kPrefix[kind] + konst;
-    want.insert(name);
-    auto it = got.find(name);
-    if (it == got.end() || it->second != static_cast<long long>(id)) std::printf("    %s 없음 또는 다름\n", name.c_str());
-    CHECK(it != got.end() && it->second == static_cast<long long>(id));
-  }
+  std::set<std::pair<int, long long>> named, constant;
+  for (const auto& [kind, id] : wxtest::Fixture::db().class_keys())
+    if (id < 1000 || kind == 3) named.insert({kind, id});  // 공식만(오리카는 팩의 <팩>_constant.lua·strings.conf)
   for (const auto& [name, value] : got)
-    for (const char* p : kPrefix)
-      if (name.rfind(p, 0) == 0 && !want.count(name)) {
-        std::printf("    classes 표에 없는 %s\n", name.c_str());
-        CHECK(false);
-      }
+    for (int kind = 0; kind < 4; ++kind)
+      if (name.rfind(kPrefix[kind], 0) == 0) constant.insert({kind, value});
+  for (const auto& k : named)
+    if (!constant.count(k)) std::printf("    상수 없는 이름: kind %d ID %lld\n", k.first, k.second);
+  for (const auto& k : constant)
+    if (!named.count(k)) std::printf("    이름 없는 상수: kind %d ID %lld\n", k.first, k.second);
+  CHECK(named == constant && named.size() > 150);
+  CHECK(wxtest::Fixture::db().warnings().empty());
+  CHECK(wxtest::Fixture::db().class_name(wx::class_code(3, 0)) == "정상");
+  CHECK(wxtest::Fixture::db().class_name(wx::class_code(3, 0), true) == "精像");
 }
 
 TEST_CASE("Duel.LoadScript: script/의 공용 파일을 대전마다 한 번 읽는다. 폴더가 든 이름은 거부", "결정 2026-12-11: 오리카 상수는 스크립트가 LoadScript로") {

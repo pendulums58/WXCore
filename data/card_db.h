@@ -85,7 +85,7 @@ class CardDb {
   // 같은 이름(name_key)의 카드 중 bits 포맷 아이콘이 붙은 인쇄본이 있는가(포맷 FAQ: 「同名のカードであれば、以前のカードも使用できます」)
   bool name_has_format(wx::Cid name_key, uint32_t bits);
 
-  // ── 클래스·루리그 타입(classes 표: 연 DB들을 순서대로 합친다) ──
+  // ── 클래스·루리그 타입·카드군 이름: DB가 있는 폴더의 lang/ja·ko/strings.conf(!sys·!race·!lrig·!setname)를 연 순서대로 합친다 ──
   enum ClassKind { kClassSys = 0, kClassRace = 1, kClassLrig = 2, kClassSet = 3 };
   uint32_t class_id(int kind, const std::string& ja) const;  // 없으면 0
   // 「精像：悪魔」·「精元」 → 코드(wx::class_code). 모르는 이름이면 false
@@ -94,24 +94,23 @@ class CardDb {
   std::string lrig_type_name(uint32_t id) const;
   // 스크립트 콜백용(script/ 폴더의 파일, read_script_file)
   bool read_script(const std::string& name, std::string& code) const;
-  // 클래스 표 충돌(같은 ID에 다른 이름, 같은 상수에 다른 ID). 뒤에 연 DB의 것은 무시했다
+  // 이름 충돌(같은 ID에 다른 ja 이름). 뒤에 읽은 폴더의 것은 무시했다
   const std::vector<std::string>& warnings() const { return warnings_; }
-  // classes 표의 상수: (kind 0 SYS_·1 RACE_·2 LRIG_·3 SET_, ID, 상수 뒷부분). constant.lua 검사용
-  std::vector<std::tuple<int, uint32_t, std::string>> class_constants() const {
-    std::vector<std::tuple<int, uint32_t, std::string>> out;
-    for (const auto& [key, n] : class_names_)
-      if (!n.konst.empty()) out.emplace_back(key.first, key.second, n.konst);
+  // 이름이 있는 (kind 0 系統·1 種族·2 루리그 타입·3 카드군, ID). constant.lua 검사용
+  std::vector<std::pair<int, uint32_t>> class_keys() const {
+    std::vector<std::pair<int, uint32_t>> out;
+    for (const auto& [key, n] : class_names_) out.push_back(key);
     return out;
   }
 
  private:
-  void load_classes(sqlite3* db, const std::string& path);
+  void load_strings(const std::string& dir);
   struct ClassName {
-    std::string konst, ja, ko;
+    std::string ja, ko;
   };
   std::map<std::pair<int, uint32_t>, ClassName> class_names_;
   std::map<std::pair<int, std::string>, uint32_t> class_ids_;  // (kind, ja) → id
-  std::map<std::pair<int, std::string>, uint32_t> class_consts_;  // (kind, const) → id
+  std::vector<std::string> string_dirs_;  // strings.conf를 읽은 폴더
   std::vector<std::string> warnings_;
   std::vector<uint32_t> fill_ids_[4];
   std::vector<sqlite3*> dbs_;  // 우선순위 낮은 것부터

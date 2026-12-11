@@ -6,7 +6,7 @@
   python tools/test_bundle.py
 
 만드는 것 (레포 최상단, git에 올리지 않는다):
-  carddb_test/        wixoss.db · script/ · formats/ · icons/ · pics/<cid>.jpg·<cid>_<idx>.jpg (DB에 든 카드의 모든 판본)
+  carddb_test/        wixoss.db · script/ · formats/ · lang/ · icons/ · pics/<cid>.jpg·<cid>_<idx>.jpg (DB에 든 카드의 모든 판본)
   carddb_test.zip     위 폴더를 묶은 것. 테스터는 클라이언트 폴더(batoru_path.exe 옆)에 풀면 된다
 
 순서: python tools/build_db.py --decks → python tools/test_bundle.py (그림 복사 copy_pics.py는 여기서 먼저 돌린다)
@@ -38,6 +38,7 @@ def main():
     shutil.copyfile(db_path, OUT / "wixoss.db")
     shutil.copytree(ROOT / "script", OUT / "script")
     shutil.copytree(ROOT / "formats", OUT / "formats")
+    shutil.copytree(ROOT / "lang", OUT / "lang")
     if (ROOT / "icons" / "icons.json").exists():
         shutil.copytree(ROOT / "icons", OUT / "icons")
     missing = []

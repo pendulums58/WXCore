@@ -5,7 +5,7 @@
   python tools/push_carddb.py            올린다
   python tools/push_carddb.py --dry-run  바뀌는 파일만 보여 준다
 
-올리는 것: wixoss.db · script/ · formats/ · icons/ (그림은 그림 저장소로 따로. 설계: 데이터 폴더 「비공개 저장소·토큰」)
+올리는 것: wixoss.db · script/ · formats/ · lang/ · icons/ (그림은 그림 저장소로 따로. 설계: 데이터 폴더 「비공개 저장소·토큰」)
 저장소를 임시 폴더에 받아 위 파일로 통째로 바꾸고(지운 스크립트도 지워진다) 커밋·푸시한다.
 푸시는 gh 로그인으로 한다(Git Credential Manager 창이 뜨지 않게).
 
@@ -58,6 +58,7 @@ def main():
         shutil.copyfile(db_path, work / "wixoss.db")
         shutil.copytree(ROOT / "script", work / "script")
         shutil.copytree(ROOT / "formats", work / "formats")
+        shutil.copytree(ROOT / "lang", work / "lang")
         if (ROOT / "icons" / "icons.json").exists():
             shutil.copytree(ROOT / "icons", work / "icons")
         git("add", "-A", cwd=work)

@@ -12,7 +12,8 @@ cards.json(공식 크롤링 결과) -> wixoss.db(SQLite) 변환
 - prints : 카드(cid)별 판본 (재록·프로모·패러렐·다른 일러). 키 = (cid, idx). 이미지·플레이버
 - cards.alias : 이름이 같은 다른 카드(색·레벨이 달라 cid가 갈린 것)의 대표 cid
 - cards.back / cards.front : 양면 카드. 앞면의 back = 뒷면 cid, 뒷면의 front = 앞면 cid(DOUBLE_FACED). 덱에는 앞면만 넣는다
-- classes : 系統·種族·루리그 타입의 이름 ↔ ID. 공식 표는 tools/classes.json(표기 흔들림·데이터 오류 수정 포함)
+- (classes 표는 없다) 系統·種族·루리그 타입·카드군은 카드에 ID만. 상수는 script/constant.lua, 이름은 lang/<언어>/strings.conf에
+  이 스크립트가 쓴다. 공식 표는 tools/classes.json(표기 흔들림·데이터 오류 수정 포함)
 - card_meta : 오리카 제작 정보(공식 카드는 비어 있음)
 - texts  : 언어별 이름·읽기 (공식은 ja, 번역은 ko)
 - strings : 효과 설명 문자열 (kind 0 능력 줄, 1 str(모드 ①② 등), 2 라이프 버스트). 설계: 「효과 설명 문자열」.
@@ -130,6 +131,37 @@ def write_class_constants(rows, sets):
     new = text[:b] + "\n".join(lines) + text[e + len(CLASS_END):]
     if new != text:
         CONSTANT_LUA.write_bytes(new.replace("\n", nl).encode("utf-8"))
+
+
+STRINGS_BEGIN = "# [클래스] tools/build_db.py가 tools/classes.json·setcodes.json으로 다시 쓴다. 손으로 고치지 않는다"
+STRINGS_END = "# [/클래스]"
+STRINGS_HEAD = ("# 표시 문자열(유프로 strings.conf). 「!종류 번호 문장」 한 줄씩, #는 주석\n"
+                "# !sys 系統 · !race 種族 · !lrig 루리그 타입(ID 10진수) · !setname 카드군(16진수)\n"
+                "# 오리카 저장소는 자기 lang/<언어>/strings.conf에 자기 것을 둔다. 고른 언어에 없는 항목은 ja를 쓴다\n\n")
+
+
+def write_class_strings(rows, sets):
+    """lang/ja·ko/strings.conf의 클래스 블록(!sys·!race·!lrig·!setname)을 다시 쓴다. 파일이 없으면 만든다"""
+    for lang in ("ja", "ko"):
+        def name(r):
+            return r[3] if lang == "ja" else (r[4] or r[3])
+        lines = [STRINGS_BEGIN]
+        for kind, tag in ((CLASS_SYS, "!sys"), (CLASS_RACE, "!race"), (CLASS_LRIG, "!lrig")):
+            lines += [""] + [f"{tag} {r[1]} {name(r)}" for r in sorted(rows, key=lambda r: r[1]) if r[0] == kind]
+        lines += [""] + [f"!setname 0x{int(s['code'], 16):x} {s['ja'] if lang == 'ja' else (s.get('ko') or s['ja'])}"
+                         for s in sorted(sets, key=lambda s: int(s["code"], 16))]
+        lines.append(STRINGS_END)
+        path = ROOT / "lang" / lang / "strings.conf"
+        raw = path.read_bytes().decode("utf-8") if path.exists() else STRINGS_HEAD + STRINGS_BEGIN + "\n" + STRINGS_END + "\n"
+        nl = "\r\n" if "\r\n" in raw else "\n"
+        text = raw.replace("\r\n", "\n")
+        b, e = text.find(STRINGS_BEGIN), text.find(STRINGS_END)
+        if b < 0 or e < b:
+            sys.exit(f"{path}: 클래스 블록 표시가 없다")
+        new = text[:b] + "\n".join(lines) + text[e + len(STRINGS_END):]
+        if new != raw.replace("\r\n", "\n") or not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(new.replace("\n", nl).encode("utf-8"))
 
 
 class ClassTable:
@@ -456,7 +488,7 @@ def main():
     CREATE TABLE cards(
       cid INTEGER PRIMARY KEY,
       type INTEGER,       -- 종류 비트(TYPE_*): ルリグ1 シグニ2 アーツ4 スペル8 アシストルリグ16 トークン32 ピース64 キー128 レゾナ256 クラフト512 コイン1024 リレー2048
-      class TEXT,         -- JSON [[系統, 種族], ...]: 시그니 클래스(classes 표의 ID, 콜론 없는 클래스는 種族 0)
+      class TEXT,         -- JSON [[系統, 種族], ...]: 시그니 클래스(tools/classes.json의 ID, 콜론 없는 클래스는 種族 0)
       lrig_type TEXT,     -- JSON [ID, ...]: 루리그 타입
       color INTEGER,      -- 비트: 白1 赤2 青4 緑8 黒16, 0=무색, NULL=없음
       level INTEGER, lim INTEGER,
@@ -494,18 +526,14 @@ def main():
       cid INTEGER, lang TEXT, kind INTEGER, idx INTEGER, text TEXT,
       PRIMARY KEY(cid, lang, kind, idx)
     );
-    CREATE TABLE classes(  -- 이름 <-> ID. kind 0 系統(콜론 없는 클래스 포함), 1 種族, 2 루리그 타입, 3 카드군(SET_, 코드는 setcodes.json). 공식 1~999, 오리카 1000~
-      kind INTEGER, id INTEGER, const TEXT, ja TEXT, ko TEXT,
-      PRIMARY KEY(kind, id)
-    );
     """)
 
+    # 클래스·루리그 타입·카드군: 카드에는 ID만. 상수는 script/constant.lua, 이름은 lang/<언어>/strings.conf(유프로식, 2026-12-11)
     classes = ClassTable(CLASSES)
-    db.executemany("INSERT INTO classes VALUES(?,?,?,?,?)", classes.rows)
     # 카드군(「カード名に《X》を含む」): cid → 코드 목록
     sets = json.loads(SETCODES.read_text(encoding="utf-8"))["sets"]
-    db.executemany("INSERT INTO classes VALUES(3,?,?,?,?)", [(int(s["code"], 16), s["const"], s["ja"], s.get("ko")) for s in sets])
     write_class_constants(classes.rows, sets)
+    write_class_strings(classes.rows, sets)
     setcode_of = defaultdict(list)
     for s in sets:
         for c in s["cids"]:

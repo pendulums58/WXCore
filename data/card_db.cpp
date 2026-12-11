@@ -86,7 +86,7 @@ bool CardDb::open(const std::string& path) {
   }
   dbs_.push_back(db);
   paths_.push_back(path);
-  load_classes(db, path);
+  load_strings(std::filesystem::path(path).parent_path().string());
   // 나중에 연 DB가 앞선 것을 덮으므로 읽어 둔 것을 비운다
   cache_.clear();
   text_cache_.clear();
@@ -116,37 +116,45 @@ void CardDb::close_all() {
   front_.clear();
   class_names_.clear();
   class_ids_.clear();
-  class_consts_.clear();
+  string_dirs_.clear();
   warnings_.clear();
 }
 
-void CardDb::load_classes(sqlite3* db, const std::string& path) {
-  sqlite3_stmt* st = nullptr;
-  if (sqlite3_prepare_v2(db, "SELECT kind, id, const, ja, ko FROM classes", -1, &st, nullptr) != SQLITE_OK) return;
-  static const char* kPrefix[] = {"SYS_", "RACE_", "LRIG_", "SET_"};
-  while (sqlite3_step(st) == SQLITE_ROW) {
-    const int kind = sqlite3_column_int(st, 0);
-    const auto id = static_cast<uint32_t>(sqlite3_column_int64(st, 1));
-    ClassName n;
-    if (auto* t = text_col(st, 2)) n.konst = t;
-    if (auto* t = text_col(st, 3)) n.ja = t;
-    if (auto* t = text_col(st, 4)) n.ko = t;
-    if (kind < 0 || kind > 3 || !id || id > (kind == 3 ? 0xFFFFu : 32767u) || n.konst.empty() || n.ja.empty()) continue;
-    const std::string label = path + ": " + kPrefix[kind] + n.konst + "(" + std::to_string(id) + ")";
-    if (auto it = class_names_.find({kind, id}); it != class_names_.end()) {
-      if (it->second.ja != n.ja || it->second.konst != n.konst)
-        warnings_.push_back(label + " 이 ID는 이미 " + it->second.ja + "(" + it->second.konst + ")");
-      continue;
+void CardDb::load_strings(const std::string& dir) {
+  if (std::find(string_dirs_.begin(), string_dirs_.end(), dir) != string_dirs_.end()) return;
+  string_dirs_.push_back(dir);
+  static const std::pair<const char*, int> kTags[] = {{"!sys", kClassSys}, {"!race", kClassRace}, {"!lrig", kClassLrig}, {"!setname", kClassSet}};
+  for (const char* lang : {"ja", "ko"}) {
+    const std::string path = dir + "/lang/" + lang + "/strings.conf";
+    std::ifstream f(path, std::ios::binary);
+    std::string line;
+    for (int no = 1; std::getline(f, line); ++no) {
+      if (!line.empty() && line.back() == '\r') line.pop_back();
+      if (no == 1 && line.rfind("\xEF\xBB\xBF", 0) == 0) line.erase(0, 3);
+      // 「!종류 번호 문장」(유프로 strings.conf). 다른 종류(!system 등)는 여기서 쓰지 않는다
+      const size_t a = line.find(' '), b = a == std::string::npos ? a : line.find(' ', a + 1);
+      if (line.empty() || line[0] != '!' || b == std::string::npos) continue;
+      const std::string tag = line.substr(0, a), num = line.substr(a + 1, b - a - 1), text = line.substr(b + 1);
+      int kind = -1;
+      for (const auto& [t, k] : kTags)
+        if (tag == t) kind = k;
+      if (kind < 0 || text.empty()) continue;
+      char* end = nullptr;
+      const auto id = static_cast<uint32_t>(std::strtoul(num.c_str(), &end, kind == kClassSet ? 16 : 10));
+      if (!end || *end || !id || id > (kind == kClassSet ? 0xFFFFu : 32767u)) continue;
+      ClassName& n = class_names_[{kind, id}];
+      if (std::strcmp(lang, "ko") == 0) {
+        if (n.ko.empty()) n.ko = text;
+        continue;
+      }
+      if (!n.ja.empty()) {
+        if (n.ja != text) warnings_.push_back(path + ":" + std::to_string(no) + " " + tag + " " + num + " " + text + ": 이 ID는 이미 " + n.ja);
+        continue;
+      }
+      n.ja = text;
+      class_ids_.emplace(std::make_pair(kind, text), id);
     }
-    if (auto it = class_consts_.find({kind, n.konst}); it != class_consts_.end()) {
-      warnings_.push_back(label + " 같은 상수가 이미 ID " + std::to_string(it->second));
-      continue;
-    }
-    class_ids_.emplace(std::make_pair(kind, n.ja), id);
-    class_consts_[{kind, n.konst}] = id;
-    class_names_[{kind, id}] = std::move(n);
   }
-  sqlite3_finalize(st);
 }
 
 uint32_t CardDb::class_id(int kind, const std::string& ja) const {
@@ -168,7 +176,7 @@ std::string CardDb::class_name(uint32_t code, bool ja) const {
   auto name = [&](int kind, uint32_t id) {
     auto it = class_names_.find({kind, id});
     if (it == class_names_.end()) return "?" + std::to_string(id);
-    return ja || it->second.ko.empty() ? it->second.ja : it->second.ko;
+    return (ja && !it->second.ja.empty()) || it->second.ko.empty() ? it->second.ja : it->second.ko;
   };
   std::string s = name(kClassSys, wx::class_sys(code));
   if (wx::class_race(code)) s += "\xEF\xBC\x9A" + name(kClassRace, wx::class_race(code));

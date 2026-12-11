@@ -74,7 +74,6 @@ C++ 코어 + Lua 카드 스크립트로 된 위크로스 전용 시뮬레이터�
 | `prints` | `cid` + `idx` | 판본: 이미지·플레이버. idx 1 = 기본. 카드 번호·레어도·일러스트레이터는 두지 않는다 |
 | `texts` | `cid` + `lang` | 이름·읽기 |
 | `strings` | `cid` + `lang` + `kind` + `idx` | 효과 설명 문자열. 카드 본문·LB 텍스트도 이걸 이어 붙여 보여 준다. 아래 「효과 설명 문자열」 |
-| `classes` | `kind` + `id` | 系統·種族·루리그 타입의 이름 ↔ ID. 아래 「클래스와 루리그 타입」 |
 
 - **재록:** 유프로처럼 재록은 한 `cid`로 묶고, 텍스트는 최신 것을 쓴다. 묶는 키는 이름(PR/SP의 「（…）」 접미 제거) + 종류 + 색 + 레벨이다.
 - **비용 표기:** 에나는 MTG식 `{W}{R}{U}{G}{B}{C}`, 혼성은 `{W/B}`. 코인 등은 `cost_other` JSON.
@@ -119,14 +118,14 @@ C++ 코어 + Lua 카드 스크립트로 된 위크로스 전용 시뮬레이터�
 | `cards.class` | JSON `[[系統, 種族], ...]`. 콜론 없는 클래스(精元·奏元·解放派·闘争派·防衛派)는 系統 자리에 두고 種族 0 |
 | `cards.lrig_type` | JSON `[ID, ...]` |
 | `cards.limit_cond` | JSON `[루리그 타입 ID, ...]` |
-| `classes(kind, id, const, ja, ko)` | kind 0 系統, 1 種族, 2 루리그 타입. `const`는 Lua 상수 뒷부분(`SEIZOU` → `SYS_SEIZOU`) |
+| `lang/<언어>/strings.conf` | 이름(유프로 strings.conf, 2026-12-11): `!sys ID 이름`(系統) · `!race`(種族) · `!lrig`(루리그 타입) · `!setname 0x코드`(카드군). 카드 DB에는 ID만 있고 `classes` 표는 없다 |
 
 - **판정(용어집 クラス, WX20-007):** 좌우가 다 같아야 같은 클래스(＜精像：悪魔＞ ≠ ＜奏像：悪魔＞). 種族만 쓰면 系統과 상관없이(＜悪魔＞), 系統만 쓰면 그 系統 전부(＜精像＞, 奏像은 아니다). 콜론 없는 클래스(＜精元＞)는 系統만 쓴 판정과 같다. 스크립트 `c:IsClass(sys, race)`에서 0이 「아무거나」.
 - **코드:** 코어 안과 C API에서는 `系統 << 16 | 種族`. ID는 32767까지.
-- **ID 범위:** 공식 1~999(`tools/classes.json`, 한 번 준 ID는 바꾸지 않는다). 오리카는 1000부터 팩별 대역 없이 쓴다. 공식에 있는 系統·種族는 공식 ID를 그대로 쓰고, 팩 DB의 `classes` 표에는 새로 만든 것만 넣는다.
-- **합치기:** 데이터 폴더 순서로 모든 DB의 `classes`를 합친다. 같은 (kind, id)에 다른 이름, 같은 상수에 다른 ID가 오면 뒤의 것을 무시하고 메뉴에 경고를 띄운다.
+- **ID 범위:** 공식 1~999(`tools/classes.json`, 한 번 준 ID는 바꾸지 않는다). 오리카는 1000부터 팩별 대역 없이 쓴다. 공식에 있는 系統·種族는 공식 ID를 그대로 쓰고, 오리카 저장소의 `lang/<언어>/strings.conf`·`<팩>_constant.lua`에는 새로 만든 것만 넣는다.
+- **합치기:** 프레임·러너의 `CardDb`는 DB를 열 때 그 DB가 있는 폴더의 `lang/ja/strings.conf`(이름 원본)와 `lang/ko/strings.conf`(한국어 이름)를 데이터 폴더 순서로 합친다. 같은 (종류, ID)에 다른 ja 이름이 오면 뒤의 것을 무시하고 메뉴에 경고를 띄운다. 한국어 이름이 없으면 ja를 쓴다. 두 파일의 클래스 블록은 `build_db.py`가 `tools/classes.json`·`setcodes.json`으로 다시 쓴다(손으로 고치지 않는다).
 - **상수(유프로 constant.lua, 2026-12-11):** 스크립트 상수는 전부 `script/constant.lua`에 있고, 코어는 대전을 만들 때 스크립트 콜백으로 `constant.lua` → `utility.lua` 순서로 읽는다(코어는 전역 상수를 직접 넣지 않는다). 파일은 두 블록이다: 엔진 블록(`EFFECT_*`·`EVENT_*`·`LOCATION_*`…)은 `wx_runner --write-constants`가 코어의 `kConstants`로, 클래스 블록(`SYS_*`·`RACE_*`·`LRIG_*`·`SET_*`)은 `build_db.py`가 `tools/classes.json`·`setcodes.json`으로 다시 쓴다. 손으로 고치지 않고, 러너 케이스(`constant_cases.cpp`)가 둘 다 원본과 맞는지 검사한다.
-- **오리카 상수:** 팩은 자기 상수를 `script/<팩>_constant.lua`에 두고, 카드 스크립트 맨 위에서 `Duel.LoadScript("<팩>_constant.lua")`로 읽는다(대전마다 한 번, 폴더가 든 이름은 거부). 표시 이름은 아직 팩 DB의 `classes` 표(strings.conf로 옮기는 2단계 전).
+- **오리카 상수:** 팩은 자기 상수를 `script/<팩>_constant.lua`에 두고, 카드 스크립트 맨 위에서 `Duel.LoadScript("<팩>_constant.lua")`로 읽는다(대전마다 한 번, 폴더가 든 이름은 거부). 이름은 자기 저장소의 `lang/<언어>/strings.conf`에 둔다.
 - **공식 데이터 정리:** `tools/classes.json`의 `alias`(표기 흔들림: ウエポン→ウェポン, 空獸→空獣, ＬｏＶ→LoV, ？→?)와 `fix`(카드 번호별 수정: WXDi-P15-092 奏生：植物→奏羅：植物(그림 확인), WD22-024-U 줄바꿈 섞임, WX26-P1-121 「闘争派/奏羅：微菌」 나누기). 클래스는 인쇄본 합집합이다(프로모 인쇄본에 「-」로 빠진 것: PR-382, SP31-003). 표에 없는 이름이 나오면 `build_db.py`가 멈춘다.
 - **현재 수:** 系統 15(콜론 없는 5 포함), 種族 34, 클래스 조합 65, 루리그 타입 84.
 

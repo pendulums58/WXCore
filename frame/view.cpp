@@ -323,7 +323,7 @@ void App::draw_menu(ImVec2 size) {
     ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "카드 DB를 못 열었음: %s", db_.error().c_str());
     ImGui::TextUnformatted("python tools/build_db.py 로 먼저 만든다");
   }
-  for (const auto& w : db_.warnings()) ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), "클래스 표 충돌: %s", w.c_str());
+  for (const auto& w : db_.warnings()) ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), "strings.conf 이름 충돌: %s", w.c_str());
   {
     const CoreInfo& ci = core_info();
     ImGui::TextDisabled("클라이언트 %s   코어 %u.%u (%s)", WX_CLIENT_VERSION, ci.major, ci.minor, ci.from_repo ? "저장소" : "동봉");
