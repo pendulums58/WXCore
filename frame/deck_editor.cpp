@@ -150,7 +150,7 @@ void App::draw_deck_editor(ImVec2 size) {
   ImGui::SetNextWindowSize(ImVec2(size.x - left_w - right_w, size.y));
   ImGui::Begin(wxstr(1099), nullptr, fixed);
   if (bg) ImGui::PopStyleColor();
-  theme::begin_box(bg);
+  theme::begin_box(bg ? theme::Box::Solid : theme::Box::Glass);
   ed_toolbar();
   theme::end_box();
   if (!bg) ImGui::Separator();
@@ -558,19 +558,19 @@ void App::ed_deck_area(bool solid) {
   for (wx::Cid c : ed_.deck.main)
     if (const wxtest::CardEntry* e = db_.entry(c); e && e->life_burst) ++lb;
   // 글자 줄은 유리 띠 위에(배경 그림이 있으면 불투명하게)
-  theme::begin_box(solid);
+  theme::begin_box(solid ? theme::Box::Solid : theme::Box::Glass);
   ImGui::Text(wxstr(1071), ed_.deck.lrig.size());
   ImGui::SameLine();
   ImGui::TextDisabled(wxstr(1070));
   theme::end_box();
   ed_card_grid("lrig", ed_.deck.lrig, true, 12);
   ImGui::Spacing();
-  theme::begin_box(solid);
+  theme::begin_box(solid ? theme::Box::Solid : theme::Box::Glass);
   ImGui::Text(wxstr(1069), ed_.deck.main.size(), lb);
   theme::end_box();
   ed_card_grid("main", ed_.deck.main, false, 10);
   ImGui::Spacing();
-  theme::begin_box(solid);
+  theme::begin_box(solid ? theme::Box::Solid : theme::Box::Glass);
   if (ed_.problems.empty()) {
     ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.5f, 1), wxstr(1068), kFormatLabels[format_index(ed_.deck.format)]);
   } else {

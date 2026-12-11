@@ -128,6 +128,9 @@ class App {
   void draw_log();
   void draw_info_panel(ImVec2 pos, ImVec2 size);
   void draw_card_info();
+  // 한정 조건 칩(카드 정보 패널). 끝 x / 차지하는 폭
+  float limit_chips(ImDrawList* dl, ImVec2 at, const std::vector<uint32_t>& limits);
+  float limit_chips_width(const std::vector<uint32_t>& limits);
   void draw_settings();
   // 장(field.cpp)
   struct CardOpt {

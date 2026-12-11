@@ -1297,6 +1297,29 @@ void App::draw_info_panel(ImVec2 pos, ImVec2 size) {
   ImGui::End();
 }
 
+// 한정 조건 칩: 「한정 <루리그 타입>」. 강조색 테두리의 깎은 판, 왼쪽 가운데가 at. 끝 x를 돌려준다
+float App::limit_chips(ImDrawList* dl, ImVec2 at, const std::vector<uint32_t>& limits) {
+  const float u = theme::unit(), fs = ImGui::GetFontSize(), h = fs * 1.3f;
+  float x = at.x;
+  for (uint32_t lt : limits) {
+    const std::string label = wxstr(1458) + game_.db().lrig_type_name(lt) + ">";
+    const float w = ImGui::CalcTextSize(label.c_str()).x + 16 * u;
+    const ImVec2 a(x, at.y - h / 2), b(x + w, at.y + h / 2);
+    theme::chamfer(dl, a, b, 5 * u, theme::bg(0.9f), 0);
+    theme::chamfer(dl, a, b, 5 * u, theme::hi(0.22f), theme::hi(0.95f), 1.3f);
+    theme::bold_text(dl, ImVec2(a.x + 8 * u, at.y - fs / 2), fs, IM_COL32_WHITE, label.c_str());
+    x = b.x + 4 * u;
+  }
+  return limits.empty() ? at.x : x - 4 * u;
+}
+
+float App::limit_chips_width(const std::vector<uint32_t>& limits) {
+  float w = 0;
+  for (uint32_t lt : limits)
+    w += ImGui::CalcTextSize((wxstr(1458) + game_.db().lrig_type_name(lt) + ">").c_str()).x + 16 * theme::unit() + 4 * theme::unit();
+  return w;
+}
+
 void App::draw_card_info() {
   if (!preview_cid_) {
     ImGui::TextDisabled(wxstr(1470));
@@ -1440,7 +1463,20 @@ void App::draw_card_info() {
         theme::bold_text(dl, ImVec2(pa.x + 7 * u, cy - ts.y / 2), fs, pw_col, pw.c_str());
         x = pb.x;
       }
-      ImGui::Dummy(ImVec2(x - p.x, r * 2 + 2 * u));
+      // 한정 조건은 파워 옆에(자리가 모자라면 다음 줄)
+      const float row_end = p.x + ImGui::GetContentRegionAvail().x;
+      float lx = x + 10 * u, ly = cy;
+      if (!d.limit_cond.empty() && lx + limit_chips_width(d.limit_cond) > row_end) {
+        lx = p.x;
+        ly = cy + r * 2 + 4 * u;
+      }
+      const float lend = limit_chips(dl, ImVec2(lx, ly), d.limit_cond);
+      ImGui::Dummy(ImVec2(std::max(x, lend) - p.x, ly - p.y + r + 2 * u));
+    } else if (!d.limit_cond.empty()) {
+      const ImVec2 p = ImGui::GetCursorScreenPos();
+      const float h = fs * 1.3f;
+      const float lend = limit_chips(dl, ImVec2(p.x, p.y + h / 2 + u), d.limit_cond);
+      ImGui::Dummy(ImVec2(lend - p.x, h + 2 * u));
     }
     // 클래스·루리그 타입: 인쇄된 것(지금 없으면 취소선) + 지금 더 가진 것(주황)
     auto tags = [&](const std::vector<uint32_t>& printed, const uint32_t* cur, uint32_t n, bool lrig_type) {
@@ -1463,11 +1499,10 @@ void App::draw_card_info() {
   if (d.cost_coin) rich_text(wxstr(1459) + std::to_string(d.cost_coin) + "》", 0, dim);
   // 그 밖의 표기: 한정·팀·코인 아이콘·가드
   std::string extra;
-  for (uint32_t lt : d.limit_cond) extra += std::string(extra.empty() ? "" : "  ") + wxstr(1458) + game_.db().lrig_type_name(lt) + ">";
   for (const auto& tm : d.teams) extra += std::string(extra.empty() ? "" : "  ") + wxstr(1457) + tm;
   if (d.coin) extra += std::string(extra.empty() ? "" : "  ") + "《コインアイコン》×" + std::to_string(d.coin);
   if (d.guard) extra += std::string(extra.empty() ? "" : "  ") + wxstr(1036);
-  if (d.life_burst) extra += std::string(extra.empty() ? "" : "  ") + "【ライフバースト】";
+  if (d.life_burst && t.life_burst.empty()) extra += std::string(extra.empty() ? "" : "  ") + "【ライフバースト】";
   if (!extra.empty()) rich_text(extra, 0, dim);
   ImGui::TextDisabled("[%u]", preview_cid_);
   if (now.known) {
@@ -1518,12 +1553,9 @@ void App::draw_card_info() {
   }
   if (!t.life_burst.empty()) {
     ImGui::Dummy(ImVec2(0, 2 * u));
-    theme::begin_box();
-    {
-      const ImVec2 p = ImGui::GetCursorScreenPos();
-      ImGui::Dummy(ImVec2(theme::tag(dl, p, "LIFE BURST", fs + 2 * u), fs + 2 * u));
-    }
-    rich_text(t.life_burst, text_w);
+    // 라이프 버스트: 검은 박스, 카드처럼 LB 아이콘 + 「：」 뒤에 문장
+    theme::begin_box(theme::Box::Dark);
+    rich_text("【ライフバースト】：" + t.life_burst, text_w);
     theme::end_box();
   }
   ImGui::PopTextWrapPos();
