@@ -162,6 +162,8 @@ const std::vector<Kind>& kinds() {
       {"vcheck", "V 진단(--check-value)", "value_check.json", "value_check.md"},
       {"vstates", "V 상태 기록(--value-states)", "", "value_states.md"},  // 기록은 ai/data/samples/에 바로 쌓인다(채택 없음)
       {"vtree", "트리 V(--fit-value)", "value_tree.json", "value_tree.md"},
+      // 신경망 PPO 셀프 플레이(nn/ppo.py, ai-design 3-7). 채택은 세대를 골라 adopt_ppo로(policy.wxn·policy.pt)
+      {"ppo", "신경망 PPO(nn/ppo.py)", "policy.wxn", "log.md"},
   };
   return k;
 }
@@ -226,8 +228,20 @@ int file_generation(const fs::path& weights) {
   return colon == std::string::npos ? 0 : std::atoi(t.c_str() + colon + 1);
 }
 
+namespace {
+// ppo.py의 state.json에서 끝낸 세대(처음 나오는 "gen")
+int ppo_state_gen(const Paths& p) {
+  const std::string s = read_file(p.staging("ppo") / "state.json");
+  const size_t at = s.find("\"gen\"");
+  if (at == std::string::npos) return 0;
+  const size_t colon = s.find(':', at);
+  return colon == std::string::npos ? 0 : std::atoi(s.c_str() + colon + 1);
+}
+}  // namespace
+
 int units_done(const Paths& p, const Job& j) {
   if (j.kind == "train") return std::max(0, file_generation(p.staging("train") / "weights.json") - j.start_gen);
+  if (j.kind == "ppo") return ppo_state_gen(p);  // ppo.py가 세대마다 state.json에 남긴다
   return j.done_units;
 }
 
@@ -250,7 +264,8 @@ bool start_job(const Paths& p, Job& j, bool fresh, std::string& err) {
     return false;
   }
   const fs::path src = p.data() / k->data_file;
-  if (!fresh && *k->data_file && fs::exists(src)) fs::copy_file(src, dir / k->data_file, fs::copy_options::overwrite_existing, ec);
+  // ppo는 ppo.py가 ai/data/policy.pt에서 시작한다(채택할 세대는 따로 고른다)
+  if (!fresh && *k->data_file && j.kind != "ppo" && fs::exists(src)) fs::copy_file(src, dir / k->data_file, fs::copy_options::overwrite_existing, ec);
   if (ec) {
     err = "결과 파일을 복사하지 못함: " + src.string();
     return false;
@@ -279,6 +294,14 @@ std::vector<std::string> runner_args(const Paths& p, const Job& j) {
     return it == j.opt.end() ? def : it->second;
   };
   std::vector<std::string> a;
+  if (j.kind == "ppo") {
+    // python nn/ppo.py: --gens는 누적 목표 세대(이어 하면 state.json에서 이어 간다). 평가는 손 규칙 AI와 지금 채택본(--base) 상대
+    return {(p.root / "nn" / "ppo.py").string(), "--run", dir.string(), "--init", (p.data() / "policy.pt").string(), "--gens",
+            std::to_string(j.units), "--games", num_arg(opt("games", 2000)), "--eval-every", num_arg(opt("eval_every", 5)),
+            "--eval-games", num_arg(opt("eval_games", 1000)), "--threads", num_arg(std::max(1.0, opt("threads", 1))), "--seed",
+            std::to_string(j.seed), "--deck-list", (dir / "decks.txt").string(), "--base", (p.data() / "policy.wxn").string(),
+            "--progress-json"};
+  }
   if (j.kind == "train") {
     a = {"--train", std::to_string(left), "--pairs", num_arg(opt("pairs", 4)), "--games", num_arg(opt("games", 400)),
          "--validate", num_arg(opt("validate", 2000)), "--adopt-z", num_arg(opt("adopt_z", 1.64)),
@@ -323,8 +346,14 @@ std::vector<std::string> runner_args(const Paths& p, const Job& j) {
   return a;
 }
 
+std::string program(const Paths& p, const Job& j) {
+  if (j.kind != "ppo") return {};
+  const fs::path venv = p.root / "nn" / ".venv" / "Scripts" / "python.exe";
+  return fs::exists(venv) ? venv.string() : std::string("python");
+}
+
 bool finish_run(const Paths& p, Job& j, std::string& err) {
-  if (j.kind != "train") ++j.done_units;  // train은 러너가 세대마다 결과 파일에 남긴다
+  if (j.kind != "train" && j.kind != "ppo") ++j.done_units;  // train·ppo는 세대마다 결과 파일에 남긴다
   return save_job(p, j, err);
 }
 
@@ -446,6 +475,53 @@ bool adopt(const Paths& p, const std::string& kind, std::string& err, std::strin
     fs::copy_file(dir / k->report, p.reports() / k->report, fs::copy_options::overwrite_existing, ec);
   }
   fs::remove_all(dir, ec);
+  return true;
+}
+
+std::vector<int> ppo_gens(const Paths& p) {
+  std::vector<int> out;
+  std::error_code ec;
+  const fs::path dir = p.staging("ppo");
+  for (const auto& f : fs::directory_iterator(dir, ec)) {
+    const std::string n = f.path().filename().string();
+    if (n.size() == 11 && n.rfind("gen_", 0) == 0 && f.path().extension() == ".wxn") {
+      const int g = std::atoi(n.c_str() + 4);
+      if (fs::exists(dir / (n.substr(0, 7) + ".pt"))) out.push_back(g);
+    }
+  }
+  std::sort(out.begin(), out.end());
+  return out;
+}
+
+bool adopt_ppo(const Paths& p, int gen, std::string& err, std::string stamp) {
+  if (locked(p, "ppo")) {
+    err = "학습이 돌고 있어 채택할 수 없음(먼저 중지)";
+    return false;
+  }
+  char stem[16];
+  std::snprintf(stem, sizeof stem, "gen_%03d", gen);
+  const fs::path dir = p.staging("ppo");
+  const fs::path wxn = dir / (std::string(stem) + ".wxn"), pt = dir / (std::string(stem) + ".pt");
+  if (!fs::exists(wxn) || !fs::exists(pt)) {
+    err = "그 세대의 정책이 없음: " + wxn.string();
+    return false;
+  }
+  if (stamp.empty()) stamp = now_stamp();
+  if (!backup_one(p, stamp, "policy.wxn", err) || !backup_one(p, stamp, "policy.pt", err)) return false;
+  std::error_code ec;
+  fs::copy_file(wxn, p.data() / "policy.wxn", fs::copy_options::overwrite_existing, ec);
+  if (!ec) fs::copy_file(pt, p.data() / "policy.pt", fs::copy_options::overwrite_existing, ec);
+  if (ec) {
+    err = "정책을 옮기지 못함: " + (p.data() / "policy.wxn").string();
+    return false;
+  }
+  // 학습 기록도 보고서로(어느 세대를 채택했는지 남긴다)
+  fs::create_directories(p.reports(), ec);
+  if (fs::exists(dir / "log.md")) {
+    std::string log = read_file(dir / "log.md");
+    log += "\n채택: " + std::to_string(gen) + "세대(" + stamp + ")\n";
+    write_file(p.reports() / "policy_ppo_log.md", log);
+  }
   return true;
 }
 

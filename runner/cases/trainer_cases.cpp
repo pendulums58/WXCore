@@ -219,6 +219,49 @@ TEST_CASE("trainer: 채택하면 백업하고 옮기며, 되돌리기로 돌아�
   fs::remove_all(p.root);
 }
 
+TEST_CASE("trainer: 신경망 PPO는 python으로 nn/ppo.py를 띄우고, state.json의 세대로 이어 하며, 평가한 세대를 골라 채택한다", "docs/ai-tools.md 1절(신경망 PPO)") {
+  const wxjob::Paths p = temp_root("wx_trainer_case_ppo");
+  write_all(p.data() / "policy.wxn", "old wxn");
+  write_all(p.data() / "policy.pt", "old pt");
+  wxjob::Job j;
+  j.kind = "ppo";
+  j.units = 20;
+  j.opt["games"] = 300;
+  j.opt["eval_every"] = 5;
+  j.decks = {"AI_a"};
+  std::string err;
+  CHECK(wxjob::start_job(p, j, false, err));
+  CHECK(!fs::exists(p.staging("ppo") / "policy.wxn"));  // 채택본을 staging에 복사하지 않는다(ppo.py가 policy.pt에서 시작)
+  CHECK(wxjob::program(p, j) == "python");               // nn/.venv가 없으면 PATH의 python
+  CHECK(wxjob::program(p, wxjob::Job{"value"}).empty());  // 다른 종류는 러너
+  auto a = wxjob::runner_args(p, j);
+  CHECK(!a.empty() && a[0] == (p.root / "nn" / "ppo.py").string());
+  CHECK(has_arg(a, "--gens", "20") && has_arg(a, "--games", "300") && has_arg(a, "--eval-every", "5"));
+  CHECK(has_arg(a, "--base", (p.data() / "policy.wxn").string()) && has_arg(a, "--init", (p.data() / "policy.pt").string()));
+  CHECK(std::find(a.begin(), a.end(), "--progress-json") != a.end());
+  // 끝낸 세대는 ppo.py의 state.json에서(첫 "gen")
+  write_all(p.staging("ppo") / "state.json", "{\n \"gen\": 7,\n \"snaps\": [],\n \"log\": [{\"gen\": 1}]\n}");
+  CHECK(wxjob::units_done(p, j) == 7);
+  CHECK(wxjob::finish_run(p, j, err) && wxjob::units_done(p, j) == 7);  // 세지 않는다
+  write_all(p.staging("ppo") / "state.json", "{\"gen\": 20}");
+  CHECK(wxjob::runner_args(p, j).empty());  // 목표 세대까지 끝
+  // 평가한 세대: .wxn과 .pt가 다 있는 것만
+  write_all(p.staging("ppo") / "gen_005.wxn", "g5 wxn");
+  write_all(p.staging("ppo") / "gen_005.pt", "g5 pt");
+  write_all(p.staging("ppo") / "gen_010.wxn", "g10 wxn");
+  write_all(p.staging("ppo") / "log.md", "# PPO");
+  const auto gens = wxjob::ppo_gens(p);
+  CHECK(gens.size() == 1 && gens[0] == 5);
+  CHECK(!wxjob::adopt_ppo(p, 10, err));  // .pt가 없다
+  CHECK(wxjob::adopt_ppo(p, 5, err, "2000-01-01_120000"));
+  CHECK(read_all(p.data() / "policy.wxn") == "g5 wxn" && read_all(p.data() / "policy.pt") == "g5 pt");
+  CHECK(read_all(p.backups() / "2000-01-01_120000" / "policy.wxn") == "old wxn");
+  CHECK(read_all(p.backups() / "2000-01-01_120000" / "policy.pt") == "old pt");
+  CHECK(fs::exists(p.staging("ppo") / "gen_005.wxn"));  // staging은 남는다(계속 배울 수 있게)
+  CHECK(read_all(p.reports() / "policy_ppo_log.md").find("채택: 5세대") != std::string::npos);
+  fs::remove_all(p.root);
+}
+
 TEST_CASE("trainer: 같은 데이터 파일을 쓰는 학습은 한 번에 하나", "docs/ai-tools.md 1절(안전장치)") {
   const wxjob::Paths p = temp_root("wx_trainer_case_lock");
   const uint32_t me = self_pid();

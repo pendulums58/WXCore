@@ -39,6 +39,7 @@ class App {
     int threads = 1;  // 생성자에서 CPU 수 − 1
     int trees = 400, depth = 5, min_leaf = 100;  // 행동 이득 모델
     float lr = 0.05f;
+    int eval_every = 5, eval_games = 1000;  // 신경망 PPO: 몇 세대마다 몇 판 평가
   };
   struct Point {
     double x, y;
@@ -70,14 +71,15 @@ class App {
   void stop();
   void log(const std::string& line);
   std::string runner_exe() const;
+  void draw_ppo_results();  // 신경망 PPO: 평가한 세대를 골라 채택
   const char* kind_id() const;
 
   wxjob::Paths paths_;
   std::vector<Deck> decks_;
   char search_[128] = "";
   char prefix_[64] = "AI_";
-  int kind_ = 0;  // 0 train, 1 value, 2 branch, 3 tags(행동 태그)
-  Settings set_[8];
+  int kind_ = 0;  // wxjob::kinds() 순서(0 train … 8 ppo)
+  Settings set_[9];
 
   // 실행
   Process proc_;
@@ -95,7 +97,8 @@ class App {
   std::vector<Point> live_;   // 지금 단계의 승률(판 → 승률)
   std::vector<std::pair<double, double>> pairs_;
   std::vector<Gen> gens_;
-  std::vector<Point> metric_[9];  // value: 로그 손실·정확도, branch: 칸 수, tags: 고르기 키 수, model: 검증 오차(나무 수), vcheck: 순서 일치율(V·life_diff)
+  std::vector<Gen> ppo_gens_;  // 신경망 PPO: validate = 손 규칙 AI 상대, built = 채택본 상대
+  std::vector<Point> metric_[10];  // … 9 = 신경망 PPO의 KL(증류 정책과의 거리)  // value: 로그 손실·정확도, branch: 칸 수, tags: 고르기 키 수, model: 검증 오차(나무 수), vcheck: 순서 일치율(V·life_diff)
   std::deque<std::string> log_;
   std::string status_;
   std::string error_;
@@ -103,6 +106,7 @@ class App {
   // 결과·백업
   std::vector<std::string> backups_;
   int backup_sel_ = 0;
+  int ppo_pick_ = -1;  // 채택할 PPO 세대(-1 = 평가 마지막)
   std::string popup_;  // 열 확인 창
   bool quit_ = false;
 };

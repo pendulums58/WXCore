@@ -51,7 +51,7 @@ struct Kind {
   const char* data_file;  // ai/data/의 결과 파일(비면 채택할 결과가 없는 종류)
   const char* report;     // staging/<id>/의 보고서(train은 reports/ 폴더의 마지막 gen-N.md)
 };
-const std::vector<Kind>& kinds();  // train, value, branch, tags, model, vcheck, vstates(data_file 없음: 채택 없음), vtree
+const std::vector<Kind>& kinds();  // train, value, branch, tags, model, vcheck, vstates(data_file 없음: 채택 없음), vtree, ppo(신경망, python)
 const Kind* find_kind(const std::string& id);
 
 // ── 경로 ──
@@ -86,8 +86,10 @@ int file_generation(const fs::path& weights);
 int units_done(const Paths& p, const Job& j);
 // 새 작업: staging/<종류>/를 비우고 job.json·decks.txt를 쓴다. fresh가 아니면 ai/data/의 결과 파일을 복사해 이어서 배운다
 bool start_job(const Paths& p, Job& j, bool fresh, std::string& err);
-// 다음 실행할 러너 인자(실행 파일 이름 뺌). 남은 세대가 없으면 빈 목록
+// 다음 실행할 러너 인자(실행 파일 이름 뺌). 남은 세대가 없으면 빈 목록. ppo는 python 인자(첫째가 nn/ppo.py)
 std::vector<std::string> runner_args(const Paths& p, const Job& j);
+// 러너가 아닌 프로그램으로 도는 종류의 실행 파일(ppo: nn/.venv/Scripts/python.exe, 없으면 PATH의 python). 러너면 빈 문자열
+std::string program(const Paths& p, const Job& j);
 // 한 번 실행이 정상으로 끝났을 때(value·branch는 묶음 하나를 끝낸 것으로 센다)
 bool finish_run(const Paths& p, Job& j, std::string& err);
 // 보고서 파일(없으면 빈 경로)
@@ -106,6 +108,10 @@ bool locked(const Paths& p, const std::string& kind, uint32_t* holder = nullptr)
 // staging의 결과(와 보고서)를 ai/data/(ai/reports/)로. 옮기기 전에 ai/data/의 그 파일을 backup/<stamp>/에 둔다.
 // 성공하면 staging/<종류>/를 지운다. stamp가 비면 지금 시각
 bool adopt(const Paths& p, const std::string& kind, std::string& err, std::string stamp = "");
+// ppo: 평가해서 남긴 세대(staging/ppo/gen_NNN.wxn과 .pt가 다 있는 것, 작은 것부터)
+std::vector<int> ppo_gens(const Paths& p);
+// ppo: 고른 세대를 ai/data/policy.wxn(프레임 AI)·policy.pt(이어 배우기)로. 백업은 adopt와 같다. staging은 남긴다(계속 배울 수 있게)
+bool adopt_ppo(const Paths& p, int gen, std::string& err, std::string stamp = "");
 // 백업 폴더 이름(새것부터)
 std::vector<std::string> backups(const Paths& p);
 // backup/<stamp>/의 파일을 ai/data/로 되돌린다. 되돌리기 전의 파일도 backup/<지금>-before-restore/에 남긴다

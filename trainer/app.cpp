@@ -73,6 +73,7 @@ App::App(const std::string& root) {
   set_[5].units = 1, set_[5].games = 500, set_[5].horizon = 3;
   set_[6].units = 5, set_[6].games = 2000;
   set_[7].units = 1, set_[7].trees = 600, set_[7].min_leaf = 300;
+  set_[8].units = 20, set_[8].games = 2000;  // 신경망 PPO: 누적 목표 세대, 세대당 기록 판수
   // 대전 스레드: CPU 하나는 화면·다른 일에 남긴다
   const int cpus = static_cast<int>(std::thread::hardware_concurrency());
   for (auto& s : set_) s.threads = std::max(1, cpus - 1);
@@ -125,7 +126,7 @@ void App::load_staged(const std::string& kind) {
   wxjob::Job j;
   std::string err;
   if (!wxjob::load_job(paths_, kind, j, err)) return;
-  const auto k = static_cast<size_t>(kind == "train" ? 0 : kind == "value" ? 1 : kind == "branch" ? 2 : kind == "tags" ? 3 : kind == "model" ? 4 : kind == "vcheck" ? 5 : kind == "vstates" ? 6 : 7);
+  const auto k = static_cast<size_t>(kind == "train" ? 0 : kind == "value" ? 1 : kind == "branch" ? 2 : kind == "tags" ? 3 : kind == "model" ? 4 : kind == "vcheck" ? 5 : kind == "vstates" ? 6 : kind == "vtree" ? 7 : 8);
   Settings& s = set_[k];
   auto o = [&](const char* n, double def) {
     const auto it = j.opt.find(n);
@@ -150,6 +151,8 @@ void App::load_staged(const std::string& kind) {
   s.depth = static_cast<int>(o("depth", s.depth));
   s.min_leaf = static_cast<int>(o("min_leaf", s.min_leaf));
   s.lr = static_cast<float>(o("lr", s.lr));
+  s.eval_every = static_cast<int>(o("eval_every", s.eval_every));
+  s.eval_games = static_cast<int>(o("eval_games", s.eval_games));
   if (!j.decks.empty()) {
     for (auto& d : decks_) d.on = std::find(j.decks.begin(), j.decks.end(), d.stem) != j.decks.end();
   }
@@ -165,11 +168,13 @@ void App::load_history(const std::string& kind) {
   if (kind == "vcheck") metric_[5].clear(), metric_[6].clear();
   if (kind == "vstates") metric_[7].clear();
   if (kind == "vtree") metric_[8].clear();
+  if (kind == "ppo") ppo_gens_.clear(), metric_[9].clear();
   std::ifstream f(paths_.staging(kind) / "history.jsonl", std::ios::binary);
   for (std::string line; std::getline(f, line);) {
     wxjob::Line l;
     if (!wxjob::parse_line(line, l)) continue;
-    if (l.type == "gen") gens_.push_back({static_cast<int>(l.num("gen")), l.num("validate"), l.num("built"), l.num("lower"), l.num("adopted") != 0});
+    if (l.type == "gen") (kind == "ppo" ? ppo_gens_ : gens_).push_back({static_cast<int>(l.num("gen")), l.num("validate"), l.num("built"), l.num("lower"), l.num("adopted") != 0});
+    else if (l.type == "metric" && kind == "ppo") metric_[9].push_back({l.num("gen"), l.num("kl")});
     else if (l.type == "metric" && kind == "value") metric_[0].push_back({l.num("games"), l.num("logloss")}), metric_[1].push_back({l.num("games"), l.num("acc")});
     else if (l.type == "metric" && kind == "branch") metric_[2].push_back({l.num("games"), l.num("cells")});
     else if (l.type == "metric" && kind == "tags") metric_[3].push_back({l.num("games"), l.num("cells")});
@@ -220,6 +225,9 @@ void App::start_new() {
     j.opt["depth"] = s.depth;
     j.opt["min_leaf"] = s.min_leaf;
     j.opt["lr"] = s.lr;
+  } else if (j.kind == "ppo") {
+    j.opt["eval_every"] = std::max(1, s.eval_every);
+    j.opt["eval_games"] = std::max(10, s.eval_games);
   } else if (j.kind == "branch") {
     j.opt["vtree"] = s.vtree;
     j.opt["horizon"] = s.horizon;
@@ -251,6 +259,8 @@ void App::resume_job() {
   }
   // 스레드 수는 결과에 영향이 없어 이어 할 때 바꿀 수 있다
   job_.opt["threads"] = std::max(1, set_[static_cast<size_t>(kind_)].threads);
+  // 신경망 PPO: 목표 세대를 올려 더 배울 수 있다(ppo.py는 state.json의 세대부터 목표까지)
+  if (job_.kind == "ppo") job_.units = std::max(job_.units, set_[static_cast<size_t>(kind_)].units);
   if (!wxjob::save_job(paths_, job_, err)) {
     error_ = err;
     return;
@@ -277,7 +287,8 @@ bool App::launch() {
     return false;
   }
   std::string err;
-  if (!proc_.start(runner_exe(), args, paths_.root.string(), err)) {
+  const std::string prog = wxjob::program(paths_, job_);  // 러너가 아닌 종류(신경망 PPO: python)
+  if (!proc_.start(prog.empty() ? runner_exe() : prog, args, paths_.root.string(), err)) {
     active_ = false;
     error_ = err;
     return false;
@@ -295,7 +306,7 @@ bool App::launch() {
   live_.clear();
   pairs_.clear();
   last_tick_ = now_sec();
-  std::string cmd = "> wx_runner";
+  std::string cmd = prog.empty() ? "> wx_runner" : "> python";
   for (const auto& a : args) cmd += " " + a;
   log(cmd);
   status_ = "학습 중";
@@ -322,7 +333,17 @@ void App::handle(const std::string& line) {
     pairs_.push_back({l.num("plus"), l.num("minus")});
   } else if (l.type == "gen" || l.type == "metric") {
     std::ofstream(paths_.staging(job_.kind) / "history.jsonl", std::ios::binary | std::ios::app) << line << "\n";
-    if (l.type == "gen") {
+    if (job_.kind == "ppo") {
+      if (l.type == "gen") {
+        ppo_gens_.push_back({static_cast<int>(l.num("gen")), l.num("validate"), l.num("built"), -1, false});
+        char buf[160];
+        std::snprintf(buf, sizeof buf, "세대 %d 평가: 손 규칙 AI 상대 %.1f%% · 채택본 상대 %.1f%%", ppo_gens_.back().gen, ppo_gens_.back().validate * 100,
+                      ppo_gens_.back().built * 100);
+        log(buf);
+      } else {
+        metric_[9].push_back({l.num("gen"), l.num("kl")});
+      }
+    } else if (l.type == "gen") {
       gens_.push_back({static_cast<int>(l.num("gen")), l.num("validate"), l.num("built"), l.num("lower"), l.num("adopted") != 0});
       pairs_.clear();
       char buf[160];
@@ -488,6 +509,22 @@ void App::draw_settings() {
     ImGui::InputInt("검증 판수", &s.validate);
     ImGui::InputFloat("채택 z", &s.adopt_z, 0, 0, "%.2f");
     help("검증 승률 − z×표준오차가 50%를 넘으면 새 챔피언(1.64 = 한쪽 95%)");
+  } else if (kind_ == 8) {
+    // 신경망 PPO(nn/ppo.py): 러너 대신 python. 시작 정책은 채택된 ai/data/policy.pt
+    const std::string py = wxjob::program(paths_, wxjob::Job{"ppo"});
+    if (py == "python") ImGui::TextColored(kBadText, "nn/.venv가 없어 PATH의 python을 쓴다(torch가 깔려 있어야 한다)");
+    else ImGui::TextColored(kDimText, "python: %s", py.c_str());
+    ImGui::InputInt("목표 세대(누적)", &s.units);
+    help("이 세대까지 배운다. 「이어 하기」는 끝낸 세대부터. 다 끝난 뒤에도 값을 올리고 「이어 하기」를 누르면 더 배운다");
+    ImGui::SameLine();
+    ImGui::InputInt("세대당 판수", &s.games);
+    help("세대마다 지금 정책(온도 1)으로 리그 대전을 이만큼 두고 그 기록으로 갱신한다");
+    ImGui::InputInt("평가 간격(세대)", &s.eval_every);
+    help("이 세대마다 손 규칙 AI 상대·채택본 상대로 평가하고, 그 세대의 정책(gen_NNN)을 남긴다. 채택은 평가한 세대에서 고른다");
+    ImGui::SameLine();
+    ImGui::InputInt("평가 판수", &s.eval_games);
+    help("평가 한 번에 두는 판수(상대마다). 2000판이면 오차가 약 ±1.1%p");
+    ImGui::TextColored(kDimText, "시작 정책은 지금 채택된 ai/data/policy.pt. 덱 풀은 기록(학습) 대전에, 평가는 AI_* 덱으로 둔다");
   } else if (kind_ == 4 || kind_ == 7) {
     // 행동 이득 모델·트리 V: 기록으로 한 번에 학습한다(세대·덱 없음)
     const fs::path sp = paths_.data() / "samples" / (kind_ == 4 ? "branch.wxs" : "value.wxs");
@@ -560,9 +597,11 @@ void App::draw_settings() {
   help("대전을 동시에 두는 스레드 수(CPU 수까지). 결과는 스레드 수와 상관없이 같아 이어 할 때 바꿔도 된다");
   ImGui::SameLine();
   ImGui::InputInt("시드", &s.seed);
-  ImGui::SameLine();
-  ImGui::Checkbox("처음부터(지금 결과 파일 없이)", &s.fresh);
-  help("끄면 ai/data/의 지금 결과 파일을 복사해 거기서 이어 배운다");
+  if (kind_ != 8) {
+    ImGui::SameLine();
+    ImGui::Checkbox("처음부터(지금 결과 파일 없이)", &s.fresh);
+    help("끄면 ai/data/의 지금 결과 파일을 복사해 거기서 이어 배운다");
+  }
   ImGui::PopItemWidth();
   ImGui::EndDisabled();
 }
@@ -586,7 +625,9 @@ void App::draw_run() {
   }
   ImGui::EndDisabled();
   ImGui::SameLine();
-  ImGui::BeginDisabled(!has_staged || staged_done >= staged.units);
+  // 신경망 PPO는 끝난 뒤에도 목표 세대를 올리면 이어 배운다
+  const int target = kind == "ppo" ? std::max(staged.units, set_[static_cast<size_t>(kind_)].units) : staged.units;
+  ImGui::BeginDisabled(!has_staged || staged_done >= target);
   if (ImGui::Button("이어 하기", ImVec2(110, 0))) resume_job();
   ImGui::EndDisabled();
   ImGui::SameLine();
@@ -607,7 +648,7 @@ void App::draw_run() {
   if (running_here || has_staged) {
     const int units = std::max(1, j.units);
     const int run_units = units - done_at_launch_;
-    const double frac = running_here ? std::min(1.0, (done_at_launch_ + run_frac_ * (j.kind == "train" ? run_units : 1)) / units)
+    const double frac = running_here ? std::min(1.0, (done_at_launch_ + run_frac_ * (j.kind == "train" || j.kind == "ppo" ? run_units : 1)) / units)
                                      : static_cast<double>(staged_done) / units;
     char over[160];
     std::snprintf(over, sizeof over, "세대 %d / %d  (%.1f%%)", running_here ? std::min(units, static_cast<int>(frac * units) + 1) : staged_done,
@@ -653,6 +694,20 @@ void App::draw_run() {
       }
       ImGui::TextUnformatted(p.c_str());
     }
+  } else if (kind == "ppo") {
+    std::vector<Point> rule, base;
+    for (const auto& g : ppo_gens_) {
+      if (g.validate >= 0) rule.push_back({double(g.gen), g.validate});
+      if (g.built >= 0) base.push_back({double(g.gen), g.built});
+    }
+    const float half = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+    ImGui::BeginChild("c1", ImVec2(half, h + 30));
+    chart("ppo", "평가 승률(파랑 손 규칙 AI 상대 · 노랑 채택본 상대, 50% = 같음)", {rule, base}, {kBlue, kGold}, 0.5, true, h);
+    ImGui::EndChild();
+    ImGui::SameLine();
+    ImGui::BeginChild("c2", ImVec2(0, h + 30));
+    chart("kl", "증류 정책과의 KL(세대별, 커지면 멀어진 것)", {metric_[9]}, {kOk}, -1, false, h);
+    ImGui::EndChild();
   } else if (kind == "value") {
     const float half = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
     ImGui::BeginChild("c1", ImVec2(half, h + 30));
@@ -695,8 +750,54 @@ void App::draw_run() {
   ImGui::EndChild();
 }
 
+void App::draw_ppo_results() {
+  const std::vector<int> gens = wxjob::ppo_gens(paths_);
+  const bool busy = active_ && job_.kind == "ppo";
+  ImGui::TextUnformatted("결과(ai/data/staging/ppo/gen_NNN.wxn·.pt): 평가한 세대에서 골라 채택");
+  if (ppo_pick_ < 0 || std::find(gens.begin(), gens.end(), ppo_pick_) == gens.end()) ppo_pick_ = gens.empty() ? -1 : gens.back();
+  auto label = [&](int g) {
+    char buf[128];
+    for (const auto& e : ppo_gens_)
+      if (e.gen == g) {
+        std::snprintf(buf, sizeof buf, "%d세대 (손 규칙 AI %.1f%% · 채택본 %.1f%%)", g, e.validate * 100, e.built * 100);
+        return std::string(buf);
+      }
+    std::snprintf(buf, sizeof buf, "%d세대", g);
+    return std::string(buf);
+  };
+  ImGui::SetNextItemWidth(360);
+  if (ImGui::BeginCombo("##ppo_gen", gens.empty() ? "(평가한 세대 없음)" : label(ppo_pick_).c_str())) {
+    for (int g : gens)
+      if (ImGui::Selectable(label(g).c_str(), g == ppo_pick_)) ppo_pick_ = g;
+    ImGui::EndCombo();
+  }
+  help("채택본 상대 승률이 50% 근처면 같은 실력이다(평가 판수의 오차를 생각해 고른다). 채택하면 프레임 혼자 하기 AI가 다음 대전부터 쓴다");
+  ImGui::SameLine();
+  ImGui::BeginDisabled(gens.empty() || busy);
+  if (ImGui::Button("채택", ImVec2(110, 0))) popup_ = "adopt_ppo";
+  ImGui::SameLine();
+  if (ImGui::Button("버리기", ImVec2(110, 0))) popup_ = "discard";
+  ImGui::EndDisabled();
+  ImGui::SameLine();
+  const fs::path rep = paths_.staging("ppo") / "log.md";
+  ImGui::BeginDisabled(!fs::exists(rep));
+  if (ImGui::Button("보고서 열기", ImVec2(110, 0))) open_path(rep);
+  ImGui::EndDisabled();
+  ImGui::SameLine();
+  if (ImGui::Button("폴더 열기", ImVec2(110, 0))) {
+    std::error_code ec;
+    fs::create_directories(paths_.staging("ppo"), ec);
+    open_path(paths_.staging("ppo"));
+  }
+}
+
 void App::draw_results() {
   const std::string kind = kind_id();
+  if (kind == "ppo") {
+    draw_ppo_results();
+    goto backups;
+  }
+  {
   const wxjob::Kind* k = wxjob::find_kind(kind);
   const fs::path staged = paths_.staging(kind) / k->data_file;
   const bool has = *k->data_file && fs::exists(staged);
@@ -727,6 +828,8 @@ void App::draw_results() {
     ImGui::SameLine();
     ImGui::TextColored(kDimText, "아직 없음");
   }
+  }
+backups:
   // 백업·되돌리기
   ImGui::TextUnformatted("백업(ai/data/backup/)");
   ImGui::SameLine();
@@ -768,6 +871,17 @@ void App::draw_popups() {
       status_ = "채택함. 이전 파일은 백업에 있다";
       error_.clear();
       load_history(kind);
+    } else {
+      error_ = err;
+    }
+    backups_ = wxjob::backups(paths_);
+    backup_sel_ = 0;
+  });
+  confirm("adopt_ppo", "고른 세대의 정책을 ai/data/policy.wxn·policy.pt로 옮긴다.\n지금 파일은 ai/data/backup/<시각>/에 백업한다(학습 기록은 남는다).", [&] {
+    std::string err;
+    if (ppo_pick_ >= 0 && wxjob::adopt_ppo(paths_, ppo_pick_, err)) {
+      status_ = "채택함: " + std::to_string(ppo_pick_) + "세대. 이전 정책은 백업에 있다";
+      error_.clear();
     } else {
       error_ = err;
     }
