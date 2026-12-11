@@ -6,7 +6,8 @@
 //
 // 패킷(참가자 → 방장)                              패킷(방장 → 참가자)
 //   kJoin       u32 프로토콜, u32 스키마,              kWelcome    u8 역할(1 대전자, 2 관전), u8 자리(0 P1, 1 P2)
-//               str 이름, str 비밀번호, u8 관전 희망   kRoom       방 상태(RoomState 순서대로)
+//               str 이름, str 비밀번호, u8 관전 희망   kRoom       방 상태(RoomState 순서대로, 끝에 자리마다 str 프사)
+//               str 프사 파일 이름(끝에 덧붙임: 예전 방장은 무시한다)
 //   kDeck       str 덱 파일 내용(JSON)                 kStart      u8 뷰(대전자는 자리 0·1, 관전 2)
 //   kReady      u8 준비                                kMessages   메시지들(코어 메시지 + UPDATE)
 //   kResponse   u32 개수, u32 값...                    kError      str 이유(보낸 뒤 끊는다)
@@ -48,6 +49,7 @@ enum Packet : uint8_t {
 // 자리 하나(P1·P2). name이 비면 빈 자리. 방장 자리는 덱을 방장 화면에서만 본다(ready·problems 없음)
 struct SeatState {
   std::string name;
+  std::string avatar;  // 프사: 데이터 폴더 avatars/의 파일 이름(그림은 보내지 않는다, 없으면 기본 모양)
   bool host = false, ready = false, deck_ok = false;
   std::vector<std::string> problems;
 };
@@ -55,6 +57,7 @@ struct SeatState {
 // 모두에게 보이는 방 상태
 struct RoomState {
   std::string room_name, host_name;
+  std::string host_avatar;  // 방장 프사(패킷에는 자리의 avatar로만 간다)
   SeatState seat[2];
   std::vector<std::string> spectators;  // 방장은 빠진다(host_watching)
   bool host_watching = false;
@@ -76,6 +79,7 @@ class OnlineHost {
   void poll();  // 프레임마다. 접속·패킷 처리, 대전 메시지 보내기
 
   const RoomState& room() const { return room_; }
+  void set_avatar(const std::string& a) { room_.host_avatar = a; }
   int host_seat() const;  // 방장이 앉은 자리(0·1), 관전이면 -1
   bool can_start() const;
   void set_check_decks(bool on);
@@ -95,7 +99,7 @@ class OnlineHost {
  private:
   struct Member {
     int peer = 0;
-    std::string name;
+    std::string name, avatar;
     bool joined = false;
   };
   void on_packet(const Net::Event& e);
@@ -164,6 +168,12 @@ class OnlineGuest {
   int seat_ = 1;
   bool connected_ = false, ready_ = false, spectate_ = false;
   std::string name_, password_, deck_json_;
+  std::string avatar_;
+
+ public:
+  void set_avatar(const std::string& a) { avatar_ = a; }
+
+ private:
   RoomState room_;
   std::vector<ChatLine> chat_;
   uint64_t chat_count_ = 0;

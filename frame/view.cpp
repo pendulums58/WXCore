@@ -104,6 +104,8 @@ void App::load_settings() {
   if (const wxtest::Json* v = j.get("sfx_volume"); v && v->num()) sounds_.sfx_volume = std::clamp(static_cast<int>(*v->num()), 0, 100);
   if (const wxtest::Json* v = j.get("bgm_volume"); v && v->num()) sounds_.bgm_volume = std::clamp(static_cast<int>(*v->num()), 0, 100);
   if (const wxtest::Json* v = j.get("bgm_on"); v && v->boolean()) sounds_.bgm_on = *v->boolean();
+  if (const wxtest::Json* v = j.get("nickname"); v && v->str()) std::snprintf(nick_, sizeof nick_, "%s", v->str()->c_str());
+  if (const wxtest::Json* v = j.get("avatar"); v && v->str()) avatar_ = *v->str();
 }
 
 void App::save_settings() {
@@ -125,7 +127,8 @@ void App::save_settings() {
     first = false;
   }
   f << "\n  },\n  \"sfx_volume\": " << sounds_.sfx_volume << ",\n  \"bgm_volume\": " << sounds_.bgm_volume
-    << ",\n  \"bgm_on\": " << (sounds_.bgm_on ? "true" : "false") << "\n}\n";
+    << ",\n  \"bgm_on\": " << (sounds_.bgm_on ? "true" : "false") << ",\n  \"nickname\": \"" << json_escape(nick_)
+    << "\",\n  \"avatar\": \"" << json_escape(avatar_) << "\"\n}\n";
 }
 
 // 설정 탭 「화면」(그림 자리 고르기·이동 연출)과 「소리」. 바꾸면 바로 저장한다.
@@ -133,6 +136,10 @@ void App::save_settings() {
 void App::draw_display_settings() {
   bool changed = false;
   if (!ImGui::BeginTabBar("display")) return;
+  if (ImGui::BeginTabItem(wxstr(1300))) {
+    changed |= draw_player_settings();
+    ImGui::EndTabItem();
+  }
   if (ImGui::BeginTabItem(wxstr(1434))) {
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
     for (const auto& k : kSkins) {
@@ -208,6 +215,67 @@ void App::draw_display_settings() {
   }
   ImGui::EndTabBar();
   if (changed) save_settings();
+}
+
+// 데이터 폴더 avatars/의 그림(프사)
+static std::vector<std::string> avatar_files() {
+  std::vector<std::string> out;
+  std::error_code ec;
+  for (const auto& e : std::filesystem::directory_iterator(std::filesystem::path(wxtest::data_dir()) / "avatars", ec)) {
+    std::string ext = e.path().extension().string();
+    std::transform(ext.begin(), ext.end(), ext.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    if (e.is_regular_file() && (ext == ".jpg" || ext == ".jpeg" || ext == ".png")) out.push_back(e.path().filename().string());
+  }
+  std::sort(out.begin(), out.end());
+  return out;
+}
+
+void App::draw_avatar(ImDrawList* dl, const std::string& file, ImVec2 a, ImVec2 b) {
+  if (file.empty()) return;
+  const Texture& t = tex_.path(wxtest::data_dir() + "/avatars/" + file);
+  if (!t.id) return;
+  // 정사각형 칸을 덮도록 가운데를 잘라 붙인다
+  const float sx = (b.x - a.x) / t.w, sy = (b.y - a.y) / t.h, s = std::max(sx, sy);
+  const ImVec2 uv0((1 - sx / s) / 2, (1 - sy / s) / 2), uv1(1 - uv0.x, 1 - uv0.y);
+  dl->AddImageRounded(t.id, a, b, uv0, uv1, IM_COL32_WHITE, 6.0f);
+  dl->AddRect(a, b, IM_COL32(90, 100, 130, 255), 6.0f);
+}
+
+// 설정 「플레이어」: 닉네임(방 만들기·들어가기에 쓴다)과 프사(avatars/의 그림, 플레이어 칸에 보인다)
+bool App::draw_player_settings() {
+  bool changed = false;
+  ImGui::SetNextItemWidth(260);
+  ImGui::InputTextWithHint(wxstr(1577), wxstr(1300), nick_, sizeof nick_);
+  changed |= ImGui::IsItemDeactivatedAfterEdit();
+  ImGui::SeparatorText(wxstr(1576));
+  ImGui::PushTextWrapPos(0.0f);
+  ImGui::TextDisabled(wxstr(1575));
+  ImGui::PopTextWrapPos();
+  std::vector<std::string> files = avatar_files();
+  files.insert(files.begin(), "");  // 없음
+  const float ts = 72, spacing = ImGui::GetStyle().ItemSpacing.x;
+  const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  ImGui::PushID("avatar");
+  for (size_t i = 0; i < files.size(); ++i) {
+    if (i > 0 && ImGui::GetItemRectMax().x + spacing + ts <= right) ImGui::SameLine();
+    const ImVec2 a = ImGui::GetCursorScreenPos(), b(a.x + ts, a.y + ts);
+    ImGui::PushID(static_cast<int>(i));
+    if (ImGui::InvisibleButton("tile", ImVec2(ts, ts)) && files[i] != avatar_) {
+      avatar_ = files[i];
+      changed = true;
+    }
+    const bool hovered = ImGui::IsItemHovered();
+    ImGui::PopID();
+    dl->AddRectFilled(a, b, IM_COL32(28, 32, 44, 255), 6.0f);
+    if (files[i].empty()) dl->AddText(ImVec2(a.x + 8, a.y + ts / 2 - ImGui::GetFontSize() / 2), IM_COL32(170, 175, 190, 255), wxstr(1574));
+    else draw_avatar(dl, files[i], a, b);
+    if (files[i] == avatar_) dl->AddRect(ImVec2(a.x - 2, a.y - 2), ImVec2(b.x + 2, b.y + 2), IM_COL32(255, 160, 40, 255), 6.0f, 0, 3.0f);
+    else if (hovered) dl->AddRect(a, b, IM_COL32(200, 210, 230, 200), 6.0f, 0, 1.5f);
+    if (hovered && !files[i].empty()) ImGui::SetTooltip("%s", files[i].c_str());
+  }
+  ImGui::PopID();
+  return changed;
 }
 
 // 소리: 음량·BGM, 효과음 자리마다 「기본」(sounds/<자리>.*)·끔·sounds/<자리>/의 파일

@@ -395,7 +395,14 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
 std::string App::player_name(int p) const {
   if (host_) return host_->room().seat[p & 1].name;
   if (guest_) return guest_->room().seat[p & 1].name;
+  if (p == viewer_ && nick_[0]) return nick_;  // 혼자 하기: 내 자리는 설정의 닉네임
   return "P" + std::to_string(p + 1);
+}
+
+std::string App::player_avatar(int p) const {
+  if (host_) return host_->room().seat[p & 1].avatar;
+  if (guest_) return guest_->room().seat[p & 1].avatar;
+  return p == viewer_ ? avatar_ : std::string();  // 혼자 하기: 내 자리만(AI는 없음)
 }
 
 // 플레이어 정보 칸: 이름, 코인(아이콘 5칸), 라이프·패 상한, 처음 쓴 뒤부터 보이는 수치(登録者数).
@@ -406,19 +413,27 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   dl->AddRect(lo, hi, IM_COL32(60, 68, 90, 255), 6.0f);
   const FieldModel& m = game_.model(viewer_);
   const wx_player_info& info = m.player(p);
-  const float fs = ImGui::GetFontSize(), pad = fs * 0.5f, w = hi.x - lo.x;
+  const float fs = ImGui::GetFontSize(), pad = fs * 0.5f;
+  // 프사: 칸 오른쪽 위 정사각형(있을 때만). 그 높이까지의 줄은 그만큼 좁게
+  const std::string avatar = player_avatar(p);
+  const float av = avatar.empty() ? 0.0f : std::min(fs * 3.2f, (hi.y - lo.y) * 0.45f);
+  if (av > 0) draw_avatar(dl, avatar, ImVec2(hi.x - pad - av, lo.y + pad), ImVec2(hi.x - pad, lo.y + pad + av));
   float y = lo.y + pad;
   auto line = [&](float size, ImU32 col, const std::string& s) {
+    const float w = (hi.x - lo.x) - (av > 0 && y < lo.y + pad + av ? av + pad : 0.0f);
     dl->AddText(nullptr, fit_size(size, s, w - 2 * pad), ImVec2(lo.x + pad, y), col, s.c_str());
     y += size * 1.35f;
   };
+  const float w = hi.x - lo.x;
   std::string name = player_name(p);
   if (name.empty()) name = "P" + std::to_string(p + 1);
   line(fs, p == viewer_ ? IM_COL32(120, 200, 255, 255) : IM_COL32(255, 140, 120, 255),
        name + (p == viewer_ ? wxstr(1122) : wxstr(1121)));
 
   // 코인: 상한 5개 자리, 가진 만큼 밝게
-  const float icon = std::min(fs * 1.3f, (w - 2 * pad) / 5.4f);
+  // 프사 옆에 들어가면 그만큼 좁게
+  const float coin_w = w - 2 * pad - (av > 0 && y < lo.y + pad + av ? av + pad : 0.0f);
+  const float icon = std::min(fs * 1.3f, coin_w / 5.4f);
   std::string coin_path;
   for (const auto& seg : icons_.split("《コインアイコン》"))
     if (!seg.image.empty()) coin_path = seg.image;

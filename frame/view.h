@@ -141,6 +141,8 @@ class App {
   void cost_icons(const char* label, const std::string& cost, uint8_t card_color);
   static float icon_count(ImDrawList* dl, float right, float bottom, float size, const std::string& num, bool draw = true);
   std::string player_name(int p) const;
+  std::string player_avatar(int p) const;  // 그 자리의 프사 파일 이름(온라인은 방 상태, 혼자 하기는 내 자리만)
+  void draw_avatar(ImDrawList* dl, const std::string& file, ImVec2 a, ImVec2 b);  // 없거나 못 읽으면 아무것도 안 그린다
   void field_slot(int p, const char* name, ImVec2 c, float cw);
   void pile(int p, const char* name, ImVec2 c, float cw, bool lrig_back);
   void card_row(const std::vector<uint32_t>& cards, ImVec2 c, float span, float w, const CardOpt& opt);
@@ -198,6 +200,7 @@ class App {
   void save_settings();
   void draw_display_settings();
   bool draw_sound_settings();  // 바뀌었으면 true
+  bool draw_player_settings();  // 설정 「플레이어」: 닉네임·프사. 바뀌었으면 true
   void draw_menu_bg(ImVec2 size);
   // 화면 그림(자리 slot)을 배경에 pos·size를 덮도록 잘라 붙이고 dim만큼 어둡게 덮는다. 그림이 없으면 false
   bool draw_skin_bg(const char* slot, ImVec2 pos, ImVec2 size, int dim);
@@ -302,7 +305,8 @@ class App {
   // 온라인
   std::unique_ptr<OnlineHost> host_;
   std::unique_ptr<OnlineGuest> guest_;
-  char nick_[64] = {};  // 비어 있으면 로비가 기본 이름(「플레이어」)을 넣는다
+  char nick_[64] = {};  // 설정 「플레이어」 탭(config/settings.json의 nickname). 비어 있으면 로비가 기본 이름(「플레이어」)을 넣는다
+  std::string avatar_;  // 프사: 데이터 폴더 avatars/의 파일 이름(비면 없음). 온라인에는 이름만 보낸다
   char ip_[64] = "127.0.0.1";
   char room_name_[64] = "";
   char password_[64] = "";

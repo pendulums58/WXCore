@@ -185,6 +185,7 @@ void App::draw_host(ImVec2 size) {
   ImGui::SetNextItemWidth(220);
   if (!nick_[0]) std::snprintf(nick_, sizeof nick_, "%s", wxstr(1300));
   ImGui::InputText(wxstr(1299), nick_, sizeof nick_);
+  if (ImGui::IsItemDeactivatedAfterEdit()) save_settings();  // 설정 「플레이어」의 닉네임과 같다
   ImGui::SetNextItemWidth(220);
   ImGui::InputTextWithHint(wxstr(1305), wxstr(1304), room_name_, sizeof room_name_);
   ImGui::SetNextItemWidth(220);
@@ -196,6 +197,7 @@ void App::draw_host(ImVec2 size) {
     online_error_.clear();
     my_deck_cached_ = -1;
     if (!host_->open(static_cast<uint16_t>(port_), nick_, room_name_, password_, online_error_)) host_.reset();
+    else host_->set_avatar(avatar_);  // open이 방 상태를 새로 만들므로 그 뒤에
   }
   ImGui::SameLine();
   if (ImGui::Button(wxstr(1086), ImVec2(140, 0))) screen_ = Screen::Menu;
@@ -214,6 +216,7 @@ void App::draw_join(ImVec2 size) {
   ImGui::SetNextItemWidth(220);
   if (!nick_[0]) std::snprintf(nick_, sizeof nick_, "%s", wxstr(1300));
   ImGui::InputText(wxstr(1299), nick_, sizeof nick_);
+  if (ImGui::IsItemDeactivatedAfterEdit()) save_settings();  // 설정 「플레이어」의 닉네임과 같다
   // LAN 방 목록
   ImGui::SeparatorText(wxstr(1298));
   if (!finder_) {
@@ -254,6 +257,7 @@ void App::draw_join(ImVec2 size) {
     if (!guest_) guest_ = std::make_unique<OnlineGuest>(db_, game_);
     online_error_.clear();
     std::string text;
+    guest_->set_avatar(avatar_);
     if (guest_->connect(ip_, static_cast<uint16_t>(port_), nick_, password_, join_spectate_, online_error_) &&
         online_deck_ < static_cast<int>(decks_.size()) &&
         wxtest::read_deck_text(wxtest::data_dir() + "/decks/" + decks_[online_deck_] + ".json", text))

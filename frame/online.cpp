@@ -40,6 +40,7 @@ std::vector<uint8_t> encode_room(const RoomState& r) {
   w.u16(static_cast<uint32_t>(r.spectators.size()));
   for (const auto& s : r.spectators) w.str(s);
   w.u8(r.host_watching).u8(r.in_duel).u8(r.check_decks).u8(r.locked);
+  for (const auto& s : r.seat) w.str(s.avatar);  // 끝에 덧붙임(예전 클라이언트는 무시)
   return w.b;
 }
 
@@ -60,6 +61,13 @@ RoomState decode_room(PacketReader& r) {
   s.in_duel = r.u8() != 0;
   s.check_decks = r.u8() != 0;
   s.locked = r.u8() != 0;
+  for (auto& seat : s.seat) seat.avatar = r.str();  // 예전 방장이면 없다(빈 이름)
+  return s;
+}
+
+// 프사 파일 이름: 폴더가 든 이름·너무 긴 이름은 버린다(avatars/ 밖을 읽지 않게)
+std::string avatar_name(const std::string& s) {
+  if (s.size() > 80 || s.find_first_of("/\\:") != std::string::npos || s.find("..") != std::string::npos) return {};
   return s;
 }
 
@@ -141,6 +149,7 @@ void OnlineHost::send_room() {
     s.host = seat_[i] == kHostPeer;
     const Member* m = member(seat_[i]);
     s.name = s.host ? room_.host_name : m ? m->name : "";
+    s.avatar = s.host ? room_.host_avatar : m ? m->avatar : "";
     if (s.name.empty()) s = SeatState{};
   }
   room_.host_watching = host_seat() < 0;
@@ -221,7 +230,7 @@ void OnlineHost::poll() {
   net_.poll();
   for (auto& e : net_.take_events()) {
     if (e.kind == Net::Event::Connected) {
-      members_.push_back({e.peer, "", false});
+      members_.push_back({e.peer, "", "", false});
     } else if (e.kind == Net::Event::Closed) {
       drop(e.peer, "");
     } else {
@@ -271,6 +280,7 @@ void OnlineHost::on_packet(const Net::Event& e) {
     if (!r.ok || proto != kProtocol || schema != WX_SCHEMA_VERSION) return drop(e.peer, wxstr(1340));
     if (pass != password_) return drop(e.peer, wxstr(1339));
     m->name = name.empty() ? wxstr(1311) : name;
+    m->avatar = avatar_name(r.str());  // 끝에 덧붙임: 예전 클라이언트는 보내지 않는다
     m->joined = true;
     const int free = !spectate && !game_.running() ? free_seat() : -1;
     const bool seat = free >= 0;
@@ -456,7 +466,7 @@ void OnlineGuest::poll() {
     if (e.peer != peer_) continue;
     if (e.kind == Net::Event::Connected) {
       connected_ = true;
-      net_.send(peer_, kJoin, PacketWriter().u32(kProtocol).u32(WX_SCHEMA_VERSION).str(name_).str(password_).u8(spectate_).b);
+      net_.send(peer_, kJoin, PacketWriter().u32(kProtocol).u32(WX_SCHEMA_VERSION).str(name_).str(password_).u8(spectate_).str(avatar_).b);
       status = wxstr(1332);
     } else if (e.kind == Net::Event::Closed) {
       const bool was = connected_;

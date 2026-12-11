@@ -55,3 +55,6 @@ ai/data/backup/
 nn/.venv/
 nn/runs/
 __pycache__/
+
+# 프사 그림(사용자가 넣는다)
+/avatars/

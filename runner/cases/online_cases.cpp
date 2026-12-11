@@ -242,3 +242,25 @@ TEST_CASE("online: LAN 방 찾기는 방 이름·방장·인원·잠김을 알�
   }
   host.close();
 }
+
+TEST_CASE("online: 프사는 파일 이름만 방 상태로 오간다(관전자에게도)", "사용자 결정 2026-12-12(프사는 파일 이름만)") {
+  std::string err;
+  wxframe::Game hg(db()), g1(db()), g2(db());
+  wxframe::OnlineHost host(db(), hg);
+  wxframe::OnlineGuest a(db(), g1), b(db(), g2);
+  auto pump = [&] {
+    host.poll();
+    a.poll();
+    b.poll();
+  };
+  CHECK(host.open(27970, "방장", "프사방", "", err, true, 28970));
+  host.set_avatar("host.png");
+  a.set_avatar("a.jpg");
+  CHECK(a.connect("127.0.0.1", 27970, "에이", "", false, err));
+  CHECK(pump_until(pump, [&] { return a.joined() && a.room().seat[1].name == "에이"; }));
+  CHECK(a.room().seat[0].avatar == "host.png" && a.room().seat[1].avatar == "a.jpg");
+  CHECK(host.room().seat[1].avatar == "a.jpg");
+  CHECK(b.connect("127.0.0.1", 27970, "비", "", true, err));  // 관전
+  CHECK(pump_until(pump, [&] { return b.joined() && b.room().seat[1].avatar == "a.jpg"; }));
+  host.close();
+}
