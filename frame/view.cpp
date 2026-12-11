@@ -1309,27 +1309,9 @@ void App::draw_card_info() {
   ImGui::PushTextWrapPos(0.0f);
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const float u = theme::unit(), fs = ImGui::GetFontSize();
-  // 이름: 제목 줄(유리 띠 + 왼쪽 강조 막대 + 아래 회로 선)
-  {
-    const wx::Cid back = game_.db().back_of(preview_cid_), front = game_.db().front_of(preview_cid_);
-    const char* flip = back ? wxstr(1469) : front ? wxstr(1468) : nullptr;
-    const float avail = ImGui::GetContentRegionAvail().x;
-    const float btn_w = flip ? ImGui::CalcTextSize(flip).x + ImGui::GetStyle().FramePadding.x * 2 : 0;
-    const float nfs = fs * 1.1f, wrap = avail - 16 * u - (flip ? btn_w + 6 * u : 0);
-    const ImVec2 ns = ImGui::GetFont()->CalcTextSizeA(nfs, FLT_MAX, wrap, t.name.c_str());
-    const ImVec2 start = ImGui::GetCursorScreenPos(), a(start.x, start.y + 2 * u), b(start.x + avail, a.y + ns.y + 10 * u);
-    theme::title_strip(dl, a, b);
-    theme::glow_text(dl, ImVec2(a.x + 10 * u, a.y + 5 * u), nfs, IM_COL32_WHITE, t.name.c_str(), wrap);
-    // 양면 카드: 다른 면으로 바꿔 본다(뒷면은 덱 목록에 없으므로 여기서만 본다)
-    if (flip) {
-      ImGui::SetCursorScreenPos(ImVec2(b.x - btn_w - 4 * u, (a.y + b.y - ImGui::GetFrameHeight() * 0.8f) / 2));
-      if (ImGui::SmallButton(flip)) preview_cid_ = back ? back : front;
-    }
-    ImGui::SetCursorScreenPos(start);
-    ImGui::Dummy(ImVec2(avail, b.y - start.y + 4 * u));
-  }
   const ImU32 dim = ImGui::GetColorU32(ImGuiCol_TextDisabled);
-  // 종류·색: 종류는 작은 깎은 태그, 색은 아이콘 그림으로(무색은 《無》)
+  // 이름 줄(유리 띠 + 왼쪽 강조 막대 + 아래 회로 선): 앞에 종류 태그, 오른쪽 끝에 색 아이콘(무색은 《無》),
+  // 양면 카드면 색 아이콘 왼쪽에 면 바꾸기 버튼
   {
     static const struct {
       uint32_t bit;
@@ -1340,24 +1322,45 @@ void App::draw_card_info() {
         {wx::TYPE_SIGNI, wxstr(1106)},  {wx::TYPE_SPELL, wxstr(1105)},                 {wx::TYPE_CRAFT, wxstr(1467)},
         {wx::TYPE_TOKEN, wxstr(1401)},    {wx::TYPE_COIN, wxstr(1466)},                  {wx::TYPE_RELAY, wxstr(1465)},
     };
-    const ImVec2 p = ImGui::GetCursorScreenPos();
-    const float th = fs + 2 * u;
-    float x = p.x;
-    for (const auto& k : kTypes)
-      if (d.type & k.bit) x += theme::tag(dl, ImVec2(x, p.y), k.label, th) + 2 * u;
-    if (x > p.x) {
-      ImGui::Dummy(ImVec2(x - p.x, th));
-      ImGui::SameLine(0, 4 * u);
-    }
-    std::string head;
     static const std::pair<uint8_t, const char*> kColorIcons[] = {
         {wx::COLOR_WHITE, "《白》"}, {wx::COLOR_RED, "《赤》"},   {wx::COLOR_BLUE, "《青》"},
         {wx::COLOR_GREEN, "《緑》"}, {wx::COLOR_BLACK, "《黒》"},
     };
+    std::string colors;
     for (const auto& [bit, icon] : kColorIcons)
-      if (d.color & bit) head += icon;
-    if (!d.color) head += "《無》";
-    rich_text(head, 0, dim);
+      if (d.color & bit) colors += icon;
+    if (!d.color) colors += "《無》";
+    const wx::Cid back = game_.db().back_of(preview_cid_), front = game_.db().front_of(preview_cid_);
+    const char* flip = back ? wxstr(1469) : front ? wxstr(1468) : nullptr;
+    const float avail = ImGui::GetContentRegionAvail().x;
+    const float nfs = fs * 1.1f, th = fs + 2 * u, pad = 5 * u;
+    float tags_w = 0;
+    for (const auto& k : kTypes)
+      if (d.type & k.bit) tags_w += theme::tag_width(k.label, th) + 3 * u;
+    const ImVec2 icons = rich_text_at(dl, ImVec2(0, 0), colors, FLT_MAX, 0, false);
+    const float btn_w = flip ? ImGui::CalcTextSize(flip).x + ImGui::GetStyle().FramePadding.x * 2 : 0;
+    const ImVec2 start = ImGui::GetCursorScreenPos(), a(start.x, start.y + 2 * u);
+    const float left = a.x + 10 * u + tags_w + (tags_w > 0 ? 3 * u : 0);
+    const float right = a.x + avail - 8 * u - icons.x - (flip ? btn_w + 6 * u : 0);
+    const float wrap = std::max(right - left, 40 * u);
+    const ImVec2 ns = ImGui::GetFont()->CalcTextSizeA(nfs, FLT_MAX, wrap, t.name.c_str());
+    const ImVec2 b(a.x + avail, a.y + std::max({ns.y, th, icons.y}) + pad * 2);
+    theme::title_strip(dl, a, b);
+    // 종류 태그는 이름 첫 줄 높이에 맞춘다
+    float x = a.x + 10 * u;
+    const float line_mid = a.y + pad + nfs / 2;
+    for (const auto& k : kTypes)
+      if (d.type & k.bit) x += theme::tag(dl, ImVec2(x, line_mid - th / 2), k.label, th) + 3 * u;
+    theme::glow_text(dl, ImVec2(left, a.y + pad), nfs, IM_COL32_WHITE, t.name.c_str(), wrap);
+    const float ix = b.x - 8 * u - icons.x;
+    rich_text_at(dl, ImVec2(ix, line_mid - icons.y / 2), colors, FLT_MAX, dim);
+    // 양면 카드: 다른 면으로 바꿔 본다(뒷면은 덱 목록에 없으므로 여기서만 본다)
+    if (flip) {
+      ImGui::SetCursorScreenPos(ImVec2(ix - 6 * u - btn_w, line_mid - ImGui::GetFrameHeight() * 0.4f));
+      if (ImGui::SmallButton(flip)) preview_cid_ = back ? back : front;
+    }
+    ImGui::SetCursorScreenPos(start);
+    ImGui::Dummy(ImVec2(avail, b.y - start.y + 4 * u));
   }
   // 사용 타이밍(아츠·피스·어시스트 루리그): 덱을 짤 때 방어용인지 알아보게 눈에 띄는 색으로
   if (d.timing) {
@@ -1409,31 +1412,35 @@ void App::draw_card_info() {
       const float r = fs * 0.9f;
       const ImVec2 p = ImGui::GetCursorScreenPos();
       const float cy = p.y + r + 1 * u;
-      float x = p.x + r;
+      float x = p.x;
+      // 배지 앞 이름표(레벨·리미트·파워). 예전 줄 글귀(「  리미트 」)는 앞뒤 공백을 뗀다
+      auto label = [&](const char* s) {
+        std::string l = s;
+        l.erase(0, l.find_first_not_of(' '));
+        l.erase(l.find_last_not_of(' ') + 1);
+        dl->AddText(ImVec2(x, cy - fs / 2), dim, l.c_str());
+        x += ImGui::CalcTextSize(l.c_str()).x + 5 * u;
+      };
       const auto [lv, lv_col] = shown(d.level, now.level);
-      theme::hex_badge(dl, ImVec2(x, cy), r, lv.c_str(), lv_col);
-      x += r + 4 * u;
+      label(wxstr(1050));
+      theme::hex_badge(dl, ImVec2(x + r * 0.9f, cy), r, lv.c_str(), lv_col);
+      x += r * 1.8f + 12 * u;
       if (lrig_card) {
         const auto [lim, lim_col] = shown(d.limit, now.limit);
         const float cr = r * 0.82f;
+        label(wxstr(1029));
         theme::circle_badge(dl, ImVec2(x + cr, cy), cr, lim.c_str(), lim_col);
         x += cr * 2;
-        if (ImGui::IsMouseHoveringRect(p, ImVec2(x, cy + r))) ImGui::SetTooltip("Lv %s / %s%s", lv.c_str(), wxstr(1029), lim.c_str());
       } else {
         const auto [pw, pw_col] = shown(d.power, now.power);
         const ImVec2 ts = ImGui::CalcTextSize(pw.c_str());
+        label(wxstr(1460));
         const ImVec2 pa(x, cy - r * 0.72f), pb(x + ts.x + 14 * u, cy + r * 0.72f);
         theme::chamfer(dl, pa, pb, 5 * u, theme::bg(0.9f), theme::line(0.8f), 1.3f);
         theme::bold_text(dl, ImVec2(pa.x + 7 * u, cy - ts.y / 2), fs, pw_col, pw.c_str());
         x = pb.x;
-        if (ImGui::IsMouseHoveringRect(p, ImVec2(x, cy + r))) ImGui::SetTooltip("Lv %s / %s%s", lv.c_str(), wxstr(1460), pw.c_str());
       }
       ImGui::Dummy(ImVec2(x - p.x, r * 2 + 2 * u));
-      // 클래스·루리그 타입은 배지 오른쪽 가운데 높이에 잇는다(빈 글자로 자리를 잡아 둔다)
-      ImGui::SameLine(0, 2 * u);
-      ImGui::SetCursorPosY(ImGui::GetCursorPosY() + r + 1 * u - fs / 2);
-      ImGui::TextUnformatted("");
-      first = false;
     }
     // 클래스·루리그 타입: 인쇄된 것(지금 없으면 취소선) + 지금 더 가진 것(주황)
     auto tags = [&](const std::vector<uint32_t>& printed, const uint32_t* cur, uint32_t n, bool lrig_type) {

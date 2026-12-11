@@ -250,11 +250,27 @@ void glow_text(ImDrawList* dl, ImVec2 pos, float size, ImU32 col, const char* te
   dl->AddText(f, size, ImVec2(pos.x + 0.6f, pos.y), col, text, nullptr, wrap);
 }
 
-float tag(ImDrawList* dl, ImVec2 p, const char* text, float h) {
+namespace {
+
+void tag_size(const char* text, float& h, float& size, float& pad, float& w) {
   const float u = unit(), fs = ImGui::GetFontSize();
   if (h <= 0) h = fs + 4 * u;
-  const float size = std::min(fs * 0.85f, h * 0.8f), pad = 7 * u;
-  const float w = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0, text).x + 1 + pad * 2;
+  size = std::min(fs * 0.85f, h * 0.8f);
+  pad = 7 * u;
+  w = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0, text).x + 1 + pad * 2;
+}
+
+}  // namespace
+
+float tag_width(const char* text, float h) {
+  float size, pad, w;
+  tag_size(text, h, size, pad, w);
+  return w;
+}
+
+float tag(ImDrawList* dl, ImVec2 p, const char* text, float h) {
+  float size, pad, w;
+  tag_size(text, h, size, pad, w);
   chamfer(dl, p, ImVec2(p.x + w, p.y + h), h * 0.3f, hi(0.88f), 0);
   bold_text(dl, ImVec2(p.x + pad, p.y + (h - size) / 2), size, bg(), text);
   return w;

@@ -38,6 +38,7 @@ void glow_text(ImDrawList* dl, ImVec2 pos, float size, ImU32 col, const char* te
 void bold_text(ImDrawList* dl, ImVec2 pos, float size, ImU32 col, const char* text);
 // 작은 깎은 태그(종류 등). 폭을 돌려준다. h=0이면 글자 높이에 맞춘다
 float tag(ImDrawList* dl, ImVec2 pos, const char* text, float h = 0);
+float tag_width(const char* text, float h = 0);
 // 레벨 육각형·리미트 원: 어두운 유리 + 선 테두리 + 가운데 글자
 void hex_badge(ImDrawList* dl, ImVec2 c, float r, const char* text, ImU32 text_col = IM_COL32_WHITE);
 void circle_badge(ImDrawList* dl, ImVec2 c, float r, const char* text, ImU32 text_col = IM_COL32_WHITE);
