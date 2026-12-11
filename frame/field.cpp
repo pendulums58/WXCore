@@ -441,7 +441,6 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   };
   std::string name = player_name(p);
   if (name.empty()) name = "P" + std::to_string(p + 1);
-  if (av <= 0) name += p == viewer_ ? wxstr(1122) : wxstr(1121);  // 프사가 있으면 색으로만 구별
   line(fs, p == viewer_ ? IM_COL32(120, 200, 255, 255) : IM_COL32(255, 140, 120, 255), name);
 
   // 코인: 상한 5개 자리, 가진 만큼 밝게
@@ -699,10 +698,17 @@ void App::card_widget(uint32_t handle, ImVec2 c, float w, const CardOpt& opt) {
   const ImVec2 box = rot ? ImVec2(h, w) : ImVec2(w, h);  // 화면상 사각형
   if (opt.stats && info.known && (info.type & 0x2))
     badge(dl, fs * 1.1f, ImVec2(c.x, c.y + box.y / 2 - fs * 0.8f), IM_COL32(0, 0, 0, 200), std::to_string(info.power));
-  // 장의 루리그: 레벨·리미트(어시스트 루리그는 레벨만). 시그니 파워처럼 카드 아래쪽에
+  // 장의 루리그: 레벨, 센터는 리미트 합계(센터 + 어시스트, 용어집: リミット). 시그니 파워처럼 카드 아래쪽에
   if (opt.stats && info.known && (info.type & (0x1 | 0x10))) {
     std::string st = "Lv" + std::to_string(info.level);
-    if (info.type & 0x1) st += wxstr(1029) + std::to_string(info.limit);
+    if (static_cast<int>(info.zone) == game_.zone(info.controller, "lrig_center")) {
+      int32_t total = 0;
+      for (const char* z : {"lrig_center", "lrig_assist_left", "lrig_assist_right"}) {
+        const auto top = game_.zone_cards(viewer_, game_.zone(info.controller, z));
+        if (!top.empty()) total += game_.card(viewer_, top.back()).limit;
+      }
+      st += wxstr(1029) + std::to_string(total);
+    }
     badge(dl, fit_size(fs * 1.1f, st, box.x * 0.85f), ImVec2(c.x, c.y + box.y / 2 - fs * 0.8f), IM_COL32(0, 0, 0, 200), st);
   }
   if (info.n_under)

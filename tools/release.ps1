@@ -40,8 +40,7 @@ New-Item -ItemType Directory -Force $dist | Out-Null
 $client = "$dist\BatoruPath"
 New-Item -ItemType Directory -Force "$client\config", "$client\formats" | Out-Null
 Copy-Item "$bin\batoru_path.exe", "$bin\*.dll" $client
-# 예전 이름(0.13.22까지 wx_frame.exe): 예전 클라이언트는 업데이트 뒤 이 이름으로 다시 켜고, 새 exe는 그때 batoru_path.exe를 띄운다
-Copy-Item "$bin\batoru_path.exe" "$client\wx_frame.exe"
+# 예전 이름 wx_frame.exe(0.13.22까지)는 0.15.5부터 넣지 않는다(사용자 결정 2026-12-12)
 Copy-Item "$root\formats\*.lua" "$client\formats"
 # 화면 문구(lang/<언어>/strings.conf의 프레임 블록만. 클래스 이름은 카드 DB 저장소에)
 & python "$root\tools\lang_blocks.py" "프레임" $client

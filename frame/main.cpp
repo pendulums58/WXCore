@@ -55,7 +55,7 @@ void load_fonts(ImGuiIO& io, float size) {
 int main(int argc, char** argv) {
 #ifdef _WIN32
   // 예전 이름(wx_frame.exe)으로 켜졌으면 옆의 batoru_path.exe를 띄우고 끝낸다. 예전 클라이언트는 업데이트 뒤
-  // 자기 이름으로 다시 켜므로, 배포 zip에 같은 exe를 wx_frame.exe로도 넣어 둔다(release.ps1)
+  // 자기 이름으로 다시 켠다. 0.15.5부터 배포 zip에는 wx_frame.exe를 넣지 않는다(이미 받아 둔 파일이 있으면 이 길로 넘어간다)
   {
     wchar_t self[MAX_PATH];
     const DWORD n = GetModuleFileNameW(nullptr, self, MAX_PATH);
