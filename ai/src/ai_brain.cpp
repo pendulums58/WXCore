@@ -49,7 +49,7 @@ std::vector<uint8_t> parse_cost(const char* s) {
   return out;
 }
 
-// 제약 종류(설계 3-5). 카드 텍스트(일본어)로 판정한다
+// 제약 종류(설계 3-5). 카드 속성(card_props, 빌드 때 일본어 텍스트로 계산)의 비트
 enum Restrict : uint32_t {
   kTrashLock = 1u << 0,  // 상대 트래시의 카드가 능력을 잃는 등
   kLimitDown = 1u << 1,  // 상대 리미트 감소
@@ -59,15 +59,13 @@ enum Restrict : uint32_t {
 };
 constexpr int kRestrictKinds = 5;
 
-bool has(const std::string& s, const char* a) { return s.find(a) != std::string::npos; }
-
 }  // namespace
 
-void Brain::setup(uint8_t me, wx_card_reader reader, TextReader text_fn, void* user, const std::vector<uint32_t>& deck,
+void Brain::setup(uint8_t me, wx_card_reader reader, PropsReader props_fn, void* user, const std::vector<uint32_t>& deck,
                   const char* weights_json) {
   me_ = me;
   reader_ = reader;
-  text_reader_ = text_fn;
+  props_reader_ = props_fn;
   user_ = user;
   w_.load(weights_json);
   if (!reader_) return;
@@ -84,12 +82,12 @@ void Brain::setup(uint8_t me, wx_card_reader reader, TextReader text_fn, void* u
   if (total > 0)
     for (double& d : demand_) d /= total;
   // 제약 관련도: 그 제약이 내 덱에 얼마나 걸리는가(카드 수 비율)
-  if (!text_reader_ || deck.empty()) return;
+  if (!props_reader_ || deck.empty()) return;
   double trash = 0, removal = 0, high = 0, signi = 0;
   for (uint32_t cid : deck) {
-    const std::string& t = text(cid);
-    if (has(t, "あなたのトラッシュ")) trash += 1;
-    if (has(t, "対戦相手のシグニ")) removal += 1;
+    const uint32_t f = props(cid).flags;
+    if (f & kPropOwnTrash) trash += 1;
+    if (f & kPropOppSigni) removal += 1;
     const CardStatic& s = card_static(cid);
     if (s.type & kSigni) {
       signi += 1;
@@ -104,35 +102,26 @@ void Brain::setup(uint8_t me, wx_card_reader reader, TextReader text_fn, void* u
   relevance_[4] = 1;
 }
 
-const std::string& Brain::text(uint32_t cid) {
-  auto it = texts_.find(cid);
-  if (it != texts_.end()) return it->second;
-  const char* s = cid && text_reader_ ? text_reader_(user_, cid) : nullptr;
-  return texts_[cid] = s ? s : "";
-}
-
-std::string Brain::ability_line(uint32_t cid, uint32_t desc) {
-  if (desc / 32 != cid || desc % 32 < 16 || desc % 32 >= 31) return {};
-  const size_t want = desc % 32 - 16;
-  // 능력 줄은 「【」로 시작한다. 한 줄 안의 줄바꿈은 이어 붙인다
-  std::vector<std::string> lines;
-  const std::string& t = text(cid);
-  size_t pos = 0;
-  while (pos <= t.size()) {
-    const size_t nl = t.find('\n', pos);
-    const std::string line = t.substr(pos, nl == std::string::npos ? std::string::npos : nl - pos);
-    if (lines.empty() || line.rfind("【", 0) == 0) lines.push_back(line);
-    else lines.back() += line;
-    if (nl == std::string::npos) break;
-    pos = nl + 1;
+const CardProps& Brain::props(uint32_t cid) {
+  auto it = props_.find(cid);
+  if (it != props_.end()) return it->second;
+  CardProps p;
+  if (const wxai_card_props* r = cid && props_reader_ ? props_reader_(user_, cid) : nullptr) {
+    p.flags = r->flags;
+    p.down_cost = r->down_cost;
+    p.key_leave = r->key_leave;
+    for (int i = 0; i < 32; ++i) p.mode_score[i] = r->mode_score[i];
+    p.arts = decode_arts(r->arts ? r->arts : "");
   }
-  return want < lines.size() ? lines[want] : std::string();
+  return props_[cid] = p;
 }
 
-bool Brain::down_user(uint32_t cid) {
-  const std::string& t = text(cid);
-  return t.find("【起】《ダウン》") != std::string::npos;
+bool Brain::line_has(uint32_t cid, uint32_t desc, uint16_t CardProps::*mask) {
+  if (desc / 32 != cid || desc % 32 < 16 || desc % 32 >= 31) return false;
+  return (props(cid).*mask >> (desc % 32 - 16)) & 1;
 }
+
+bool Brain::down_user(uint32_t cid) { return props(cid).flags & kPropDownIgnition; }
 
 bool Brain::front_open(uint16_t zone) {
   const uint16_t front = zone < f_->zones().size() ? f_->zones()[zone].front : kNoZone;
@@ -151,19 +140,7 @@ double Brain::place_score(uint16_t zone, int power, uint32_t cid) {
   return w_["place_block"] + w_["place_block_low_life"] / (life(me_) + 1);
 }
 
-uint32_t Brain::restrictions(uint32_t cid) {
-  auto it = restrict_.find(cid);
-  if (it != restrict_.end()) return it->second;
-  const std::string& t = text(cid);
-  uint32_t r = 0;
-  if (has(t, "対戦相手のトラッシュ") && (has(t, "能力を失") || has(t, "場に出せない") || has(t, "使用できない")))
-    r |= kTrashLock;
-  if (has(t, "対戦相手") && has(t, "リミット") && (has(t, "－") || has(t, "-") || has(t, "減"))) r |= kLimitDown;
-  if (has(t, "効果を受けない") && (has(t, "このシグニは") || has(t, "あなたのシグニは"))) r |= kNoEffect;
-  if (has(t, "対戦相手") && has(t, "アタックできない")) r |= kNoAttack;
-  if (has(t, "対戦相手") && has(t, "グロウできない")) r |= kNoGrow;
-  return restrict_[cid] = r;
-}
+uint32_t Brain::restrictions(uint32_t cid) { return (props(cid).flags & kPropRestrictMask) >> kPropRestrictShift; }
 
 double Brain::demand(uint8_t color) const {
   double d = 0;
@@ -178,11 +155,7 @@ int Brain::center_limit() {
   return limit;
 }
 
-const ArtsProfile& Brain::profile(uint32_t cid) {
-  auto it = profiles_.find(cid);
-  if (it != profiles_.end()) return it->second;
-  return profiles_[cid] = parse_arts(text(cid));
-}
+const ArtsProfile& Brain::profile(uint32_t cid) { return props(cid).arts; }
 
 const char* Brain::feature_name(size_t i) {
   static const char* kNames[kFeatures] = {
@@ -581,16 +554,11 @@ int Brain::ena_need() {
 }
 
 bool Brain::choose_mode(const Request& r, std::vector<uint32_t>& out) {
-  // 이 턴에 킬각·위기로 고른 아츠의 모드: 문장을 읽어 상대 시그니를 비우거나 막는 모드부터
-  if (!desc_reader_ || plan_turn_ != turn_ || w_["mode_by_plan"] < 0.5) return false;
+  // 이 턴에 킬각·위기로 고른 아츠의 모드: 상대 시그니를 비우거나 막는 모드부터(모드 점수는 카드 속성)
+  if (!props_reader_ || plan_turn_ != turn_ || w_["mode_by_plan"] < 0.5) return false;
   std::vector<std::pair<double, uint32_t>> v;
   for (const auto& o : r.options) {
-    const char* t = o.desc ? desc_reader_(user_, o.desc) : nullptr;
-    double sc = 0;
-    if (t) {
-      const ArtsProfile p = parse_arts(t);
-      for (const ArtsClause& c : p.clauses) sc += c.kind == ArtsClause::Clear ? 3 : c.kind == ArtsClause::Minus ? 2 : 1;
-    }
+    const double sc = o.desc ? props(o.desc / 32).mode_score[o.desc % 32] : 0;
     v.emplace_back(sc, o.value);
   }
   std::stable_sort(v.begin(), v.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
@@ -1082,11 +1050,11 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
       case WX_ACT_ABILITY:
         sc = main ? w_["act_ability"] : -1;
         // 「このキーを場から…置く」가 코스트인 【起】: 장의 키를 잃는다
-        if (main && (s.type & kKey) && ability_line(cid, o.desc).find("このキーを場から") != std::string::npos)
+        if (main && (s.type & kKey) && line_has(cid, o.desc, &CardProps::key_leave))
           sc -= w_["key_sacrifice"];
         // 정면이 빈 시그니가 다운이 코스트인 【起】를 쓰면 대미지를 넣을 어택을 버린다(사용자 관전: ミヤコケシ)
         if (main && (s.type & kSigni) && c && !(c->flags & 1) && front_open(c->zone) &&
-            ability_line(cid, o.desc).find("《ダウン》") != std::string::npos)
+            line_has(cid, o.desc, &CardProps::down_cost))
           sc -= w_["down_ability_open_lane"];
         break;
       case WX_ACT_REMOVE:

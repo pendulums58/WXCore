@@ -4,7 +4,7 @@
 
   python tools/ability_groups.py [DB 경로]
 
-DB 경로 기본값은 레포 최상단 wixoss.db. 덱 카드만 든 DB(build_db.py --decks)로 돌리면 묶음이 빠지므로 전체 DB로 돌린다
+DB 경로 기본값은 레포 최상단 lang/ja/wixoss.db(언어별 DB의 일본어판, build_db.py가 만든다). 덱 카드만 든 DB(build_db.py --decks)로 돌리면 묶음이 빠지므로 전체 DB로 돌린다
 (전체 DB를 임시 폴더에 빌드: python tools/build_db.py <아카이브> <임시 폴더>).
 DB의 ja 텍스트(능력·라이프 버스트·【トラップ】, 주석 （…） 제외, WXK05-029 FAQ 2)가 모두 같은 시그니를 묶어
 script/utility.lua의 「-- BEGIN ability groups」~「-- END ability groups」 사이를 다시 쓴다. 능력이 없는 시그니도 한 묶음이다(FAQ 3).
@@ -35,7 +35,7 @@ def groups(db):
 
 
 def main():
-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "wixoss.db"
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "lang" / "ja" / "wixoss.db"
     db = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True)
     lines = [BEGIN + " (tools/ability_groups.py가 만든다)", "aux.ABILITY_GROUPS = {"]
     for g in groups(db):

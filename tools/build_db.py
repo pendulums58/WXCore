@@ -27,6 +27,7 @@ cards.json(공식 크롤링 결과) -> wixoss.db(SQLite) 변환
 import json
 import re
 import shutil
+import subprocess
 import sqlite3
 import sys
 import tempfile
@@ -41,7 +42,10 @@ ARCHIVE = Path(ARGS[0] if len(ARGS) > 0 else r"D:\Claude Workspace\WixossArchive
 HERE = Path(ARGS[1]) if len(ARGS) > 1 else ROOT
 TOOLS = ROOT / "tools"
 SRC = ARCHIVE / "cards.json"
-DST = HERE / "wixoss.db"
+DST = HERE / "wixoss.db"            # 한국어판(화면에 쓰는 DB)
+DST_JA = HERE / "lang" / "ja" / "wixoss.db"  # 일본어판(같은 구조, 일본어 텍스트만). 언어별 DB는 YGOPro식으로 통째로
+# 카드 속성(card_props) 계산 도구. 일본어 원문에서 AI·덱 검사용 비트를 빌드 때 한 번 만든다(실행 중에는 텍스트를 읽지 않는다)
+RUNNER = ROOT / "build" / "msvc" / "runner" / "Release" / "wx_runner.exe"
 CID_MAP = TOOLS / "cid_map.json"
 EXTRA_STRINGS = TOOLS / "strings.json"
 CLASSES = TOOLS / "classes.json"
@@ -665,10 +669,28 @@ def main():
     n_cards = db.execute("SELECT COUNT(*) FROM cards").fetchone()[0]
     n_prints = db.execute("SELECT COUNT(*) FROM prints").fetchone()[0]
     db.close()
-    shutil.copyfile(tmp_db, DST)
+    # 7) 카드 속성: 일본어 원문이 든 지금 DB에 wx_runner가 card_props 표를 쓴다(두 언어판에 같이 들어간다)
+    if not RUNNER.exists():
+        raise SystemExit(f"카드 속성을 만들 러너가 없다(먼저 빌드): {RUNNER}")
+    r = subprocess.run([str(RUNNER), "--write-card-props", str(tmp_db)], capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        raise SystemExit("card_props 실패:\n" + r.stdout + r.stderr)
+    report["카드 속성(card_props)"].append(r.stdout.strip().split(": ")[-1])
+    # 8) 언어별로 나눈다: 한국어판(wixoss.db)과 일본어판(lang/ja/wixoss.db). 구조는 같고 texts·strings에 그 언어만
+    DST_JA.parent.mkdir(parents=True, exist_ok=True)
+    for dst, lang in ((DST, "ko"), (DST_JA, "ja")):
+        part = tmp_dir / f"{lang}.db"
+        shutil.copyfile(tmp_db, part)
+        d = sqlite3.connect(part)
+        d.execute("DELETE FROM texts WHERE lang<>?", (lang,))
+        d.execute("DELETE FROM strings WHERE lang<>?", (lang,))
+        d.commit()
+        d.execute("VACUUM")
+        d.close()
+        shutil.copyfile(part, dst)
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
-    lines = [f"카드 {n_cards}종 / 인쇄본 {n_prints}장 -> {DST.name}", ""]
+    lines = [f"카드 {n_cards}종 / 인쇄본 {n_prints}장 -> {DST.name}(한국어), {DST_JA.relative_to(HERE)}(일본어)", ""]
     for k, v in report.items():
         lines.append(f"[{k}] {len(v)}건")
         lines += ["  " + x for x in v[:300]]

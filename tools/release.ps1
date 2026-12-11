@@ -103,6 +103,8 @@ Copy-Item "$root\formats\*.lua" "$db\formats"
 # 클래스·루리그 타입·카드군 이름(lang/<언어>/strings.conf의 클래스 블록만)
 & python "$root\tools\lang_blocks.py" "클래스" $db
 if ($LASTEXITCODE -ne 0) { throw "lang_blocks.py 클래스 실패" }
+# 언어별 DB의 일본어판(wixoss.db는 한국어판)
+Copy-Item "$root\lang\ja\wixoss.db" "$db\lang\ja\wixoss.db"
 # 텍스트 아이콘(tools/copy_icons.py로 만든 최상단 icons/)
 if (Test-Path "$root\icons\icons.json") { Copy-Item -Recurse "$root\icons" "$db\icons" }
 

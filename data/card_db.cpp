@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -90,6 +91,7 @@ bool CardDb::open(const std::string& path) {
   // 나중에 연 DB가 앞선 것을 덮으므로 읽어 둔 것을 비운다
   cache_.clear();
   text_cache_.clear();
+  props_cache_.clear();
   desc_cache_.clear();
   all_.clear();
   all_index_.clear();
@@ -107,6 +109,7 @@ void CardDb::close_all() {
   error_.clear();
   cache_.clear();
   text_cache_.clear();
+  props_cache_.clear();
   desc_cache_.clear();
   all_.clear();
   all_index_.clear();
@@ -261,18 +264,7 @@ bool CardDb::read(wx::Cid cid, wx::CardData& out) {
   return found;
 }
 
-std::string CardDb::name_of(wx::Cid cid) {
-  std::string name;
-  for (auto db = dbs_.rbegin(); db != dbs_.rend() && name.empty(); ++db) {
-    sqlite3_stmt* st = nullptr;
-    sqlite3_prepare_v2(*db, "SELECT name FROM texts WHERE cid=? AND lang='ja'", -1, &st, nullptr);
-    sqlite3_bind_int64(st, 1, cid);
-    if (sqlite3_step(st) == SQLITE_ROW)
-      if (auto* s = text_col(st, 0)) name = s;
-    sqlite3_finalize(st);
-  }
-  return name;
-}
+std::string CardDb::name_of(wx::Cid cid) { return text_of(cid).name; }
 
 // 이름은 texts, 본문·LB는 strings의 능력 줄·라이프 버스트를 이어 붙인다(종류마다 한국어 줄이 있으면 한국어)
 CardDb::Text CardDb::text_of(wx::Cid cid) {
@@ -308,44 +300,41 @@ CardDb::Text CardDb::text_of(wx::Cid cid) {
   return t;
 }
 
-const std::string& CardDb::ability_ja(wx::Cid cid) {
-  if (auto it = ja_cache_.find(cid); it != ja_cache_.end()) return it->second;
-  std::string out;
+const CardDb::Props& CardDb::props(wx::Cid cid) {
+  if (auto it = props_cache_.find(cid); it != props_cache_.end()) return it->second;
+  Props out;
   for (auto db = dbs_.rbegin(); db != dbs_.rend(); ++db) {
     sqlite3_stmt* st = nullptr;
-    sqlite3_prepare_v2(*db, "SELECT text FROM strings WHERE cid=? AND lang='ja' AND kind IN (0, 2) ORDER BY kind, idx", -1,
-                       &st, nullptr);
-    sqlite3_bind_int64(st, 1, cid);
-    while (sqlite3_step(st) == SQLITE_ROW)
-      if (auto* s = text_col(st, 0)) out += (out.empty() ? "" : "\n") + std::string(s);
-    sqlite3_finalize(st);
-    if (!out.empty()) break;
-  }
-  return ja_cache_[cid] = out;
-}
-
-const std::string& CardDb::desc_ja(uint32_t desc) {
-  if (auto it = desc_ja_cache_.find(desc); it != desc_ja_cache_.end()) return it->second;
-  const wx::Cid cid = desc / 32;
-  const uint32_t slot = desc % 32;
-  const int kind = slot < 16 ? 1 : slot < 31 ? 0 : 2;
-  const int idx = slot < 16 ? static_cast<int>(slot) : slot < 31 ? static_cast<int>(slot - 16) : 0;
-  std::string out;
-  for (auto db = dbs_.rbegin(); db != dbs_.rend() && out.empty(); ++db) {
-    sqlite3_stmt* st = nullptr;
-    if (sqlite3_prepare_v2(*db, "SELECT text FROM strings WHERE cid=? AND kind=? AND idx=? AND lang='ja' LIMIT 1", -1, &st,
-                           nullptr) != SQLITE_OK) {
+    if (sqlite3_prepare_v2(*db, "SELECT flags, down_cost, key_leave, modes, arts FROM card_props WHERE cid=?", -1, &st, nullptr) !=
+        SQLITE_OK) {  // 표가 없는 DB(오리카 등)
       sqlite3_finalize(st);
       continue;
     }
     sqlite3_bind_int64(st, 1, cid);
-    sqlite3_bind_int(st, 2, kind);
-    sqlite3_bind_int(st, 3, idx);
-    if (sqlite3_step(st) == SQLITE_ROW)
-      if (auto* s = text_col(st, 0)) out = s;
+    const bool found = sqlite3_step(st) == SQLITE_ROW;
+    if (found) {
+      out.flags = static_cast<uint32_t>(sqlite3_column_int64(st, 0));
+      out.down_cost = static_cast<uint16_t>(sqlite3_column_int(st, 1));
+      out.key_leave = static_cast<uint16_t>(sqlite3_column_int(st, 2));
+      // 「slot:점수,…」
+      if (const char* m = text_col(st, 3)) {
+        const char* q = m;
+        while (*q) {
+          char* e = nullptr;
+          const long slot = std::strtol(q, &e, 10);
+          if (*e != ':') break;
+          const long v = std::strtol(e + 1, &e, 10);
+          if (slot >= 0 && slot < 32) out.mode_score[slot] = static_cast<int8_t>(v);
+          if (*e != ',') break;
+          q = e + 1;
+        }
+      }
+      if (const char* a = text_col(st, 4)) out.arts = a;
+    }
     sqlite3_finalize(st);
+    if (found) break;
   }
-  return desc_ja_cache_[desc] = out;
+  return props_cache_[cid] = out;
 }
 
 std::string CardDb::desc_text(uint32_t desc) {
@@ -450,10 +439,35 @@ wx::Cid CardDb::front_of(wx::Cid cid) {
   return it == front_.end() ? 0 : it->second;
 }
 
+// 언어별 DB의 일본어판(<DB 폴더>/lang/ja/<DB 파일 이름>)의 이름·읽기(검색용). 없으면 빈 표. 파일은 읽고 바로 닫는다(저장소 갱신이 막히지 않게)
+std::map<wx::Cid, std::pair<std::string, std::string>> CardDb::read_ja_names(const std::string& path) {
+  std::map<wx::Cid, std::pair<std::string, std::string>> out;
+  const std::filesystem::path p(path);
+  const std::filesystem::path ja = p.parent_path() / "lang" / "ja" / p.filename();
+  std::error_code ec;
+  if (path.empty() || !std::filesystem::exists(ja, ec)) return out;
+  sqlite3* db = nullptr;
+  if (sqlite3_open_v2(ja.string().c_str(), &db, SQLITE_OPEN_READONLY, nullptr) == SQLITE_OK) {
+    sqlite3_stmt* st = nullptr;
+    if (sqlite3_prepare_v2(db, "SELECT cid, name, reading FROM texts WHERE lang='ja'", -1, &st, nullptr) == SQLITE_OK)
+      while (sqlite3_step(st) == SQLITE_ROW) {
+        const char* n = text_col(st, 1);
+        const char* r = text_col(st, 2);
+        out[static_cast<wx::Cid>(sqlite3_column_int64(st, 0))] = {n ? n : "", r ? r : ""};
+      }
+    sqlite3_finalize(st);
+  }
+  sqlite3_close(db);
+  return out;
+}
+
 const std::vector<CardEntry>& CardDb::all_cards() {
   if (!all_.empty() || dbs_.empty()) return all_;
   load_faces();
-  for (sqlite3* db : dbs_) {  // 나중 DB가 같은 cid를 덮는다
+  for (size_t di = 0; di < dbs_.size(); ++di) {  // 나중 DB가 같은 cid를 덮는다
+  sqlite3* db = dbs_[di];
+  // 일본어 이름·읽기(검색용): 언어별 DB면 같은 폴더의 lang/ja/<같은 이름>에, 예전 형식이면 이 DB에 있다
+  const std::map<wx::Cid, std::pair<std::string, std::string>> ja_names = read_ja_names(paths_[di]);
   sqlite3_stmt* st = nullptr;
   sqlite3_prepare_v2(
       db,
@@ -494,9 +508,11 @@ const std::vector<CardEntry>& CardDb::all_cards() {
     e.alias = static_cast<wx::Cid>(sqlite3_column_int64(st, 8));
     e.formats = static_cast<uint32_t>(sqlite3_column_int(st, 9));
     e.name_ja = col(10);
+    std::string reading = col(11);
+    if (auto it = ja_names.find(e.cid); e.name_ja.empty() && it != ja_names.end()) e.name_ja = it->second.first, reading = it->second.second;
     e.name = col(12).empty() ? e.name_ja : col(12);
     // 이름·읽기·클래스·텍스트(능력 줄·LB, 일본어·한국어)
-    std::string search = e.name + "\n" + e.name_ja + "\n" + col(11) + "\n";
+    std::string search = e.name + "\n" + e.name_ja + "\n" + reading + "\n";
     for (const auto& c : e.classes) search += c + "\n";
     // 일본어 클래스·루리그 타입 이름으로도 찾는다
     for (uint32_t code : json_classes(text_col(st, 2))) search += class_name(code, true) + "\n";

@@ -16,6 +16,7 @@
 #include "field_model.h"
 #include "fuzz.h"
 #include "parallel.h"
+#include "ai_props_reader.h"
 #include "wx_ai.h"
 #include "wx_api.h"
 
@@ -41,8 +42,7 @@ bool load(const std::string& name, wxtest::DeckFile& out, std::string& why) {
   return wxtest::load_deck(wxtest::data_dir() + "/decks/" + name + ".json", wxfuzz::real_db(), out, why);
 }
 
-const char* read_ja(void*, uint32_t cid) { return wxfuzz::real_db().ability_ja(cid).c_str(); }
-const char* read_desc_ja(void*, uint32_t desc) { return wxfuzz::real_db().desc_ja(desc).c_str(); }
+const wxai_card_props* read_props(void*, uint32_t cid) { return wxtest::ai_props(wxfuzz::real_db(), cid); }
 
 // ai/data/weights.json(없으면 빈 문자열 → 기본값)
 std::string g_weights_path;  // --weights(비우면 ai/data/weights.json)
@@ -203,8 +203,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     ao.player = p;
     ao.flags = judged[p] ? 0 : WXAI_FLAG_RANDOM;
     ao.card_reader = wxfuzz::read_real_card;
-    ao.text_reader = read_ja;
-    ao.desc_reader = read_desc_ja;
+    ao.props_reader = read_props;
     lists[p].assign(deck[p].main.begin(), deck[p].main.end());
     lists[p].insert(lists[p].end(), deck[p].lrig.begin(), deck[p].lrig.end());
     ao.deck = lists[p].data();
@@ -715,7 +714,7 @@ int arts_report(const std::string& path) {
   }
   wxai_options o{};
   o.card_reader = wxfuzz::read_real_card;
-  o.text_reader = read_ja;
+  o.props_reader = read_props;
   wxai* ai = wxai_create(&o);
   std::ofstream out(path, std::ios::binary);
   out << "# 아츠 효과 프로필(AI가 읽은 것)\n\n"
@@ -726,7 +725,7 @@ int arts_report(const std::string& path) {
   for (const auto& [cid, decks] : arts) {
     char desc[256];
     wxai_debug_arts(ai, cid, desc, sizeof desc);
-    std::string text = db.ability_ja(cid);
+    std::string text = db.text_of(cid).ability;  // 표시용(판정은 card_props)
     for (char& ch : text)
       if (ch == '\n') ch = ' ';
     std::string where;

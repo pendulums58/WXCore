@@ -28,7 +28,7 @@ struct CardEntry {
   bool life_burst = false;
   uint32_t formats = 0;  // 인쇄본들의 포맷 아이콘 합
   std::string name;      // 표시 이름(한국어가 있으면 한국어)
-  std::string name_ja;   // 일본어 이름(오리카는 비어 있을 수 있다)
+  std::string name_ja;   // 일본어 이름(검색용. 언어별 DB면 lang/ja/의 일본어판에서, 오리카는 비어 있을 수 있다)
   std::vector<std::string> classes;  // 표시용 이름: 시그니 클래스(「精像：悪魔」)와 루리그 타입
   std::vector<uint32_t> lrig_types;  // 루리그 타입 ID
   std::vector<std::string> signi_classes;  // 시그니 클래스 표시 이름만(검색 필터)
@@ -59,7 +59,7 @@ class CardDb {
   const std::string& error() const { return error_; }
 
   bool read(wx::Cid cid, wx::CardData& out);
-  std::string name_of(wx::Cid cid);  // 일본어 이름
+  std::string name_of(wx::Cid cid);  // 표시 이름(text_of(cid).name, 보고서용)
   // 표시용 텍스트. 한국어가 있으면 한국어, 없으면 일본어
   struct Text {
     std::string name, ability, life_burst;
@@ -67,10 +67,16 @@ class CardDb {
   Text text_of(wx::Cid cid);
   // 효과 설명 번호(desc = cid × 32 + slot) → 문장. 한국어가 있으면 한국어. 없으면 빈 문자열(설계: 효과 설명 문자열)
   std::string desc_text(uint32_t desc);
-  // 같은 번호의 일본어 문장(AI가 모드 문장을 읽는다). 없으면 빈 문자열
-  const std::string& desc_ja(uint32_t desc);
-  // 일본어 능력 줄 + 라이프 버스트(줄바꿈으로 잇는다). AI가 능력 종류를 읽는다. 없으면 빈 문자열
-  const std::string& ability_ja(wx::Cid cid);
+  // 카드 속성(card_props 표: 빌드 때 계산한 AI·덱 검사용 비트). 실행 중에는 카드 텍스트를 문자열로 검사하지 않는다.
+  // 표나 그 카드의 줄이 없으면(오리카 등) 모두 0
+  struct Props {
+    uint32_t flags = 0;  // 비트는 ai/src/ai_props.h(PropFlag)와 같다. 8 = 팀 아이콘
+    uint16_t down_cost = 0, key_leave = 0;
+    int8_t mode_score[32]{};
+    std::string arts;
+  };
+  static constexpr uint32_t kPropTeamIcon = 1u << 8;
+  const Props& props(wx::Cid cid);
   // C API 콜백용. 문자열 포인터는 다음 호출 전까지 유효하다
   bool fill(wx::Cid cid, wx_card_data* out);
   // 덱에 넣을 수 있는 카드 전부(cid 순). 처음 부를 때 읽어 둔다
@@ -105,6 +111,7 @@ class CardDb {
 
  private:
   void load_strings(const std::string& dir);
+  static std::map<wx::Cid, std::pair<std::string, std::string>> read_ja_names(const std::string& path);
   struct ClassName {
     std::string ja, ko;
   };
@@ -118,8 +125,7 @@ class CardDb {
   std::string error_;
   std::map<wx::Cid, wx::CardData> cache_;
   std::map<wx::Cid, Text> text_cache_;
-  std::map<wx::Cid, std::string> ja_cache_;
-  std::map<uint32_t, std::string> desc_ja_cache_;
+  std::map<wx::Cid, Props> props_cache_;
   std::map<uint32_t, std::string> desc_cache_;
   std::string fill_buf_[3];
   std::vector<CardEntry> all_;

@@ -264,8 +264,7 @@ wxai* wxai_create(const wxai_options* opt) {
   ai->rng.seed(opt->seed);
   std::vector<uint32_t> deck(opt->deck, opt->deck + (opt->deck ? opt->n_deck : 0));
   ai->deck = deck;
-  ai->brain.setup(opt->player, opt->card_reader, opt->text_reader, opt->card_user, deck, opt->weights_json);
-  ai->brain.set_desc_reader(opt->desc_reader);
+  ai->brain.setup(opt->player, opt->card_reader, opt->props_reader, opt->card_user, deck, opt->weights_json);
   if (opt->card_values_json) ai->brain.set_card_values(opt->card_values_json);
   if (opt->action_tags_json) ai->brain.set_action_tags(opt->action_tags_json);
   if (opt->action_model_json) ai->brain.set_action_model(opt->action_model_json);

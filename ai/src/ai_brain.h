@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "ai_arts.h"
+#include "ai_props.h"
+#include "wx_ai.h"
 #include "ai_executor.h"
 #include "ai_model.h"
 #include "ai_request.h"
@@ -29,11 +31,10 @@ struct CardStatic {
 
 class Brain {
  public:
-  using TextReader = const char* (*)(void* user, uint32_t cid);
-  void setup(uint8_t me, wx_card_reader reader, TextReader text_fn, void* user, const std::vector<uint32_t>& deck,
+  using PropsReader = const wxai_card_props* (*)(void* user, uint32_t cid);
+  void setup(uint8_t me, wx_card_reader reader, PropsReader props_fn, void* user, const std::vector<uint32_t>& deck,
              const char* weights_json);
   bool enabled() const { return reader_ != nullptr; }
-  void set_desc_reader(TextReader f) { desc_reader_ = f; }
   // 덱 전용 로직. 오류면 false(error)
   bool set_executor(const std::string& code, const std::string& name, std::string& error) {
     exec_.set_card_lookup([this](uint32_t cid) {
@@ -139,8 +140,9 @@ class Brain {
   int arts_left();
   int ena_need();  // 덱이 쓸 에나: 다음 그로우 코스트와 루리그 덱 아츠 코스트 중 큰 것
   bool choose_mode(const Request& r, std::vector<uint32_t>& out);  // 킬각·위기 계획 중 모드 아츠: 비우거나 막는 모드
-  const std::string& text(uint32_t cid);
-  std::string ability_line(uint32_t cid, uint32_t desc);  // 효과 설명 번호(cid×32+16+줄)의 능력 문장
+  const CardProps& props(uint32_t cid);  // 카드 속성(card_props, 없으면 모두 0)
+  // 효과 설명 번호(cid×32+16+줄)의 능력 줄이 mask(down_cost·key_leave)에 든다
+  bool line_has(uint32_t cid, uint32_t desc, uint16_t CardProps::*mask);
   double place_score(uint16_t zone, int power, uint32_t cid);  // 시그니를 그 칸에 낼 때(정면 상황)
   bool down_user(uint32_t cid);  // 「《ダウン》」이 코스트인 【起】가 있다(어택보다 능력이 본업)
   bool front_open(uint16_t zone);
@@ -164,15 +166,12 @@ class Brain {
 
   uint8_t me_ = 0;
   wx_card_reader reader_ = nullptr;
-  TextReader text_reader_ = nullptr;
-  TextReader desc_reader_ = nullptr;  // 효과 설명 번호 → 일본어 문장(모드)
+  PropsReader props_reader_ = nullptr;
   void* user_ = nullptr;
   Weights w_;
   double demand_[5]{};    // 색 비트 0~4(白赤青緑黒)마다 수요 비율
   double relevance_[8]{};  // 제약 종류마다 내 덱과의 관련도(0~1)
-  std::map<uint32_t, std::string> texts_;
-  std::map<uint32_t, uint32_t> restrict_;
-  std::map<uint32_t, ArtsProfile> profiles_;
+  std::map<uint32_t, CardProps> props_;
   Executor exec_;
   std::map<size_t, double> bonus_;  // 이번 요청의 executor 가산점(선택지 번호)
   std::vector<Explain> explain_;    // 마지막 choose의 점수 나눔

@@ -23,6 +23,15 @@ extern "C" {
 
 typedef struct wxai wxai;
 
+/* 카드 속성(카드 DB의 card_props 표, 빌드 때 계산). AI는 카드 텍스트를 읽지 않고 이것만 본다 */
+typedef struct wxai_card_props {
+  uint32_t flags;          /* 비트 0 「あなたのトラッシュ」를 쓴다, 1 상대 시그니에 건다, 2 【起】《ダウン》, 3~7 거는 제약 종류, 8 팀 아이콘 */
+  uint16_t down_cost;      /* 능력 줄(설명 번호 slot 16+i)마다 비트 i: 코스트가 《ダウン》 */
+  uint16_t key_leave;      /* 비트 i: 「このキーを場から」가 코스트 */
+  int8_t mode_score[32];   /* 설명 번호 slot의 문장을 모드로 고를 때 점수(0 = 상대 시그니에 안 걸림) */
+  const char* arts;        /* 아츠 프로필 부호(빈 문자열이면 없음). 다음 호출 전까지 유효하면 된다 */
+} wxai_card_props;
+
 typedef struct wxai_options {
   uint64_t seed;   /* AI 전용 PRNG 시드. 같은 시드 + 같은 메시지면 같은 응답 */
   uint8_t player;  /* AI가 맡은 플레이어(0 또는 1). 이 뷰의 메시지를 넘긴다 */
@@ -30,11 +39,8 @@ typedef struct wxai_options {
   /* 카드 데이터(종류·색·레벨·코스트 등 인쇄 값). 코어와 같은 콜백. 없으면 판단 없이 무작위 */
   wx_card_reader card_reader;
   void* card_user;
-  /* 카드의 일본어 능력 줄 + 라이프 버스트(줄바꿈으로 이음). 능력 종류(트래시 참조·제약 등)를 읽는다.
-     돌려준 문자열은 다음 호출 전까지 유효하면 된다. 없으면 텍스트 특징을 쓰지 않는다 */
-  const char* (*text_reader)(void* user, uint32_t cid);
-  /* 효과 설명 번호(cid×32+slot)의 일본어 문장(모드 선택지 문장 등). 없으면 모드를 읽지 않는다 */
-  const char* (*desc_reader)(void* user, uint32_t desc);
+  /* 카드 속성(card_props). NULL을 돌려주거나 콜백이 없으면 속성 없음(오리카 등) */
+  const wxai_card_props* (*props_reader)(void* user, uint32_t cid);
   /* 내 덱(메인 + 루리그 덱 cid). 색 수요·위협 관련도를 계산한다 */
   const uint32_t* deck;
   size_t n_deck;

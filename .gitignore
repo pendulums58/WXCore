@@ -7,6 +7,7 @@ CMakeUserPresets.json
 
 # 카드 텍스트가 든 파일은 올리지 않는다(아카이브 README: 저작권). tools/build_db.py로 다시 만든다
 /wixoss.db
+/lang/*/wixoss.db
 tools/texts_ko.json
 tools/build_report.txt
 __pycache__/
