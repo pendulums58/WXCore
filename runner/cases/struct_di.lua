@@ -67,3 +67,38 @@ for _, v in ipairs{{"No Limit 3체", true}, {"팀이 아니면", false}} do
     t:expect(t:is_in(x, 1, "signi_left") ~= v[2], "파워 9000 바니시 " .. tostring(v[2]))
   end)
 end
+
+for _, v in ipairs{{"DIAGRAM 3체", true, -8000}, {"팀이 아니면", false, -6000}} do
+  case("ダウナー・サウンド: ＜DIAGRAM＞ 루리그 3체면 －8000(" .. v[1] .. ")", "WXDi-D06-021 텍스트", function(t)
+    base(t)
+    if v[2] then
+      t:put(t:no("WXDi-D06-001"), 0, "lrig_center")
+      t:put(t:no("WXDi-D06-005"), 0, "lrig_assist_left")
+      t:put(t:no("WXDi-D06-008"), 0, "lrig_assist_right")
+    else
+      t:put(LV4, 0, "lrig_center")
+    end
+    local BIG = 102000
+    t:signi(BIG, 20000, COLOR_RED, 3)
+    local x = t:put(BIG, 1, "signi_left")
+    local sp = t:put(t:no("WXDi-D06-021"), 0, "hand")
+    t:signi(200009, 1000, COLOR_BLACK, 1)
+    t:put(200009, 0, "ena")
+    t:begin(0, PHASE_MAIN)
+    t:expect(t:wait(HINT_MAIN))
+    t:expect(t:answer(t:action(ACT_USE, sp)))
+    t:expect(settle(t), "메인 복귀")
+    t:expect(t:power(x) == 20000 + v[3], "파워 " .. t:power(x))
+  end)
+end
+
+case("蒼魔　スクリュー・カーミラ: 상대 시그니가 없어도 덱 위 2장을 트래시에", "WXDi-D05-014 FAQ 2", function(t)
+  base(t)
+  t:put(LV4, 0, "lrig_center")
+  local s = t:put(t:no("WXDi-D05-014"), 0, "hand")
+  t:begin(0, PHASE_MAIN)
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:answer(t:action(ACT_PLAY, s)))
+  t:expect(settle(t), "메인 복귀")
+  t:expect(t:count(0, "trash") == 2, "트래시 " .. t:count(0, "trash"))
+end)
