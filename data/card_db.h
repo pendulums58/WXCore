@@ -88,6 +88,8 @@ class CardDb {
   // 양면 카드(cards.back·front. 열이 없는 예전 DB·오리카 DB는 양면 없음). 없으면 0
   wx::Cid back_of(wx::Cid cid);   // 앞면 → 뒷면
   wx::Cid front_of(wx::Cid cid);  // 뒷면 → 앞면(뒷면은 덱·에디터 목록에 넣지 않는다)
+  // 열린 DB의 카드 이름·읽기·문장(strings)과 클래스 이름을 모두 이은 것. 화면 글꼴이 어떤 글자를 담을지 정하는 데 쓴다
+  std::string all_text();
   // 같은 이름(name_key)의 카드 중 bits 포맷 아이콘이 붙은 인쇄본이 있는가(포맷 FAQ: 「同名のカードであれば、以前のカードも使用できます」)
   bool name_has_format(wx::Cid name_key, uint32_t bits);
 

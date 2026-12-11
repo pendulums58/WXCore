@@ -560,6 +560,7 @@ void App::draw() {
       tex_.reload();  // 새로 받은 pics/
       icons_.clear();
       icons_.load(wxtest::data_dirs());
+      font_rebuild_ = true;  // 새 카드의 글자
       ed_.results_dirty = true;
       ed_.lists_ready = false;  // 새 DB·스크립트로 필터 선택지를 다시
       reload_deck_list();

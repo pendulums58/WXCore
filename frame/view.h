@@ -3,6 +3,7 @@
 
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <memory>
@@ -49,6 +50,9 @@ class App {
   // 저장소 받기를 시작한다(config/configs.json). 화면 확인용 실행에서는 부르지 않는다
   void start_repos();
   bool quit_requested() const { return quit_; }  // 업데이트 뒤 다시 시작
+  // 화면 글꼴에 담을 글자(카드 DB의 이름·문장). 카드 DB를 다시 읽었으면 take_font_rebuild가 한 번 true
+  std::string font_text() { return db_.all_text(); }
+  bool take_font_rebuild() { return std::exchange(font_rebuild_, false); }
   void set_preview(uint32_t cid) {
     preview_cid_ = cid;
     preview_handle_ = 0;
@@ -340,6 +344,7 @@ class App {
   RepoManager repos_;
   Updater updater_;
   bool quit_ = false;
+  bool font_rebuild_ = false;  // 카드 DB를 다시 읽었다: 글꼴을 다시 만든다(main)
   bool repos_applied_ = false;
   std::string update_url_, repo_notice_;
   std::vector<RepoConfig> repo_cfgs_;

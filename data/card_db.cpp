@@ -337,6 +337,21 @@ const CardDb::Props& CardDb::props(wx::Cid cid) {
   return props_cache_[cid] = out;
 }
 
+std::string CardDb::all_text() {
+  std::string out;
+  for (sqlite3* db : dbs_)
+    for (const char* sql : {"SELECT name, reading FROM texts", "SELECT text, NULL FROM strings"}) {
+      sqlite3_stmt* st = nullptr;
+      if (sqlite3_prepare_v2(db, sql, -1, &st, nullptr) == SQLITE_OK)
+        while (sqlite3_step(st) == SQLITE_ROW)
+          for (int i = 0; i < 2; ++i)
+            if (auto* s = text_col(st, i)) out += s;
+      sqlite3_finalize(st);
+    }
+  for (const auto& [key, n] : class_names_) out += n.ja + n.ko;
+  return out;
+}
+
 std::string CardDb::desc_text(uint32_t desc) {
   if (!desc) return {};
   if (auto it = desc_cache_.find(desc); it != desc_cache_.end()) return it->second;

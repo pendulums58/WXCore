@@ -5,6 +5,7 @@
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <filesystem>
 #include <sstream>
@@ -25,14 +26,33 @@
 
 namespace {
 
-// 카드 텍스트가 일본어·한국어라 두 글꼴을 합친다(Windows 기본 글꼴)
-void load_fonts(ImGuiIO& io, float size) {
-  const char* jp[] = {"C:/Windows/Fonts/meiryo.ttc", "C:/Windows/Fonts/YuGothM.ttc", "C:/Windows/Fonts/msgothic.ttc"};
+// 카드 텍스트가 일본어·한국어라 Windows 기본 글꼴을 합친다: 한국어 → 일본어 → 기호(Segoe UI Symbol) 순서로,
+// 앞 글꼴에 없는 글자만 뒤 글꼴에서 채운다(ImGui merge는 이미 있는 글자를 덮지 않는다).
+// 담는 글자: 한국어·일본어 기본 범위 + 기호 블록 + 카드 DB에 실제로 쓰인 글자(text). 일본어 기본 범위의 한자는
+// 상용 2999자뿐이고 기호 블록도 일부만 넣었어서 드문 한자·≡·Ⅳ·Ω·❤ 같은 글자가 깨졌다
+void load_fonts(ImGuiIO& io, float size, const std::string& text) {
+  io.Fonts->Clear();
+  static ImVector<ImWchar> ranges;  // 글꼴을 다 만들 때까지 살아 있어야 한다
+  ranges.clear();
+  ImFontGlyphRangesBuilder builder;
+  builder.AddRanges(io.Fonts->GetGlyphRangesKorean());
+  builder.AddRanges(io.Fonts->GetGlyphRangesJapanese());
+  // 그리스 문자, 일반 구두점, 글자 모양 기호·로마 숫자, 화살표·수학 기호·기술 기호, 원 숫자·도형·기타 기호·딩뱃
+  static const ImWchar symbols[] = {0x0370, 0x03FF, 0x2010, 0x205F, 0x2100, 0x218F, 0x2190, 0x23FF, 0x2460, 0x27BF, 0};
+  builder.AddRanges(symbols);
+  // 이체자 선택자(❤︎의 U+FE0E 등)는 글꼴에 없어 「?」로 나온다. 담지 않고 폭 0 빈 글자로 둔다(아래)
+  std::string clean = text;
+  for (const char* vs : {"\xEF\xB8\x8E", "\xEF\xB8\x8F"})
+    for (size_t at; (at = clean.find(vs)) != std::string::npos;) clean.erase(at, 3);
+  builder.AddText(clean.c_str(), clean.c_str() + clean.size());
+  builder.BuildRanges(&ranges);
+
   const char* ko[] = {"C:/Windows/Fonts/malgun.ttf", "C:/Windows/Fonts/gulim.ttc"};
+  const char* jp[] = {"C:/Windows/Fonts/meiryo.ttc", "C:/Windows/Fonts/YuGothM.ttc", "C:/Windows/Fonts/msgothic.ttc"};
   ImFont* base = nullptr;
   for (const char* f : ko)
     if (std::filesystem::exists(f)) {
-      base = io.Fonts->AddFontFromFileTTF(f, size, nullptr, io.Fonts->GetGlyphRangesKorean());
+      base = io.Fonts->AddFontFromFileTTF(f, size, nullptr, ranges.Data);
       break;
     }
   if (!base) {
@@ -41,14 +61,13 @@ void load_fonts(ImGuiIO& io, float size) {
   }
   ImFontConfig merge;
   merge.MergeMode = true;
-  // 카드 텍스트에 나오는 기호(①②·※·…·→·■△★ 등). 일본어 범위에 없어 따로 합친다. 글꼴을 다 만들 때까지 살아 있어야 한다
-  static const ImWchar symbols[] = {0x2010, 0x205F, 0x2190, 0x21FF, 0x2460, 0x24FF, 0x25A0, 0x25FF, 0x2600, 0x26FF, 0};
   for (const char* f : jp)
     if (std::filesystem::exists(f)) {
-      io.Fonts->AddFontFromFileTTF(f, size, &merge, io.Fonts->GetGlyphRangesJapanese());
-      io.Fonts->AddFontFromFileTTF(f, size, &merge, symbols);
+      io.Fonts->AddFontFromFileTTF(f, size, &merge, ranges.Data);
       break;
     }
+  if (const char* f = "C:/Windows/Fonts/seguisym.ttf"; std::filesystem::exists(f)) io.Fonts->AddFontFromFileTTF(f, size, &merge, ranges.Data);
+  for (ImWchar vs : {ImWchar(0xFE0E), ImWchar(0xFE0F)}) io.Fonts->AddCustomRectFontGlyph(base, vs, 1, 1, 0);
 }
 
 }  // namespace
@@ -115,7 +134,7 @@ int main(int argc, char** argv) {
   ImGuiIO& io = ImGui::GetIO();
   io.IniFilename = nullptr;
   const float scale = SDL_GetWindowDisplayScale(window);
-  load_fonts(io, 17.0f * (scale > 0 ? scale : 1.0f));
+  const float font_size = 17.0f * (scale > 0 ? scale : 1.0f);  // 글꼴은 App이 카드 DB를 연 뒤에 만든다(DB에 쓰인 글자를 담는다)
   ImGui::StyleColorsDark();
   wxframe::theme::init_style();  // 유리판 + 회로 테마(theme.h). 프리셋은 설정을 읽을 때 다시 칠한다
   ImGui::GetStyle().ScaleAllSizes(scale > 0 ? scale : 1.0f);
@@ -125,6 +144,34 @@ int main(int argc, char** argv) {
   {  // 텍스처는 렌더러보다 먼저 지운다
     wxframe::Textures textures(renderer);
     wxframe::App app(textures);
+    load_fonts(io, font_size, app.font_text());
+    // --font-check <파일>: 카드 DB에 쓰인 글자 중 글꼴에 없는 것(「?」로 나온다)을 파일에 적고 끝낸다(확인용)
+    bool font_checked = false;
+    for (int i = 1; i + 1 < argc; ++i)
+      if (std::string(argv[i]) == "--font-check") {
+        io.Fonts->Build();
+        ImFont* f = io.Fonts->Fonts[0];
+        const std::string text = app.font_text();
+        std::vector<unsigned> missing;
+        for (size_t at = 0; at < text.size();) {
+          // UTF-8 한 글자
+          const unsigned char b = static_cast<unsigned char>(text[at]);
+          const int n = b < 0x80 ? 1 : b < 0xE0 ? 2 : b < 0xF0 ? 3 : 4;
+          unsigned c = n == 1 ? b : b & (0x3F >> (n - 1));
+          for (int k = 1; k < n && at + k < text.size(); ++k) c = (c << 6) | (static_cast<unsigned char>(text[at + k]) & 0x3F);
+          at += n;
+          if (c >= 0x20 && c <= 0xFFFF && !f->FindGlyphNoFallback(static_cast<ImWchar>(c)) &&
+              std::find(missing.begin(), missing.end(), c) == missing.end())
+            missing.push_back(c);
+        }
+        if (FILE* out = std::fopen(argv[i + 1], "w")) {
+          std::fprintf(out, "missing %zu:", missing.size());
+          for (unsigned c : missing) std::fprintf(out, " U+%04X", c);
+          std::fprintf(out, "\n");
+          std::fclose(out);
+        }
+        font_checked = true;
+      }
     // --shot <파일.bmp>: 몇 프레임 그린 뒤 화면을 저장하고 끝낸다(화면 확인용)
     std::string shot;
     int shot_frames = 0;
@@ -184,7 +231,7 @@ int main(int argc, char** argv) {
       if (a == "--shot-at" && i + 1 < argc) shot_at = std::stoi(argv[++i]);
       if (a == "--preview" && i + 1 < argc) app.set_preview(static_cast<uint32_t>(std::stoul(argv[++i])));
     }
-    bool done = false;
+    bool done = font_checked;
     while (!done) {
       SDL_Event e;
       while (SDL_PollEvent(&e)) {
@@ -196,6 +243,11 @@ int main(int argc, char** argv) {
       if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) {
         SDL_Delay(10);
         continue;
+      }
+      // 저장소에서 카드 DB를 새로 받았으면 새 글자를 담아 글꼴을 다시 만든다(프레임 밖에서만 할 수 있다)
+      if (app.take_font_rebuild()) {
+        load_fonts(io, font_size, app.font_text());
+        ImGui_ImplSDLRenderer3_DestroyDeviceObjects();  // 다음 NewFrame이 글꼴 텍스처를 다시 올린다
       }
       ImGui_ImplSDLRenderer3_NewFrame();
       ImGui_ImplSDL3_NewFrame();
