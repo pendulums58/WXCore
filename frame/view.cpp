@@ -98,8 +98,7 @@ void App::load_settings() {
   if (const wxtest::Json* v = j.get("bgm_on"); v && v->boolean()) sounds_.bgm_on = *v->boolean();
   if (const wxtest::Json* v = j.get("nickname"); v && v->str()) std::snprintf(nick_, sizeof nick_, "%s", v->str()->c_str());
   if (const wxtest::Json* v = j.get("avatar"); v && v->str()) avatar_ = *v->str();
-  if (const wxtest::Json* v = j.get("sd"); v && v->str()) sd_[0] = *v->str();
-  if (const wxtest::Json* v = j.get("sd_opponent"); v && v->str()) sd_[1] = *v->str();
+  if (const wxtest::Json* v = j.get("sd"); v && v->str()) sd_ = *v->str();
 }
 
 void App::save_settings() {
@@ -122,8 +121,8 @@ void App::save_settings() {
   }
   f << "\n  },\n  \"sfx_volume\": " << sounds_.sfx_volume << ",\n  \"bgm_volume\": " << sounds_.bgm_volume
     << ",\n  \"bgm_on\": " << (sounds_.bgm_on ? "true" : "false") << ",\n  \"nickname\": \"" << json_escape(nick_)
-    << "\",\n  \"avatar\": \"" << json_escape(avatar_) << "\",\n  \"sd\": \"" << json_escape(sd_[0])
-    << "\",\n  \"sd_opponent\": \"" << json_escape(sd_[1]) << "\"\n}\n";
+    << "\",\n  \"avatar\": \"" << json_escape(avatar_) << "\",\n  \"sd\": \"" << json_escape(sd_)
+    << "\"\n}\n";
 }
 
 // 설정 탭 「화면」(그림 자리 고르기·이동 연출)과 「소리」. 바꾸면 바로 저장한다.
@@ -257,15 +256,12 @@ bool App::draw_player_settings() {
   ImGui::TextDisabled(wxstr(1575));
   ImGui::PopTextWrapPos();
   changed |= pick_picture("avatar", "avatars", avatar_, false);
-  // SD 캐릭터: 대상 지정·선택을 말풍선으로 말한다. 이 PC에서만 보인다(상대 쪽 캐릭터도 여기서 고른다)
+  // SD 캐릭터: 내 쪽에 서서 양쪽의 대상 지정·선택 알림을 말풍선으로 말한다. 이 PC에서만 보인다
   ImGui::SeparatorText(wxstr(1586));
   ImGui::PushTextWrapPos(0.0f);
   ImGui::TextDisabled(wxstr(1585));
   ImGui::PopTextWrapPos();
-  ImGui::TextUnformatted(wxstr(1584));
-  changed |= pick_picture("sd_me", "sd", sd_[0], true);
-  ImGui::TextUnformatted(wxstr(1583));
-  changed |= pick_picture("sd_opp", "sd", sd_[1], true);
+  changed |= pick_picture("sd", "sd", sd_, true);
   return changed;
 }
 

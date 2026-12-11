@@ -393,55 +393,73 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
   const ImVec2 a(outer, at(0, g).y), b = at(-5.12f, y_life - L / 2 - g / 2);
   player_panel(p, ImVec2(std::min(a.x, b.x), std::min(a.y, b.y)), ImVec2(std::max(a.x, b.x), std::max(a.y, b.y)),
                static_cast<int>(life.size()));
-  // SD 캐릭터 칸: 라이프·패 줄의 바깥 끝(내 쪽 왼쪽, 상대 쪽 오른쪽). 그리기는 draw_speech가 장 맨 위에
-  {
+  // SD 캐릭터 칸(내 쪽만): 라이프·패 줄의 바깥 끝. 그리기는 draw_speech가 장 맨 위에
+  if (p == viewer_) {
     const ImVec2 c0(outer, at(0, y_life - L / 2).y), c1 = at(-3.4f, y_hand + hand_w * kRatio / 2);
-    const int k = p == viewer_ ? 0 : 1;
-    sd_lo_[k] = ImVec2(std::min(c0.x, c1.x), std::min(c0.y, c1.y));
-    sd_hi_[k] = ImVec2(std::max(c0.x, c1.x), std::max(c0.y, c1.y));
-    sd_align_[k] = c0.x < c1.x ? 0.0f : 1.0f;  // 바깥쪽에 붙인다
+    sd_lo_ = ImVec2(std::min(c0.x, c1.x), std::min(c0.y, c1.y));
+    sd_hi_ = ImVec2(std::max(c0.x, c1.x), std::max(c0.y, c1.y));
+    sd_align_ = c0.x < c1.x ? 0.0f : 1.0f;  // 바깥쪽에 붙인다
   }
   ImGui::PopID();
 }
 
-// SD 캐릭터와 말풍선: 고른 그림이 있는 자리만. 말풍선은 장 쪽으로 펼치고 3초쯤 뒤 흐려지며 사라진다
+// SD 캐릭터와 말풍선(내 쪽만): 양쪽의 알림을 한 말풍선에 쌓는다(예전 알림 창처럼 「나·상대 · 카드」 머리 + 내용).
+// 알림마다 3초쯤 뒤 흐려지며 빠지고, 다 빠지면 말풍선도 사라진다
 void App::draw_speech() {
+  if (sd_.empty() || sd_hi_.x <= sd_lo_.x) return;
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const double now = ImGui::GetTime();
   const float fs = ImGui::GetFontSize();
-  for (int k = 0; k < 2; ++k) {
-    if (sd_[k].empty() || sd_hi_[k].x <= sd_lo_[k].x) continue;
-    const auto [lo, hi] = draw_sd(dl, sd_[k], sd_lo_[k], sd_hi_[k], sd_align_[k]);
-    const Speech& sp = speech_[k];
-    const double age = now - sp.t0, life = 3.2;
-    if (sp.text.empty() || age < 0 || age > life || hi.x <= lo.x) continue;
-    const float alpha = age > life - 0.5 ? static_cast<float>((life - age) / 0.5) : 1.0f;
-    auto col = [&](int r, int g, int b, int a) { return IM_COL32(r, g, b, static_cast<int>(a * alpha)); };
-    // 말풍선: 캐릭터 머리 높이에서 장 쪽(화면 가운데 쪽)으로
-    const bool right = (lo.x + hi.x) / 2 < field_center_.x;
-    const float wrap = std::max(fs * 6, std::min(fs * 16, std::abs(field_center_.x - (right ? hi.x : lo.x)) - fs));
-    const std::string head = sp.cid ? game_.db().text_of(sp.cid).name : std::string();
-    const float hs = fs * 0.8f;
-    const ImVec2 hsz = head.empty() ? ImVec2(0, 0) : ImGui::GetFont()->CalcTextSizeA(hs, FLT_MAX, wrap, head.c_str());
-    const ImVec2 tsz = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, wrap, sp.text.c_str());
-    const float pad = fs * 0.5f, bw = std::max(hsz.x, tsz.x) + 2 * pad;
-    const float bh = hsz.y + (head.empty() ? 0.0f : fs * 0.2f) + tsz.y + 2 * pad;
-    const float gap = fs * 0.6f;
-    const float top = std::clamp(lo.y + (hi.y - lo.y) * 0.1f, field_min_.y + 4, std::max(field_min_.y + 4, field_max_.y - bh - 4));
-    const ImVec2 a(right ? hi.x + gap : lo.x - gap - bw, top), b(a.x + bw, a.y + bh);
-    dl->AddRectFilled(a, b, col(250, 250, 245, 240), fs * 0.6f);
-    dl->AddRect(a, b, col(60, 60, 70, 255), fs * 0.6f, 0, 2.0f);
-    // 꼬리: 캐릭터 쪽
-    const float ty = a.y + std::min(bh * 0.5f, fs * 1.2f), tx = right ? a.x : b.x, d = right ? -gap : gap;
-    dl->AddTriangleFilled(ImVec2(tx, ty - fs * 0.35f), ImVec2(tx + d, ty + fs * 0.1f), ImVec2(tx, ty + fs * 0.35f), col(250, 250, 245, 240));
-    dl->AddLine(ImVec2(tx, ty - fs * 0.35f), ImVec2(tx + d, ty + fs * 0.1f), col(60, 60, 70, 255), 2.0f);
-    dl->AddLine(ImVec2(tx + d, ty + fs * 0.1f), ImVec2(tx, ty + fs * 0.35f), col(60, 60, 70, 255), 2.0f);
-    float y = a.y + pad;
-    if (!head.empty()) {
-      dl->AddText(nullptr, hs, ImVec2(a.x + pad, y), col(110, 110, 125, 255), head.c_str(), nullptr, wrap);
-      y += hsz.y + fs * 0.2f;
-    }
-    dl->AddText(nullptr, fs, ImVec2(a.x + pad, y), col(25, 25, 35, 255), sp.text.c_str(), nullptr, wrap);
+  const auto [lo, hi] = draw_sd(dl, sd_, sd_lo_, sd_hi_, sd_align_);
+  constexpr float kFadeIn = 0.15f, kHold = 2.6f, kEnd = 3.0f;
+  std::erase_if(speech_, [&](const Toast& t) { return now - t.t0 > kEnd; });
+  if (speech_.empty() || hi.x <= lo.x) return;
+  auto fade = [&](const Toast& t) {
+    const float e = static_cast<float>(now - t.t0);
+    return e < kFadeIn ? e / kFadeIn : e > kHold ? 1.0f - (e - kHold) / (kEnd - kHold) : 1.0f;
+  };
+  // 말풍선: 캐릭터 머리 높이에서 장 쪽(화면 가운데 쪽)으로
+  const bool right = (lo.x + hi.x) / 2 < field_center_.x;
+  const float wrap = std::max(fs * 8, std::min(fs * 22, std::abs(field_center_.x - (right ? hi.x : lo.x)) - fs));
+  const float pad = fs * 0.5f, gap = fs * 0.6f;
+  struct Part {
+    std::string head;
+    ImVec2 hs, bs;
+  };
+  std::vector<Part> parts;
+  float bw = 0, bh = pad;
+  for (const Toast& t : speech_) {
+    Part pt;
+    pt.head = std::string(t.who == viewer_ ? wxstr(1120) : wxstr(1119)) + " · " +
+              (t.cid ? game_.db().text_of(t.cid).name : std::string(wxstr(1118)));
+    pt.hs = rich_text_at(dl, ImVec2(0, 0), pt.head, wrap, 0, false);
+    pt.bs = rich_text_at(dl, ImVec2(0, 0), t.body, wrap, 0, false);
+    bw = std::max({bw, pt.hs.x, pt.bs.x});
+    bh += pt.hs.y + 2 + pt.bs.y + pad;
+    parts.push_back(std::move(pt));
+  }
+  bw += 2 * pad;
+  float alpha = 0;
+  for (const Toast& t : speech_) alpha = std::max(alpha, fade(t));
+  const float top = std::clamp(lo.y, field_min_.y + 4, std::max(field_min_.y + 4, field_max_.y - bh - 4));
+  const ImVec2 a(right ? hi.x + gap : lo.x - gap - bw, top), b(a.x + bw, a.y + bh);
+  const ImU32 fill = IM_COL32(12, 14, 22, static_cast<int>(225 * alpha)), edge = IM_COL32(200, 205, 220, static_cast<int>(230 * alpha));
+  dl->AddRectFilled(a, b, fill, fs * 0.6f);
+  dl->AddRect(a, b, edge, fs * 0.6f, 0, 2.0f);
+  // 꼬리: 캐릭터 쪽
+  const float ty = a.y + std::min(bh * 0.5f, fs * 1.4f), tx = right ? a.x : b.x, d = right ? -gap : gap;
+  dl->AddTriangleFilled(ImVec2(tx, ty - fs * 0.35f), ImVec2(tx + d, ty + fs * 0.1f), ImVec2(tx, ty + fs * 0.35f), fill);
+  dl->AddLine(ImVec2(tx, ty - fs * 0.35f), ImVec2(tx + d, ty + fs * 0.1f), edge, 2.0f);
+  dl->AddLine(ImVec2(tx + d, ty + fs * 0.1f), ImVec2(tx, ty + fs * 0.35f), edge, 2.0f);
+  float y = a.y + pad;
+  for (size_t i = 0; i < speech_.size(); ++i) {
+    const Toast& t = speech_[i];
+    const float al = fade(t);
+    const ImVec4 hc = t.who == viewer_ ? ImVec4(0.45f, 0.75f, 1.0f, al) : ImVec4(1.0f, 0.55f, 0.45f, al);
+    if (i > 0) dl->AddLine(ImVec2(a.x + pad, y - pad / 2), ImVec2(b.x - pad, y - pad / 2), IM_COL32(90, 95, 110, static_cast<int>(200 * al)));
+    rich_text_at(dl, ImVec2(a.x + pad, y), parts[i].head, wrap, ImGui::GetColorU32(hc));
+    rich_text_at(dl, ImVec2(a.x + pad, y + parts[i].hs.y + 2), t.body, wrap, ImGui::GetColorU32(ImVec4(1, 1, 1, al)));
+    y += parts[i].hs.y + 2 + parts[i].bs.y + pad;
   }
 }
 
@@ -1307,18 +1325,20 @@ void App::update_fx() {
     if (f.kind == FxEvent::Choice) {
       // 대상: 장의 그 카드에 깜빡이는 테두리. 모드·선언: 알아서 사라지는 알림
       for (uint32_t h : f.targets) target_until_[h] = now + 1.8;
-      // SD 캐릭터 말풍선: 그 자리의 마지막 선택
-      if (f.who == 0 || f.who == 1) {
-        Speech& sp = speech_[f.who == viewer_ ? 0 : 1];
-        sp = Speech{f.cid, {}, now};
+      // SD 캐릭터를 골랐으면 양쪽의 대상·모드·선언을 모두 그 말풍선에(알림 창 설정과 상관없이)
+      if (!sd_.empty()) {
+        Toast t{f.who, f.cid, {}, now};
         if (!f.targets.empty()) {
-          sp.text = wxstr(1476);
+          t.body = wxstr(1476);
           for (uint32_t h : f.targets)
-            if (const wx_card_info c = game_.card(viewer_, h); c.known) sp.text += " 「" + game_.db().text_of(c.cid).name + "」";
+            if (const wx_card_info c = game_.card(viewer_, h); c.known) t.body += " 「" + game_.db().text_of(c.cid).name + "」";
         }
         for (uint32_t d : f.modes)
-          if (const std::string s = game_.db().desc_text(d); !s.empty()) sp.text += (sp.text.empty() ? "" : "\n") + s;
-        if (!f.declared.empty()) sp.text += (sp.text.empty() ? "" : "\n") + (wxstr(1125) + f.declared);
+          if (const std::string s = game_.db().desc_text(d); !s.empty()) t.body += (t.body.empty() ? "" : "\n") + s;
+        if (!f.declared.empty()) t.body += (t.body.empty() ? "" : "\n") + (wxstr(1125) + f.declared);
+        if (!t.body.empty()) speech_.push_back(std::move(t));
+        if (speech_.size() > 4) speech_.erase(speech_.begin());
+        continue;
       }
       const bool pop = choice_mode_ == 2 || (choice_mode_ == 1 && f.who != viewer_);
       if (pop && (!f.modes.empty() || !f.declared.empty())) {
