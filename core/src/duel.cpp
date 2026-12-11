@@ -392,6 +392,11 @@ bool Duel::attach_soul(CardIdx c, CardIdx host) {
   state.attach(c, host);
   state.cards.get(c).soul = true;
   if (under_p != kNoPlayer) raise_under_left(c, under_p);
+  Event ev;
+  ev.code = EVENT_SOUL_ATTACHED;
+  ev.cards = {host};
+  ev.player = state.cards.get(host).controller;
+  raise(ev);
   return true;
 }
 

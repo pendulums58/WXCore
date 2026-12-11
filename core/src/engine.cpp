@@ -1292,7 +1292,17 @@ Task<bool> Duel::prevent_damage(PlayerId p, PlayerId by, CardIdx src) {
   if (pick < once.size()) {
     Effect* e = once[pick];
     count_use(*e);
-    if (e->property & EFFECT_FLAG_NEXT_USE) delete_effect(e->id);
+    // 막았을 때 하는 일(SetOperation, 「代わりにダメージを受けず、…を得る」 WXDi-D07-007)
+    if (e->operation_ref) {
+      Pending t;
+      t.effect = e->id;
+      t.handler = e->handler;
+      t.player = p;
+      const EffectId id = e->id;
+      co_await run_lua(e->operation_ref, t, false);
+      e = effects.get(id);
+    }
+    if (e && (e->property & EFFECT_FLAG_NEXT_USE)) delete_effect(e->id);
     co_return true;
   }
   --players[p].barriers[k];
