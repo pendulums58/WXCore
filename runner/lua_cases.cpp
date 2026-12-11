@@ -648,6 +648,23 @@ int t_granted(lua_State* L) {
     }
   return 1;
 }
+// t:card_state(c) → {flags = …, classes = {…}, lrig_types = {…}}(wx_query_card_state와 같은 계산)
+int t_card_state(lua_State* L) {
+  const Duel::CardStateView v = D(L).card_state(card_arg(L, 2));
+  lua_newtable(L);
+  lua_pushinteger(L, v.flags);
+  lua_setfield(L, -2, "flags");
+  for (const auto* list : {&v.classes, &v.lrig_types}) {
+    lua_newtable(L);
+    lua_Integer n = 0;
+    for (uint32_t k : *list) {
+      lua_pushinteger(L, k);
+      lua_rawseti(L, -2, ++n);
+    }
+    lua_setfield(L, -2, list == &v.classes ? "classes" : "lrig_types");
+  }
+  return 1;
+}
 // t:desc_text(desc) → DB의 효과 설명 문장
 int t_desc_text(lua_State* L) {
   lua_pushstring(L, Fixture::db().desc_text(u32_arg(L, 2)).c_str());
@@ -835,7 +852,7 @@ const luaL_Reg kMethods[] = {
     {"remove_zone", t_remove_zone}, {"reset_phase", t_reset_phase}, {"single", t_single}, {"grant", t_grant},
     {"field", t_field}, {"suppress", t_suppress}, {"copy", t_copy}, {"expect", t_expect},
     {"allow_logs", t_allow_logs}, {"undo", t_undo}, {"keyword", t_keyword}, {"cross", t_cross}, {"abilities", t_abilities}, {"granted", t_granted}, {"desc_text", t_desc_text}, {"has_script", t_has_script}, {"step", t_step}, {"script_cids", t_script_cids},
-    {"coins", t_coins}, {"bonds", t_bonds}, {"gain_bond", t_gain_bond}, {"subscribers", t_subscribers}, {"barrier", t_barrier}, {"gain_barrier", t_gain_barrier}, {"add_subscribers", t_add_subscribers}, {"hand_limit", t_hand_limit}, {"add_coin", t_add_coin}, {"gate", t_gate}, {"place_gate", t_place_gate}, {"virus", t_virus}, {"place_virus", t_place_virus}, {"infected", t_infected}, {"remove_virus", t_remove_virus}, {"no", t_no}, {"deck_file", t_deck_file},
+    {"coins", t_coins}, {"bonds", t_bonds}, {"gain_bond", t_gain_bond}, {"subscribers", t_subscribers}, {"barrier", t_barrier}, {"card_state", t_card_state}, {"gain_barrier", t_gain_barrier}, {"add_subscribers", t_add_subscribers}, {"hand_limit", t_hand_limit}, {"add_coin", t_add_coin}, {"gate", t_gate}, {"place_gate", t_place_gate}, {"virus", t_virus}, {"place_virus", t_place_virus}, {"infected", t_infected}, {"remove_virus", t_remove_virus}, {"no", t_no}, {"deck_file", t_deck_file},
     {nullptr, nullptr}};
 
 struct Const {

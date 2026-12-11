@@ -365,6 +365,23 @@ size_t wx_query_zone(wx_duel* duel, uint8_t view, uint16_t zone, uint32_t* buf, 
   return 0;
 }
 
+int wx_query_card_state(wx_duel* duel, uint8_t view, uint32_t handle, wx_card_state* out) try {
+  if (!duel || !out || view > WX_VIEW_ALL) return WX_ERR_INVALID;
+  Duel& d = duel->d();
+  Card* card = d.state.cards.by_oid(handle);
+  if (!card || !view_sees(d, view, card->idx)) return WX_ERR_INVALID;
+  *out = wx_card_state{};
+  const Duel::CardStateView v = d.card_state(card->idx);
+  out->flags = v.flags;
+  for (uint32_t k : v.classes)
+    if (out->n_classes < 8) out->classes[out->n_classes++] = k;
+  for (uint32_t k : v.lrig_types)
+    if (out->n_lrig_types < 8) out->lrig_types[out->n_lrig_types++] = k;
+  return WX_OK;
+} catch (...) {  // 예외가 C 경계를 넘지 않게
+  return WX_ERR_INVALID;
+}
+
 size_t wx_query_granted(wx_duel* duel, uint8_t view, uint32_t handle, wx_granted_info* buf, size_t cap) try {
   if (!duel || view > WX_VIEW_ALL) return 0;
   Duel& d = duel->d();

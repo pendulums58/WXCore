@@ -87,6 +87,15 @@ bool same_granted(const std::vector<wx_granted_info>& a, const std::vector<wx_gr
   return true;
 }
 
+bool same_state(const wx_card_state& a, const wx_card_state& b) {
+  if (a.flags != b.flags || a.n_classes != b.n_classes || a.n_lrig_types != b.n_lrig_types) return false;
+  for (uint32_t i = 0; i < a.n_classes && i < 8; ++i)
+    if (a.classes[i] != b.classes[i]) return false;
+  for (uint32_t i = 0; i < a.n_lrig_types && i < 8; ++i)
+    if (a.lrig_types[i] != b.lrig_types[i]) return false;
+  return true;
+}
+
 const std::vector<uint32_t> kEmpty;
 const std::vector<wx_granted_info> kNoGranted;
 
@@ -98,6 +107,7 @@ void FieldModel::reset() {
   markers_.clear();
   cards_.clear();
   granted_.clear();
+  states_.clear();
   game_ = wx_game_info{};
   game_.winner = 0xFF;
   players_[0] = players_[1] = wx_player_info{};
@@ -126,6 +136,11 @@ const wx_card_info* FieldModel::card(uint32_t handle) const {
 const std::vector<wx_granted_info>& FieldModel::granted(uint32_t handle) const {
   auto it = granted_.find(handle);
   return it == granted_.end() ? kNoGranted : it->second;
+}
+
+const wx_card_state* FieldModel::state(uint32_t handle) const {
+  auto it = states_.find(handle);
+  return it == states_.end() ? nullptr : &it->second;
 }
 
 const std::vector<uint32_t>& FieldModel::zone(uint16_t z) const { return z < zone_cards_.size() ? zone_cards_[z] : kEmpty; }
@@ -162,6 +177,7 @@ void FieldModel::remove_handle(uint32_t h) {
   if (!it->second.host && z < zone_cards_.size()) std::erase(zone_cards_[z], h);
   cards_.erase(it);
   granted_.erase(h);
+  states_.erase(h);
 }
 
 void FieldModel::apply(const uint8_t* m, size_t len) {
@@ -338,6 +354,7 @@ void FieldModel::parse_update(const uint8_t* p, size_t n) {
         if (std::find(list.begin(), list.end(), h) == list.end()) {
           cards_.erase(h);
           granted_.erase(h);
+          states_.erase(h);
         }
       zone_cards_[z] = std::move(list);
     }
@@ -373,11 +390,22 @@ void FieldModel::parse_update(const uint8_t* p, size_t n) {
     if (list.empty()) granted_.erase(h);
     else granted_[h] = std::move(list);
   }
+  const uint32_t nst = r.get(2);
+  for (uint32_t i = 0; i < nst; ++i) {
+    wx_card_state st{};
+    const uint32_t h = r.get(4);
+    st.flags = r.get(4);
+    st.n_classes = std::min<uint32_t>(r.get(1), 8);
+    for (uint32_t k = 0; k < st.n_classes; ++k) st.classes[k] = r.get(4);
+    st.n_lrig_types = std::min<uint32_t>(r.get(1), 8);
+    for (uint32_t k = 0; k < st.n_lrig_types; ++k) st.lrig_types[k] = r.get(4);
+    states_[h] = st;
+  }
 }
 
 std::vector<uint8_t> FieldModel::make_update(wx_duel* duel, uint8_t view, std::vector<uint16_t>* zone_fixes) const {
-  Out zones, gates, cards, grants;
-  uint32_t nz = 0, ng = 0, nc = 0, ngr = 0;
+  Out zones, gates, cards, grants, states;
+  uint32_t nz = 0, ng = 0, nc = 0, ngr = 0, nst = 0;
   auto check_card = [&](uint32_t h) {
     wx_card_info now{};
     if (wx_query_card(duel, view, h, &now) != WX_OK) return;
@@ -392,6 +420,20 @@ std::vector<uint8_t> FieldModel::make_update(wx_duel* duel, uint8_t view, std::v
         grants.put(gl[i].source_cid, 4);
       }
       ++ngr;
+    }
+    // 지금 클래스·루리그 타입·능력 상실(3.36). 바뀐 것만 보낸다
+    wx_card_state st{};
+    if (wx_query_card_state(duel, view, h, &st) == WX_OK) {
+      const wx_card_state* old = state(h);
+      if (!old || !same_state(*old, st)) {
+        states.put(h, 4);
+        states.put(st.flags, 4);
+        states.put(std::min<uint32_t>(st.n_classes, 8), 1);
+        for (uint32_t k = 0; k < st.n_classes && k < 8; ++k) states.put(st.classes[k], 4);
+        states.put(std::min<uint32_t>(st.n_lrig_types, 8), 1);
+        for (uint32_t k = 0; k < st.n_lrig_types && k < 8; ++k) states.put(st.lrig_types[k], 4);
+        ++nst;
+      }
     }
     const wx_card_info* mine = card(h);
     if (mine && same(*mine, now)) return;
@@ -441,7 +483,7 @@ std::vector<uint8_t> FieldModel::make_update(wx_duel* duel, uint8_t view, std::v
   };
   const bool players_same = same(0) && same(1);
   const bool game_same = g.turn_player == game_.turn_player && g.turn_count == game_.turn_count && g.phase == game_.phase;
-  if (!nz && !ng && !nc && !ngr && players_same && game_same) return {};
+  if (!nz && !ng && !nc && !ngr && !nst && players_same && game_same) return {};
 
   Out o;
   o.put(0, 4);  // 크기(아래에서 채운다)
@@ -462,6 +504,9 @@ std::vector<uint8_t> FieldModel::make_update(wx_duel* duel, uint8_t view, std::v
   o.put(g.phase, 4);
   o.put(ngr, 2);
   o.b.insert(o.b.end(), grants.b.begin(), grants.b.end());
+  // 3.36: 카드 상태(끝에 덧붙임. 예전 클라이언트는 무시한다)
+  o.put(nst, 2);
+  o.b.insert(o.b.end(), states.b.begin(), states.b.end());
   const uint32_t size = static_cast<uint32_t>(o.b.size() - 4);
   for (int i = 0; i < 4; ++i) o.b[i] = static_cast<uint8_t>(size >> (8 * i));
   return o.b;

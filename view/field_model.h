@@ -33,6 +33,8 @@ class FieldModel {
   const wx_card_info* card(uint32_t handle) const;
   // 부여된 능력(「…を得る」). 인쇄 능력은 없다
   const std::vector<wx_granted_info>& granted(uint32_t handle) const;
+  // 지금 클래스·루리그 타입·능력 상실(wx_query_card_state). 받은 적이 없으면 nullptr(예전 방장 등)
+  const wx_card_state* state(uint32_t handle) const;
   const std::vector<uint32_t>& zone(uint16_t z) const;
   // host의 붙은 카드(attached) 또는 아래 카드(놓인 순서대로)
   static constexpr uint32_t kAttachedFlag = 256, kSetFlag = 512, kSeedFlag = 1024, kMagicBoxFlag = 2048;
@@ -69,6 +71,7 @@ class FieldModel {
   std::vector<uint8_t> markers_;
   std::map<uint32_t, wx_card_info> cards_;
   std::map<uint32_t, std::vector<wx_granted_info>> granted_;
+  std::map<uint32_t, wx_card_state> states_;
   wx_game_info game_{};
   wx_player_info players_[2]{};
   uint8_t used_[2]{};

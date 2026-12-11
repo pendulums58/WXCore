@@ -226,6 +226,14 @@ class Duel {
   int32_t limit_cost_of(CardIdx c);  // 시그니가 리미트 합계에 더하는 값: 사용 리미트, 없으면 레벨
   uint32_t type_of(CardIdx c);
   std::vector<EffectId> abilities_of(CardIdx c);
+  // 인쇄 능력 수와 그중 지금 가진 수(「能力を失う」 표시용, wx_query_card_state)
+  std::pair<size_t, size_t> printed_abilities(CardIdx c);
+  // 카드 정보 창용 지금 상태(wx_query_card_state): flags 1 인쇄 능력 일부 상실, 2 모두 상실, 4 모든 클래스
+  struct CardStateView {
+    uint32_t flags = 0;
+    std::vector<uint32_t> classes, lrig_types;
+  };
+  CardStateView card_state(CardIdx c);
   int32_t power_raw(CardIdx c);
   int32_t power_of(CardIdx c);
   bool has_keyword(CardIdx c, uint32_t code);

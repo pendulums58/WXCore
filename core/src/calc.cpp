@@ -369,6 +369,27 @@ bool Duel::gain_blocked(CardIdx c, const Effect& e) {
   return false;
 }
 
+std::pair<size_t, size_t> Duel::printed_abilities(CardIdx c) {
+  auto [text, copy] = text_source(c);
+  size_t total = 0, now = 0;
+  effects.for_each([&](Effect& e) {
+    if (e.handler == c && e.printed && e.text_cid == text && e.copy_of == copy && effect_live(e)) ++total;
+  });
+  for (EffectId id : abilities_of(c))
+    if (const Effect* e = effects.get(id); e && e->printed) ++now;
+  return {total, now};
+}
+
+Duel::CardStateView Duel::card_state(CardIdx c) {
+  CardStateView v;
+  const auto [total, now] = printed_abilities(c);
+  if (now < total) v.flags |= now == 0 ? 3u : 1u;
+  if (effects.seen(EFFECT_ALL_CLASS) && has_keyword(c, EFFECT_ALL_CLASS)) v.flags |= 4;
+  v.classes = classes_of(c);
+  v.lrig_types = lrig_types_of(c);
+  return v;
+}
+
 std::vector<EffectId> Duel::abilities_of(CardIdx c) {
   auto [text, copy] = text_source(c);
   std::vector<EffectId> set;

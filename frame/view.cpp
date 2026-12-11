@@ -24,14 +24,6 @@ namespace wxframe {
 namespace {
 
 
-std::string power_text(const wx_card_info& c) {
-  if (!c.known) return "";
-  char buf[64] = "";
-  if (c.type & 0x2) std::snprintf(buf, sizeof buf, "Lv%d  %d", c.level, c.power);  // 시그니
-  else if (c.type & (0x1 | 0x10)) std::snprintf(buf, sizeof buf, wxstr(1572), c.level, c.limit);
-  return buf;
-}
-
 std::string state_text(const wx_card_info& c) {
   std::string s;
   if (c.flags & 1) s += wxstr(1571);
@@ -1247,13 +1239,64 @@ void App::draw_card_info() {
     if (d.timing & wx::TIMING_CUTIN) tm += wxstr(1461);
     rich_text(tm, 0, IM_COL32(255, 215, 120, 255));
   }
-  std::string line;
-  if (d.type & wx::TYPE_SIGNI) line = "Lv" + std::to_string(d.level) + wxstr(1460) + std::to_string(d.power);
-  else if (d.type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG))
-    line = "Lv" + std::to_string(d.level) + wxstr(1029) + std::to_string(d.limit);
-  for (uint32_t c : d.classes) line += (line.empty() ? "" : "  ") + std::string("<") + game_.db().class_name(c) + ">";
-  for (uint32_t lt : d.lrig_types) line += (line.empty() ? "" : "  ") + std::string("<") + game_.db().lrig_type_name(lt) + ">";
-  if (!line.empty()) ImGui::TextDisabled("%s", line.c_str());
+  // 장 등에 있는 카드면 지금 값(효과 반영)을 인쇄 값과 비교해 보여 준다(유프로식):
+  // 바뀐 값은 파랑, 얻은 클래스·루리그 타입은 주황, 잃은 것은 회색 취소선
+  wx_card_info now{};
+  const wx_card_state* st = nullptr;
+  if (preview_handle_) {
+    now = game_.card(viewer_, preview_handle_);
+    if (now.known && now.cid == preview_cid_) st = game_.model(viewer_).state(preview_handle_);
+    else now.known = 0;
+  }
+  const ImVec4 kDimCol = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled), kChanged(0.45f, 0.75f, 1.0f, 1), kGained(1.0f, 0.72f, 0.3f, 1),
+               kLost(0.45f, 0.45f, 0.5f, 1);
+  if (now.known && now.color != d.color) {
+    std::string col = wxstr(1581);  // 지금 색(효과 반영)
+    for (const auto& [bit, icon] : std::initializer_list<std::pair<uint8_t, const char*>>{
+             {wx::COLOR_WHITE, "《白》"}, {wx::COLOR_RED, "《赤》"}, {wx::COLOR_BLUE, "《青》"}, {wx::COLOR_GREEN, "《緑》"}, {wx::COLOR_BLACK, "《黒》"}})
+      if (now.color & bit) col += icon;
+    if (!now.color) col += "《無》";
+    rich_text(col, 0, ImGui::GetColorU32(kChanged));
+  }
+  {
+    bool first = true;
+    ImDrawList* idl = ImGui::GetWindowDrawList();
+    auto seg = [&](const std::string& s, const ImVec4& col, bool strike = false) {
+      if (!first) ImGui::SameLine(0, 0);
+      first = false;
+      ImGui::TextColored(col, "%s", s.c_str());
+      if (strike) {
+        const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+        idl->AddLine(ImVec2(a.x, (a.y + b.y) / 2), ImVec2(b.x, (a.y + b.y) / 2), ImGui::GetColorU32(col), 1.5f);
+      }
+    };
+    auto value = [&](const std::string& label, int printed, int cur) {
+      seg(label, kDimCol);
+      const bool changed = now.known && cur != printed;
+      seg(std::to_string(changed ? cur : printed), changed ? kChanged : kDimCol);
+    };
+    if (d.type & wx::TYPE_SIGNI) {
+      value("Lv", d.level, now.level);
+      value(wxstr(1460), d.power, now.power);
+    } else if (d.type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG)) {
+      value("Lv", d.level, now.level);
+      value(wxstr(1029), d.limit, now.limit);
+    }
+    // 클래스·루리그 타입: 인쇄된 것(지금 없으면 취소선) + 지금 더 가진 것(주황)
+    auto tags = [&](const std::vector<uint32_t>& printed, const uint32_t* cur, uint32_t n, bool lrig_type) {
+      auto name = [&](uint32_t k) { return "<" + (lrig_type ? game_.db().lrig_type_name(k) : game_.db().class_name(k)) + ">"; };
+      for (uint32_t k : printed) {
+        const bool kept = !st || std::find(cur, cur + n, k) != cur + n;
+        seg((first ? "" : "  ") + name(k), kept ? kDimCol : kLost, !kept);
+      }
+      if (st)
+        for (uint32_t i = 0; i < n; ++i)
+          if (std::find(printed.begin(), printed.end(), cur[i]) == printed.end()) seg((first ? "" : "  ") + name(cur[i]), kGained);
+    };
+    tags(d.classes, st ? st->classes : nullptr, st ? std::min<uint32_t>(st->n_classes, 8) : 0, false);
+    tags(d.lrig_types, st ? st->lrig_types : nullptr, st ? std::min<uint32_t>(st->n_lrig_types, 8) : 0, true);
+    if (st && (st->flags & 4)) seg((first ? "" : "  ") + std::string(wxstr(1580)), kGained);
+  }
   const bool lrig = d.type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG);
   if (!d.cost_ena.empty() || (d.type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG | wx::TYPE_ARTS | wx::TYPE_SPELL | wx::TYPE_PIECE)))
     cost_icons(lrig ? wxstr(1128) : wxstr(1048), d.cost_ena, d.color);
@@ -1267,17 +1310,22 @@ void App::draw_card_info() {
   if (d.life_burst) extra += std::string(extra.empty() ? "" : "  ") + "【ライフバースト】";
   if (!extra.empty()) rich_text(extra, 0, dim);
   ImGui::TextDisabled("[%u]", preview_cid_);
-  if (preview_handle_) {
-    const wx_card_info c = game_.card(viewer_, preview_handle_);
-    if (c.known && c.cid == preview_cid_) {
-      std::string now = power_text(c) + " " + state_text(c);
-      if (c.zone < game_.zones().size()) now += "  [" + zone_label(game_.zones()[c.zone].name) + "]";
-      ImGui::TextColored(ImVec4(0.55f, 0.8f, 1.0f, 1), wxstr(1456), now.c_str());
-    }
+  if (now.known) {
+    // 지금 상태(다운·동결·키워드 등)와 놓인 곳. 레벨·파워·리미트는 위 줄에 지금 값으로
+    std::string cur = state_text(now);
+    if (now.zone < game_.zones().size()) cur += "  [" + zone_label(game_.zones()[now.zone].name) + "]";
+    ImGui::TextColored(ImVec4(0.55f, 0.8f, 1.0f, 1), wxstr(1456), cur.c_str());
   }
   if (!t.ability.empty()) {
     ImGui::Separator();
-    rich_text(t.ability);
+    // 능력을 잃었으면: 모두 잃음은 문장 전체를 회색으로, 일부는 표시만
+    if (st && (st->flags & 2)) {
+      ImGui::TextColored(kLost, "%s", wxstr(1579));
+      rich_text(t.ability, 0, ImGui::GetColorU32(kLost));
+    } else {
+      if (st && (st->flags & 1)) ImGui::TextColored(kLost, "%s", wxstr(1578));
+      rich_text(t.ability);
+    }
   }
   // 부여된 능력(「…を得る」): 인쇄 능력과 구별되게 색을 바꾸고, 부여한 카드를 밝힌다
   if (preview_handle_) {
