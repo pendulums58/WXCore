@@ -1,0 +1,50 @@
+-- WXDi-D04-016 コードアート　Ｃヤンデリア
+-- 【常】：対戦相手のスペルの使用コストは《無×1》増える。
+-- 【常】：あなたのトラッシュにスペルがあるかぎり、このシグニのパワーは＋3000され、このシグニによってバニッシュされたシグニはエナゾーンに置かれる代わりにトラッシュに置かれる。
+-- ライフバースト：あなたのトラッシュからシグニとスペルをそれぞれ１枚まで対象とし、それらを手札に加える。
+local s,id=GetID()
+local function spell_in_trash(e) return Duel.GetMatchingGroup(function(x) return x:IsType(TYPE_SPELL) end,e:GetHandlerPlayer(),LOCATION_TRASH,0,nil):GetCount()>0 end
+function s.initial_effect(c)
+  -- [の間] 【常】 2체면 겹친다(FAQ 1)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EFFECT_REDUCE_COST)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetTargetRange(0,1)
+  e1:SetTarget(function(e,x) return x:IsType(TYPE_SPELL) end)
+  e1:SetEnaCost("{C}")
+  e1:SetValue(-1)
+  c:RegisterEffect(e1)
+  -- [の間] 【常】
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_SINGLE)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EFFECT_UPDATE_POWER)
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetCondition(spell_in_trash)
+  e2:SetValue(3000)
+  c:RegisterEffect(e2)
+  -- [の間] 【常】 바니시한 것은 그대로라 「バニッシュされたとき」는 발동한다(FAQ 2)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_FIELD)
+  e3:SetDescription(aux.Ability(id,1))
+  e3:SetCode(EFFECT_MOVE_REDIRECT)
+  e3:SetTargetRange(0,LOCATION_SZONE)
+  e3:SetValue(aux.REDIRECT.KILL_TO_TRASH)
+  e3:SetRange(LOCATION_SZONE)
+  e3:SetCondition(spell_in_trash)
+  c:RegisterEffect(e3)
+  local e4=Effect.CreateEffect(c)
+  e4:SetType(EFFECT_TYPE_LIFEBURST)
+  e4:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
+    if chk==0 then return true end
+    Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_TRASH,0,0,1,nil)
+    Duel.SelectTarget(tp,function(x) return x:IsType(TYPE_SPELL) end,tp,LOCATION_TRASH,0,0,1,nil)
+  end)
+  e4:SetOperation(function(e)
+    local g=Duel.GetTargets():Filter(function(x) return x:IsRelateToEffect(e) end,nil)
+    if g:GetCount()>0 then Duel.SendToHand(g) end
+  end)
+  c:RegisterEffect(e4)
+end
