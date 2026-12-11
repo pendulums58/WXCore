@@ -157,3 +157,59 @@ end]])
   t:expect(t:count(0, "life_cloth") == 5, "막았다: 라이프 " .. t:count(0, "life_cloth"))
   t:expect(t:count(0, "hand") == 1, "막을 때 1장 뽑음: 패 " .. t:count(0, "hand"))
 end)
+
+for _, v in ipairs{{"아츠 4장", 4, true}, {"아츠 3장", 3, false}} do
+  case("ゴシックリヴ・バウンダリー: 리콜렉트 4장 이상이면 파워 제한 없이 패로(" .. v[1] .. ")", "WX24-D1-07 FAQ 1", function(t)
+    base(t)
+    t:put(LV4, 0, "lrig_center")
+    local ART = 250020
+    t:card{cid = ART, type = TYPE_ARTS, color = COLOR_WHITE, cost = ""}
+    for _ = 1, v[2] do t:put(ART, 0, "lrig_trash") end
+    local BIG = 102000
+    t:signi(BIG, 15000, COLOR_RED, 3)
+    local x = t:put(BIG, 1, "signi_left")
+    local arts = t:put(t:no("WX24-D1-07"), 0, "lrig_deck")
+    t:put(WS, 0, "ena")
+    -- 《アタックフェイズアイコン》만 가진 아츠: 내 어택 페이즈 처음에 쓴다
+    t:begin(0, PHASE_ATTACK)
+    t:expect(t:wait(HINT_PRE_ATTACK))
+    t:expect(t:answer(t:action(ACT_USE, arts)))
+    for _ = 1, 20 do
+      t:step()
+      local r = t:request()
+      if not r or (r.player == 0 and (r.hint == HINT_PRE_ATTACK or r.hint == HINT_ATTACK_SIGNI or r.hint == HINT_ATTACK_LRIG)) then break end
+      t:answer(table.unpack(r.options, 1, math.max(r.min, 1)))
+    end
+    t:expect(t:is_in(x, 1, "hand") == v[3], "파워 15000 패로 " .. tostring(v[3]))
+  end)
+end
+
+case("ダーク・ウィップ: 2배 마이너스, 파워 0 이하가 되면 상대 덱 위 2장 트래시", "WX24-D5-05 텍스트", function(t)
+  base(t)
+  t:put(LV4, 0, "lrig_center")
+  local x = t:put(OPP9, 1, "signi_left")
+  local whip = t:put(t:no("WX24-D5-05"), 0, "lrig_deck")
+  local MINUS = 250021
+  t:card{cid = MINUS, type = TYPE_SPELL, color = COLOR_WHITE, cost = ""}
+  t:script(MINUS, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e=Effect.CreateEffect(c)
+  e:SetType(EFFECT_TYPE_ACTIVATE)
+  e:SetOperation(function(e,tp)
+    local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SIGNI,1,1,nil):GetFirst()
+    if tc then aux.AddPower(e,tc,-5000) end
+  end)
+  c:RegisterEffect(e)
+end]])
+  local sp = t:put(MINUS, 0, "hand")
+  t:begin(0, PHASE_MAIN)
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:answer(t:action(ACT_USE, whip)))
+  t:expect(settle(t), "메인 복귀")
+  local deck = t:count(1, "main_deck")
+  t:expect(t:answer(t:action(ACT_USE, sp)))
+  t:expect(settle(t), "메인 복귀")
+  t:expect(not t:is_in(x, 1, "signi_left"), "9000 - 10000 → 바니시: 파워 " .. t:power(x) .. " ltrash " .. t:count(0, "lrig_trash"))
+  t:expect(t:count(1, "main_deck") == deck - 2, "상대 덱 " .. deck .. " → " .. t:count(1, "main_deck"))
+end)

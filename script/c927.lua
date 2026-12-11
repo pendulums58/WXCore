@@ -21,6 +21,7 @@ function s.initial_effect(c)
     local d=Effect.CreateEffect(e:GetHandler())
     d:SetType(EFFECT_TYPE_FIELD)
     d:SetCode(EFFECT_DOUBLE_MINUS)
+    d:SetValue(1)  -- 시그니가 아닌 내 효과도
     d:SetTargetRange(1,0)
     d:SetReset(RESET_PHASE+PHASE_END)
     Duel.RegisterEffect(d,tp)
