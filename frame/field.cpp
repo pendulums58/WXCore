@@ -386,13 +386,16 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
   note_zone(game_.zone(static_cast<uint8_t>(p), "hand"), at(0, y_hand), hand_w, false);
   card_row(cards_of("hand"), at(0, y_hand), 6.4f * cw, hand_w, ho);
 
+  // 장 바깥 가장자리: 창 끝까지(넓은 창에서 남는 자리를 쓴다), 너무 넓으면 -9.3칸까지
+  const float edge = at(-9.3f, 0).x, win = s > 0 ? field_min_.x + 6 : field_max_.x - 6;
+  const float outer = s > 0 ? std::max(edge, std::min(win, at(-6.15f, 0).x)) : std::min(edge, std::max(win, at(-6.15f, 0).x));
   // 플레이어 정보: 에나 줄 바깥(장 가장자리)의 시그니·루리그 줄 높이(상대는 거울로 오른쪽 위)
-  const ImVec2 a = at(-6.15f, g), b = at(-5.12f, y_life - L / 2 - g / 2);
+  const ImVec2 a(outer, at(0, g).y), b = at(-5.12f, y_life - L / 2 - g / 2);
   player_panel(p, ImVec2(std::min(a.x, b.x), std::min(a.y, b.y)), ImVec2(std::max(a.x, b.x), std::max(a.y, b.y)),
                static_cast<int>(life.size()));
   // SD 캐릭터 칸: 라이프·패 줄의 바깥 끝(내 쪽 왼쪽, 상대 쪽 오른쪽). 그리기는 draw_speech가 장 맨 위에
   {
-    const ImVec2 c0 = at(-6.15f, y_life - L / 2), c1 = at(-3.4f, y_hand + hand_w * kRatio / 2);
+    const ImVec2 c0(outer, at(0, y_life - L / 2).y), c1 = at(-3.4f, y_hand + hand_w * kRatio / 2);
     const int k = p == viewer_ ? 0 : 1;
     sd_lo_[k] = ImVec2(std::min(c0.x, c1.x), std::min(c0.y, c1.y));
     sd_hi_[k] = ImVec2(std::max(c0.x, c1.x), std::max(c0.y, c1.y));
@@ -468,12 +471,21 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   const FieldModel& m = game_.model(viewer_);
   const wx_player_info& info = m.player(p);
   const float fs = ImGui::GetFontSize(), pad = fs * 0.5f;
-  // 프사(있을 때): 칸 위쪽에 칸 너비 그대로 정사각형, 정보는 그 아래
+  // 프사(있을 때): 칸이 넓으면 신분증처럼 왼쪽에 정사각형, 정보는 오른쪽(정보 칸은 글자 8자 남짓).
+  // 좁으면(창이 좁아 장 바깥 자리가 없다) 위에 정사각형, 정보는 그 아래
   const std::string avatar = player_avatar(p);
-  const float av = avatar.empty() ? 0.0f : std::max(0.0f, std::min(hi.x - lo.x - pad, (hi.y - lo.y) * 0.5f));
+  const float info_w = fs * 8;
+  float av = 0;
+  bool side = false;
+  if (!avatar.empty()) {
+    av = std::min(hi.y - lo.y - pad, hi.x - lo.x - pad * 1.5f - info_w);
+    side = av >= fs * 3;
+    if (!side) av = std::max(0.0f, std::min(hi.x - lo.x - pad, (hi.y - lo.y) * 0.5f));
+  }
   if (av > 0) draw_avatar(dl, avatar, ImVec2(lo.x + pad / 2, lo.y + pad / 2), ImVec2(lo.x + pad / 2 + av, lo.y + pad / 2 + av));
-  const float x0 = lo.x + pad, w = hi.x - lo.x;  // 정보 칸 왼쪽·너비(양쪽 여백 포함)
-  float y = lo.y + (av > 0 ? av + pad : pad);
+  const float x0 = side ? lo.x + av + pad * 1.5f : lo.x + pad;  // 정보 칸 왼쪽
+  const float w = hi.x - x0 + pad;                              // 정보 칸 너비(양쪽 여백 포함)
+  float y = lo.y + (av > 0 && !side ? av + pad : pad);
   auto line = [&](float size, ImU32 col, const std::string& s) {
     dl->AddText(nullptr, fit_size(size, s, w - 2 * pad), ImVec2(x0, y), col, s.c_str());
     y += size * 1.35f;
