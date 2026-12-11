@@ -387,15 +387,22 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
 
   // 플레이어 정보: 에나 줄 아래, 라이프·패 줄 왼쪽(상대는 거울로 오른쪽 위)
   ImVec2 a = at(-5.05f, y_life - L / 2), b = at(-3.4f, y_hand + hand_w * kRatio / 2);
-  // 프사가 있으면 칸 너비를 정사각형 프사(칸 높이의 절반까지)에 맞춘다. 바깥쪽 가장자리(a)는 그대로
+  // 프사가 있으면 바깥쪽(장 가장자리 쪽 빈자리)으로 그림 칸만큼 늘린다. 정보 칸 너비는 그대로
   if (!player_avatar(p).empty()) {
-    const float pad = ImGui::GetFontSize() * 0.5f, w = std::abs(b.x - a.x);
-    const float side = std::min(w - pad, std::abs(b.y - a.y) * 0.5f);
-    b.x = a.x + (b.x > a.x ? 1.0f : -1.0f) * (side + pad);
+    const float side = avatar_side(std::abs(b.x - a.x), std::abs(b.y - a.y), false);
+    a.x -= (b.x > a.x ? 1.0f : -1.0f) * (side + ImGui::GetFontSize() * 0.5f);
   }
   player_panel(p, ImVec2(std::min(a.x, b.x), std::min(a.y, b.y)), ImVec2(std::max(a.x, b.x), std::max(a.y, b.y)),
                static_cast<int>(life.size()));
   ImGui::PopID();
+}
+
+// 플레이어 칸의 정사각형 프사 한 변: 칸 높이(여백 빼고)와 정보 칸 너비의 0.58배(장 바깥 빈자리에 들어가는 만큼) 중 작은 쪽.
+// whole이면 w는 프사까지 늘린 칸 전체 너비
+float App::avatar_side(float w, float h, bool whole) const {
+  const float pad = ImGui::GetFontSize() * 0.5f, k = 0.58f;
+  const float by_w = whole ? k * (w - pad) / (1 + k) : k * w;
+  return std::max(0.0f, std::min(h - pad, by_w));
 }
 
 std::string App::player_name(int p) const {
@@ -420,35 +427,22 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   const FieldModel& m = game_.model(viewer_);
   const wx_player_info& info = m.player(p);
   const float fs = ImGui::GetFontSize(), pad = fs * 0.5f;
+  // 프사(있을 때): 신분증처럼 왼쪽에 정사각형 그림 칸(칸 너비는 부르는 쪽이 늘린다), 정보는 그 오른쪽
+  const std::string avatar = player_avatar(p);
+  // 칸 너비 = 프사 + 여백 + 정보 칸이므로 정보 칸 너비로 되돌려 같은 한 변을 얻는다
+  const float av = avatar.empty() ? 0.0f : avatar_side(hi.x - lo.x, hi.y - lo.y, true);
+  if (av > 0) draw_avatar(dl, avatar, ImVec2(lo.x + pad / 2, lo.y + pad / 2), ImVec2(lo.x + pad / 2 + av, lo.y + pad / 2 + av));
+  const float x0 = lo.x + (av > 0 ? av + pad * 1.5f : pad);  // 정보 칸 왼쪽
+  const float w = hi.x - x0 + pad;                           // 정보 칸 너비(양쪽 여백 포함)
   float y = lo.y + pad;
   auto line = [&](float size, ImU32 col, const std::string& s) {
-    dl->AddText(nullptr, fit_size(size, s, (hi.x - lo.x) - 2 * pad), ImVec2(lo.x + pad, y), col, s.c_str());
+    dl->AddText(nullptr, fit_size(size, s, w - 2 * pad), ImVec2(x0, y), col, s.c_str());
     y += size * 1.35f;
   };
-  const float w = hi.x - lo.x;
   std::string name = player_name(p);
   if (name.empty()) name = "P" + std::to_string(p + 1);
-  name += p == viewer_ ? wxstr(1122) : wxstr(1121);
-  const ImU32 name_col = p == viewer_ ? IM_COL32(120, 200, 255, 255) : IM_COL32(255, 140, 120, 255);
-  // 프사(있을 때): 칸 위쪽 정사각형(칸 너비는 부르는 쪽이 프사에 맞춘다),
-  // 이름은 그 왼쪽 아래 구석에 외곽선을 둘러 겹치고 코인은 바로 밑에
-  const std::string avatar = player_avatar(p);
-  if (!avatar.empty()) {
-    const float aw = std::min(w - pad, (hi.y - lo.y) * 0.5f), ah = aw;
-    const ImVec2 a(lo.x + pad / 2, lo.y + pad / 2), b(a.x + aw, a.y + ah);
-    draw_avatar(dl, avatar, a, b);
-    const float size = fit_size(fs, name, aw - pad);
-    const ImVec2 np(a.x + pad * 0.6f, b.y - size * 1.2f);
-    const float o = std::max(1.0f, size * 0.1f);
-    for (int k = 0; k < 16; ++k) {  // 외곽
-      const float t = k * 3.14159265f / 8;
-      dl->AddText(nullptr, size, ImVec2(np.x + std::cos(t) * o, np.y + std::sin(t) * o), IM_COL32(12, 14, 20, 255), name.c_str());
-    }
-    dl->AddText(nullptr, size, np, name_col, name.c_str());
-    y = b.y + pad * 0.6f;
-  } else {
-    line(fs, name_col, name);
-  }
+  if (av <= 0) name += p == viewer_ ? wxstr(1122) : wxstr(1121);  // 프사가 있으면 색으로만 구별
+  line(fs, p == viewer_ ? IM_COL32(120, 200, 255, 255) : IM_COL32(255, 140, 120, 255), name);
 
   // 코인: 상한 5개 자리, 가진 만큼 밝게
   const float icon = std::min(fs * 1.3f, (w - 2 * pad) / 5.4f);
@@ -457,7 +451,7 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
     if (!seg.image.empty()) coin_path = seg.image;
   const Texture& coin = coin_path.empty() ? Texture{} : tex_.path(coin_path);
   for (int i = 0; i < 5; ++i) {
-    const ImVec2 c0(lo.x + pad + i * icon * 1.08f, y), c1(c0.x + icon, c0.y + icon);
+    const ImVec2 c0(x0 + i * icon * 1.08f, y), c1(c0.x + icon, c0.y + icon);
     const bool have = i < static_cast<int>(info.coins);
     if (coin.id)
       dl->AddImage(coin.id, c0, c1, ImVec2(0, 0), ImVec2(1, 1), have ? IM_COL32_WHITE : IM_COL32(255, 255, 255, 45));
@@ -489,10 +483,10 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   }
   if (!badges.empty()) {
     const float bs = std::min(fs * 1.5f, (w - 2 * pad) / 5.6f), gap = bs * 0.22f;
-    float x = lo.x + pad;
+    float x = x0;
     for (const Badge& bd : badges) {
       if (x + bs > hi.x - pad) {  // 줄이 차면 다음 줄
-        x = lo.x + pad;
+        x = x0;
         y += bs + gap;
       }
       const ImVec2 a(x, y), b(x + bs, y + bs);
@@ -556,7 +550,7 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
     ImGui::PopID();
   }
   CardOpt opt;
-  opt.stats = std::string(name).rfind("signi", 0) == 0;
+  opt.stats = std::string(name).rfind("signi", 0) == 0 || std::string(name).rfind("lrig_", 0) == 0;
   // 【トラップ】: 칸 왼쪽 아래, 【シード】: 오른쪽 아래에 작게. 겹치면 이쪽이 눌리게 먼저 넣고, 시그니 위에 다시 그린다
   const uint32_t trap = z >= 0 ? game_.model(viewer_).trap(static_cast<uint16_t>(z)) : 0;
   const float tw = cw * 0.34f;
@@ -705,6 +699,12 @@ void App::card_widget(uint32_t handle, ImVec2 c, float w, const CardOpt& opt) {
   const ImVec2 box = rot ? ImVec2(h, w) : ImVec2(w, h);  // 화면상 사각형
   if (opt.stats && info.known && (info.type & 0x2))
     badge(dl, fs * 1.1f, ImVec2(c.x, c.y + box.y / 2 - fs * 0.8f), IM_COL32(0, 0, 0, 200), std::to_string(info.power));
+  // 장의 루리그: 레벨·리미트(어시스트 루리그는 레벨만). 시그니 파워처럼 카드 아래쪽에
+  if (opt.stats && info.known && (info.type & (0x1 | 0x10))) {
+    std::string st = "Lv" + std::to_string(info.level);
+    if (info.type & 0x1) st += wxstr(1029) + std::to_string(info.limit);
+    badge(dl, fit_size(fs * 1.1f, st, box.x * 0.85f), ImVec2(c.x, c.y + box.y / 2 - fs * 0.8f), IM_COL32(0, 0, 0, 200), st);
+  }
   if (info.n_under)
     badge(dl, fs, ImVec2(c.x + box.x / 2 - fs, c.y - box.y / 2 + fs * 0.8f), IM_COL32(60, 60, 80, 230),
           "+" + std::to_string(info.n_under));

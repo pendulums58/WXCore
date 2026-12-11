@@ -141,6 +141,7 @@ class App {
   void cost_icons(const char* label, const std::string& cost, uint8_t card_color);
   static float icon_count(ImDrawList* dl, float right, float bottom, float size, const std::string& num, bool draw = true);
   std::string player_name(int p) const;
+  float avatar_side(float w, float h, bool whole) const;  // 플레이어 칸 프사 한 변
   std::string player_avatar(int p) const;  // 그 자리의 프사 파일 이름(온라인은 방 상태, 혼자 하기는 내 자리만)
   void draw_avatar(ImDrawList* dl, const std::string& file, ImVec2 a, ImVec2 b);  // 없거나 못 읽으면 아무것도 안 그린다
   void field_slot(int p, const char* name, ImVec2 c, float cw);
