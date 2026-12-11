@@ -424,12 +424,14 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   if (name.empty()) name = "P" + std::to_string(p + 1);
   name += p == viewer_ ? wxstr(1122) : wxstr(1121);
   const ImU32 name_col = p == viewer_ ? IM_COL32(120, 200, 255, 255) : IM_COL32(255, 140, 120, 255);
-  // 프사(있을 때): 칸 위쪽 정사각형, 이름은 그 왼쪽 아래 구석에 외곽선을 둘러 겹치고 코인은 바로 밑에
+  // 프사(있을 때): 칸 위쪽에 칸 너비 그대로(높이는 칸의 절반까지, 넘치면 위아래를 잘라 넓적하게),
+  // 이름은 그 왼쪽 아래 구석에 외곽선을 둘러 겹치고 코인은 바로 밑에
   const std::string avatar = player_avatar(p);
-  if (const float av = avatar.empty() ? 0.0f : std::min(w - 2 * pad, (hi.y - lo.y) * 0.42f); av > 0) {
-    const ImVec2 a(lo.x + pad, y), b(a.x + av, a.y + av);
+  if (!avatar.empty()) {
+    const float aw = w - pad, ah = std::min(aw, (hi.y - lo.y) * 0.5f);
+    const ImVec2 a(lo.x + pad / 2, lo.y + pad / 2), b(a.x + aw, a.y + ah);
     draw_avatar(dl, avatar, a, b);
-    const float size = fit_size(fs, name, av - pad);
+    const float size = fit_size(fs, name, aw - pad);
     const ImVec2 np(a.x + pad * 0.6f, b.y - size * 1.2f);
     const float o = std::max(1.0f, size * 0.1f);
     for (int k = 0; k < 16; ++k) {  // 외곽
