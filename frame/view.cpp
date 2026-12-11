@@ -236,12 +236,12 @@ void App::draw_avatar(ImDrawList* dl, const std::string& file, ImVec2 a, ImVec2 
   dl->AddRect(a, b, IM_COL32(90, 100, 130, 255), 6.0f);
 }
 
-std::pair<ImVec2, ImVec2> App::draw_sd(ImDrawList* dl, const std::string& file, ImVec2 a, ImVec2 b) {
+std::pair<ImVec2, ImVec2> App::draw_sd(ImDrawList* dl, const std::string& file, ImVec2 a, ImVec2 b, float align) {
   if (file.empty()) return {a, a};
   const Texture& t = tex_.path(wxtest::data_dir() + "/sd/" + file);
   if (!t.id) return {a, a};
   const float s = std::min((b.x - a.x) / t.w, (b.y - a.y) / t.h), w = t.w * s, h = t.h * s;
-  const ImVec2 lo((a.x + b.x - w) / 2, b.y - h), hi(lo.x + w, b.y);
+  const ImVec2 lo(a.x + (b.x - a.x - w) * align, b.y - h), hi(lo.x + w, b.y);
   dl->AddImage(t.id, lo, hi);
   return {lo, hi};
 }

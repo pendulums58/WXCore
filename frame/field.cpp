@@ -386,31 +386,19 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
   note_zone(game_.zone(static_cast<uint8_t>(p), "hand"), at(0, y_hand), hand_w, false);
   card_row(cards_of("hand"), at(0, y_hand), 6.4f * cw, hand_w, ho);
 
-  // 플레이어 정보: 에나 줄 아래, 라이프·패 줄 왼쪽(상대는 거울로 오른쪽 위)
-  ImVec2 a = at(-5.05f, y_life - L / 2), b = at(-3.4f, y_hand + hand_w * kRatio / 2);
-  // 프사가 있으면 바깥쪽(장 가장자리 쪽 빈자리)으로 그림 칸만큼 늘린다. 정보 칸 너비는 그대로
-  if (!player_avatar(p).empty()) {
-    const float side = avatar_side(std::abs(b.x - a.x), std::abs(b.y - a.y), false);
-    a.x -= (b.x > a.x ? 1.0f : -1.0f) * (side + ImGui::GetFontSize() * 0.5f);
-  }
+  // 플레이어 정보: 에나 줄 바깥(장 가장자리)의 시그니·루리그 줄 높이(상대는 거울로 오른쪽 위)
+  const ImVec2 a = at(-6.15f, g), b = at(-5.12f, y_life - L / 2 - g / 2);
   player_panel(p, ImVec2(std::min(a.x, b.x), std::min(a.y, b.y)), ImVec2(std::max(a.x, b.x), std::max(a.y, b.y)),
                static_cast<int>(life.size()));
-  // SD 캐릭터 칸: 에나 줄 바깥(장 가장자리)의 시그니·루리그 줄 높이. 그리기는 draw_speech가 장 맨 위에
+  // SD 캐릭터 칸: 라이프·패 줄의 바깥 끝(내 쪽 왼쪽, 상대 쪽 오른쪽). 그리기는 draw_speech가 장 맨 위에
   {
-    const ImVec2 c0 = at(-6.15f, g), c1 = at(-5.1f, y_life - L / 2 - g / 2);
+    const ImVec2 c0 = at(-6.15f, y_life - L / 2), c1 = at(-3.4f, y_hand + hand_w * kRatio / 2);
     const int k = p == viewer_ ? 0 : 1;
     sd_lo_[k] = ImVec2(std::min(c0.x, c1.x), std::min(c0.y, c1.y));
     sd_hi_[k] = ImVec2(std::max(c0.x, c1.x), std::max(c0.y, c1.y));
+    sd_align_[k] = c0.x < c1.x ? 0.0f : 1.0f;  // 바깥쪽에 붙인다
   }
   ImGui::PopID();
-}
-
-// 플레이어 칸의 정사각형 프사 한 변: 칸 높이(여백 빼고)와 정보 칸 너비의 0.58배(장 바깥 빈자리에 들어가는 만큼) 중 작은 쪽.
-// whole이면 w는 프사까지 늘린 칸 전체 너비
-float App::avatar_side(float w, float h, bool whole) const {
-  const float pad = ImGui::GetFontSize() * 0.5f, k = 0.58f;
-  const float by_w = whole ? k * (w - pad) / (1 + k) : k * w;
-  return std::max(0.0f, std::min(h - pad, by_w));
 }
 
 // SD 캐릭터와 말풍선: 고른 그림이 있는 자리만. 말풍선은 장 쪽으로 펼치고 3초쯤 뒤 흐려지며 사라진다
@@ -420,7 +408,7 @@ void App::draw_speech() {
   const float fs = ImGui::GetFontSize();
   for (int k = 0; k < 2; ++k) {
     if (sd_[k].empty() || sd_hi_[k].x <= sd_lo_[k].x) continue;
-    const auto [lo, hi] = draw_sd(dl, sd_[k], sd_lo_[k], sd_hi_[k]);
+    const auto [lo, hi] = draw_sd(dl, sd_[k], sd_lo_[k], sd_hi_[k], sd_align_[k]);
     const Speech& sp = speech_[k];
     const double age = now - sp.t0, life = 3.2;
     if (sp.text.empty() || age < 0 || age > life || hi.x <= lo.x) continue;
@@ -480,14 +468,12 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   const FieldModel& m = game_.model(viewer_);
   const wx_player_info& info = m.player(p);
   const float fs = ImGui::GetFontSize(), pad = fs * 0.5f;
-  // 프사(있을 때): 신분증처럼 왼쪽에 정사각형 그림 칸(칸 너비는 부르는 쪽이 늘린다), 정보는 그 오른쪽
+  // 프사(있을 때): 칸 위쪽에 칸 너비 그대로 정사각형, 정보는 그 아래
   const std::string avatar = player_avatar(p);
-  // 칸 너비 = 프사 + 여백 + 정보 칸이므로 정보 칸 너비로 되돌려 같은 한 변을 얻는다
-  const float av = avatar.empty() ? 0.0f : avatar_side(hi.x - lo.x, hi.y - lo.y, true);
+  const float av = avatar.empty() ? 0.0f : std::max(0.0f, std::min(hi.x - lo.x - pad, (hi.y - lo.y) * 0.5f));
   if (av > 0) draw_avatar(dl, avatar, ImVec2(lo.x + pad / 2, lo.y + pad / 2), ImVec2(lo.x + pad / 2 + av, lo.y + pad / 2 + av));
-  const float x0 = lo.x + (av > 0 ? av + pad * 1.5f : pad);  // 정보 칸 왼쪽
-  const float w = hi.x - x0 + pad;                           // 정보 칸 너비(양쪽 여백 포함)
-  float y = lo.y + pad;
+  const float x0 = lo.x + pad, w = hi.x - lo.x;  // 정보 칸 왼쪽·너비(양쪽 여백 포함)
+  float y = lo.y + (av > 0 ? av + pad : pad);
   auto line = [&](float size, ImU32 col, const std::string& s) {
     dl->AddText(nullptr, fit_size(size, s, w - 2 * pad), ImVec2(x0, y), col, s.c_str());
     y += size * 1.35f;

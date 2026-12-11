@@ -141,11 +141,10 @@ class App {
   void cost_icons(const char* label, const std::string& cost, uint8_t card_color);
   static float icon_count(ImDrawList* dl, float right, float bottom, float size, const std::string& num, bool draw = true);
   std::string player_name(int p) const;
-  float avatar_side(float w, float h, bool whole) const;  // 플레이어 칸 프사 한 변
   std::string player_avatar(int p) const;  // 그 자리의 프사 파일 이름(온라인은 방 상태, 혼자 하기는 내 자리만)
   void draw_avatar(ImDrawList* dl, const std::string& file, ImVec2 a, ImVec2 b);  // 없거나 못 읽으면 아무것도 안 그린다
-  // SD 캐릭터(sd/의 그림): 칸 안에 비율 그대로, 아래 가운데에 맞춘다. 그린 사각형(못 그리면 a==b)
-  std::pair<ImVec2, ImVec2> draw_sd(ImDrawList* dl, const std::string& file, ImVec2 a, ImVec2 b);
+  // SD 캐릭터(sd/의 그림): 칸 안에 비율 그대로, 아래에 맞춘다(가로는 align 0 왼쪽 ~ 1 오른쪽). 그린 사각형(못 그리면 a==b)
+  std::pair<ImVec2, ImVec2> draw_sd(ImDrawList* dl, const std::string& file, ImVec2 a, ImVec2 b, float align = 0.5f);
   void draw_speech();  // SD 캐릭터와 말풍선(장 위에, 양쪽 draw_side 뒤)
   bool pick_picture(const char* id, const char* folder, std::string& cur, bool sd);  // 설정의 그림 고르기 칸. 바뀌면 true
   void field_slot(int p, const char* name, ImVec2 c, float cw);
@@ -306,6 +305,7 @@ class App {
   };
   Speech speech_[2];
   ImVec2 sd_lo_[2], sd_hi_[2];  // 이번 프레임 SD 캐릭터 칸(draw_side가 채운다)
+  float sd_align_[2] = {0.0f, 1.0f};  // 칸 안 가로 위치(바깥쪽)
   std::map<uint32_t, Spot> card_spot_, card_spot_prev_;  // 이번·지난 프레임에 그린 카드 자리
   std::map<int, Spot> zone_spot_, zone_spot_prev_;       // 존 자리(더미·칸·패 줄 가운데)
   int spot_frame_ = -1;  // 장을 마지막으로 그린 프레임
