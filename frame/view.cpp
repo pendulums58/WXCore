@@ -5,6 +5,7 @@
 #include "auth.h"
 
 #include "core_loader.h"
+#include "theme.h"
 
 #include <imgui.h>
 
@@ -99,6 +100,7 @@ void App::load_settings() {
   if (const wxtest::Json* v = j.get("nickname"); v && v->str()) std::snprintf(nick_, sizeof nick_, "%s", v->str()->c_str());
   if (const wxtest::Json* v = j.get("avatar"); v && v->str()) avatar_ = *v->str();
   if (const wxtest::Json* v = j.get("sd"); v && v->str()) sd_ = *v->str();
+  if (const wxtest::Json* v = j.get("theme_color"); v && v->num()) theme::set_accent(static_cast<int>(*v->num()));
 }
 
 void App::save_settings() {
@@ -122,7 +124,7 @@ void App::save_settings() {
   f << "\n  },\n  \"sfx_volume\": " << sounds_.sfx_volume << ",\n  \"bgm_volume\": " << sounds_.bgm_volume
     << ",\n  \"bgm_on\": " << (sounds_.bgm_on ? "true" : "false") << ",\n  \"nickname\": \"" << json_escape(nick_)
     << "\",\n  \"avatar\": \"" << json_escape(avatar_) << "\",\n  \"sd\": \"" << json_escape(sd_)
-    << "\"\n}\n";
+    << "\",\n  \"theme_color\": " << theme::accent() << "\n}\n";
 }
 
 // 설정 탭 「화면」(그림 자리 고르기·이동 연출)과 「소리」. 바꾸면 바로 저장한다.
@@ -136,6 +138,25 @@ void App::draw_display_settings() {
   }
   if (ImGui::BeginTabItem(wxstr(1434))) {
     const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    // 테마 색: 카드 6색(백·적·청·녹·흑·무)의 프레임 색
+    ImGui::SeparatorText(wxstr(1587));
+    {
+      const float u = theme::unit(), d = 26 * u;
+      ImDrawList* dl = ImGui::GetWindowDrawList();
+      for (int i = 0; i < theme::kColors; ++i) {
+        if (i) ImGui::SameLine();
+        ImGui::PushID(i);
+        if (ImGui::InvisibleButton("theme", ImVec2(d, d)) && i != theme::accent()) {
+          theme::set_accent(i);
+          changed = true;
+        }
+        const ImVec2 a = ImGui::GetItemRectMin(), c(a.x + d / 2, a.y + d / 2);
+        dl->AddCircleFilled(c, d / 2 - 3 * u, theme::swatch(i), 24);
+        if (i == theme::accent()) dl->AddCircle(c, d / 2 - 0.5f * u, IM_COL32_WHITE, 24, 2 * u);
+        else if (ImGui::IsItemHovered()) dl->AddCircle(c, d / 2 - 0.5f * u, IM_COL32(200, 200, 210, 160), 24, 1.5f * u);
+        ImGui::PopID();
+      }
+    }
     for (const auto& k : kSkins) {
       ImGui::SeparatorText(k.label);
       ImGui::PushTextWrapPos(0.0f);
@@ -357,7 +378,15 @@ bool App::draw_skin_bg(const char* slot, ImVec2 pos, ImVec2 size, int dim) {
 }
 
 // 대전 밖 화면의 배경 그림(textures/menu_bg): 창을 덮도록 잘라 붙인다
-void App::draw_menu_bg(ImVec2 size) { draw_skin_bg("menu_bg", ImVec2(0, 0), size, 90); }
+// 그림이 없으면 옅은 회로 무늬
+void App::draw_menu_bg(ImVec2 size) {
+  if (draw_skin_bg("menu_bg", ImVec2(0, 0), size, 90)) return;
+  ImDrawList* dl = ImGui::GetBackgroundDrawList();
+  // 위는 조금 밝게(유리빛), 아래로 어둡게
+  dl->AddRectFilledMultiColor(ImVec2(0, 0), size, theme::bg(), theme::bg(), theme::bg(), theme::bg());
+  dl->AddRectFilledMultiColor(ImVec2(0, 0), size, theme::glass(0.07f), theme::glass(0.07f), theme::glass(0), theme::glass(0));
+  theme::circuit(dl, ImVec2(0, 0), size, 7, 0.55f);
+}
 
 App::~App() {
   ai_stop();
@@ -401,10 +430,48 @@ void App::reload_deck_list() {
 }
 
 void App::draw_menu(ImVec2 size) {
+  // 유리판(theme.h): 위에 제목·부제·구분선(오른쪽 위에 버전 태그), 가운데 버튼, 아래 클라이언트·코어 버전
+  const float u = theme::unit(), fs = ImGui::GetFontSize();
+  const float pad = 26 * u, tfs = fs * 1.7f, sfs = fs * 0.72f, foot_h = fs + 20 * u;
+  const float head_h = 20 * u + tfs + 2 * u + sfs + 16 * u;
   ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad, 0));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
   ImGui::Begin("Batoru Path", nullptr,
-               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove);
-  const ImVec2 b(280, ImGui::GetFrameHeight() * 1.8f);
+               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove |
+                   ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBackground);
+  ImGui::PopStyleVar(2);
+  {
+    // 크기는 지난 프레임 것(내용에 맞춰 자란다)
+    const ImVec2 wp = ImGui::GetWindowPos(), ws = ImGui::GetWindowSize(), we(wp.x + ws.x, wp.y + ws.y);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->PushClipRect(wp, we, false);
+    theme::panel(dl, wp, we, 20251210, 0.45f);
+    const float l = wp.x + pad, r = we.x - pad;
+    float y = wp.y + 20 * u;
+    theme::glow_text(dl, ImVec2(l, y), tfs, IM_COL32_WHITE, "BATORU PATH");
+    y += tfs + 2 * u;
+    dl->AddText(ImGui::GetFont(), sfs, ImVec2(l + 2 * u, y), theme::line(0.6f), "WIXOSS SIMULATOR");
+    // 구분선: 왼쪽은 강조색 굵은 마디, 오른쪽 끝은 노드 점
+    y += sfs + 9 * u;
+    dl->AddLine(ImVec2(l, y), ImVec2(r - 4 * u, y), theme::line(0.35f), u);
+    dl->AddLine(ImVec2(l, y), ImVec2(l + 46 * u, y), theme::hi(), 2.5f * u);
+    dl->AddCircleFilled(ImVec2(r - 2 * u, y), 2.2f * u, theme::hi(), 10);
+    // 오른쪽 위 버전 태그
+    const char* vtag = "v" WX_CLIENT_VERSION;
+    const float th = fs * 0.95f, tw = ImGui::GetFont()->CalcTextSizeA(std::min(fs * 0.85f, th * 0.8f), FLT_MAX, 0, vtag).x + 1 + 14 * u;
+    theme::tag(dl, ImVec2(r - tw, wp.y + 20 * u + (tfs - th) / 2), vtag, th);
+    // 아래: 클라이언트·코어 버전
+    const CoreInfo& ci = core_info();
+    char ver[160];
+    std::snprintf(ver, sizeof ver, wxstr(1534), WX_CLIENT_VERSION, ci.major, ci.minor, ci.from_repo ? wxstr(1406) : wxstr(1533));
+    const float vy = we.y - foot_h + 6 * u;
+    dl->AddLine(ImVec2(l, vy), ImVec2(r, vy), theme::line(0.18f), u);
+    dl->AddText(ImGui::GetFont(), sfs, ImVec2(l, vy + (foot_h - 6 * u - sfs) / 2), theme::line(0.55f), ver);
+    dl->PopClipRect();
+  }
+  ImGui::Dummy(ImVec2(0, head_h));
+  const ImVec2 b(300 * u, ImGui::GetFrameHeight() * 1.7f);
   if (!db_.is_open()) {
     ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), wxstr(1518), db_.error().c_str());
     ImGui::TextUnformatted(wxstr(1517));
@@ -412,7 +479,6 @@ void App::draw_menu(ImVec2 size) {
   for (const auto& w : db_.warnings()) ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), wxstr(1535), w.c_str());
   {
     const CoreInfo& ci = core_info();
-    ImGui::TextDisabled(wxstr(1534), WX_CLIENT_VERSION, ci.major, ci.minor, ci.from_repo ? wxstr(1406) : wxstr(1533));
     // 클라이언트 업데이트
     switch (updater_.state()) {
       case Updater::Available:
@@ -435,31 +501,32 @@ void App::draw_menu(ImVec2 size) {
   }
   draw_repo_section();
   if (!repo_notice_.empty()) ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), "%s", repo_notice_.c_str());
-  if (ImGui::Button(wxstr(1528), b)) {
+  if (theme::plate_button(wxstr(1528), b)) {
     reload_deck_list();
     ai_opponent_ = true;
     screen_ = Screen::Solo;
   }
-  if (ImGui::Button(wxstr(1527), b)) {
+  if (theme::plate_button(wxstr(1527), b)) {
     reload_deck_list();
     ai_opponent_ = false;
     screen_ = Screen::Solo;
   }
-  if (ImGui::Button(wxstr(1526), b)) screen_ = Screen::DeckEdit;
-  if (ImGui::Button(wxstr(1369), b)) {
+  if (theme::plate_button(wxstr(1526), b)) screen_ = Screen::DeckEdit;
+  if (theme::plate_button(wxstr(1369), b)) {
     reload_replay_list();
     screen_ = Screen::Replay;
   }
-  if (ImGui::Button(wxstr(1306), b)) {
+  if (theme::plate_button(wxstr(1306), b)) {
     reload_deck_list();
     my_deck_cached_ = -1;
     screen_ = Screen::Host;
   }
-  if (ImGui::Button(wxstr(1525), b)) {
+  if (theme::plate_button(wxstr(1525), b)) {
     reload_deck_list();
     screen_ = Screen::Join;
   }
-  if (ImGui::Button(wxstr(1471), b)) settings_open_ = true;
+  if (theme::plate_button(wxstr(1471), b)) settings_open_ = true;
+  ImGui::Dummy(ImVec2(0, foot_h));
   ImGui::End();
   if (settings_open_) {
     ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
@@ -1186,13 +1253,26 @@ void App::draw_info_panel(ImVec2 pos, ImVec2 size) {
     w = h / ratio;
   }
   ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (avail - w) * 0.5f);
+  {
+    // 그림 뒤에 옅은 회로, 그림 둘레는 얇은 선 + 모서리 괄호. 오른쪽 끝은 장과 가르는 얇은 선(위쪽 마디는 강조색)
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float u = theme::unit();
+    const ImVec2 p = ImGui::GetCursorScreenPos(), end(pos.x + size.x, pos.y + size.y);
+    dl->PushClipRect(pos, end, false);
+    theme::circuit(dl, pos, ImVec2(end.x, p.y + h + 10 * u), 77, 0.6f);
+    theme::brackets(dl, p, ImVec2(p.x + w, p.y + h));
+    dl->AddLine(ImVec2(end.x - u, pos.y), ImVec2(end.x - u, end.y), theme::line(0.3f), u);
+    dl->AddLine(ImVec2(end.x - u, pos.y), ImVec2(end.x - u, pos.y + 60 * u), theme::hi(), 2 * u);
+    dl->PopClipRect();
+  }
   if (t.id) {
     ImGui::Image(t.id, ImVec2(w, h));
   } else {
     const ImVec2 p = ImGui::GetCursorScreenPos();
-    ImGui::GetWindowDrawList()->AddRectFilled(p, ImVec2(p.x + w, p.y + h), IM_COL32(40, 44, 56, 255), 8.0f);
+    ImGui::GetWindowDrawList()->AddRectFilled(p, ImVec2(p.x + w, p.y + h), theme::glass(0.06f));
     ImGui::Dummy(ImVec2(w, h));
   }
+  ImGui::Dummy(ImVec2(0, 8 * theme::unit()));  // 프레임 판 아래
   if (strip) ed_print_strip();
   else if (!game_.running() && screen_ == Screen::DeckEdit && preview_cid_)
     if (const int n = db_.print_count(preview_cid_); n > 1)
@@ -1226,14 +1306,29 @@ void App::draw_card_info() {
   wx::CardData d;
   game_.db().read(preview_cid_, d);
   ImGui::PushTextWrapPos(0.0f);
-  ImGui::TextUnformatted(t.name.c_str());
-  // 양면 카드: 다른 면으로 바꿔 본다(뒷면은 덱 목록에 없으므로 여기서만 본다)
-  if (const wx::Cid back = game_.db().back_of(preview_cid_), front = game_.db().front_of(preview_cid_); back || front) {
-    ImGui::SameLine();
-    if (ImGui::SmallButton(back ? wxstr(1469) : wxstr(1468))) preview_cid_ = back ? back : front;
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  const float u = theme::unit(), fs = ImGui::GetFontSize();
+  // 이름: 제목 줄(유리 띠 + 왼쪽 강조 막대 + 아래 회로 선)
+  {
+    const wx::Cid back = game_.db().back_of(preview_cid_), front = game_.db().front_of(preview_cid_);
+    const char* flip = back ? wxstr(1469) : front ? wxstr(1468) : nullptr;
+    const float avail = ImGui::GetContentRegionAvail().x;
+    const float btn_w = flip ? ImGui::CalcTextSize(flip).x + ImGui::GetStyle().FramePadding.x * 2 : 0;
+    const float nfs = fs * 1.1f, wrap = avail - 16 * u - (flip ? btn_w + 6 * u : 0);
+    const ImVec2 ns = ImGui::GetFont()->CalcTextSizeA(nfs, FLT_MAX, wrap, t.name.c_str());
+    const ImVec2 start = ImGui::GetCursorScreenPos(), a(start.x, start.y + 2 * u), b(start.x + avail, a.y + ns.y + 10 * u);
+    theme::title_strip(dl, a, b);
+    theme::glow_text(dl, ImVec2(a.x + 10 * u, a.y + 5 * u), nfs, IM_COL32_WHITE, t.name.c_str(), wrap);
+    // 양면 카드: 다른 면으로 바꿔 본다(뒷면은 덱 목록에 없으므로 여기서만 본다)
+    if (flip) {
+      ImGui::SetCursorScreenPos(ImVec2(b.x - btn_w - 4 * u, (a.y + b.y - ImGui::GetFrameHeight() * 0.8f) / 2));
+      if (ImGui::SmallButton(flip)) preview_cid_ = back ? back : front;
+    }
+    ImGui::SetCursorScreenPos(start);
+    ImGui::Dummy(ImVec2(avail, b.y - start.y + 4 * u));
   }
   const ImU32 dim = ImGui::GetColorU32(ImGuiCol_TextDisabled);
-  // 종류·색: 색은 아이콘 그림으로(무색은 《無》)
+  // 종류·색: 종류는 작은 깎은 태그, 색은 아이콘 그림으로(무색은 《無》)
   {
     static const struct {
       uint32_t bit;
@@ -1244,10 +1339,16 @@ void App::draw_card_info() {
         {wx::TYPE_SIGNI, wxstr(1106)},  {wx::TYPE_SPELL, wxstr(1105)},                 {wx::TYPE_CRAFT, wxstr(1467)},
         {wx::TYPE_TOKEN, wxstr(1401)},    {wx::TYPE_COIN, wxstr(1466)},                  {wx::TYPE_RELAY, wxstr(1465)},
     };
-    std::string head;
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const float th = fs + 2 * u;
+    float x = p.x;
     for (const auto& k : kTypes)
-      if (d.type & k.bit) head += (head.empty() ? "" : "/") + std::string(k.label);
-    head += "  ";
+      if (d.type & k.bit) x += theme::tag(dl, ImVec2(x, p.y), k.label, th) + 2 * u;
+    if (x > p.x) {
+      ImGui::Dummy(ImVec2(x - p.x, th));
+      ImGui::SameLine(0, 4 * u);
+    }
+    std::string head;
     static const std::pair<uint8_t, const char*> kColorIcons[] = {
         {wx::COLOR_WHITE, "《白》"}, {wx::COLOR_RED, "《赤》"},   {wx::COLOR_BLUE, "《青》"},
         {wx::COLOR_GREEN, "《緑》"}, {wx::COLOR_BLACK, "《黒》"},
@@ -1296,17 +1397,42 @@ void App::draw_card_info() {
         idl->AddLine(ImVec2(a.x, (a.y + b.y) / 2), ImVec2(b.x, (a.y + b.y) / 2), ImGui::GetColorU32(col), 1.5f);
       }
     };
-    auto value = [&](const std::string& label, int printed, int cur) {
-      seg(label, kDimCol);
-      const bool changed = now.known && cur != printed;
-      seg(std::to_string(changed ? cur : printed), changed ? kChanged : kDimCol);
-    };
-    if (d.type & wx::TYPE_SIGNI) {
-      value("Lv", d.level, now.level);
-      value(wxstr(1460), d.power, now.power);
-    } else if (d.type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG)) {
-      value("Lv", d.level, now.level);
-      value(wxstr(1029), d.limit, now.limit);
+    // 레벨은 육각형, 리미트는 원, 파워는 깎은 판. 바뀐 값은 글자를 파랑으로
+    const bool signi = d.type & wx::TYPE_SIGNI, lrig_card = d.type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG);
+    if (signi || lrig_card) {
+      const ImU32 white = IM_COL32_WHITE, changed_col = ImGui::GetColorU32(kChanged);
+      auto shown = [&](int printed, int cur) {
+        const bool changed = now.known && cur != printed;
+        return std::make_pair(std::to_string(changed ? cur : printed), changed ? changed_col : white);
+      };
+      const float r = fs * 0.9f;
+      const ImVec2 p = ImGui::GetCursorScreenPos();
+      const float cy = p.y + r + 1 * u;
+      float x = p.x + r;
+      const auto [lv, lv_col] = shown(d.level, now.level);
+      theme::hex_badge(dl, ImVec2(x, cy), r, lv.c_str(), lv_col);
+      x += r + 4 * u;
+      if (lrig_card) {
+        const auto [lim, lim_col] = shown(d.limit, now.limit);
+        const float cr = r * 0.82f;
+        theme::circle_badge(dl, ImVec2(x + cr, cy), cr, lim.c_str(), lim_col);
+        x += cr * 2;
+        if (ImGui::IsMouseHoveringRect(p, ImVec2(x, cy + r))) ImGui::SetTooltip("Lv %s / %s%s", lv.c_str(), wxstr(1029), lim.c_str());
+      } else {
+        const auto [pw, pw_col] = shown(d.power, now.power);
+        const ImVec2 ts = ImGui::CalcTextSize(pw.c_str());
+        const ImVec2 pa(x, cy - r * 0.72f), pb(x + ts.x + 14 * u, cy + r * 0.72f);
+        theme::chamfer(dl, pa, pb, 5 * u, theme::bg(0.9f), theme::line(0.8f), 1.3f);
+        theme::bold_text(dl, ImVec2(pa.x + 7 * u, cy - ts.y / 2), fs, pw_col, pw.c_str());
+        x = pb.x;
+        if (ImGui::IsMouseHoveringRect(p, ImVec2(x, cy + r))) ImGui::SetTooltip("Lv %s / %s%s", lv.c_str(), wxstr(1460), pw.c_str());
+      }
+      ImGui::Dummy(ImVec2(x - p.x, r * 2 + 2 * u));
+      // 클래스·루리그 타입은 배지 오른쪽 가운데 높이에 잇는다(빈 글자로 자리를 잡아 둔다)
+      ImGui::SameLine(0, 2 * u);
+      ImGui::SetCursorPosY(ImGui::GetCursorPosY() + r + 1 * u - fs / 2);
+      ImGui::TextUnformatted("");
+      first = false;
     }
     // 클래스·루리그 타입: 인쇄된 것(지금 없으면 취소선) + 지금 더 가진 것(주황)
     auto tags = [&](const std::vector<uint32_t>& printed, const uint32_t* cur, uint32_t n, bool lrig_type) {
@@ -1342,23 +1468,28 @@ void App::draw_card_info() {
     if (now.zone < game_.zones().size()) cur += "  [" + zone_label(game_.zones()[now.zone].name) + "]";
     ImGui::TextColored(ImVec4(0.55f, 0.8f, 1.0f, 1), wxstr(1456), cur.c_str());
   }
+  // 능력·부여된 능력·라이프 버스트는 유리 박스(왼쪽 강조 선)
+  const float text_w = ImGui::GetContentRegionAvail().x - 16 * u;
   if (!t.ability.empty()) {
-    ImGui::Separator();
+    ImGui::Dummy(ImVec2(0, 2 * u));
+    theme::begin_box();
     // 능력을 잃었으면: 모두 잃음은 문장 전체를 회색으로, 일부는 표시만
     if (st && (st->flags & 2)) {
       ImGui::TextColored(kLost, "%s", wxstr(1579));
-      rich_text(t.ability, 0, ImGui::GetColorU32(kLost));
+      rich_text(t.ability, text_w, ImGui::GetColorU32(kLost));
     } else {
       if (st && (st->flags & 1)) ImGui::TextColored(kLost, "%s", wxstr(1578));
-      rich_text(t.ability);
+      rich_text(t.ability, text_w);
     }
+    theme::end_box();
   }
   // 부여된 능력(「…を得る」): 인쇄 능력과 구별되게 색을 바꾸고, 부여한 카드를 밝힌다
   if (preview_handle_) {
     const wx_card_info c = game_.card(viewer_, preview_handle_);
     const auto& granted = game_.granted(viewer_, preview_handle_);
     if (c.known && c.cid == preview_cid_ && !granted.empty()) {
-      ImGui::Separator();
+      ImGui::Dummy(ImVec2(0, 2 * u));
+      theme::begin_box();
       ImGui::TextColored(ImVec4(1.0f, 0.72f, 0.3f, 1), wxstr(1455));
       for (const wx_granted_info& g : granted) {
         std::string text = g.desc ? game_.db().desc_text(g.desc) : std::string();
@@ -1371,14 +1502,21 @@ void App::draw_card_info() {
                  : g.keyword == WX_KW_SHOOT        ? wxstr(1449)
                                                    : wxstr(1448);
         }
-        rich_text(text, 0, IM_COL32(255, 200, 120, 255));
+        rich_text(text, text_w, IM_COL32(255, 200, 120, 255));
         if (g.source_cid) ImGui::TextDisabled("  ← %s", game_.db().text_of(g.source_cid).name.c_str());
       }
+      theme::end_box();
     }
   }
   if (!t.life_burst.empty()) {
-    ImGui::Separator();
-    rich_text("LB: " + t.life_burst);
+    ImGui::Dummy(ImVec2(0, 2 * u));
+    theme::begin_box();
+    {
+      const ImVec2 p = ImGui::GetCursorScreenPos();
+      ImGui::Dummy(ImVec2(theme::tag(dl, p, "LIFE BURST", fs + 2 * u), fs + 2 * u));
+    }
+    rich_text(t.life_burst, text_w);
+    theme::end_box();
   }
   ImGui::PopTextWrapPos();
   ImGui::EndChild();

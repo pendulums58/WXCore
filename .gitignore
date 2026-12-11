@@ -56,6 +56,8 @@ nn/.venv/
 nn/runs/
 __pycache__/
 
-# 프사 그림(사용자가 넣는다)
+# 프사 그림(사용자가 넣는다). 배포 기본 그림(assets/avatars·assets/sd)도 git에는 넣지 않는다(릴리즈 zip에만)
 /avatars/
 /sd/
+assets/avatars/
+assets/sd/

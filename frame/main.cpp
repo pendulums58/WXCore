@@ -13,6 +13,7 @@
 
 #include "card_db.h"
 #include "core_loader.h"
+#include "theme.h"
 #include "view.h"
 
 #include "strings.h"
@@ -116,6 +117,7 @@ int main(int argc, char** argv) {
   const float scale = SDL_GetWindowDisplayScale(window);
   load_fonts(io, 17.0f * (scale > 0 ? scale : 1.0f));
   ImGui::StyleColorsDark();
+  wxframe::theme::init_style();  // 유리판 + 회로 테마(theme.h). 프리셋은 설정을 읽을 때 다시 칠한다
   ImGui::GetStyle().ScaleAllSizes(scale > 0 ? scale : 1.0f);
   ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
   ImGui_ImplSDLRenderer3_Init(renderer);
