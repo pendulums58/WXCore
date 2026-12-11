@@ -394,8 +394,10 @@ def main():
     rep = {}
     for key, cs in groups.items():
         name = key[0]
-        newest = max(era(c) for c in cs)
-        tk = Counter(text_key(c) for c in cs if era(c) == newest)
+        # 텍스트가 빠진 인쇄본(PR-164 infected WIXOSS는 PR-194에만 텍스트)은 다른 인쇄본에 텍스트가 있으면 대표가 되지 않는다
+        texted = [c for c in cs if text_key(c)] or cs
+        newest = max(era(c) for c in texted)
+        tk = Counter(text_key(c) for c in texted if era(c) == newest)
         sk = Counter(stat_key(c) for c in cs)
         best_t = tk.most_common(1)[0][0]
         best_s = sk.most_common(1)[0][0]
