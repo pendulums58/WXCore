@@ -116,6 +116,9 @@ CONF = {
                ('nova', 'ノヴァ', ['タマゴ', 'バン'], ['白', '青', '緑']), ('ban', 'バン', ['タマゴ', 'ノヴァ'], ['緑', '青', '白'])],
     'WXDi-CP01': [('rize', 'リゼ', ['アンジュ', 'とこ'], ['白', '黒']), ('ange', 'アンジュ', ['リゼ', 'とこ'], ['白', '黒']),
                   ('toko', 'とこ', ['リゼ', 'アンジュ'], ['黒', '白']), ('mito', '美兎', ['リゼ', 'とこ'], ['黒', '白'])],
+    'WX26-CP1': [('neige', 'ネージュ', ['ジール', 'リップル'], ['白', '赤', '青']), ('zeal', 'ジール', ['リップル', 'ミーティア'], ['赤', '青', '緑']),
+                 ('ripple', 'リップル', ['ミーティア', 'ヴィオラ'], ['青', '緑', '黒']), ('meteor', 'ミーティア', ['ヴィオラ', 'ネージュ'], ['緑', '黒', '白']),
+                 ('viola', 'ヴィオラ', ['ネージュ', 'ジール'], ['黒', '白', '赤'])],
     'SPDi44': [('ato', 'アト', ['タウィル', 'ウムル'], ['緑', '白', '黒']), ('tama', 'タマ', ['花代', '緑子'], ['赤', '白', '緑']),
                ('tawil', 'タウィル', ['ウムル', 'アト'], ['白', '黒', '緑']), ('umr', 'ウムル', ['タウィル', 'アト'], ['黒', '白', '緑'])],
 }[SET]
@@ -140,7 +143,7 @@ def entry(no, n):
     return [c, n] + ([i] if i > 1 else [])
 
 
-diva = [c for c in A if c['card_no'].startswith(('WXDi-', 'SPDi', 'PR-Di', 'WX24-', 'WX25-')) and c['card_no'] in nos and usable(c)]
+diva = [c for c in A if c['card_no'].startswith(('WXDi-', 'SPDi', 'PR-Di', 'WX24-', 'WX25-', 'WX26-')) and c['card_no'] in nos and usable(c)]
 here = [c for c in diva if c['card_no'].startswith(SET + '-')]
 rest = [c for c in diva if not c['card_no'].startswith(SET + '-')]
 rest.sort(key=lambda c: not c['card_no'].startswith('WXDi-'))  # 정규 디바 세트 먼저(프로모는 나중)

@@ -660,6 +660,36 @@ function aux.Collab(tp, n)
   Duel.GainBarrier(tp, 2, -n)
   return true
 end
+-- ── 【歌のカケラ】 ──
+-- 시그니의 【歌のカケラ】 능력은 그 자체로는 아무것도 하지 않고, 루리그가 「【歌のカケラ】を使用する」로 쓴다. 쓰면 그 루리그의 효과다
+-- (【シャドウ（ルリグ）】는 대상으로 할 수 없다. WX26-CP1 룰 가이드). 시그니 스크립트가 aux.AddSong(c, op)로 처리 함수 op(e, tp)를 등록하고,
+-- 루리그는 그 함수를 자기 효과 e로 부른다(덱의 카드는 대전 시작 때 스크립트를 읽으니 표가 찬다)
+aux.SONG = aux.SONG or {}
+function aux.AddSong(c, op) aux.SONG[c:GetOriginalCode()] = op end
+function aux.HasSong(c) return aux.SONG[c:GetOriginalCode()] ~= nil end
+function aux.UseSong(e, tp, code)
+  local f = aux.SONG[code]
+  if f then f(e, tp) end
+end
+-- 「【起】《ターン１回》エナゾーンから【歌のカケラ】を持つカード１枚をトラッシュに置く：このルリグはそのカードの【歌のカケラ】を使用する。」
+function aux.AddSongIgnition(c, desc)
+  local e = Effect.CreateEffect(c)
+  e:SetType(EFFECT_TYPE_IGNITION)
+  e:SetDescription(desc)
+  e:SetRange(LOCATION_LRIG)
+  e:SetCountLimit(1)
+  e:SetCost(function(e2, tp, eg, ep, ev, re, r, rp, chk)
+    local g = Duel.GetMatchingGroup(aux.HasSong, tp, LOCATION_ENA, 0, nil)
+    if chk == 0 then return g:GetCount() > 0 end
+    local x = Duel.SelectCards(tp, g, 1, 1):GetFirst()
+    e2:SetLabel(x:GetOriginalCode())
+    Duel.SendToTrash(x, REASON_COST)
+  end)
+  e:SetOperation(function(e2, tp) aux.UseSong(e2, tp, e2:GetLabel()) end)
+  c:RegisterEffect(e)
+  return e
+end
+
 -- 【起】의 코스트 「コラボライバー１人とコラボする」(ena가 있으면 그 에나도. 예: "{C}")
 function aux.CollabCost(n, ena)
   n = n or 1
