@@ -226,10 +226,9 @@ void App::draw_avatar(ImDrawList* dl, const std::string& file, ImVec2 a, ImVec2 
   if (file.empty()) return;
   const Texture& t = tex_.path(wxtest::data_dir() + "/avatars/" + file);
   if (!t.id) return;
-  // 칸을 덮도록 잘라 붙인다. 좌우는 가운데, 위아래는 얼굴이 남게 위쪽을 더 남긴다
+  // 정사각형 칸을 덮도록 가운데를 잘라 붙인다
   const float sx = (b.x - a.x) / t.w, sy = (b.y - a.y) / t.h, s = std::max(sx, sy);
-  const float cut_x = 1 - sx / s, cut_y = 1 - sy / s;
-  const ImVec2 uv0(cut_x / 2, cut_y * 0.25f), uv1(1 - cut_x / 2, 1 - cut_y * 0.75f);
+  const ImVec2 uv0((1 - sx / s) / 2, (1 - sy / s) / 2), uv1(1 - uv0.x, 1 - uv0.y);
   dl->AddImageRounded(t.id, a, b, uv0, uv1, IM_COL32_WHITE, 6.0f);
   dl->AddRect(a, b, IM_COL32(90, 100, 130, 255), 6.0f);
 }

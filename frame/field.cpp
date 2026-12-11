@@ -386,7 +386,13 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
   card_row(cards_of("hand"), at(0, y_hand), 6.4f * cw, hand_w, ho);
 
   // 플레이어 정보: 에나 줄 아래, 라이프·패 줄 왼쪽(상대는 거울로 오른쪽 위)
-  const ImVec2 a = at(-5.05f, y_life - L / 2), b = at(-3.4f, y_hand + hand_w * kRatio / 2);
+  ImVec2 a = at(-5.05f, y_life - L / 2), b = at(-3.4f, y_hand + hand_w * kRatio / 2);
+  // 프사가 있으면 칸 너비를 정사각형 프사(칸 높이의 절반까지)에 맞춘다. 바깥쪽 가장자리(a)는 그대로
+  if (!player_avatar(p).empty()) {
+    const float pad = ImGui::GetFontSize() * 0.5f, w = std::abs(b.x - a.x);
+    const float side = std::min(w - pad, std::abs(b.y - a.y) * 0.5f);
+    b.x = a.x + (b.x > a.x ? 1.0f : -1.0f) * (side + pad);
+  }
   player_panel(p, ImVec2(std::min(a.x, b.x), std::min(a.y, b.y)), ImVec2(std::max(a.x, b.x), std::max(a.y, b.y)),
                static_cast<int>(life.size()));
   ImGui::PopID();
@@ -424,11 +430,11 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   if (name.empty()) name = "P" + std::to_string(p + 1);
   name += p == viewer_ ? wxstr(1122) : wxstr(1121);
   const ImU32 name_col = p == viewer_ ? IM_COL32(120, 200, 255, 255) : IM_COL32(255, 140, 120, 255);
-  // 프사(있을 때): 칸 위쪽에 칸 너비 그대로(높이는 칸의 절반까지, 넘치면 위아래를 잘라 넓적하게),
+  // 프사(있을 때): 칸 위쪽 정사각형(칸 너비는 부르는 쪽이 프사에 맞춘다),
   // 이름은 그 왼쪽 아래 구석에 외곽선을 둘러 겹치고 코인은 바로 밑에
   const std::string avatar = player_avatar(p);
   if (!avatar.empty()) {
-    const float aw = w - pad, ah = std::min(aw, (hi.y - lo.y) * 0.5f);
+    const float aw = std::min(w - pad, (hi.y - lo.y) * 0.5f), ah = aw;
     const ImVec2 a(lo.x + pad / 2, lo.y + pad / 2), b(a.x + aw, a.y + ah);
     draw_avatar(dl, avatar, a, b);
     const float size = fit_size(fs, name, aw - pad);
