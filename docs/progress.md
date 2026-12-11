@@ -567,7 +567,7 @@ Copilot 점검 보고서를 검증해 맞는 것만 고쳤다. 틀려서 안 한
 
 ## 아직 안 한 것
 
-- **유프로식 상수·문자열(사용자 결정 2026-12-11, 4단계 중 1단계 완료):** ① `script/constant.lua`·`Duel.LoadScript` 완료. ② 클래스·루리그 타입·카드군 이름을 `lang/ja·ko/strings.conf`(`!sys`·`!race`·`!lrig`·`!setname`)로, DB `classes` 표 없앰 완료. ③ 프레임 문구 704곳(문장 573개)을 `!system`으로(`tools/frame_strings.py`), `MSG_RETRY`는 사유 번호 26개(`WX_RETRY_*`, `!retry`, 스키마 8) 완료. 남은 문구: `data/`(덱 파일·리플레이 오류 등 27곳)·`formats/*.lua`의 덱 검사 문장·`trainer/`(학습 앱), 설정의 화면 언어 고르기(`wxstr_language`는 있음). ④ WXEditorX가 팩의 `strings.conf`·`<팩>_constant.lua`를 읽고 쓰게
+- **유프로식 상수·문자열(사용자 결정 2026-12-11, 4단계 중 1단계 완료):** ① `script/constant.lua`·`Duel.LoadScript` 완료. ② 클래스·루리그 타입·카드군 이름을 `lang/ja·ko/strings.conf`(`!sys`·`!race`·`!lrig`·`!setname`)로, DB `classes` 표 없앰 완료. ③ 프레임 문구 704곳(문장 573개)을 `!system`으로(`tools/frame_strings.py`), `MSG_RETRY`는 사유 번호 26개(`WX_RETRY_*`, `!retry`, 스키마 8) 완료. 남은 문구: `data/`(덱 파일·리플레이 오류 등 27곳)·`formats/*.lua`의 덱 검사 문장·`trainer/`(학습 앱), 설정의 화면 언어 고르기(`wxstr_language`는 있음). ④ WXEditorX가 팩 폴더의 `lang/<언어>/strings.conf`·`script/<팩>_constant.lua`를 읽고 쓰게 완료(에디터 17ea2e3, 공식 이름은 `wixoss.db` 옆 `lang/ja`에서 찾는다)
 - **번역 개정 메모:** 「歌鍵」(노래열쇠)는 한자 그대로 두 글자로 쓰는 게 낫다(사용자, 2026-12-03). 전체 번역 개정 때
 - **AI 학습(A5)에 넣을 것(사용자와 정함, 2026-12-03):** executor 규칙은 정답이 아니라 이름 붙은 가산점(param)으로, 학습이 키우거나 끈다(점수로 나타낼 수 없는 순서 정하기 등만 직접 답). 카드 점수표에 「어떤 카드를 어디로 보냈나」 행동을 기록(메이지·카이즈카를 덱으로 돌림 등). 결정 지점에서 갈라 보기(입력 기록 재실행으로 그 지점까지 재현 → 선택지마다 끝까지 → 승률 비교). 갈라 볼 지점은 처음엔 무작위, 차이가 컸던 (요청 종류·카드·상황)에 집중, AI가 망설인 곳·판이 기운 곳으로 가속, 사람 표시. 같은 시드는 한 세대 안 비교에만, 세대마다 새 시드. 학습 모니터 GUI `wx_trainer`(SDL3+ImGui: 세대별 승률, 가중치·가산점 변화, 갈라 보기 순위, 판별 결정 점수 내역). 나중: 알파고 계열 기법 중 쓸 만한 것(판 복제 + MCTS 등)
 
