@@ -648,6 +648,28 @@ function aux.BondCon(f)
   end
 end
 
+-- ── コラボライバー ──
+-- 「コラボライバーＮ人を呼ぶ」: 「ライバートークン」을 N개 얻는다. 「コラボライバー１人とコラボする」: 그 토큰 1개를 쓴다(게임에서 제외).
+-- 플레이어가 가진 개수라 코어의 배리어 칸 2에 둔다(WXDi-CP01-005 FAQ 1)
+function aux.CallLiver(tp, n) Duel.GainBarrier(tp, 2, n) end
+function aux.LiverCount(tp) return Duel.GetBarrier(tp, 2) end
+-- 처리 중 「コラボしてもよい」: 있으면 묻고 썼으면 true
+function aux.Collab(tp, n)
+  n = n or 1
+  if Duel.GetBarrier(tp, 2) < n then return false end
+  Duel.GainBarrier(tp, 2, -n)
+  return true
+end
+-- 【起】의 코스트 「コラボライバー１人とコラボする」(ena가 있으면 그 에나도. 예: "{C}")
+function aux.CollabCost(n, ena)
+  n = n or 1
+  return function(e, tp, eg, ep, ev, re, r, rp, chk)
+    if chk == 0 then return Duel.GetBarrier(tp, 2) >= n and (not ena or Duel.CanPayEna(tp, ena)) end
+    if ena then Duel.PayEna(tp, ena) end
+    Duel.GainBarrier(tp, 2, -n)
+  end
+end
+
 -- ── 능력 부여 ──
 
 -- 「ターン終了時まで、それは【…】を得る」·「アタックできない」: 카드가 얻는 능력. 대상 고정([まで]). reset 기본 = 턴 종료 시

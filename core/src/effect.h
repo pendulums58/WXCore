@@ -280,6 +280,7 @@ constexpr int64_t GUARD_COST_ANY_HAND = 5;  // 「《ガードアイコン》を
 constexpr int64_t GUARD_COST_ENA_ALT = 4;   // 「《ガードアイコン》を持つカードを１枚捨てる代わりにエナゾーンから…１枚をトラッシュに置いてもよい」(WX24-P2-026, SetTarget = 그 에나 카드)
 constexpr int64_t GUARD_COST_SIGNI_ALT = 6; // 「《ガードアイコン》を持つカードを１枚捨てる代わりにこのシグニを場からトラッシュに置いてもよい」(WX26-P1-073: 시그니에 SINGLE)
 constexpr int64_t GUARD_COST_LOSE_ABILITY = 7; // 「《ガードアイコン》を持つカードを１枚捨てる代わりにこの能力を失ってもよい」(WX26-P1-002: 플레이어에 FIELD)
+constexpr int64_t GUARD_COST_SCRIPT = 8;   // 「《ガードアイコン》を持つカードを１枚捨てる代わりに…してもよい」의 「…」를 SetCost로(chk 0이면 낼 수 있는가. WXDi-CP01-005: 플레이어에 FIELD)
 // EFFECT_NO_MOVE의 정수 값(value 함수가 없을 때, 비트를 합칠 수 있다). 0이면 효과에 의한 이동 전부
 constexpr int32_t NOMOVE_BANISH = 1;      // 「バニッシュされない」(효과·배틀·룰)
 constexpr int32_t NOMOVE_BOUNCE = 2;      // 「場から手札に戻らない」

@@ -101,7 +101,7 @@ void FieldModel::reset() {
   game_ = wx_game_info{};
   game_.winner = 0xFF;
   players_[0] = players_[1] = wx_player_info{};
-  for (auto& b : barriers_) b[0] = b[1] = 0;
+  for (auto& b : barriers_) b[0] = b[1] = b[2] = 0;
   bonds_[0].clear();
   bonds_[1].clear();
   used_[0] = used_[1] = 0;
@@ -217,6 +217,7 @@ void FieldModel::apply(const uint8_t* m, size_t len) {
       const uint32_t p = r.get(1);
       barriers_[p & 1][0] = r.get(1);
       barriers_[p & 1][1] = r.get(1);
+      barriers_[p & 1][2] = r.get(1);  // 3.35 ライバー(예전 코어는 없어서 0)
       break;
     }
     case WX_MSG_BOND: {

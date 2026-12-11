@@ -1,0 +1,28 @@
+-- WXDi-CP01-023 【アシスト】月ノ美兎　レベル２【隠蔽】
+-- 【出】：ターン終了時まで、このルリグは「【常】：あなたのライフクロス１枚が対戦相手のシグニのアタックによってクラッシュされる場合、代わりにあなたのデッキの上からカードを５枚トラッシュに置いてもよい。」を得る。（デッキが４枚以下の場合は置き換えられない）
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EVENT_ON_PLAY)
+  e1:SetOperation(function(e,tp)
+    -- [まで] ターン終了時まで(이 어시스트 루리그가 얻는다). 라이프 1장마다 따로, 【ダブルクラッシュ】면 두 장을 먼저 다 정한다(FAQ 1·2)
+    local h=e:GetHandler()
+    local g=Effect.CreateEffect(h)
+    g:SetType(EFFECT_TYPE_FIELD)
+    g:SetDescription(aux.Stringid(id,0))
+    g:SetCode(EFFECT_CRUSH_SUBSTITUTE)
+    g:SetLabel(1)
+    g:SetRange(LOCATION_ASSIST)
+    g:SetTargetRange(1,0)
+    g:SetTarget(function(e2,x) return x:IsSigni() and x:GetControler()~=e2:GetHandlerPlayer() and Duel.GetAttacker()==x end)
+    g:SetCost(function(e2,tp2,eg,ep,ev,re,r,rp,chk)
+      if chk==0 then return Duel.GetMatchingGroup(nil,tp2,LOCATION_MDECK,0,nil):GetCount()>=5*(ev+1) end
+      Duel.SendToTrash(Duel.GetDecktopGroup(tp2,5),REASON_EFFECT)
+    end)
+    g:SetReset(RESET_PHASE+PHASE_END)
+    h:GrantEffect(g)
+  end)
+  c:RegisterEffect(e1)
+end

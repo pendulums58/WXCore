@@ -51,7 +51,7 @@ class FieldModel {
   static constexpr uint8_t kUsedBeat = 1, kUsedSubscribers = 2, kUsedCheer = 4, kUsedLrigFaceDown = 8;
   bool used(int p, uint8_t bit) const { return used_[p & 1] & bit; }
   // 【シグニバリア】(k 0)·【ルリグバリア】(k 1) 개수(MSG_BARRIER, API 3.10. 온라인 모델 비교에는 넣지 않는다)
-  uint32_t barrier(int p, int k) const { return barriers_[p & 1][k & 1]; }
+  uint32_t barrier(int p, int k) const { return k >= 0 && k <= 2 ? barriers_[p & 1][k] : 0; }
   // 絆を獲得したカード名 cid(MSG_BOND, API 3.24. 얻은 순서. 온라인 모델 비교에는 넣지 않는다)
   const std::vector<uint32_t>& bonds(int p) const { return bonds_[p & 1]; }
 
@@ -72,7 +72,7 @@ class FieldModel {
   wx_game_info game_{};
   wx_player_info players_[2]{};
   uint8_t used_[2]{};
-  uint32_t barriers_[2][2]{};
+  uint32_t barriers_[2][3]{};
   std::vector<uint32_t> bonds_[2];
 };
 

@@ -1552,16 +1552,24 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
               raise(gd);
             }
           }
-          // 「《ガードアイコン》を持つカードを１枚捨てる代わりにこの能力を失ってもよい」(WX26-P1-002 リコレクト):
-          // 남은 가드 횟수가 있고 가드 금지 상태가 아니며 추가 가드 코스트(gcost·tax)를 낼 수 있으면 묻는다(FAQ 2)
+          // 「《ガードアイコン》を持つカードを１枚捨てる代わりにこの能力を失ってもよい」(WX26-P1-002 リコレクト)·「…代わりに《無》を支払い
+          // コラボライバー１人とコラボしてもよい」(WXDi-CP01-005, GUARD_COST_SCRIPT = SetCost): 남은 가드 횟수가 있고 가드 금지 상태가 아니며
+          // 추가 가드 코스트(gcost·tax)를 낼 수 있으면 묻는다(WX26-P1-002 FAQ 2). SCRIPT는 낼 수 있는 동안 몇 번이든
           if (extra == 0 && !guard_banned(opp) && guarded_hits < static_cast<uint32_t>(hits) && effects.seen(EFFECT_GUARD_COST)) {
             std::vector<EffectId> lose_alts;
             for (Effect* e : player_effects(opp, EFFECT_GUARD_COST))
-              if (e->label == GUARD_COST_LOSE_ABILITY) lose_alts.push_back(e->id);
-            for (EffectId eid : lose_alts) {
+              if (e->label == GUARD_COST_LOSE_ABILITY || (e->label == GUARD_COST_SCRIPT && e->cost_ref)) lose_alts.push_back(e->id);
+            for (size_t ai = 0; ai < lose_alts.size(); ++ai) {
+              const EffectId eid = lose_alts[ai];
               if (guarded_hits >= static_cast<uint32_t>(hits)) break;
               Effect* e = effects.get(eid);
               if (!e) continue;
+              const bool script_alt = e->label == GUARD_COST_SCRIPT;
+              Pending vt;
+              vt.effect = e->id;
+              vt.handler = e->handler;
+              vt.player = opp;
+              if (script_alt && !call_trigger_check(e->cost_ref, vt, true)) continue;
               if (!gcost.empty() && !can_pay(opp, gcost)) continue;
               const uint32_t hsz = static_cast<uint32_t>(state.zones.get(state.zones.find(opp, ZoneKind::Hand)).cards.size());
               const uint32_t esz = static_cast<uint32_t>(state.zones.get(state.zones.find(opp, ZoneKind::Ena)).cards.size());
@@ -1570,7 +1578,12 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
               r.source = e->handler;
               r.source_desc = e->desc;
               if ((co_await ask(std::move(r))).picks[0] != 1) continue;
-              delete_effect(eid);
+              if (script_alt) {
+                co_await run_lua(e->cost_ref, vt, true);
+                --ai;  // 같은 효과로 다음 가드도 묻는다
+              } else {
+                delete_effect(eid);
+              }
               for (uint32_t i = 0; i < tax; ++i) {
                 const auto& h2 = state.zones.get(state.zones.find(opp, ZoneKind::Hand)).cards;
                 const bool pay = can_pay(opp, "{C}");
@@ -2635,7 +2648,7 @@ Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
     safe |= !e->target_ref || (src != kNoCard && call_filter(e->target_ref, e->id, src));
   if (state.zones.get(life).cards.empty() && !safe) throw GameEnd{opponent(p)};
   if (state.zones.get(life).cards.empty()) co_return;
-  if (!co_await crush_substitute(p, src)) crush(p, n, by, true, src);
+  if (const uint32_t subst = co_await crush_substitute(p, src, n); subst < n) crush(p, n - subst, by, true, src);
   Event ev;
   ev.code = EVENT_DAMAGE;
   ev.player = p;
@@ -2646,8 +2659,12 @@ Task<> Duel::damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src) {
 
 // 「このターン、あなたのライフクロスが対戦相手のシグニによってクラッシュされる場合、代わりに…してもよい」(WX24-P4-009):
 // 데미지·【ランサー】의 크러시 직전에 묻는다. 【ダブルクラッシュ】도 크러시 하나라 한 번에 대신한다(FAQ 1)
-Task<bool> Duel::crush_substitute(PlayerId p, CardIdx src) {
-  if (!effects.seen(EFFECT_CRUSH_SUBSTITUTE) || cannot_crush(p, true)) co_return false;
+// label 1이면 「ライフクロス１枚が…クラッシュされる場合」: 크러시할 n장마다 따로 대신한다. 몇 장을 대신할지 먼저 다 정하고 낸다
+// (WXDi-CP01-023 FAQ 1·2). SetCost의 ev = 이미 대신하기로 한 장수(chk 0에서 「デッキが…」를 셀 때). 돌려주는 값 = 대신한 장수
+Task<uint32_t> Duel::crush_substitute(PlayerId p, CardIdx src, uint32_t n) {
+  if (!effects.seen(EFFECT_CRUSH_SUBSTITUTE) || cannot_crush(p, true)) co_return 0;
+  uint32_t done = 0;
+  std::vector<std::pair<EffectId, uint32_t>> per_card;  // label 1: (효과, 대신할 장수)
   for (Effect* e : player_effects(p, EFFECT_CRUSH_SUBSTITUTE)) {
     if (!e->cost_ref) continue;
     if (e->target_ref && (src == kNoCard || !call_filter(e->target_ref, e->id, src))) continue;
@@ -2655,15 +2672,43 @@ Task<bool> Duel::crush_substitute(PlayerId p, CardIdx src) {
     vt.effect = e->id;
     vt.handler = e->handler;
     vt.player = p;
+    if (e->label == 1) {
+      uint32_t k = 0;
+      while (done + k < n) {
+        vt.event.value = static_cast<int32_t>(k);
+        if (!call_trigger_check(e->cost_ref, vt, true)) break;
+        Request r = yesno_req(p, HINT_SCRIPT);
+        r.source = e->handler;
+        r.source_desc = e->desc;
+        if ((co_await ask(std::move(r))).picks[0] != 1) break;
+        ++k;
+      }
+      if (k) per_card.emplace_back(e->id, k);
+      done += k;
+      if (done >= n) break;
+      continue;
+    }
     if (!call_trigger_check(e->cost_ref, vt, true)) continue;
     Request r = yesno_req(p, HINT_SCRIPT);
     r.source = e->handler;
     r.source_desc = e->desc;
     if ((co_await ask(std::move(r))).picks[0] != 1) continue;
     co_await run_lua(e->cost_ref, vt, true);
-    co_return true;
+    done = n;
+    break;
   }
-  co_return false;
+  for (auto [eid, k] : per_card) {
+    Effect* e = effects.get(eid);
+    if (!e) continue;
+    for (uint32_t i = 0; i < k; ++i) {
+      Pending vt;
+      vt.effect = eid;
+      vt.handler = e->handler;
+      vt.player = p;
+      co_await run_lua(e->cost_ref, vt, true);
+    }
+  }
+  co_return std::min(done, n);
 }
 
 void Duel::crush(PlayerId p, uint32_t n, PlayerId by, bool damage, CardIdx src) {
@@ -2930,7 +2975,7 @@ Task<> Duel::resolve_trigger(Pending t) {
   }
   if (t.builtin != Builtin::None) msg_trigger(t);
   if (t.builtin == Builtin::LancerCrush) {
-    if (co_await crush_substitute(opponent(t.player), t.handler)) co_return;
+    if (co_await crush_substitute(opponent(t.player), t.handler, 1)) co_return;
     lancer_crush_ = true;
     crush(opponent(t.player), 1, t.player, false, t.handler);
     lancer_crush_ = false;
@@ -2941,7 +2986,7 @@ Task<> Duel::resolve_trigger(Pending t) {
     const PlayerId opp = opponent(t.player);
     if (state.zones.get(state.zones.find(opp, ZoneKind::LifeCloth)).cards.empty())
       co_await damage(opp, 1, t.player, t.handler);
-    else if (!co_await crush_substitute(opp, t.handler)) {
+    else if (!co_await crush_substitute(opp, t.handler, 1)) {
       lancer_crush_ = true;
       crush(opp, 1, t.player, false, t.handler);
       lancer_crush_ = false;

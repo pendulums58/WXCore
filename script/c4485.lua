@@ -1,0 +1,51 @@
+-- WXDi-CP01-005 【センター】リゼ　レベル３’
+-- 【常】：あなたが【ガード】する際、《ガードアイコン》を持つカードを１枚捨てる代わりに《無》を支払いコラボライバー１人とコラボしてもよい。
+-- 【出】：コラボライバー２人を呼ぶ。
+-- 【起】《ゲーム１回》＃ヘルエスタ国営放送《白×0》：あなたのデッキの上からカードを５枚見る。その中からシグニを１枚まで場に出し、残りを好きな順番でデッキの一番下に置く。次の対戦相手のターンの間、あなたのシグニは【シャドウ（シグニ）】を得る。（この能力の使用後に場に出たシグニにも影響を与える）
+local s,id=GetID()
+function s.initial_effect(c)
+  -- [の間] 【常】 가드 카드 대신 《無》 + コラボ 1인. 【ガード】한 것이라 「【ガード】したとき」도 발동하고(FAQ 2), 가드 추가 《無》도 낸다(FAQ 3)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD)
+  e1:SetDescription(aux.Ability(id,0))
+  e1:SetCode(EFFECT_GUARD_COST)
+  e1:SetLabel(GUARD_COST_SCRIPT)
+  e1:SetValue(1)
+  e1:SetRange(LOCATION_LRIG)
+  e1:SetTargetRange(1,0)
+  e1:SetCost(aux.CollabCost(1,"{C}"))
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e2:SetDescription(aux.Ability(id,1))
+  e2:SetCode(EVENT_ON_PLAY)
+  e2:SetOperation(function(e,tp) aux.CallLiver(tp,2) end)
+  c:RegisterEffect(e2)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_IGNITION)
+  e3:SetDescription(aux.Ability(id,2))
+  e3:SetRange(LOCATION_LRIG)
+  e3:SetCountLimit(1,true)
+  e3:SetOperation(function(e,tp)
+    local g=Duel.GetDecktopGroup(tp,5)
+    if g:GetCount()>0 then
+      Duel.ConfirmCards(tp,g)
+      local x=Duel.SelectCards(tp,g:Filter(Card.IsSigni,nil),0,1):GetFirst()
+      if x then Duel.PutOnField(x,tp) end
+      local rest=g:Filter(function(y) return y:IsLocation(LOCATION_MDECK) end,nil)
+      if rest:GetCount()>0 then Duel.SendToDeckBottom(Duel.SelectOrder(tp,rest),false) end
+    end
+    -- [の間] 「次の対戦相手のターンの間」 그때 장에 있는 시그니 모두(이 능력 뒤에 나온 것도)
+    local now=Duel.GetTurnCount()
+    local e1=Effect.CreateEffect(e:GetHandler())
+    e1:SetType(EFFECT_TYPE_FIELD)
+    e1:SetCode(EFFECT_SHADOW)
+    e1:SetTargetRange(LOCATION_SZONE,0)
+    e1:SetTarget(function(e2,x) return x:IsSigni() end)
+    e1:SetCondition(function() return Duel.GetTurnCount()==now+1 end)
+    e1:SetValue(function(e2,x) return x and x:IsSigni() end)
+    e1:SetReset(RESET_PHASE+PHASE_END,2)
+    Duel.RegisterEffect(e1,tp)
+  end)
+  c:RegisterEffect(e3)
+end

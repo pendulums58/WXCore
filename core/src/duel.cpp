@@ -704,7 +704,7 @@ void Duel::gain_subscribers(PlayerId p, uint32_t n) {
 }
 
 void Duel::gain_barrier(PlayerId p, int kind, uint32_t n) {
-  if (n == 0 || (kind != 0 && kind != 1)) return;
+  if (n == 0 || kind < 0 || kind > 2) return;
   players[p].barriers[kind] += n;
   msg_barrier(p);
 }
@@ -717,7 +717,7 @@ void Duel::gain_bond(PlayerId p, Cid cid) {
 }
 
 void Duel::lose_barrier(PlayerId p, int kind, uint32_t n) {
-  if (kind != 0 && kind != 1) return;
+  if (kind < 0 || kind > 2) return;
   uint32_t& b = players[p].barriers[kind];
   if (n == 0 || b == 0) return;
   b -= std::min(b, n);

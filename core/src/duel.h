@@ -51,7 +51,7 @@ struct PlayerState {
   uint32_t coins = 0;  // 용어집: コイン. 시작 0장, 상한 5장
   bool coin_gained_game = false;  // 이 게임에 《コインアイコン》을 얻은 적이 있다(「このゲームの間に…得ていない場合」, WXDi-P07-006)
   uint32_t subscribers = 0;  // 용어집: 登録者数. 만 명 단위, 상한 없음
-  uint32_t barriers[2] = {0, 0};  // 【シグニバリア】·【ルリグバリア】 개수(WXDi-P12-001. 게임 끝까지, 능력이 아니다)
+  uint32_t barriers[3] = {0, 0, 0};  // 【シグニバリア】·【ルリグバリア】 개수(WXDi-P12-001. 게임 끝까지, 능력이 아니다), 2 = 「コラボライバー」(ライバートークン, WXDi-CP01-005 FAQ 1)
   bool limit_upper = false;  // 【リミットアッパー】: 루리그 존에 1개까지, 게임 끝까지(WX24-P1-031 FAQ 1)
   std::vector<Cid> bonds;    // 絆を獲得したカード名(용어집: 絆. 공개, 게임 끝까지 잃지 않는다)
   uint32_t discarded_this_turn = 0;    // 이 턴에 버린 패(룰·코스트·출현 조건 포함. WD16-014 FAQ 1)
@@ -419,7 +419,7 @@ class Duel {
   // 코인(용어집: コイン). 상한 5장
   void gain_coin(PlayerId p, int32_t n);
   void gain_subscribers(PlayerId p, uint32_t n);
-  void gain_barrier(PlayerId p, int kind, uint32_t n);  // 【シグニバリア】(0)·【ルリグバリア】(1)를 n개 얻는다
+  void gain_barrier(PlayerId p, int kind, uint32_t n);  // 【シグニバリア】(0)·【ルリグバリア】(1)·ライバー(2)를 n개 얻는다
   void gain_bond(PlayerId p, Cid cid);                   // 그 카드명의 絆을 얻는다(이미 있으면 그대로)
   void lose_barrier(PlayerId p, int kind, uint32_t n);  // 「【シグニバリア】１つを失う」: 있는 만큼(WX24-P1-043)
   void gain_abilities(CardIdx c, Cid cid);
@@ -602,7 +602,7 @@ class Duel {
   Task<> forced_turn_end();
   void beat_to_trash();  // 【ビート】를 전부 트래시로(턴 끝)
   Task<> damage(PlayerId p, uint32_t n, PlayerId by, CardIdx src = kNoCard);
-  Task<bool> crush_substitute(PlayerId p, CardIdx src);  // EFFECT_CRUSH_SUBSTITUTE를 묻고 대신했으면 true
+  Task<uint32_t> crush_substitute(PlayerId p, CardIdx src, uint32_t n);  // EFFECT_CRUSH_SUBSTITUTE를 묻고 n장 중 대신한 장수
   Task<std::vector<CardIdx>> pay_ena(PlayerId p, const std::string& cost, bool cancelable = false, EffectId for_effect = kNoEffect);
   // 아츠·스펠·【起】 사용(faq.txt 「スペルの使用手順」「アーツの使用手順」). 취소되면 false
   Task<bool> use(Action a);

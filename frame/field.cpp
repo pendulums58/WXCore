@@ -439,6 +439,8 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
     line(fs * 0.85f, IM_COL32(230, 210, 150, 255), wxstr(1148) + std::to_string(info.subscribers) + wxstr(1147));
   if (const uint32_t sb = m.barrier(p, 0), lb = m.barrier(p, 1); sb || lb)
     line(fs * 0.85f, IM_COL32(150, 220, 255, 255), wxstr(1146) + std::to_string(sb) + wxstr(1145) + std::to_string(lb));
+  if (const uint32_t lv = m.barrier(p, 2))
+    line(fs * 0.85f, IM_COL32(255, 200, 140, 255), wxstr(1573) + std::to_string(lv));
   // 絆(카드명): 많으면 칸에 들어가는 만큼만, 나머지는 개수로
   if (const auto& bonds = m.bonds(p); !bonds.empty()) {
     line(fs * 0.85f, IM_COL32(255, 170, 200, 255), "絆 " + std::to_string(bonds.size()) + wxstr(1143));

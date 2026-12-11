@@ -79,6 +79,7 @@ void Duel::msg_barrier(PlayerId p) {
     w.u8(p);
     w.u8(static_cast<uint8_t>(std::min<uint32_t>(players[p].barriers[0], 255)));
     w.u8(static_cast<uint8_t>(std::min<uint32_t>(players[p].barriers[1], 255)));
+    w.u8(static_cast<uint8_t>(std::min<uint32_t>(players[p].barriers[2], 255)));  // 3.35: ライバー
   });
 }
 
