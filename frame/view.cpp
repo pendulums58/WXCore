@@ -1460,7 +1460,8 @@ void App::draw_card_info() {
     if (!now.color) col += "《無》";
     rich_text(col, 0, ImGui::GetColorU32(kChanged));
   }
-  // 숫자 줄: 레벨 육각형 + 파워 판(시그니·레조나) 또는 리미트 원(루리그), 그 옆에 클래스·루리그 타입 칩(넘치면 칩째 다음 줄)
+  // 숫자 줄: 이름 줄의 「종류 태그 + 이름」처럼 「레벨」 태그 + 숫자, 「파워」(시그니·레조나) 또는 「리미트」(루리그) 태그 + 숫자.
+  // 클래스·루리그 타입 칩은 그 아래 줄(숫자 줄이 줄바꿈되지 않게). 칩이 많으면 칩째 다음 줄
   {
     // 인쇄된 것(지금 없으면 잃음) + 지금 더 가진 것(얻음)
     std::vector<Chip> chips;
@@ -1475,42 +1476,28 @@ void App::draw_card_info() {
     if (st && (st->flags & 4)) chips.push_back({wxstr(1580), 2});
     const ImVec2 p = ImGui::GetCursorScreenPos();
     const float row_end = p.x + ImGui::GetContentRegionAvail().x;
-    float x = p.x, bottom = p.y;
-    float chip_y = p.y + fs * 0.65f + u;  // 숫자 줄이 없으면 칩만 한 줄
+    float bottom = p.y;
     if (signi || lrig_card) {
-      const float r = fs * 0.9f, cy = p.y + r + 1 * u;
-      // 배지 앞 이름표(레벨·리미트·파워). 예전 줄 글귀(「  리미트 」)는 앞뒤 공백을 뗀다
-      auto label = [&](const char* s) {
-        std::string l = s;
+      const float th = fs + 2 * u, nfs = fs * 1.15f, cy = p.y + std::max(th, nfs) / 2 + u;
+      float x = p.x;
+      // 예전 줄 글귀(「  리미트 」)는 앞뒤 공백을 뗀다. 바뀐 값은 숫자를 파랑으로
+      auto pair = [&](const char* name, const std::pair<std::string, ImU32>& v) {
+        std::string l = name;
         l.erase(0, l.find_first_not_of(' '));
         l.erase(l.find_last_not_of(' ') + 1);
-        dl->AddText(ImVec2(x, cy - fs / 2), dim, l.c_str());
-        x += ImGui::CalcTextSize(l.c_str()).x + 5 * u;
+        x += theme::tag(dl, ImVec2(x, cy - th / 2), l.c_str(), th) + 6 * u;
+        theme::glow_text(dl, ImVec2(x, cy - nfs / 2), nfs, v.second, v.first.c_str());
+        x += ImGui::GetFont()->CalcTextSizeA(nfs, FLT_MAX, 0, v.first.c_str()).x + 18 * u;
       };
-      const auto [lv, lv_col] = shown(d.level, now.level);
-      label(wxstr(1050));
-      theme::hex_badge(dl, ImVec2(x + r * 0.9f, cy), r, lv.c_str(), lv_col);
-      x += r * 1.8f + 12 * u;
-      if (lrig_card) {
-        const auto [lim, lim_col] = shown(d.limit, now.limit);
-        const float cr = r * 0.82f;
-        label(wxstr(1029));
-        theme::circle_badge(dl, ImVec2(x + cr, cy), cr, lim.c_str(), lim_col);
-        x += cr * 2;
-      } else {
-        const auto [pw, pw_col] = shown(d.power, now.power);
-        const ImVec2 ts = ImGui::CalcTextSize(pw.c_str());
-        label(wxstr(1460));
-        const ImVec2 pa(x, cy - r * 0.72f), pb(x + ts.x + 14 * u, cy + r * 0.72f);
-        theme::chamfer(dl, pa, pb, 5 * u, theme::bg(0.9f), theme::line(0.8f), 1.3f);
-        theme::bold_text(dl, ImVec2(pa.x + 7 * u, cy - ts.y / 2), fs, pw_col, pw.c_str());
-        x = pb.x;
-      }
-      x += 10 * u;
-      chip_y = cy;
-      bottom = cy + r + 2 * u;
+      pair(wxstr(1050), shown(d.level, now.level));
+      if (lrig_card) pair(wxstr(1029), shown(d.limit, now.limit));
+      else pair(wxstr(1460), shown(d.power, now.power));
+      bottom = cy + std::max(th, nfs) / 2 + 4 * u;
     }
-    if (!chips.empty()) bottom = std::max(bottom, draw_chips(dl, ImVec2(x, chip_y), chips, p.x, row_end) + fs * 0.65f + 2 * u);
+    if (!chips.empty()) {
+      const float half = fs * 0.65f;  // 칩 높이의 절반
+      bottom = draw_chips(dl, ImVec2(p.x, bottom + half + u), chips, p.x, row_end) + half + 3 * u;
+    }
     if (bottom > p.y) ImGui::Dummy(ImVec2(row_end - p.x, bottom - p.y));
   }
   const bool lrig = d.type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG);
