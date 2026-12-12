@@ -1352,7 +1352,9 @@ void App::draw_card_info() {
     return std::make_pair(std::to_string(changed ? cur : printed), changed ? changed_col : IM_COL32_WHITE);
   };
   // 이름 줄(유리 띠 + 왼쪽 강조 막대 + 아래 회로 선): 앞에 종류 태그, 오른쪽 끝에 색 아이콘(무색은 《無》),
-  // 양면 카드면 색 아이콘 왼쪽에 면 바꾸기 버튼
+  // 양면 카드면 색 아이콘 왼쪽에 면 바꾸기 버튼. 가드가 있으면 이름 바로 뒤에 공식 방패 아이콘(《ガードマーク》, 화면 전용 토큰.
+  // 아이콘이 없으면 아래 정보 줄에 글자 「가드」)
+  bool guard_shown = false;
   {
     static const struct {
       uint32_t bit;
@@ -1383,7 +1385,12 @@ void App::draw_card_info() {
     const ImVec2 start = ImGui::GetCursorScreenPos(), a(start.x, start.y + 2 * u);
     const float left = a.x + 10 * u + tags_w + (tags_w > 0 ? 3 * u : 0);
     const float right = a.x + avail - 8 * u - icons.x - (flip ? btn_w + 6 * u : 0);
-    const float wrap = std::max(right - left, 40 * u);
+    const Texture* guard = nullptr;
+    if (d.guard)
+      if (const auto segs = icons_.split("《ガードマーク》"); segs.size() == 1 && !segs[0].image.empty())
+        if (const Texture& g = tex_.path(segs[0].image); g.id) guard = &g;
+    const float gsz = nfs * 1.15f;
+    const float wrap = std::max(right - left - (guard ? gsz + 4 * u : 0), 40 * u);
     const ImVec2 ns = ImGui::GetFont()->CalcTextSizeA(nfs, FLT_MAX, wrap, t.name.c_str());
     const ImVec2 b(a.x + avail, a.y + std::max({ns.y, th, icons.y}) + pad * 2);
     theme::title_strip(dl, a, b);
@@ -1393,6 +1400,23 @@ void App::draw_card_info() {
     for (const auto& k : kTypes)
       if (d.type & k.bit) x += theme::tag(dl, ImVec2(x, line_mid - th / 2), k.label, th) + 3 * u;
     theme::glow_text(dl, ImVec2(left, a.y + pad), nfs, IM_COL32_WHITE, t.name.c_str(), wrap);
+    if (guard) {
+      // 이름 마지막 줄의 끝(ImGui와 같은 줄바꿈으로 찾는다)
+      ImFont* font = ImGui::GetFont();
+      const char *line = t.name.c_str(), *end = line + t.name.size();
+      float ly = a.y + pad;
+      for (;;) {
+        const char* brk = font->CalcWordWrapPositionA(nfs / font->FontSize, line, end, wrap);
+        if (brk >= end || brk == line) break;
+        line = brk;
+        while (line < end && (*line == ' ' || *line == '\n')) ++line;
+        ly += nfs;
+      }
+      const float gx = left + font->CalcTextSizeA(nfs, FLT_MAX, 0, line, end).x + 4 * u, gy = ly + (nfs - gsz) / 2;
+      dl->AddImage(guard->id, ImVec2(gx, gy), ImVec2(gx + gsz, gy + gsz));
+      if (ImGui::IsMouseHoveringRect(ImVec2(gx, gy), ImVec2(gx + gsz, gy + gsz))) ImGui::SetTooltip("%s", wxstr(1036));
+      guard_shown = true;
+    }
     const float ix = b.x - 8 * u - icons.x;
     rich_text_at(dl, ImVec2(ix, line_mid - icons.y / 2), colors, FLT_MAX, dim);
     // 양면 카드: 다른 면으로 바꿔 본다(뒷면은 덱 목록에 없으므로 여기서만 본다)
@@ -1497,7 +1521,7 @@ void App::draw_card_info() {
   std::string extra;
   for (const auto& tm : d.teams) extra += std::string(extra.empty() ? "" : "  ") + wxstr(1457) + tm;
   if (d.coin) extra += std::string(extra.empty() ? "" : "  ") + "《コインアイコン》×" + std::to_string(d.coin);
-  if (d.guard) extra += std::string(extra.empty() ? "" : "  ") + wxstr(1036);
+  if (d.guard && !guard_shown) extra += std::string(extra.empty() ? "" : "  ") + wxstr(1036);
   if (d.life_burst && t.life_burst.empty()) extra += std::string(extra.empty() ? "" : "  ") + "【ライフバースト】";
   if (!extra.empty()) rich_text(extra, 0, dim);
   ImGui::TextDisabled("[%u]", preview_cid_);

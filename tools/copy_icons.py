@@ -47,6 +47,12 @@ EXTRA = {
     "《白コスト》": "cost_white", "《赤コスト》": "cost_red", "《青コスト》": "cost_blue",
     "《緑コスト》": "cost_green", "《黒コスト》": "cost_black", "《無コスト》": "cost_null",
 }
+# 아카이브 미러에 없는 공식 그림: 옆 앱 WXCardMaker의 에셋 팩(공식 사이트에서 받은 것)에서 복사한다. 없으면 건너뛴다
+CARDMAKER = ROOT.parent / "WXCardMaker" / "assetpack" / "icons"
+CARDMAKER_ICONS = {
+    # 화면 전용(카드 텍스트에는 없는 토큰). 카드 정보 패널이 가드 가진 카드 이름 뒤에 그린다(방패 안에 G)
+    "《ガードマーク》": "icon_guard_mini",
+}
 
 
 def main():
@@ -63,6 +69,13 @@ def main():
         src = ROOT / "tools" / "icons_extra" / f"{name}.png"
         if not src.exists():
             missing.append(f"{token} ({src.name})")
+            continue
+        shutil.copyfile(src, OUT / f"{name}.png")
+        mapping[token] = f"{name}.png"
+    for token, name in CARDMAKER_ICONS.items():
+        src = CARDMAKER / f"{name}.png"
+        if not src.exists():
+            missing.append(f"{token} ({src})")
             continue
         shutil.copyfile(src, OUT / f"{name}.png")
         mapping[token] = f"{name}.png"
