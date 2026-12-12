@@ -50,3 +50,16 @@ TEST_CASE("icons: 《白×0》·《白0》·《コイン×1》은 아이콘 + �
   CHECK(s[4].image.empty() && s[4].text == "：《赤×2》");  // 《赤》 매핑이 없으면 그대로
   CHECK(s[5].image.find("white.png") != std::string::npos && s[5].count.empty());
 }
+
+TEST_CASE("icons: 한글 코드 《무×1》·《코인×1》도 아이콘 + 수, ×는 영문 x로 써도 된다(뒤에 수가 있을 때만)", "결정 2026-12-13: 한국어판 아이콘 코드 한글") {
+  wxframe::IconMap m;
+  CHECK(m.add(R"({"【출】": "arrival.png", "《무》": "null.png", "《코인 아이콘》": "coin.png"})", "D:/icons", false));
+  const auto s = m.split("【출】《무×1》《무x2》《코인×1》《무x》");
+  CHECK(s.size() == 5);
+  if (s.size() != 5) return;
+  CHECK(s[0].image.find("arrival.png") != std::string::npos);
+  CHECK(s[1].image.find("null.png") != std::string::npos && s[1].count == "1");
+  CHECK(s[2].image.find("null.png") != std::string::npos && s[2].count == "2");
+  CHECK(s[3].image.find("coin.png") != std::string::npos && s[3].count == "1");
+  CHECK(s[4].image.empty() && s[4].text == "《무x》");  // x 뒤에 수가 없으면 원문
+}

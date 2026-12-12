@@ -44,7 +44,7 @@ struct Counted {
 };
 }  // namespace
 
-// text[i]부터 「《이름×수》」·「《이름수》」(수는 반각·전각 숫자, 반각으로 바꾼다)
+// text[i]부터 「《이름×수》」·「《이름수》」(수는 반각·전각 숫자, 반각으로 바꾼다). ×는 영문 x로 써도 된다
 template <size_t N>
 static std::optional<Counted> counted_at(const std::map<std::string, std::string>& map, const std::string& text, size_t i,
                                          const std::pair<const char*, const char*> (&names)[N]) {
@@ -53,6 +53,7 @@ static std::optional<Counted> counted_at(const std::map<std::string, std::string
     if (text.compare(k, std::strlen(name), name) != 0) continue;
     k += std::strlen(name);
     if (text.compare(k, 2, "×") == 0) k += 2;
+    else if (k < text.size() && text[k] == 'x') ++k;  // 뒤에 수가 없으면 아래에서 거른다
     std::string num;
     while (k < text.size()) {
       if (text[k] >= '0' && text[k] <= '9') num += text[k++];
@@ -74,11 +75,13 @@ std::vector<IconMap::Segment> IconMap::split(const std::string& text) const {
   std::string plain;
   size_t i = 0;
   while (i < text.size()) {
-    // 《白×0》·《白0》·《コイン×1》: 색·코인 아이콘 + 수. 매핑에 그 아이콘(《白》·《コインアイコン》)이 있을 때만
+    // 《白×0》·《白0》·《コイン×1》(한글 《백×0》·《코인×1》): 색·코인 아이콘 + 수. 매핑에 그 아이콘이 있을 때만
     if (text.compare(i, 3, "《") == 0) {
       static const std::pair<const char*, const char*> kCounted[] = {
           {"白", "《白》"}, {"赤", "《赤》"}, {"青", "《青》"}, {"緑", "《緑》"},
           {"黒", "《黒》"}, {"無", "《無》"}, {"コイン", "《コインアイコン》"},
+          {"백", "《백》"}, {"적", "《적》"}, {"청", "《청》"}, {"녹", "《녹》"},  // wxstr 제외: 한국어판 아이콘 코드
+          {"흑", "《흑》"}, {"무", "《무》"}, {"코인", "《코인 아이콘》"},           // wxstr 제외
       };
       if (auto c = counted_at(map_, text, i, kCounted)) {
         if (!plain.empty()) out.push_back({std::move(plain), {}, {}});

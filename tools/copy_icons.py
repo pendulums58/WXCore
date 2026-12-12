@@ -8,6 +8,7 @@
 
 - icons.json: {"토큰": "그림 파일"}. 프레임이 데이터 폴더마다 읽고 뒤가 덮는다(오리카 팩은 자기 icons/를 둔다)
 - 공식 그림이 없는 아이콘은 tools/icons_extra/(tools/make_icons.py로 만든다)에서 복사한다
+- 한글 코드(【출】《백》 등)는 tools/icon_codes_ko.json으로 같은 그림에 잇는다
 - 《白×0》처럼 색 뒤에 수가 붙은 것은 프레임이 색 아이콘 + 「×0」으로 그린다. 매핑에 없는 토큰(카드 이름 인용 등)은 원문 그대로 보인다
 """
 import json
@@ -30,6 +31,7 @@ ICONS = {
     "《コインアイコン》": "coin",
     "《メインフェイズアイコン》": "phase_main", "《アタックフェイズアイコン》": "phase_attack",
     "《スペルカットインアイコン》": "phase_spell",
+    "《メインフェイズ》": "phase_main", "《アタックフェイズ》": "phase_attack", "《バーストアイコン》": "burst",  # 원문 변형(WXDi 일부)
     "《ターン１回》": "turn_01",
     "《クロスアイコン》": "cross", "【クロス出】": "arrival_cross", "【クロス常】": "regular_cross", "【クロス起】": "starting_cross",
     "《ライズアイコン》": "rise_02", "《レイヤーアイコン》": "layer_mark",
@@ -81,6 +83,10 @@ def main():
             continue
         shutil.copyfile(src, OUT / f"{name}.png")
         mapping[token] = f"{name}.png"
+    # 한국어판 텍스트의 한글 코드(tools/icon_codes_ko.json)도 같은 그림
+    for token, ko in json.loads((ROOT / "tools" / "icon_codes_ko.json").read_text(encoding="utf-8")).items():
+        if token in mapping:
+            mapping.setdefault(ko, mapping[token])
     (OUT / "icons.json").write_text(json.dumps(mapping, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"아이콘 {len(mapping) - 1}개 -> {OUT}" + (f", 그림 없음: {missing}" if missing else ""))
 

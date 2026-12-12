@@ -6,17 +6,24 @@ case("능력 분류: 모든 스크립트의 분류가 카드 텍스트와 맞는
   for head, kind in pairs{["自"] = ABILITY_AUTO, ["出"] = ABILITY_ON_PLAY, ["起"] = ABILITY_IGNITION, ["常"] = ABILITY_CONTINUOUS} do
     for _, pre in ipairs{"", "クロス", "チーム", "ドライブ", "絆"} do marks["【" .. pre .. head .. "】"] = kind end
   end
+  -- 한국어판 DB는 한글 코드(결정 2026-12-13, tools/icon_codes_ko.json)
+  for head, kind in pairs{["자"] = ABILITY_AUTO, ["출"] = ABILITY_ON_PLAY, ["기"] = ABILITY_IGNITION, ["상"] = ABILITY_CONTINUOUS} do
+    for _, pre in ipairs{"", "크로스 ", "팀 ", "드라이브 ", "인연 "} do marks["【" .. pre .. head .. "】"] = kind end
+  end
   marks["【トラップアイコン】"] = ABILITY_TRAP
   marks["《トラップアイコン》"] = ABILITY_TRAP
+  marks["【트랩 아이콘】"], marks["《트랩 아이콘》"] = ABILITY_TRAP, ABILITY_TRAP
+  marks["【라이드】"], marks["【데코레】"], marks["【하모니】"] = ABILITY_IGNITION, ABILITY_IGNITION, ABILITY_AUTO
   marks["【ライド】"], marks["【デコレ】"] = ABILITY_IGNITION, ABILITY_IGNITION
   marks["【ハーモニー】"] = ABILITY_AUTO  -- 장에 나왔을 때의 능력이지만 【出】은 아니다(용어집: ハーモニー)
   local function mark(text)
     -- 【レイヤー】(한국어 텍스트는 【레이어】): 《レイヤーアイコン》 뒤의 표시가 그 능력의 분류
     if text:sub(1, #"【レイヤー】") == "【レイヤー】" or text:sub(1, #"【레이어】") == "【레이어】" then
       local _, i = text:find("\n《レイヤーアイコン》", 1, true)
+      if not i then _, i = text:find("\n《레이어 아이콘》", 1, true) end
       if i then text = text:sub(i + 1) end
     end
-    if text:sub(1, #"《トラップアイコン》") == "《トラップアイコン》" then return ABILITY_TRAP end
+    if text:sub(1, #"《トラップアイコン》") == "《トラップアイコン》" or text:sub(1, #"《트랩 아이콘》") == "《트랩 아이콘》" then return ABILITY_TRAP end
     local _, e = text:find("】", 1, true)
     return e and marks[text:sub(1, e)]
   end
