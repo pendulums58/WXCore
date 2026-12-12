@@ -1460,7 +1460,7 @@ void App::draw_card_info() {
     if (!now.color) col += "《無》";
     rich_text(col, 0, ImGui::GetColorU32(kChanged));
   }
-  // 숫자 줄: 이름 줄의 「종류 태그 + 이름」처럼 「레벨」 태그 + 숫자, 「파워」(시그니·레조나) 또는 「리미트」(루리그) 태그 + 숫자.
+  // 숫자 줄: 「LV 3 | POW 8000」(루리그는 「LV 3 | LIMIT 7」). 머리글은 작은 회색, 숫자는 굵게, 사이는 회색 세로줄.
   // 클래스·루리그 타입 칩은 그 아래 줄(숫자 줄이 줄바꿈되지 않게). 칩이 많으면 칩째 다음 줄
   {
     // 인쇄된 것(지금 없으면 잃음) + 지금 더 가진 것(얻음)
@@ -1478,21 +1478,24 @@ void App::draw_card_info() {
     const float row_end = p.x + ImGui::GetContentRegionAvail().x;
     float bottom = p.y;
     if (signi || lrig_card) {
-      const float th = fs + 2 * u, nfs = fs * 1.15f, cy = p.y + std::max(th, nfs) / 2 + u;
-      float x = p.x;
-      // 예전 줄 글귀(「  리미트 」)는 앞뒤 공백을 뗀다. 바뀐 값은 숫자를 파랑으로
+      const float nfs = fs * 1.15f, lfs = fs * 0.88f, cy = p.y + nfs / 2 + 2 * u;
+      ImFont* font = ImGui::GetFont();
+      float x = p.x + 2 * u;
+      // 바뀐 값은 숫자를 파랑으로
       auto pair = [&](const char* name, const std::pair<std::string, ImU32>& v) {
-        std::string l = name;
-        l.erase(0, l.find_first_not_of(' '));
-        l.erase(l.find_last_not_of(' ') + 1);
-        x += theme::tag(dl, ImVec2(x, cy - th / 2), l.c_str(), th) + 6 * u;
+        if (x > p.x + 2 * u) {
+          dl->AddLine(ImVec2(x, cy - nfs * 0.38f), ImVec2(x, cy + nfs * 0.38f), IM_COL32(120, 126, 138, 200), 1.2f * u);
+          x += 10 * u;
+        }
+        theme::bold_text(dl, ImVec2(x, cy - lfs / 2 + u), lfs, dim, name);
+        x += font->CalcTextSizeA(lfs, FLT_MAX, 0, name).x + 6 * u;
         theme::glow_text(dl, ImVec2(x, cy - nfs / 2), nfs, v.second, v.first.c_str());
-        x += ImGui::GetFont()->CalcTextSizeA(nfs, FLT_MAX, 0, v.first.c_str()).x + 18 * u;
+        x += font->CalcTextSizeA(nfs, FLT_MAX, 0, v.first.c_str()).x + 10 * u;
       };
-      pair(wxstr(1050), shown(d.level, now.level));
-      if (lrig_card) pair(wxstr(1029), shown(d.limit, now.limit));
-      else pair(wxstr(1460), shown(d.power, now.power));
-      bottom = cy + std::max(th, nfs) / 2 + 4 * u;
+      pair("LV", shown(d.level, now.level));
+      if (lrig_card) pair("LIMIT", shown(d.limit, now.limit));
+      else pair("POW", shown(d.power, now.power));
+      bottom = cy + nfs / 2 + 4 * u;
     }
     if (!chips.empty()) {
       const float half = fs * 0.65f;  // 칩 높이의 절반
