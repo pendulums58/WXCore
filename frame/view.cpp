@@ -1297,30 +1297,28 @@ void App::draw_info_panel(ImVec2 pos, ImVec2 size) {
   ImGui::End();
 }
 
-// 카드 정보의 칩(한정 조건·루리그 타입): 깎은 판, 왼쪽 가운데가 at. 끝 x를 돌려준다.
-// state 0 보통(강조색 테두리), 1 잃음(회색 + 취소선), 2 얻음(주황 테두리)
-float App::draw_chips(ImDrawList* dl, ImVec2 at, const std::vector<Chip>& chips) {
+// 카드 정보의 칩(클래스·루리그 타입): 깎은 판. at은 첫 칩의 왼쪽 가운데, 줄이 넘치면 row_l부터 다음 줄.
+// state 0 보통(강조색 테두리), 1 잃음(회색 + 취소선), 2 얻음(주황 테두리). 마지막 줄의 가운데 y를 돌려준다
+float App::draw_chips(ImDrawList* dl, ImVec2 at, const std::vector<Chip>& chips, float row_l, float row_r) {
   const float u = theme::unit(), fs = ImGui::GetFontSize(), h = fs * 1.3f;
-  float x = at.x;
+  float x = at.x, y = at.y;
   for (const Chip& c : chips) {
     const float w = ImGui::CalcTextSize(c.label.c_str()).x + 16 * u;
-    const ImVec2 a(x, at.y - h / 2), b(x + w, at.y + h / 2);
-    const ImU32 edge = c.state == 1 ? IM_COL32(115, 115, 128, 255) : c.state == 2 ? IM_COL32(255, 184, 77, 255) : theme::hi(0.95f);
-    const ImU32 fill = c.state == 1 ? IM_COL32(0, 0, 0, 0) : c.state == 2 ? IM_COL32(255, 184, 77, 56) : theme::hi(0.22f);
-    const ImU32 text = c.state == 1 ? IM_COL32(115, 115, 128, 255) : IM_COL32_WHITE;
+    if (x + w > row_r && x > row_l) {
+      x = row_l;
+      y += h + 4 * u;
+    }
+    const ImVec2 a(x, y - h / 2), b(x + w, y + h / 2);
+    const ImU32 edge = c.state == 1 ? IM_COL32(115, 115, 128, 255) : c.state == 2 ? IM_COL32(255, 184, 77, 255) : theme::line(0.6f);
+    const ImU32 fill = c.state == 1 ? IM_COL32(0, 0, 0, 0) : c.state == 2 ? IM_COL32(255, 184, 77, 56) : theme::glass(0.10f);
+    const ImU32 text = c.state == 1 ? IM_COL32(115, 115, 128, 255) : IM_COL32(225, 230, 238, 255);
     theme::chamfer(dl, a, b, 5 * u, theme::bg(0.9f), 0);
-    theme::chamfer(dl, a, b, 5 * u, fill, edge, 1.3f);
-    theme::bold_text(dl, ImVec2(a.x + 8 * u, at.y - fs / 2), fs, text, c.label.c_str());
-    if (c.state == 1) dl->AddLine(ImVec2(a.x + 6 * u, at.y), ImVec2(b.x - 6 * u, at.y), text, 1.5f * u);
+    theme::chamfer(dl, a, b, 5 * u, fill, edge, 1.2f);
+    dl->AddText(ImVec2(a.x + 8 * u, y - fs / 2), text, c.label.c_str());
+    if (c.state == 1) dl->AddLine(ImVec2(a.x + 6 * u, y), ImVec2(b.x - 6 * u, y), text, 1.5f * u);
     x = b.x + 4 * u;
   }
-  return chips.empty() ? at.x : x - 4 * u;
-}
-
-float App::chips_width(const std::vector<Chip>& chips) {
-  float w = 0;
-  for (const Chip& c : chips) w += ImGui::CalcTextSize(c.label.c_str()).x + 20 * theme::unit();
-  return w;
+  return y;
 }
 
 void App::draw_card_info() {
@@ -1344,8 +1342,7 @@ void App::draw_card_info() {
     if (now.known && now.cid == preview_cid_) st = game_.model(viewer_).state(preview_handle_);
     else now.known = 0;
   }
-  const ImVec4 kDimCol = ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled), kChanged(0.45f, 0.75f, 1.0f, 1), kGained(1.0f, 0.72f, 0.3f, 1),
-               kLost(0.45f, 0.45f, 0.5f, 1);
+  const ImVec4 kChanged(0.45f, 0.75f, 1.0f, 1), kLost(0.45f, 0.45f, 0.5f, 1);
   const ImU32 dim = ImGui::GetColorU32(ImGuiCol_TextDisabled);
   const bool signi = d.type & (wx::TYPE_SIGNI | wx::TYPE_RESONA), lrig_card = d.type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG);
   const ImU32 changed_col = ImGui::GetColorU32(kChanged);
@@ -1354,8 +1351,8 @@ void App::draw_card_info() {
     const bool changed = now.known && cur != printed;
     return std::make_pair(std::to_string(changed ? cur : printed), changed ? changed_col : IM_COL32_WHITE);
   };
-  // 이름 줄(유리 띠 + 왼쪽 강조 막대 + 아래 회로 선): 앞에 종류 태그와 레벨 육각형(카드 왼쪽 위처럼),
-  // 오른쪽 끝에 색 아이콘(무색은 《無》), 양면 카드면 색 아이콘 왼쪽에 면 바꾸기 버튼
+  // 이름 줄(유리 띠 + 왼쪽 강조 막대 + 아래 회로 선): 앞에 종류 태그, 오른쪽 끝에 색 아이콘(무색은 《無》),
+  // 양면 카드면 색 아이콘 왼쪽에 면 바꾸기 버튼
   {
     static const struct {
       uint32_t bit;
@@ -1381,9 +1378,6 @@ void App::draw_card_info() {
     float tags_w = 0;
     for (const auto& k : kTypes)
       if (d.type & k.bit) tags_w += theme::tag_width(k.label, th) + 3 * u;
-    const bool leveled = signi || lrig_card;
-    const float hr = th * 0.62f;  // 레벨 육각형
-    if (leveled) tags_w += hr * 1.8f + 3 * u;
     const ImVec2 icons = rich_text_at(dl, ImVec2(0, 0), colors, FLT_MAX, 0, false);
     const float btn_w = flip ? ImGui::CalcTextSize(flip).x + ImGui::GetStyle().FramePadding.x * 2 : 0;
     const ImVec2 start = ImGui::GetCursorScreenPos(), a(start.x, start.y + 2 * u);
@@ -1398,12 +1392,6 @@ void App::draw_card_info() {
     const float line_mid = a.y + pad + nfs / 2;
     for (const auto& k : kTypes)
       if (d.type & k.bit) x += theme::tag(dl, ImVec2(x, line_mid - th / 2), k.label, th) + 3 * u;
-    if (leveled) {
-      const auto [lv, lv_col] = shown(d.level, now.level);
-      theme::hex_badge(dl, ImVec2(x + hr * 0.9f, line_mid), hr, lv.c_str(), lv_col);
-      if (ImGui::IsMouseHoveringRect(ImVec2(x, line_mid - hr), ImVec2(x + hr * 1.8f, line_mid + hr)))
-        ImGui::SetTooltip("%s %s", wxstr(1050), lv.c_str());
-    }
     theme::glow_text(dl, ImVec2(left, a.y + pad), nfs, IM_COL32_WHITE, t.name.c_str(), wrap);
     const float ix = b.x - 8 * u - icons.x;
     rich_text_at(dl, ImVec2(ix, line_mid - icons.y / 2), colors, FLT_MAX, dim);
@@ -1414,6 +1402,23 @@ void App::draw_card_info() {
     }
     ImGui::SetCursorScreenPos(start);
     ImGui::Dummy(ImVec2(avail, b.y - start.y + 4 * u));
+  }
+  // 한정 조건: 이름 바로 아래 주황 띠(덱을 짤 때 바로 눈에 띄게). 「한정」 + 루리그 타입들
+  if (!d.limit_cond.empty()) {
+    std::string head = wxstr(1458);  // 「한정 <」
+    head = head.substr(0, head.find('<'));
+    head.erase(head.find_last_not_of(' ') + 1);
+    std::string names;
+    for (uint32_t lt : d.limit_cond) names += (names.empty() ? "<" : "  <") + game_.db().lrig_type_name(lt) + ">";
+    const ImVec2 a = ImGui::GetCursorScreenPos();
+    const float avail = ImGui::GetContentRegionAvail().x, h = fs + 8 * u;
+    const ImVec2 b(a.x + avail, a.y + h);
+    dl->AddRectFilled(a, b, IM_COL32(255, 170, 60, 46));
+    dl->AddRectFilled(a, ImVec2(a.x + 3 * u, b.y), IM_COL32(255, 176, 70, 255));
+    dl->AddLine(ImVec2(a.x, b.y), b, IM_COL32(255, 176, 70, 110), u);
+    theme::bold_text(dl, ImVec2(a.x + 10 * u, a.y + 4 * u), fs, IM_COL32(255, 196, 110, 255), head.c_str());
+    theme::bold_text(dl, ImVec2(a.x + 18 * u + ImGui::CalcTextSize(head.c_str()).x, a.y + 4 * u), fs, IM_COL32_WHITE, names.c_str());
+    ImGui::Dummy(ImVec2(avail, h + 2 * u));
   }
   // 사용 타이밍(아츠·피스·어시스트 루리그): 덱을 짤 때 방어용인지 알아보게 눈에 띄는 색으로
   if (d.timing) {
@@ -1431,37 +1436,26 @@ void App::draw_card_info() {
     if (!now.color) col += "《無》";
     rich_text(col, 0, ImGui::GetColorU32(kChanged));
   }
+  // 숫자 줄: 레벨 육각형 + 파워 판(시그니·레조나) 또는 리미트 원(루리그), 그 옆에 클래스·루리그 타입 칩(넘치면 칩째 다음 줄)
   {
-    bool first = true;
-    ImDrawList* idl = ImGui::GetWindowDrawList();
-    auto seg = [&](const std::string& s, const ImVec4& col, bool strike = false) {
-      if (!first) ImGui::SameLine(0, 0);
-      first = false;
-      ImGui::TextColored(col, "%s", s.c_str());
-      if (strike) {
-        const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
-        idl->AddLine(ImVec2(a.x, (a.y + b.y) / 2), ImVec2(b.x, (a.y + b.y) / 2), ImGui::GetColorU32(col), 1.5f);
-      }
-    };
-    // 숫자 줄: 루리그는 리미트 원 + 루리그 타입 칩, 시그니·레조나는 파워 판 + 한정 칩(레벨은 이름 줄에)
+    // 인쇄된 것(지금 없으면 잃음) + 지금 더 가진 것(얻음)
     std::vector<Chip> chips;
-    if (lrig_card) {
-      // 루리그 타입: 인쇄된 것(지금 없으면 잃음) + 지금 더 가진 것(얻음)
-      const uint32_t* cur = st ? st->lrig_types : nullptr;
-      const uint32_t n = st ? std::min<uint32_t>(st->n_lrig_types, 8) : 0;
-      for (uint32_t k : d.lrig_types)
-        chips.push_back({"<" + game_.db().lrig_type_name(k) + ">", !st || std::find(cur, cur + n, k) != cur + n ? 0 : 1});
+    auto add_chips = [&](const std::vector<uint32_t>& printed, const uint32_t* cur, uint32_t n, bool lrig_type) {
+      auto name = [&](uint32_t k) { return "<" + (lrig_type ? game_.db().lrig_type_name(k) : game_.db().class_name(k)) + ">"; };
+      for (uint32_t k : printed) chips.push_back({name(k), !st || std::find(cur, cur + n, k) != cur + n ? 0 : 1});
       for (uint32_t i = 0; i < n; ++i)
-        if (std::find(d.lrig_types.begin(), d.lrig_types.end(), cur[i]) == d.lrig_types.end())
-          chips.push_back({"<" + game_.db().lrig_type_name(cur[i]) + ">", 2});
-    }
-    for (uint32_t lt : d.limit_cond) chips.push_back({wxstr(1458) + game_.db().lrig_type_name(lt) + ">", 0});
+        if (std::find(printed.begin(), printed.end(), cur[i]) == printed.end()) chips.push_back({name(cur[i]), 2});
+    };
+    add_chips(d.classes, st ? st->classes : nullptr, st ? std::min<uint32_t>(st->n_classes, 8) : 0, false);
+    add_chips(d.lrig_types, st ? st->lrig_types : nullptr, st ? std::min<uint32_t>(st->n_lrig_types, 8) : 0, true);
+    if (st && (st->flags & 4)) chips.push_back({wxstr(1580), 2});
+    const ImVec2 p = ImGui::GetCursorScreenPos();
+    const float row_end = p.x + ImGui::GetContentRegionAvail().x;
+    float x = p.x, bottom = p.y;
+    float chip_y = p.y + fs * 0.65f + u;  // 숫자 줄이 없으면 칩만 한 줄
     if (signi || lrig_card) {
-      const float r = fs * 0.9f;
-      const ImVec2 p = ImGui::GetCursorScreenPos();
-      const float cy = p.y + r + 1 * u;
-      float x = p.x;
-      // 배지 앞 이름표(리미트·파워). 예전 줄 글귀(「  리미트 」)는 앞뒤 공백을 뗀다
+      const float r = fs * 0.9f, cy = p.y + r + 1 * u;
+      // 배지 앞 이름표(레벨·리미트·파워). 예전 줄 글귀(「  리미트 」)는 앞뒤 공백을 뗀다
       auto label = [&](const char* s) {
         std::string l = s;
         l.erase(0, l.find_first_not_of(' '));
@@ -1469,6 +1463,10 @@ void App::draw_card_info() {
         dl->AddText(ImVec2(x, cy - fs / 2), dim, l.c_str());
         x += ImGui::CalcTextSize(l.c_str()).x + 5 * u;
       };
+      const auto [lv, lv_col] = shown(d.level, now.level);
+      label(wxstr(1050));
+      theme::hex_badge(dl, ImVec2(x + r * 0.9f, cy), r, lv.c_str(), lv_col);
+      x += r * 1.8f + 12 * u;
       if (lrig_card) {
         const auto [lim, lim_col] = shown(d.limit, now.limit);
         const float cr = r * 0.82f;
@@ -1484,35 +1482,12 @@ void App::draw_card_info() {
         theme::bold_text(dl, ImVec2(pa.x + 7 * u, cy - ts.y / 2), fs, pw_col, pw.c_str());
         x = pb.x;
       }
-      // 칩은 배지 옆에(자리가 모자라면 다음 줄)
-      const float row_end = p.x + ImGui::GetContentRegionAvail().x;
-      float lx = x + 10 * u, ly = cy;
-      if (!chips.empty() && lx + chips_width(chips) > row_end) {
-        lx = p.x;
-        ly = cy + r * 2 + 4 * u;
-      }
-      const float lend = draw_chips(dl, ImVec2(lx, ly), chips);
-      ImGui::Dummy(ImVec2(std::max(x, lend) - p.x, ly - p.y + r + 2 * u));
-    } else if (!chips.empty()) {
-      const ImVec2 p = ImGui::GetCursorScreenPos();
-      const float h = fs * 1.3f;
-      const float lend = draw_chips(dl, ImVec2(p.x, p.y + h / 2 + u), chips);
-      ImGui::Dummy(ImVec2(lend - p.x, h + 2 * u));
+      x += 10 * u;
+      chip_y = cy;
+      bottom = cy + r + 2 * u;
     }
-    // 클래스·루리그 타입: 인쇄된 것(지금 없으면 취소선) + 지금 더 가진 것(주황)
-    auto tags = [&](const std::vector<uint32_t>& printed, const uint32_t* cur, uint32_t n, bool lrig_type) {
-      auto name = [&](uint32_t k) { return "<" + (lrig_type ? game_.db().lrig_type_name(k) : game_.db().class_name(k)) + ">"; };
-      for (uint32_t k : printed) {
-        const bool kept = !st || std::find(cur, cur + n, k) != cur + n;
-        seg((first ? "" : "  ") + name(k), kept ? kDimCol : kLost, !kept);
-      }
-      if (st)
-        for (uint32_t i = 0; i < n; ++i)
-          if (std::find(printed.begin(), printed.end(), cur[i]) == printed.end()) seg((first ? "" : "  ") + name(cur[i]), kGained);
-    };
-    tags(d.classes, st ? st->classes : nullptr, st ? std::min<uint32_t>(st->n_classes, 8) : 0, false);
-    if (!lrig_card) tags(d.lrig_types, st ? st->lrig_types : nullptr, st ? std::min<uint32_t>(st->n_lrig_types, 8) : 0, true);
-    if (st && (st->flags & 4)) seg((first ? "" : "  ") + std::string(wxstr(1580)), kGained);
+    if (!chips.empty()) bottom = std::max(bottom, draw_chips(dl, ImVec2(x, chip_y), chips, p.x, row_end) + fs * 0.65f + 2 * u);
+    if (bottom > p.y) ImGui::Dummy(ImVec2(row_end - p.x, bottom - p.y));
   }
   const bool lrig = d.type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG);
   if (!d.cost_ena.empty() || (d.type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG | wx::TYPE_ARTS | wx::TYPE_SPELL | wx::TYPE_PIECE)))

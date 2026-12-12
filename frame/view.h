@@ -128,13 +128,12 @@ class App {
   void draw_log();
   void draw_info_panel(ImVec2 pos, ImVec2 size);
   void draw_card_info();
-  // 카드 정보 패널의 칩(한정 조건·루리그 타입). state 0 보통, 1 잃음, 2 얻음. 끝 x / 차지하는 폭
+  // 카드 정보 패널의 칩(클래스·루리그 타입). state 0 보통, 1 잃음, 2 얻음. 줄이 넘치면 row_l부터 다음 줄, 마지막 줄 가운데 y
   struct Chip {
     std::string label;
     int state = 0;
   };
-  float draw_chips(ImDrawList* dl, ImVec2 at, const std::vector<Chip>& chips);
-  float chips_width(const std::vector<Chip>& chips);
+  float draw_chips(ImDrawList* dl, ImVec2 at, const std::vector<Chip>& chips, float row_l, float row_r);
   void draw_settings();
   // 장(field.cpp)
   struct CardOpt {
