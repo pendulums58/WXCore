@@ -1279,9 +1279,11 @@ void App::draw_info_panel(ImVec2 pos, ImVec2 size) {
   }
   ImGui::Dummy(ImVec2(0, 8 * theme::unit()));  // 프레임 판 아래
   if (strip) ed_print_strip();
-  else if (!game_.running() && screen_ == Screen::DeckEdit && preview_cid_)
-    if (const int n = db_.print_count(preview_cid_); n > 1)
-      ImGui::TextDisabled(wxstr(1474), n - 1);
+  else if (!game_.running() && screen_ == Screen::DeckEdit) {
+    // 판본이 없어도 줄은 비워 둔다(효과 창이 위아래로 뛰지 않게)
+    if (const int n = preview_cid_ ? db_.print_count(preview_cid_) : 0; n > 1) ImGui::TextDisabled(wxstr(1474), n - 1);
+    else ImGui::NewLine();
+  }
   if (ImGui::BeginTabBar("tabs")) {
     if (ImGui::BeginTabItem(wxstr(1473))) {
       draw_card_info();
