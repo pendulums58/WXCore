@@ -622,8 +622,9 @@ void App::ed_refresh_results() {
     if ((ed_.life_burst == 1 && !e.life_burst) || (ed_.life_burst == 2 && e.life_burst)) continue;
     if (ed_.guard && !e.guard) continue;
     if (ed_.timing && !(e.timing & ed_.timing)) continue;
-    // 구현됨 = 스크립트가 있거나 능력이 없는 카드(바닐라)
-    if (ed_.scripted && !e.no_ability && (e.cid >= ed_.has_script.size() || !ed_.has_script[e.cid])) continue;
+    if (ed_.dissona && (!ed_.dissona_set ||
+                        std::find(e.setcodes.begin(), e.setcodes.end(), ed_.dissona_set) == e.setcodes.end()))
+      continue;
     if (f >= 0) {
       // 포맷 FAQ: 아이콘이 붙은 카드와 같은 이름이면 이전 카드도 쓸 수 있다. 레벨 0 루리그 예외는 덱 검사가 본다
       const uint32_t bits = f == 0 ? wxtest::kFormatDiva : (wxtest::kFormatDiva | wxtest::kFormatKey);
@@ -665,28 +666,24 @@ void App::ed_build_lists() {
   ed_.lrig_type_list.assign(types.begin(), types.end());
   std::sort(ed_.lrig_type_list.begin(), ed_.lrig_type_list.end(),
             [](const auto& a, const auto& b) { return a.second < b.second; });
-  ed_.has_script.clear();
-  namespace fs = std::filesystem;
-  for (const auto& dir : wxtest::data_dirs()) {
-    std::error_code ec;
-    for (const auto& f : fs::directory_iterator(fs::u8path(dir + "/script"), ec)) {
-      const std::string n = f.path().filename().string();
-      if (n.size() < 6 || n[0] != 'c' || n.substr(n.size() - 4) != ".lua") continue;
-      const unsigned long cid = std::strtoul(n.c_str() + 1, nullptr, 10);
-      if (!cid || cid > 50'000'000) continue;
-      if (ed_.has_script.size() <= cid) ed_.has_script.resize(cid + 1);
-      ed_.has_script[cid] = true;
-    }
-  }
+  ed_.dissona_set = db_.class_id(wxtest::CardDb::kClassSet, "//ディソナ");
 }
 
 namespace {
 // 「최소~최대」 숫자 칸 두 개. -1 = 제한 없음(빈 칸으로 보인다)
-bool range_input(const char* label, int& lo, int& hi) {
+// 상세 필터 한 줄의 이름표: 왼쪽에 작은 태그, 칸은 col_w부터(모든 줄이 같은 자리에서 시작한다)
+void filter_label(const char* label, float col_w) {
+  const ImVec2 p = ImGui::GetCursorScreenPos();
+  const float fh = ImGui::GetFrameHeight(), th = ImGui::GetFontSize() + 2 * theme::unit();
+  theme::tag(ImGui::GetWindowDrawList(), ImVec2(p.x, p.y + (fh - th) / 2), label, th);
+  ImGui::Dummy(ImVec2(col_w, fh));
+  ImGui::SameLine(0, 0);
+}
+
+bool range_input(const char* label, int& lo, int& hi, float col_w) {
   bool changed = false;
   ImGui::PushID(label);
-  ImGui::TextUnformatted(label);
-  ImGui::SameLine(90);
+  filter_label(label, col_w);
   auto one = [&](const char* id, int& v) {
     char buf[16] = "";
     if (v >= 0) std::snprintf(buf, sizeof buf, "%d", v);
@@ -706,11 +703,59 @@ bool range_input(const char* label, int& lo, int& hi) {
 }
 }  // namespace
 
+bool App::icon_toggle(const char* id, std::initializer_list<const char*> tokens, bool on, const char* tip, const char* fallback) {
+  const float u = theme::unit(), h = ImGui::GetFrameHeight() * 1.15f, ih = h - 8 * u;
+  // 아이콘 그림(없으면 fallback 글자)
+  std::vector<const Texture*> pics;
+  for (const char* t : tokens)
+    if (const auto segs = icons_.split(t); segs.size() == 1 && !segs[0].image.empty())
+      if (const Texture& tx = tex_.path(segs[0].image); tx.id) pics.push_back(&tx);
+  float w = 8 * u;
+  for (size_t i = 0; i < pics.size(); ++i) w += ih * pics[i]->w / pics[i]->h * (i + 1 < pics.size() ? 0.55f : 1.0f);
+  if (pics.empty()) w += ImGui::CalcTextSize(fallback).x + 8 * u;
+  const bool pressed = ImGui::InvisibleButton(id, ImVec2(std::max(w, h), h));
+  const bool hovered = ImGui::IsItemHovered();
+  const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  theme::chamfer(dl, a, b, 5 * u, on ? theme::hi(0.22f) : theme::glass(hovered ? 0.12f : 0.05f),
+                 on ? theme::hi(0.95f) : theme::line(hovered ? 0.5f : 0.22f), on ? 1.6f : 1.0f);
+  const ImU32 tint = on ? IM_COL32_WHITE : IM_COL32(255, 255, 255, hovered ? 150 : 85);
+  float x = a.x + (b.x - a.x - w) / 2 + 4 * u;
+  for (size_t i = 0; i < pics.size(); ++i) {
+    const float iw = ih * pics[i]->w / pics[i]->h;
+    dl->AddImage(pics[i]->id, ImVec2(x, a.y + 4 * u), ImVec2(x + iw, a.y + 4 * u + ih), ImVec2(0, 0), ImVec2(1, 1), tint);
+    x += iw * (i + 1 < pics.size() ? 0.55f : 1.0f);
+  }
+  if (pics.empty())
+    dl->AddText(ImVec2(x + 4 * u, (a.y + b.y - ImGui::GetFontSize()) / 2), on ? IM_COL32_WHITE : IM_COL32(200, 205, 215, 150), fallback);
+  if (hovered && tip && *tip) ImGui::SetTooltip("%s", tip);
+  return pressed;
+}
+
 void App::ed_search_panel() {
-  ImGui::SetNextItemWidth(-1);
-  if (ImGui::InputTextWithHint("##q", wxstr(1067), ed_.query, sizeof ed_.query)) ed_.results_dirty = true;
+  const float u = theme::unit();
   if (!ed_.lists_ready && db_.is_open()) ed_build_lists();
   bool& dirty = ed_.results_dirty;
+  if (ed_.results_dirty) ed_refresh_results();
+  // 검색창: 오른쪽 끝 안에 결과 수, 옆에 지우기(×)
+  {
+    const float clear_w = ImGui::GetFrameHeight();
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - clear_w - ImGui::GetStyle().ItemSpacing.x);
+    if (ImGui::InputTextWithHint("##q", wxstr(1067), ed_.query, sizeof ed_.query)) dirty = true;
+    const ImVec2 qa = ImGui::GetItemRectMin(), qb = ImGui::GetItemRectMax();
+    char count[32];
+    std::snprintf(count, sizeof count, wxstr(1590), ed_.results.size());
+    const ImVec2 cs = ImGui::CalcTextSize(count);
+    ImGui::GetWindowDrawList()->AddText(ImVec2(qb.x - cs.x - 8 * u, (qa.y + qb.y - cs.y) / 2),
+                                        ImGui::GetColorU32(ImGuiCol_TextDisabled), count);
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!ed_.query[0]);
+    if (ImGui::Button("×##clear", ImVec2(clear_w, 0))) {
+      ed_.query[0] = 0;
+      dirty = true;
+    }
+    ImGui::EndDisabled();
+  }
   ImGui::SetNextItemWidth(150);
   const char* labels[std::size(kTypeFilters)];
   for (size_t i = 0; i < std::size(kTypeFilters); ++i) labels[i] = kTypeFilters[i].label;
@@ -719,37 +764,34 @@ void App::ed_search_panel() {
   ImGui::SetNextItemWidth(110);
   const char* sorts[] = {wxstr(1065), wxstr(1064), wxstr(1063), wxstr(1062), wxstr(1061)};
   if (ImGui::Combo(wxstr(1060), &ed_.sort, sorts, 5)) dirty = true;
-  for (const auto& c : kColors) {
-    ImGui::PushStyleColor(ImGuiCol_Text, c.col);
-    bool on = (ed_.colors & c.bit) != 0;
-    if (ImGui::Checkbox(c.label, &on)) {
-      ed_.colors ^= c.bit;
+  // 색: 아이콘 토글. 무색·다색은 따로(다색은 아이콘 두 개를 겹쳐서)
+  {
+    static const char* kIcons[] = {"《白》", "《赤》", "《青》", "《緑》", "《黒》"};
+    for (size_t i = 0; i < std::size(kColors); ++i) {
+      ImGui::PushID(static_cast<int>(i));
+      if (icon_toggle("color", {kIcons[i]}, ed_.colors & kColors[i].bit, kColors[i].label, kColors[i].label)) {
+        ed_.colors ^= kColors[i].bit;
+        dirty = true;
+      }
+      ImGui::PopID();
+      ImGui::SameLine(0, 3 * u);
+    }
+    ImGui::SameLine(0, 8 * u);
+    if (icon_toggle("colorless", {"《無》"}, ed_.colors & kFilterColorless, wxstr(1058), wxstr(1059))) {
+      ed_.colors ^= kFilterColorless;
       dirty = true;
     }
-    ImGui::PopStyleColor();
-    ImGui::SameLine();
-  }
-  const struct {
-    int bit;
-    const char* label;
-    ImVec4 col;
-    const char* tip;
-  } extras[] = {
-      {kFilterColorless, wxstr(1059), {0.65f, 0.65f, 0.65f, 1}, wxstr(1058)},
-      {kFilterMulti, wxstr(1057), {0.95f, 0.8f, 0.3f, 1}, wxstr(1056)},
-  };
-  for (const auto& x : extras) {
-    ImGui::PushStyleColor(ImGuiCol_Text, x.col);
-    bool on = (ed_.colors & x.bit) != 0;
-    if (ImGui::Checkbox(x.label, &on)) {
-      ed_.colors ^= x.bit;
+    ImGui::SameLine(0, 3 * u);
+    if (icon_toggle("multi", {"《赤》", "《青》"}, ed_.colors & kFilterMulti, wxstr(1056), wxstr(1057))) {
+      ed_.colors ^= kFilterMulti;
       dirty = true;
     }
-    ImGui::PopStyleColor();
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", x.tip);
-    ImGui::SameLine();
   }
-  ImGui::NewLine();
+  // 켜진 조건 수(상세 필터 안 / 전체)
+  const int detail = (ed_.level_min >= 0 || ed_.level_max >= 0) + (ed_.power_min >= 0 || ed_.power_max >= 0) +
+                     (ed_.cost_min >= 0 || ed_.cost_max >= 0) + !ed_.signi_class.empty() + (ed_.lrig_type != 0) +
+                     (ed_.limit >= 0) + (ed_.life_burst != 0) + ed_.guard + (ed_.timing != 0) + ed_.dissona;
+  const int active = detail + (ed_.type != 0) + (ed_.colors != 0);
   // 포맷: 그 포맷에서 쓸 수 있는 카드만(유프로의 금지 목록 필터처럼). 덱 포맷과 따로 바꿀 수 있다
   {
     const char* fl[] = {wxstr(1043), kFormatLabels[0], kFormatLabels[1]};
@@ -761,19 +803,41 @@ void App::ed_search_panel() {
     }
     if (ImGui::IsItemHovered()) ImGui::SetTooltip(wxstr(1054));
   }
-  ImGui::SameLine();
-  if (ImGui::Checkbox(wxstr(1053), &ed_.scripted)) dirty = true;
-  if (ImGui::IsItemHovered()) ImGui::SetTooltip(wxstr(1052));
+  // 필터 초기화(켜진 조건 수). 상세 필터를 접어 둬도 보이게 이 줄 오른쪽에
+  {
+    char reset[64];
+    std::snprintf(reset, sizeof reset, "%s (%d)###reset", wxstr(1031), active);
+    const float rw = ImGui::CalcTextSize(reset, std::strstr(reset, "###")).x + ImGui::GetStyle().FramePadding.x * 2;
+    ImGui::SameLine(ImGui::GetContentRegionMax().x - rw);
+    ImGui::BeginDisabled(active == 0);
+    if (ImGui::Button(reset)) {
+      ed_.type = ed_.colors = ed_.life_burst = ed_.sort = 0;
+      ed_.level_min = ed_.level_max = ed_.power_min = ed_.power_max = ed_.cost_min = ed_.cost_max = -1;
+      ed_.signi_class.clear();
+      ed_.lrig_type = 0;
+      ed_.limit = -1;
+      ed_.guard = ed_.dissona = false;
+      ed_.timing = 0;
+      dirty = true;
+    }
+    ImGui::EndDisabled();
+  }
 
-  if (ImGui::CollapsingHeader(wxstr(1051))) {
-    dirty |= range_input(wxstr(1050), ed_.level_min, ed_.level_max);
-    dirty |= range_input(wxstr(1049), ed_.power_min, ed_.power_max);
-    dirty |= range_input(wxstr(1048), ed_.cost_min, ed_.cost_max);
+  const std::string head = detail ? std::string(wxstr(1051)) + "  (" + std::to_string(detail) + ")###detail"
+                                  : std::string(wxstr(1051)) + "###detail";
+  if (ImGui::CollapsingHeader(head.c_str())) {
+    // 이름표 칸 폭: 가장 긴 이름표에 맞춘다
+    const char* names[] = {wxstr(1050), wxstr(1049), wxstr(1048), wxstr(1046), wxstr(1045), wxstr(1044), wxstr(1040), wxstr(1035), wxstr(1589)};
+    float col_w = 0;
+    for (const char* n : names) col_w = std::max(col_w, theme::tag_width(n, ImGui::GetFontSize() + 2 * u));
+    col_w += 8 * u;
+    dirty |= range_input(wxstr(1050), ed_.level_min, ed_.level_max, col_w);
+    dirty |= range_input(wxstr(1049), ed_.power_min, ed_.power_max, col_w);
+    dirty |= range_input(wxstr(1048), ed_.cost_min, ed_.cost_max, col_w);
     if (ImGui::IsItemHovered()) ImGui::SetTooltip(wxstr(1047));
 
     // 시그니 클래스
-    ImGui::TextUnformatted(wxstr(1046));
-    ImGui::SameLine(90);
+    filter_label(wxstr(1046), col_w);
     ImGui::SetNextItemWidth(-1);
     if (ImGui::BeginCombo("##class", ed_.signi_class.empty() ? wxstr(1043) : ed_.signi_class.c_str(), ImGuiComboFlags_HeightLarge)) {
       if (ImGui::Selectable(wxstr(1043), ed_.signi_class.empty())) ed_.signi_class.clear(), dirty = true;
@@ -787,8 +851,7 @@ void App::ed_search_panel() {
         if (t == id) return n;
       return "?";
     };
-    ImGui::TextUnformatted(wxstr(1045));
-    ImGui::SameLine(90);
+    filter_label(wxstr(1045), col_w);
     ImGui::SetNextItemWidth(-1);
     if (ImGui::BeginCombo("##ltype", ed_.lrig_type ? type_name(ed_.lrig_type).c_str() : wxstr(1043), ImGuiComboFlags_HeightLarge)) {
       if (ImGui::Selectable(wxstr(1043), ed_.lrig_type == 0)) ed_.lrig_type = 0, dirty = true;
@@ -796,8 +859,7 @@ void App::ed_search_panel() {
         if (ImGui::Selectable(n.c_str(), t == ed_.lrig_type)) ed_.lrig_type = t, dirty = true;
       ImGui::EndCombo();
     }
-    ImGui::TextUnformatted(wxstr(1044));
-    ImGui::SameLine(90);
+    filter_label(wxstr(1044), col_w);
     ImGui::SetNextItemWidth(-1);
     const std::string lim = ed_.limit < 0 ? wxstr(1043) : ed_.limit == 0 ? wxstr(1042) : type_name(static_cast<uint32_t>(ed_.limit)) + wxstr(1041);
     if (ImGui::BeginCombo("##limit", lim.c_str(), ImGuiComboFlags_HeightLarge)) {
@@ -808,8 +870,7 @@ void App::ed_search_panel() {
       ImGui::EndCombo();
     }
     // 라이프 버스트·가드
-    ImGui::TextUnformatted(wxstr(1040));
-    ImGui::SameLine(90);
+    filter_label(wxstr(1040), col_w);
     dirty |= ImGui::RadioButton(wxstr(1039), &ed_.life_burst, 0);
     ImGui::SameLine();
     dirty |= ImGui::RadioButton(wxstr(1038), &ed_.life_burst, 1);
@@ -818,8 +879,7 @@ void App::ed_search_panel() {
     ImGui::SameLine();
     dirty |= ImGui::Checkbox(wxstr(1036), &ed_.guard);
     // 사용 타이밍(아츠·스펠·【起】)
-    ImGui::TextUnformatted(wxstr(1035));
-    ImGui::SameLine(90);
+    filter_label(wxstr(1035), col_w);
     const struct {
       uint32_t bit;
       const char* label;
@@ -833,19 +893,15 @@ void App::ed_search_panel() {
       ImGui::SameLine();
     }
     ImGui::NewLine();
-    if (ImGui::Button(wxstr(1031))) {
-      ed_.type = ed_.colors = ed_.life_burst = ed_.sort = 0;
-      ed_.level_min = ed_.level_max = ed_.power_min = ed_.power_max = ed_.cost_min = ed_.cost_max = -1;
-      ed_.signi_class.clear();
-      ed_.lrig_type = 0;
-      ed_.limit = -1;
-      ed_.guard = ed_.scripted = false;
-      ed_.timing = 0;
+    // 디소나(카드군): 디소나 아이콘 토글
+    filter_label(wxstr(1589), col_w);
+    if (icon_toggle("dissona", {"《ディソナアイコン》"}, ed_.dissona, wxstr(1589), wxstr(1589))) {
+      ed_.dissona = !ed_.dissona;
       dirty = true;
     }
   }
   if (ed_.results_dirty) ed_refresh_results();
-  ImGui::TextDisabled(wxstr(1030), ed_.results.size());
+  ImGui::TextDisabled("%s", wxstr(1591));
   ImGui::Separator();
 
   bool open_picker = false;

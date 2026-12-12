@@ -33,6 +33,7 @@ struct CardEntry {
   std::vector<uint32_t> lrig_types;  // 루리그 타입 ID
   std::vector<std::string> signi_classes;  // 시그니 클래스 표시 이름만(검색 필터)
   std::vector<uint32_t> limit_cond;  // 한정 조건(루리그 타입 ID). 비면 한정 없음
+  std::vector<uint32_t> setcodes;    // 카드군(!setname ID, 예: 디소나). 검색 필터용
   int cost = 0;          // 에나 코스트 합계(사용 코스트·그로우 코스트, 《無》 포함)
   bool guard = false;    // 【ガード】
   bool no_ability = false;  // 능력 줄도 라이프 버스트도 없다(스크립트 없이 쓸 수 있다)

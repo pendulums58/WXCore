@@ -52,6 +52,8 @@ CARDMAKER = ROOT.parent / "WXCardMaker" / "assetpack" / "icons"
 CARDMAKER_ICONS = {
     # 화면 전용(카드 텍스트에는 없는 토큰). 카드 정보 패널이 가드 가진 카드 이름 뒤에 그린다(방패 안에 G)
     "《ガードマーク》": "icon_guard_mini",
+    # 카드 텍스트(100곳)와 덱 에디터의 디소나 필터
+    "《ディソナアイコン》": "icon_txt_dissona",
 }
 
 

@@ -1,6 +1,7 @@
 #pragma once
 #include <imgui.h>
 
+#include <initializer_list>
 #include <map>
 #include <string>
 #include <utility>
@@ -92,6 +93,8 @@ class App {
   void ed_toolbar();
   void ed_deck_area(bool solid);  // solid: 배경 그림이 있다(글자 줄 뒤를 불투명하게)
   void ed_search_panel();
+  // 아이콘 토글(검색 필터): 아이콘 토큰들을 깎은 판 안에 나란히. 켜면 강조색 테두리, 끄면 흐리게. 눌렸으면 true
+  bool icon_toggle(const char* id, std::initializer_list<const char*> tokens, bool on, const char* tip, const char* fallback);
   void ed_load(int file);
   void ed_new();
   bool ed_save(const std::string& file_stem);
@@ -99,7 +102,7 @@ class App {
   void ed_remove(bool lrig_side, size_t index);
   void ed_sort();
   void ed_refresh_results();
-  void ed_build_lists();  // 필터 선택지(클래스·루리그 타입·스크립트 있는 카드)
+  void ed_build_lists();  // 필터 선택지(클래스·루리그 타입·디소나 카드군)
   void ed_card_grid(const char* id, std::vector<wx::Cid>& cards, bool lrig_side, int per_row);
   void ed_print_picker();  // 검색 결과 휠클릭: 그 카드의 판본 목록(누르면 그 판본으로 넣는다)
   void ed_print_strip();  // 카드 정보 패널: 고른 덱 카드의 판본 썸네일 줄(누르면 그 장의 판본이 바뀐다)
@@ -397,14 +400,14 @@ class App {
     int life_burst = 0;                  // 0 전부, 1 있음, 2 없음
     bool guard = false;                  // 【ガード】만
     uint32_t timing = 0;                 // 사용 타이밍 비트 중 하나라도(0 = 전부)
-    bool scripted = false;               // 스크립트가 있는 카드만
+    bool dissona = false;                // 디소나(카드군 「//ディソナ」)만
     int sort = 0;                        // 0 번호, 1 레벨, 2 파워, 3 코스트, 4 이름
     int pool = -1;  // 검색 포맷: kFormats 번호(그 포맷에서 쓸 수 있는 카드만), -1 = 전부. 덱을 열거나 덱 포맷을 바꾸면 따라간다
     std::vector<wx::Cid> results;
     // 필터 선택지(DB를 처음 읽을 때 만든다)
     std::vector<std::string> class_list;
     std::vector<std::pair<uint32_t, std::string>> lrig_type_list;
-    std::vector<bool> has_script;  // cid → 스크립트 있음
+    uint32_t dissona_set = 0;  // 「//ディソナ」 카드군 ID(lang 클래스 블록, 없으면 0)
     bool lists_ready = false;
     bool results_dirty = true;
     int pending_file = -2;  // 저장 안 한 변경이 있을 때 넘어가려는 덱(-2 = 없음)

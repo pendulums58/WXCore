@@ -489,7 +489,7 @@ const std::vector<CardEntry>& CardDb::all_cards() {
       "SELECT c.cid, c.type, c.class, c.color, c.level, c.lim, c.power, c.life_burst, c.alias, c.formats, "
       "  tj.name, tj.reading, tk.name, "
       "  (SELECT group_concat(s.text, char(10)) FROM strings s WHERE s.cid=c.cid AND s.kind IN (0, 2)), "
-      "  c.lrig_type, c.limit_cond, c.cost_ena, c.guard, c.timing "
+      "  c.lrig_type, c.limit_cond, c.cost_ena, c.guard, c.timing, c.setcode "
       "FROM cards c "
       "LEFT JOIN texts tj ON tj.cid=c.cid AND tj.lang='ja' "
       "LEFT JOIN texts tk ON tk.cid=c.cid AND tk.lang='ko' "
@@ -502,7 +502,8 @@ const std::vector<CardEntry>& CardDb::all_cards() {
   while (sqlite3_step(st) == SQLITE_ROW) {
     CardEntry e;
     e.type = static_cast<uint32_t>(sqlite3_column_int64(st, 1));
-    if (e.type & (wx::TYPE_TOKEN | wx::TYPE_COIN | wx::TYPE_CRAFT)) continue;  // 덱에 넣지 않는다
+    // 덱에 넣지 않는다. 종류가 없는 것(type 0)은 【ウィルス】·【シグニバリア】 같은 표식이다
+    if (!e.type || (e.type & (wx::TYPE_TOKEN | wx::TYPE_COIN | wx::TYPE_CRAFT))) continue;
     e.cid = static_cast<wx::Cid>(sqlite3_column_int64(st, 0));
     if (front_.count(e.cid)) continue;  // 양면 카드의 뒷면도 덱에 넣지 않는다(앞면 카드 정보에서 본다)
     // 표시·검색용 이름: 시그니 클래스, 루리그 타입
@@ -513,6 +514,7 @@ const std::vector<CardEntry>& CardDb::all_cards() {
     e.guard = sqlite3_column_int(st, 17) != 0;
     e.timing = static_cast<uint32_t>(sqlite3_column_int(st, 18));
     e.lrig_types = json_ids(text_col(st, 14));
+    e.setcodes = json_ids(text_col(st, 19));
     for (uint32_t t : e.lrig_types) e.classes.push_back(lrig_type_name(t));
     e.color = static_cast<uint8_t>(sqlite3_column_int(st, 3));
     e.level = sqlite3_column_int(st, 4);
