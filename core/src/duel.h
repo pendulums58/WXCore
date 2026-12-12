@@ -656,7 +656,7 @@ class Duel {
   // trigger.cpp
   std::vector<EffectId> active_single_triggers(CardIdx c);
   void collect(const Event& ev, const std::vector<EffectId>* pre_single);
-  void push_pending(Effect& e, CardIdx handler, const Event& ev);
+  void push_pending(Effect& e, CardIdx handler, const Event& ev, PlayerId player = kNoPlayer);
 
   // message.cpp
   template <class F>

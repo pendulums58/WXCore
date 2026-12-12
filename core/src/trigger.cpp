@@ -31,11 +31,11 @@ std::vector<EffectId> Duel::active_single_triggers(CardIdx c) {
   return out;
 }
 
-void Duel::push_pending(Effect& e, CardIdx handler, const Event& ev) {
+void Duel::push_pending(Effect& e, CardIdx handler, const Event& ev, PlayerId player) {
   Pending t;
   t.effect = e.id;
   t.handler = handler;
-  t.player = handler != kNoCard ? state.cards.get(handler).controller : e.owner_player;
+  t.player = player != kNoPlayer ? player : handler != kNoCard ? state.cards.get(handler).controller : e.owner_player;
   t.event = ev;
   if (e.condition_ref && !call_trigger_check(e.condition_ref, t, false)) return;
   pending_[t.player].push_back(std::move(t));
@@ -59,7 +59,12 @@ void Duel::collect(const Event& ev, const std::vector<EffectId>* pre_single) {
     for (EffectId id : list) {
       Effect& e = *effects.get(id);
       if (e.code != ev.code || (no_play && (ability_type_of(e) & ABILITY_ON_PLAY))) continue;
-      push_pending(e, (e.type & EFFECT_TYPE_FIELD) ? e.handler : c, ev);
+      // 장을 떠난 카드 자신의 능력은 직전까지 장에 내고 있던 플레이어가 발동한다(WXEX2-23 FAQ 5)
+      const Card& cc = state.cards.get(c);
+      const bool left = !(location_of(c) & LOCATION_FIELD) && cc.prev_zone != kNoZone &&
+                        state.zones.has_group(cc.prev_zone, ZG_FIELD);
+      push_pending(e, (e.type & EFFECT_TYPE_FIELD) ? e.handler : c, ev,
+                   left ? state.zones.get(cc.prev_zone).owner : kNoPlayer);
       done.push_back(id);
     }
   }

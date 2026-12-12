@@ -89,6 +89,59 @@ case("傀儡状態: 장을 떠나면 대신 주인의 트래시로(배틀 바니
   t:expect(t:is_in(x, 1, "trash") and t:count(1, "ena") == 0, "주인의 에나가 아니라 트래시")
 end)
 
+-- 「このシグニがバニッシュされたとき、カードを１枚引く。」
+local DRAWER = 300410
+local function drawer(t)
+  t:signi(DRAWER, 3000, COLOR_RED, 1)
+  t:script(DRAWER, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
+  e1:SetCode(EVENT_BANISHED)
+  e1:SetOperation(function(e,tp) Duel.Draw(tp,1) end)
+  c:RegisterEffect(e1)
+end]])
+end
+
+case("傀儡状態: 바니시된 傀儡의 「バニッシュされたとき」는 장에 내고 있던 쪽이 발동한다", "WXEX2-23 FAQ 5, 학습 실패 판 seed 556236(아크프라우드 루프)", function(t)
+  wd(t)
+  drawer(t)
+  local x = t:put(DRAWER, 1, "trash")
+  t:move(x, 0, "signi_center")
+  local a = t:put(BIG, 1, "signi_center")
+  t:put(BIG, 1, "signi_left")  -- 다음 어택 선택에서 멈추게
+  t:begin(1, PHASE_ATTACK)
+  t:expect(t:wait(HINT_ATTACK_SIGNI))
+  local h0, h1 = t:count(0, "hand"), t:count(1, "hand")
+  t:expect(t:answer(a))
+  t:expect(t:wait(HINT_ATTACK_SIGNI), "다음 어택")
+  t:expect(t:is_in(x, 1, "trash"), "주인의 트래시")
+  t:expect(t:count(0, "hand") == h0 + 1 and t:count(1, "hand") == h1, "내가 뽑는다")
+end)
+
+case("天界の花嫁 アルフォウ: 내 장의 傀儡가 바니시되면 「対戦相手のシグニ」가 아니라 트리거하지 않는다", "WXEX2-23 텍스트·FAQ 4, 학습 실패 판 seed 556236", function(t)
+  t:start{db = true, seed = 1}
+  t:signi(BK, 1000, COLOR_BLACK, 1)
+  t:signi(OPP, 3000, COLOR_RED, 1)
+  t:signi(BIG, 15000, COLOR_RED, 4)
+  t:fill(BK, 0, "main_deck", 15)
+  t:fill(OPP, 1, "main_deck", 15)
+  t:fill(BK, 0, "life_cloth", 5)
+  t:fill(OPP, 1, "life_cloth", 5)
+  t:put(6136, 0, "lrig_center")
+  t:put(t:no("WDK16-01S"), 1, "lrig_center")
+  local x = t:put(OPP, 1, "trash")
+  t:move(x, 0, "signi_center")
+  t:put(OPP, 1, "trash")  -- 알포우가 꺼낼 수 있는 후보
+  local a = t:put(BIG, 1, "signi_center")
+  t:put(BIG, 1, "signi_left")  -- 다음 어택 선택에서 멈추게
+  t:begin(1, PHASE_ATTACK)
+  pick(t, HINT_ATTACK_SIGNI, a)
+  t:expect(t:wait(HINT_ATTACK_SIGNI), "다음 어택")
+  t:expect(not t:saw(HINT_USE_TRIGGER), "알포우는 트리거하지 않는다")
+end)
+
 case("黒幕の舞姫　アルフォウ: 傀儡状態 시그니가 나오면 3개 중 하나(《ターン１回》)", "WDK17-001", function(t)
   wd(t)
   local h = t:put(N[12], 0, "signi_left")
