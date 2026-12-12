@@ -219,7 +219,11 @@ def main():
         rec = os.path.join(a.run, "gen.wxn1")
         for x in (rec, rec + ".games"):
             if os.path.exists(x):
-                os.remove(x)
+                try:
+                    os.remove(x)
+                except PermissionError:
+                    # 예전에 중지한 학습의 러너가 아직 이 파일을 쓰고 있다(예전 학습 앱은 중지해도 python만 끄고 러너는 남겼다)
+                    raise SystemExit(f"기록 파일을 지우지 못함: {x} — 남은 wx_runner를 작업 관리자에서 끈 뒤 다시 시작")
         league = os.path.join(a.run, "league.txt")
         with open(league, "w", encoding="utf-8") as o:
             o.write("".join(s + "\n" for s in state["snaps"]))
