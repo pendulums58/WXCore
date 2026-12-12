@@ -887,8 +887,13 @@ void App::ed_search_panel() {
       if (e->type & wx::TYPE_LRIG) line += wxstr(1029) + std::to_string(e->limit);
       if (e->life_burst) line += "  LB";
       dl->AddText(ImVec2(tx, a.y + 4 + ImGui::GetFontSize() + 2), IM_COL32(150, 158, 180, 255), line.c_str());
-      std::string tag = "[" + std::to_string(e->cid) + "]";
-      if (const int n = db_.print_count(cid); n > 1) tag += wxstr(1028) + std::to_string(n) + wxstr(1027);
+      // 코드번호(cid)는 설정에서 켰을 때만
+      std::string tag = show_cid_ ? "[" + std::to_string(e->cid) + "]" : std::string();
+      if (const int n = db_.print_count(cid); n > 1) {
+        std::string prints = wxstr(1028);  // 「  일러 」
+        if (tag.empty()) prints.erase(0, prints.find_first_not_of(' '));
+        tag += prints + std::to_string(n) + wxstr(1027);
+      }
       dl->AddText(ImVec2(tx, a.y + 4 + (ImGui::GetFontSize() + 2) * 2), IM_COL32(110, 118, 140, 255), tag.c_str());
       ImGui::PopID();
     }

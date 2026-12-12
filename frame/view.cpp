@@ -90,6 +90,7 @@ void App::load_settings() {
     for (const auto& k : kSkins)
       if (const wxtest::Json* v = t->get(k.slot); v && v->str()) tex_.set_skin(k.slot, *v->str());
   if (const wxtest::Json* v = j.get("move_anim"); v && v->boolean()) move_anim_ = *v->boolean();
+  if (const wxtest::Json* v = j.get("show_cid"); v && v->boolean()) show_cid_ = *v->boolean();
   if (const wxtest::Json* v = j.get("move_speed"); v && v->num()) move_speed_ = std::clamp(static_cast<int>(*v->num()), 25, 400);
   if (const wxtest::Json* t = j.get("sounds"))
     for (const auto& k : Sounds::slots())
@@ -115,6 +116,7 @@ void App::save_settings() {
     first = false;
   }
   f << "\n  },\n  \"move_anim\": " << (move_anim_ ? "true" : "false") << ",\n  \"move_speed\": " << move_speed_;
+  f << ",\n  \"show_cid\": " << (show_cid_ ? "true" : "false");
   f << ",\n  \"sounds\": {";
   first = true;
   for (const auto& k : Sounds::slots()) {
@@ -157,6 +159,8 @@ void App::draw_display_settings() {
         ImGui::PopID();
       }
     }
+    // 카드 코드번호(cid): 켜면 카드 정보 이름 뒤·덱 에디터 검색 결과에 보인다(오리카·스크립트 작업용)
+    changed |= ImGui::Checkbox(wxstr(1588), &show_cid_);
     for (const auto& k : kSkins) {
       ImGui::SeparatorText(k.label);
       ImGui::PushTextWrapPos(0.0f);
@@ -1292,6 +1296,13 @@ void App::draw_info_panel(ImVec2 pos, ImVec2 size) {
       draw_settings();
       ImGui::EndTabItem();
     }
+    // 덱 에디터에서도 화면·플레이어·소리 설정(메뉴로 나가지 않고)
+    if (!game_.running() && screen_ == Screen::DeckEdit && ImGui::BeginTabItem(wxstr(1471))) {
+      ImGui::BeginChild("settings");
+      draw_display_settings();
+      ImGui::EndChild();
+      ImGui::EndTabItem();
+    }
     ImGui::EndTabBar();
   }
   ImGui::End();
@@ -1390,7 +1401,9 @@ void App::draw_card_info() {
       if (const auto segs = icons_.split("《ガードマーク》"); segs.size() == 1 && !segs[0].image.empty())
         if (const Texture& g = tex_.path(segs[0].image); g.id) guard = &g;
     const float gsz = nfs * 1.15f;
-    const float wrap = std::max(right - left - (guard ? gsz + 4 * u : 0), 40 * u);
+    const std::string cid_text = show_cid_ ? "[" + std::to_string(preview_cid_) + "]" : std::string();
+    const float cid_w = show_cid_ ? ImGui::CalcTextSize(cid_text.c_str()).x + 6 * u : 0;
+    const float wrap = std::max(right - left - (guard ? gsz + 4 * u : 0) - cid_w, 40 * u);
     const ImVec2 ns = ImGui::GetFont()->CalcTextSizeA(nfs, FLT_MAX, wrap, t.name.c_str());
     const ImVec2 b(a.x + avail, a.y + std::max({ns.y, th, icons.y}) + pad * 2);
     theme::title_strip(dl, a, b);
@@ -1400,7 +1413,7 @@ void App::draw_card_info() {
     for (const auto& k : kTypes)
       if (d.type & k.bit) x += theme::tag(dl, ImVec2(x, line_mid - th / 2), k.label, th) + 3 * u;
     theme::glow_text(dl, ImVec2(left, a.y + pad), nfs, IM_COL32_WHITE, t.name.c_str(), wrap);
-    if (guard) {
+    if (guard || show_cid_) {
       // 이름 마지막 줄의 끝(ImGui와 같은 줄바꿈으로 찾는다)
       ImFont* font = ImGui::GetFont();
       const char *line = t.name.c_str(), *end = line + t.name.size();
@@ -1412,10 +1425,15 @@ void App::draw_card_info() {
         while (line < end && (*line == ' ' || *line == '\n')) ++line;
         ly += nfs;
       }
-      const float gx = left + font->CalcTextSizeA(nfs, FLT_MAX, 0, line, end).x + 4 * u, gy = ly + (nfs - gsz) / 2;
-      dl->AddImage(guard->id, ImVec2(gx, gy), ImVec2(gx + gsz, gy + gsz));
-      if (ImGui::IsMouseHoveringRect(ImVec2(gx, gy), ImVec2(gx + gsz, gy + gsz))) ImGui::SetTooltip("%s", wxstr(1036));
-      guard_shown = true;
+      float gx = left + font->CalcTextSizeA(nfs, FLT_MAX, 0, line, end).x + 4 * u;
+      if (guard) {
+        const float gy = ly + (nfs - gsz) / 2;
+        dl->AddImage(guard->id, ImVec2(gx, gy), ImVec2(gx + gsz, gy + gsz));
+        if (ImGui::IsMouseHoveringRect(ImVec2(gx, gy), ImVec2(gx + gsz, gy + gsz))) ImGui::SetTooltip("%s", wxstr(1036));
+        guard_shown = true;
+        gx += gsz + 4 * u;
+      }
+      if (show_cid_) dl->AddText(ImVec2(gx + 2 * u, ly + (nfs - fs) / 2), dim, cid_text.c_str());
     }
     const float ix = b.x - 8 * u - icons.x;
     rich_text_at(dl, ImVec2(ix, line_mid - icons.y / 2), colors, FLT_MAX, dim);
@@ -1514,7 +1532,6 @@ void App::draw_card_info() {
   if (d.guard && !guard_shown) extra += std::string(extra.empty() ? "" : "  ") + wxstr(1036);
   if (d.life_burst && t.life_burst.empty()) extra += std::string(extra.empty() ? "" : "  ") + "【ライフバースト】";
   if (!extra.empty()) rich_text(extra, 0, dim);
-  ImGui::TextDisabled("[%u]", preview_cid_);
   if (now.known) {
     // 지금 상태(다운·동결·키워드 등)와 놓인 곳. 레벨·파워·리미트는 위 줄에 지금 값으로
     std::string cur = state_text(now);

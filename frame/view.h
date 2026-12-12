@@ -317,6 +317,7 @@ class App {
   int spot_frame_ = -1;  // 장을 마지막으로 그린 프레임
   std::vector<Flight> flights_;
   bool move_anim_ = true;
+  bool show_cid_ = false;  // 카드 코드번호(cid) 표시(설정 「화면」)
   int move_speed_ = 100;  // %
   bool settings_open_ = false;
   bool field_bg_ = false;  // 이번 프레임 장 배경 그림(bg)을 장·채팅 뒤에 깔았다(두 창 바탕을 비운다)
