@@ -265,6 +265,11 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
     effect_handed_player_ = rp;
     effect_handed_effect_ = re;
   }
+  if (to_kind == ZoneKind::Ena && from != kNoZone && (reason & REASON_EFFECT) && !(reason & REASON_COST) && rp < 2) {
+    effect_ena_.push_back(c);
+    effect_ena_player_ = rp;
+    effect_ena_effect_ = re;
+  }
   const bool discarded = (reason & REASON_DISCARD) && (card.prev_loc & LOCATION_HAND);
   if (discarded) {
     ++players[card.owner].discarded_this_turn;
@@ -287,8 +292,8 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   if (from_field && to_kind == ZoneKind::Trash && (type_of(c) & TYPE_SIGNI)) ++players[card.controller].field_trashed_phase;
   if (from_field && !to_field && (type_of(c) & TYPE_SIGNI) && card.host == kNoCard) players[card.controller].left_field_phase.push_back(c);
   if (to_kind == ZoneKind::Ena && (from == kNoZone || state.zones.get(from).kind != ZoneKind::Ena)) {
-    ena_log_[state.zones.get(to).owner].push_back(c);
-    if (reason & (REASON_COST | REASON_EFFECT)) ena_log_ce_[state.zones.get(to).owner].push_back(c);
+    ena_log_[state.zones.get(to).owner].emplace_back(c, card.prev_loc);
+    if (reason & (REASON_COST | REASON_EFFECT)) ena_log_ce_[state.zones.get(to).owner].emplace_back(c, card.prev_loc);
   }
   Event ev;
   ev.cards = {c};
@@ -522,6 +527,16 @@ void Duel::flush_deck_moves() {
     ev.reason_player = effect_handed_player_;
     ev.reason_effect = effect_handed_effect_;
     ev.player = effect_handed_player_;
+    raise(ev);
+  }
+  if (!effect_ena_.empty()) {
+    Event ev;
+    ev.code = EVENT_EFFECT_TO_ENA;
+    ev.cards = std::exchange(effect_ena_, {});
+    ev.reason = REASON_EFFECT;
+    ev.reason_player = effect_ena_player_;
+    ev.reason_effect = effect_ena_effect_;
+    ev.player = effect_ena_player_;
     raise(ev);
   }
   if (!effect_played_.empty()) {

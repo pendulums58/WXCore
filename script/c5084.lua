@@ -22,7 +22,7 @@ function s.initial_effect(c)
   e2:SetCode(EVENT_ATTACK)
   e2:SetOperation(function(e,tp)
     Duel.EnaCharge(tp,1)
-    local n=Duel.GetEnaPlacedThisTurn(tp):Filter(function(x) return x:IsPreviousLocation(LOCATION_MDECK) end,nil):GetCount()
+    local n=Duel.GetEnaPlacedThisTurn(tp,false,LOCATION_MDECK):GetCount()
     if n<3 or not Duel.CanPayEna(tp,"{G}{R}{C}") or not Duel.SelectYesNo(tp) or not Duel.PayEna(tp,"{G}{R}{C}") then return end
     local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
     if tc then Duel.Banish(tc) end

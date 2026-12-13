@@ -721,7 +721,7 @@ case("緑子: 어택한 시그니와 색이 같은 시그니를 버리면 그 �
     t:step()
     local q = t:request()
     if not q or q.hint == HINT_ATTACK_SIGNI or q.hint == HINT_ATTACK_LRIG then break end
-    if q.hint == HINT_SCRIPT then t:answer(1)  -- 버린다
+    if q.hint == HINT_SCRIPT or q.hint == HINT_USE_TRIGGER then t:answer(1)  -- 버린다
     elseif q.hint == HINT_DEFENSE or q.hint == HINT_GUARD then t:answer(t:action(ACT_END) or q.options[1])
     else t:answer(q.options[1]) end
   end
@@ -1820,4 +1820,132 @@ end]])
   t:expect(t:answer(t:action(ACT_USE, cut)))
   t:expect(until_hint(t, HINT_MAIN))
   t:expect(t:global("CUT") == true and t:global("PIECE") == nil, "무효")
+end)
+
+-- ── 이 턴에 덱에서 에나로 ──
+
+-- キュウセン 어택 전에 시험 카드의 【起】로 덱(또는 패) 1장을 에나에 놓고 바로 트래시로 보낸다. 어택 뒤 대상 지정이 오면 true
+local function kyusen(t, from_deck)
+  base(t, {"アキノ"}, COLOR_GREEN)
+  local PROBE = 909702
+  t:card{cid = PROBE, power = 1000, level = 1, color = COLOR_GREEN}
+  local put = from_deck and "Duel.EnaCharge(tp,1)" or "Duel.SendToEna(Duel.GetMatchingGroup(nil,tp,LOCATION_HAND,0,nil))"
+  t:script(PROBE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp)
+    ]] .. put .. [[
+
+    Duel.SendToTrash(Duel.GetEnaPlacedThisTurn(tp),REASON_EFFECT)
+  end)
+  c:RegisterEffect(e1)
+end]])
+  local k = t:put(t:no("WXDi-P02-074"), 0, "signi_left")
+  local p = t:put(PROBE, 0, "signi_right")
+  t:put(OPP, 1, "signi_center")
+  t:put(WS, 0, "hand")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN), "1장을 에나에, 바로 트래시로")
+  t:expect(t:count(0, "ena") == 0, "에나는 비었다")
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI) and t:answer(k), "キュウセン 어택")
+  for _ = 1, 30 do
+    t:step()
+    local r = t:request()
+    if not r then return false end
+    if r.hint == HINT_TARGET then return true end
+    if r.hint == HINT_ATTACK_SIGNI then return false end
+    t:answer(table.unpack(r.options, 1, math.max(r.min, 1)))
+  end
+  return false
+end
+
+case("幻水　キュウセン: 이 턴에 덱에서 에나로 옮겨진 카드는 그 뒤 에나를 떠나도 센다", "WXDi-P02-074 FAQ 1", function(t)
+  t:expect(kyusen(t, true), "조건을 채워 대상을 고른다")
+end)
+
+case("幻水　キュウセン: 패에서 에나로 옮긴 카드는 세지 않는다", "WXDi-P02-074 텍스트: デッキから", function(t)
+  t:expect(not kyusen(t, false), "대상 지정 없이 다음 어택")
+end)
+
+-- ── 효과 하나로 에나에 ──
+
+case("VJ.WOLF　3rdVerse-ULT: 「効果１つによって…合計」는 효과 하나에 한 번(3장 에나 차지 두 번이면 두 번 다 업)", "SPDi43-13", function(t)
+  base(t, {"WOLF"}, COLOR_GREEN)
+  t:move(t:center(0), 0, "lrig_trash")
+  local w = t:put(t:no("SPDi43-13"), 0, "lrig_center")
+  local PROBE = 909703
+  t:card{cid = PROBE, power = 1000, level = 1, color = COLOR_GREEN}
+  t:script(PROBE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp)
+    Duel.Down(Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil))
+    Duel.EnaCharge(tp,3)
+  end)
+  c:RegisterEffect(e1)
+end]])
+  local p = t:put(PROBE, 0, "signi_right")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, w, 1)) and until_hint(t, HINT_MAIN), "バイブスMAX: 【自】를 얻는다")
+  for i = 1, 2 do
+    t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN), i .. "번째: 다운 + 3장 에나 차지")
+    t:expect(t:flags(w) & 1 == 0, i .. "번째도 업(효과 하나에 한 번만 트리거)")
+  end
+end)
+
+-- ── 이 턴 어택 수 ──
+
+-- 상대 어택 페이즈에 상대의 첫 어택 뒤 リル・祈祷의 아래 【出】를 처리하고, 상대가 다른 시그니로 두 번째 어택을 한다. 그 시그니가 바니시되면 true
+local function rill(t)
+  base(t)  -- 센터는 タマ(같은 루리그 타입이 둘이면 룰 처리 10으로 어시스트가 트래시에)
+  local PROBE = 909704
+  t:card{cid = PROBE, power = 1000, level = 1, color = COLOR_WHITE}
+  local r = t:put(t:no("WXDi-P08-030"), 0, "lrig_assist_left")
+  t:script(PROBE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e1:SetCode(EVENT_ATTACK)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetCountLimit(1)
+  e1:SetCondition(function(e,tp,eg) return eg:GetFirst():GetControler()~=tp end)
+  e1:SetOperation(function(e,tp)
+    local x=Duel.GetMatchingGroup(function(y) return y:IsType(TYPE_ASSIST_LRIG) end,tp,LOCATION_LRIGZONE,0,nil):GetFirst()
+    Duel.FireTrigger(x,aux.Ability(]] .. t:no("WXDi-P08-030") .. [[,1))
+  end)
+  c:RegisterEffect(e1)
+end]])
+  t:put(PROBE, 0, "signi_right")
+  for _ = 1, 3 do t:put(WS, 0, "ena") end
+  local x = t:put(OPP, 1, "signi_left")
+  local y = t:put(OPP, 1, "signi_right")
+  t:begin(1, PHASE_ATTACK)
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI) and t:answer(x), "첫 어택(이 뒤에 リル의 【出】)")
+  -- 【出】을 쓰고 코스트 《無》×3을 낸다(「쓸까?」·「할까?」는 「예」), 두 번째 어택 고르기까지
+  for _ = 1, 30 do
+    t:step()
+    local q = t:request()
+    if not q or q.hint == HINT_ATTACK_SIGNI then break end
+    if q.hint == HINT_SCRIPT or q.hint == HINT_USE_TRIGGER then t:answer(1) else t:answer(table.unpack(q.options, 1, math.max(q.min, 1))) end
+  end
+  t:expect(t:request() and t:request().hint == HINT_ATTACK_SIGNI and t:answer(y), "두 번째 어택")
+  for _ = 1, 10 do
+    t:step()
+    if t:is_in(y, 1, "ena") then return true end
+    local q = t:request()
+    if not q or q.hint == HINT_ATTACK_SIGNI then break end
+    t:answer(table.unpack(q.options, 1, math.max(q.min, 1)))
+  end
+  return t:is_in(y, 1, "ena")
+end
+
+case("リル・祈祷: 이 능력보다 먼저 한 상대 어택도 「二度目以降」에 센다", "WXDi-P08-030 FAQ 4", function(t)
+  t:expect(rill(t), "두 번째 어택한 시그니가 바니시된다")
 end)

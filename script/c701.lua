@@ -16,7 +16,7 @@ function s.initial_effect(c)
   end)
   c:RegisterEffect(e1)
 end
--- 이 턴에 내 에나에 놓인 카드 중 덱에서 온 것이 있는가. 근사: 그 뒤 에나에서 다시 옮겨진 카드는 어디서 왔는지 모른다(WXDi-P01-042와 같다)
+-- 이 턴에 덱에서 내 에나 존으로 옮겨진 카드가 있는가(놓일 때의 출처로 센다. 그 뒤 에나를 떠났어도 센다)
 function s.fromdeck(tp)
-  return Duel.GetEnaPlacedThisTurn(tp):Filter(function(x) return x:IsPreviousLocation(LOCATION_MDECK) end,nil):GetCount()>0
+  return Duel.GetEnaPlacedThisTurn(tp,false,LOCATION_MDECK):GetCount()>0
 end

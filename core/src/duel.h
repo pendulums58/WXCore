@@ -743,8 +743,9 @@ class Duel {
   bool end_main_requested_ = false;
   std::unordered_map<ObjId, uint32_t> attacked_;  // 이 턴에 어택한 객체와 횟수
  public:
-  std::vector<CardIdx> ena_log_ce_[2];  // 그중 코스트·효과로 놓인 것(「このターンにコストか効果によって…置かれていた」 WX25-CD1-13)
-  std::vector<CardIdx> ena_log_[2];  // 이 턴에 그 플레이어의 에나 존에 놓인 카드(「このターンにあなたのエナゾーンに…置かれていた」)
+  // 이 턴에 그 플레이어의 에나 존에 놓인 (카드, 놓이기 전 위치)(「このターンにあなたのエナゾーンに…置かれていた」, 「デッキから…エナゾーンに移動していた」)
+  std::vector<std::pair<CardIdx, uint32_t>> ena_log_[2];
+  std::vector<std::pair<CardIdx, uint32_t>> ena_log_ce_[2];  // 그중 코스트·효과로 놓인 것(「このターンにコストか効果によって…置かれていた」 WX25-CD1-13)
  private:
   bool grew_this_turn_ = false, removed_this_turn_ = false;
   std::unordered_map<ObjId, int32_t> last_levels_;  // 룰 처리 2의 B 판정용
@@ -757,6 +758,9 @@ class Duel {
   std::vector<CardIdx> effect_handed_;  // 지금 효과로 패에 간 카드(EVENT_EFFECT_TO_HAND)
   EffectId effect_handed_effect_ = kNoEffect;
   PlayerId effect_handed_player_ = kNoPlayer;
+  std::vector<CardIdx> effect_ena_;  // 지금 효과로 에나에 간 카드(EVENT_EFFECT_TO_ENA)
+  EffectId effect_ena_effect_ = kNoEffect;
+  PlayerId effect_ena_player_ = kNoPlayer;
   std::vector<CardIdx> effect_played_;  // 지금 효과로 장에 나온 시그니(EVENT_EFFECT_PLAYED)
   EffectId effect_played_effect_ = kNoEffect;
   PlayerId effect_played_player_ = kNoPlayer;

@@ -25,15 +25,15 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp)
     local h=e:GetHandler()
     -- [まで] ターン終了時まで 얻은 【自】. 업 상태여도 횟수를 쓴다(FAQ 2).
-    -- 근사: 「効果１つによって…合計」를 에나에 놓일 때마다(EVENT_TO_ENA)로 본다
+    -- 「効果１つによって…合計」: 효과 하나가 끝날 때 한 번(EVENT_EFFECT_TO_ENA, 코스트로 놓인 것은 효과가 아니다)
     local g=Effect.CreateEffect(h)
     g:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
     g:SetDescription(aux.Ability(id,1))
-    g:SetCode(EVENT_TO_ENA)
+    g:SetCode(EVENT_EFFECT_TO_ENA)
     g:SetRange(LOCATION_LRIG)
     g:SetCountLimit(2)
     g:SetCondition(function(e2,tp2,eg,ep,ev,re,r,rp)
-      return rp==tp2 and r&REASON_EFFECT~=0 and eg:Filter(function(x) return x:GetControler()==tp2 and x:IsLocation(LOCATION_ENA) end,nil):GetCount()>0
+      return rp==tp2 and eg:Filter(function(x) return x:GetControler()==tp2 and x:IsLocation(LOCATION_ENA) end,nil):GetCount()>0
     end)
     g:SetOperation(function(e2) Duel.Up(e2:GetHandler()) end)
     g:SetReset(RESET_PHASE+PHASE_END)

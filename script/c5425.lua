@@ -31,23 +31,20 @@ function s.initial_effect(c)
     Duel.RegisterEffect(e2,tp)
   end)
   c:RegisterEffect(e1)
-  -- 같은 시그니의 두 번째도, 다른 시그니의 두 번째도(FAQ 4). 근사: 이 능력을 발동한 뒤의 어택부터 센다
+  -- 같은 시그니의 두 번째도, 다른 시그니의 두 번째도(FAQ 4). 이 능력보다 먼저 한 어택도 센다(이 턴 어택 수. 어택은 턴 플레이어만 하므로 상대 턴이면 모두 상대의 어택)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e2:SetDescription(aux.Ability(id,1))
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetEnaCost("{C}{C}{C}")
   e2:SetOperation(function(e,tp)
-    local n=0
     -- [の間] このターン
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
     e1:SetCode(EVENT_ATTACK)
     e1:SetCondition(function(e2,tp2,eg)
       local x=eg:GetFirst()
-      if not x or x:GetControler()==tp then return false end
-      n=n+1
-      return n>=2 and x:IsSigni()
+      return x and x:GetControler()~=tp and x:IsSigni() and Duel.GetAttackCount()>=2
     end)
     e1:SetOperation(function(e2,tp2,eg)
       local x=eg:GetFirst()
