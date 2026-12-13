@@ -63,3 +63,23 @@ TEST_CASE("icons: 한글 코드 《무×1》·《코인×1》도 아이콘 + 수
   CHECK(s[3].image.find("coin.png") != std::string::npos && s[3].count == "1");
   CHECK(s[4].image.empty() && s[4].text == "《무x》");  // x 뒤에 수가 없으면 원문
 }
+
+TEST_CASE("icons: 매핑은 하나, 그림은 lang/<언어>/icons/에 같은 이름이 있으면 그것, 없으면 icons/", "결정 2026-12-13: 언어별 아이콘 그림") {
+  namespace fs = std::filesystem;
+  const fs::path base = fs::temp_directory_path() / "wx_icon_dirs_case";
+  std::error_code ec;
+  fs::remove_all(base, ec);
+  fs::create_directories(base / "icons", ec);
+  fs::create_directories(base / "lang/ko/icons", ec);
+  std::ofstream(base / "icons/icons.json") << R"({"【出】": "arrival.png", "【출】": "arrival.png", "【自】": "auto.png"})";
+  for (const char* f : {"icons/arrival.png", "icons/auto.png", "lang/ko/icons/arrival.png"}) std::ofstream(base / f) << "x";
+  wxframe::IconMap ko, ja;
+  CHECK(ko.load({base.string()}, "ko") == 1);
+  CHECK(ja.load({base.string()}, "ja") == 1);
+  const auto k = ko.split("【出】【출】【自】");
+  CHECK(k.size() == 3 && k[0].image.find("lang") != std::string::npos && k[1].image == k[0].image);
+  CHECK(k.size() == 3 && k[2].image.find("lang") == std::string::npos);  // 한글 그림이 없으면 공식 그림
+  const auto j = ja.split("【出】");
+  CHECK(j.size() == 1 && j[0].image.find("lang") == std::string::npos);
+  fs::remove_all(base, ec);
+}

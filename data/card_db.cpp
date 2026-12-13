@@ -68,8 +68,15 @@ CardDb::~CardDb() {
 }
 
 bool CardDb::open(const std::string& path) {
+  // 표시 언어가 ja면 언어별 DB의 일본어판(구조는 같고 texts·strings만 일본어). 없으면(오리카 등) 그 DB 그대로
+  std::string file = path;
+  if (lang_ == "ja") {
+    const std::filesystem::path p(path), ja = p.parent_path() / "lang" / "ja" / p.filename();
+    std::error_code ec;
+    if (std::filesystem::exists(ja, ec)) file = ja.string();
+  }
   // 파일을 메모리로 읽어 연다. 파일을 열어 두면 Windows에서 잠겨 저장소 갱신(git)이 DB를 못 바꾼다
-  std::ifstream f(path, std::ios::binary);
+  std::ifstream f(file, std::ios::binary);
   std::stringstream ss;
   ss << f.rdbuf();
   const std::string bytes = ss.str();
@@ -80,7 +87,7 @@ bool CardDb::open(const std::string& path) {
       sqlite3_deserialize(db, "main", buf, bytes.size(), bytes.size(),
                           SQLITE_DESERIALIZE_FREEONCLOSE | SQLITE_DESERIALIZE_READONLY) != SQLITE_OK ||
       sqlite3_exec(db, "SELECT count(*) FROM sqlite_master", nullptr, nullptr, nullptr) != SQLITE_OK) {
-    error_ = path + ": " + (db ? sqlite3_errmsg(db) : "열 수 없음");
+    error_ = file + ": " + (db ? sqlite3_errmsg(db) : "열 수 없음");
     if (!db) sqlite3_free(buf);  // deserialize에 넘긴 뒤에는 닫을 때 풀린다(실패해도)
     if (db) sqlite3_close(db);
     return false;
@@ -179,7 +186,7 @@ std::string CardDb::class_name(uint32_t code, bool ja) const {
   auto name = [&](int kind, uint32_t id) {
     auto it = class_names_.find({kind, id});
     if (it == class_names_.end()) return "?" + std::to_string(id);
-    return (ja && !it->second.ja.empty()) || it->second.ko.empty() ? it->second.ja : it->second.ko;
+    return ((ja || lang_ == "ja") && !it->second.ja.empty()) || it->second.ko.empty() ? it->second.ja : it->second.ko;
   };
   std::string s = name(kClassSys, wx::class_sys(code));
   if (wx::class_race(code)) s += "\xEF\xBC\x9A" + name(kClassRace, wx::class_race(code));
@@ -189,7 +196,7 @@ std::string CardDb::class_name(uint32_t code, bool ja) const {
 std::string CardDb::lrig_type_name(uint32_t id) const {
   auto it = class_names_.find({kClassLrig, id});
   if (it == class_names_.end()) return "?" + std::to_string(id);
-  return it->second.ko.empty() ? it->second.ja : it->second.ko;
+  return (lang_ == "ja" && !it->second.ja.empty()) || it->second.ko.empty() ? it->second.ja : it->second.ko;
 }
 
 bool CardDb::read_script(const std::string& name, std::string& code) const {
@@ -272,8 +279,7 @@ CardDb::Text CardDb::text_of(wx::Cid cid) {
   Text t;
   for (auto db = dbs_.rbegin(); db != dbs_.rend(); ++db) {
     sqlite3_stmt* st = nullptr;
-    sqlite3_prepare_v2(*db,
-                       "SELECT name FROM texts WHERE cid=? ORDER BY CASE lang WHEN 'ko' THEN 0 ELSE 1 END LIMIT 1",
+    sqlite3_prepare_v2(*db, ("SELECT name FROM texts WHERE cid=? ORDER BY CASE lang WHEN '" + lang_ + "' THEN 0 ELSE 1 END LIMIT 1").c_str(),
                        -1, &st, nullptr);
     sqlite3_bind_int64(st, 1, cid);
     const bool found = sqlite3_step(st) == SQLITE_ROW;
@@ -281,14 +287,14 @@ CardDb::Text CardDb::text_of(wx::Cid cid) {
       if (auto* s = text_col(st, 0)) t.name = s;
     sqlite3_finalize(st);
     if (!found) continue;
-    std::string lines[3][2];  // [kind 0 능력 줄 / 2 라이프 버스트][ko, ja]
+    std::string lines[3][2];  // [kind 0 능력 줄 / 2 라이프 버스트][표시 언어, 다른 언어]
     sqlite3_prepare_v2(*db, "SELECT kind, lang, text FROM strings WHERE cid=? AND kind IN (0, 2) ORDER BY kind, idx", -1,
                        &st, nullptr);
     sqlite3_bind_int64(st, 1, cid);
     while (sqlite3_step(st) == SQLITE_ROW) {
       const int kind = sqlite3_column_int(st, 0);
       const char* lang = text_col(st, 1);
-      std::string& dst = lines[kind][lang && std::string(lang) == "ko" ? 0 : 1];
+      std::string& dst = lines[kind][lang && lang == lang_ ? 0 : 1];
       if (auto* s = text_col(st, 2)) dst += (dst.empty() ? "" : "\n") + std::string(s);
     }
     sqlite3_finalize(st);
@@ -366,8 +372,8 @@ std::string CardDb::desc_text(uint32_t desc) {
     sqlite3_stmt* st = nullptr;
     // strings 표가 없는 옛 DB는 건너뛴다
     if (sqlite3_prepare_v2(*db,
-                           "SELECT text FROM strings WHERE cid=? AND kind=? AND idx=? "
-                           "ORDER BY CASE lang WHEN 'ko' THEN 0 ELSE 1 END LIMIT 1",
+                           ("SELECT text FROM strings WHERE cid=? AND kind=? AND idx=? "
+                            "ORDER BY CASE lang WHEN '" + lang_ + "' THEN 0 ELSE 1 END LIMIT 1").c_str(),
                            -1, &st, nullptr) != SQLITE_OK) {
       sqlite3_finalize(st);
       continue;
@@ -527,7 +533,7 @@ const std::vector<CardEntry>& CardDb::all_cards() {
     e.name_ja = col(10);
     std::string reading = col(11);
     if (auto it = ja_names.find(e.cid); e.name_ja.empty() && it != ja_names.end()) e.name_ja = it->second.first, reading = it->second.second;
-    e.name = col(12).empty() ? e.name_ja : col(12);
+    e.name = col(12).empty() || (lang_ == "ja" && !e.name_ja.empty()) ? e.name_ja : col(12);
     // 이름·읽기·클래스·텍스트(능력 줄·LB, 일본어·한국어)
     std::string search = e.name + "\n" + e.name_ja + "\n" + reading + "\n";
     for (const auto& c : e.classes) search += c + "\n";

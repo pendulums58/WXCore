@@ -10,7 +10,7 @@
 
 namespace wxframe {
 
-int IconMap::load(const std::vector<std::string>& dirs) {
+int IconMap::load(const std::vector<std::string>& dirs, const std::string& lang) {
   int n = 0;
   for (const auto& d : dirs) {
     const std::filesystem::path icons = std::filesystem::path(d) / "icons";
@@ -18,17 +18,19 @@ int IconMap::load(const std::vector<std::string>& dirs) {
     if (!f) continue;
     std::stringstream ss;
     ss << f.rdbuf();
-    if (add(ss.str(), icons.string())) ++n;
+    if (add(ss.str(), icons.string(), true, (std::filesystem::path(d) / "lang" / lang / "icons").string())) ++n;
   }
   return n;
 }
 
-bool IconMap::add(const std::string& json, const std::string& icons_dir, bool check_files) {
+bool IconMap::add(const std::string& json, const std::string& icons_dir, bool check_files, const std::string& lang_dir) {
   wxtest::Json j;
   if (!wxtest::parse_json(json, j) || !j.obj()) return false;
   for (const auto& [token, v] : *j.obj()) {
     if (token.empty() || token[0] == '_' || !v.str()) continue;  // "_note" 같은 설명 칸
-    const std::string path = (std::filesystem::path(icons_dir) / *v.str()).string();
+    std::error_code ec;
+    const std::filesystem::path local = std::filesystem::path(lang_dir) / *v.str();
+    const std::string path = (!lang_dir.empty() && std::filesystem::exists(local, ec) ? local : std::filesystem::path(icons_dir) / *v.str()).string();
     if (check_files && !std::filesystem::exists(path)) continue;
     map_[token] = path;
   }

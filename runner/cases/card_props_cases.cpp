@@ -46,3 +46,15 @@ TEST_CASE("card props: 덱 에디터 검색용 일본어 이름은 lang/ja/의 �
   const wxtest::CardEntry* e = db().entry(4705);
   CHECK(e && !e->name_ja.empty() && e->name_ja != e->name);
 }
+
+TEST_CASE("card props: 표시 언어 ja면 lang/ja/의 일본어판을 열어 이름·능력·클래스 이름이 일본어", "결정 2026-12-13: 표시 언어 설정") {
+  if (!std::filesystem::exists(wxtest::data_dir() + "/lang/ja/wixoss.db")) return;  // 일본어판이 없는 환경
+  wxtest::CardDb ja;
+  ja.set_language("ja");
+  CHECK(ja.open(wxtest::data_dir() + "/wixoss.db"));
+  const wxtest::CardEntry* e = db().entry(4705);
+  const wxtest::CardEntry* j = ja.entry(4705);
+  CHECK(e && j && j->name == e->name_ja && j->name != e->name);
+  CHECK(ja.text_of(4705).name == j->name);
+  if (j && !j->signi_classes.empty() && e && !e->signi_classes.empty()) CHECK(j->signi_classes[0] != e->signi_classes[0]);
+}

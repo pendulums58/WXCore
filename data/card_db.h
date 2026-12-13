@@ -27,7 +27,7 @@ struct CardEntry {
   int level = 0, limit = 0, power = 0;
   bool life_burst = false;
   uint32_t formats = 0;  // 인쇄본들의 포맷 아이콘 합
-  std::string name;      // 표시 이름(한국어가 있으면 한국어)
+  std::string name;      // 표시 이름(표시 언어의 이름이 있으면 그것)
   std::string name_ja;   // 일본어 이름(검색용. 언어별 DB면 lang/ja/의 일본어판에서, 오리카는 비어 있을 수 있다)
   std::vector<std::string> classes;  // 표시용 이름: 시그니 클래스(「精像：悪魔」)와 루리그 타입
   std::vector<uint32_t> lrig_types;  // 루리그 타입 ID
@@ -56,17 +56,20 @@ class CardDb {
   int open_all();
   void close_all();  // 다시 열기 전에(저장소가 갱신됐을 때)
   bool is_open() const { return !dbs_.empty(); }
+  // 표시 언어("ko"·"ja"). 열기 전에 정한다. ja면 DB 대신 같은 폴더의 lang/ja/<같은 이름>(있으면)을 열고, 텍스트·클래스 이름도 일본어를 먼저
+  void set_language(const std::string& lang) { lang_ = lang == "ja" ? "ja" : "ko"; }
+  const std::string& language() const { return lang_; }
   const std::vector<std::string>& paths() const { return paths_; }
   const std::string& error() const { return error_; }
 
   bool read(wx::Cid cid, wx::CardData& out);
   std::string name_of(wx::Cid cid);  // 표시 이름(text_of(cid).name, 보고서용)
-  // 표시용 텍스트. 한국어가 있으면 한국어, 없으면 일본어
+  // 표시용 텍스트. 표시 언어가 있으면 그것, 없으면 다른 언어
   struct Text {
     std::string name, ability, life_burst;
   };
   Text text_of(wx::Cid cid);
-  // 효과 설명 번호(desc = cid × 32 + slot) → 문장. 한국어가 있으면 한국어. 없으면 빈 문자열(설계: 효과 설명 문자열)
+  // 효과 설명 번호(desc = cid × 32 + slot) → 문장. 표시 언어가 있으면 그것. 없으면 빈 문자열(설계: 효과 설명 문자열)
   std::string desc_text(uint32_t desc);
   // 카드 속성(card_props 표: 빌드 때 계산한 AI·덱 검사용 비트). 실행 중에는 카드 텍스트를 문자열로 검사하지 않는다.
   // 표나 그 카드의 줄이 없으면(오리카 등) 모두 0
@@ -99,7 +102,7 @@ class CardDb {
   uint32_t class_id(int kind, const std::string& ja) const;  // 없으면 0
   // 「精像：悪魔」·「精元」 → 코드(wx::class_code). 모르는 이름이면 false
   bool parse_class(const std::string& name, uint32_t& code) const;
-  std::string class_name(uint32_t code, bool ja = false) const;  // 「정상：악마」(한국어 이름이 없거나 ja면 「精像：悪魔」)
+  std::string class_name(uint32_t code, bool ja = false) const;  // 「정상：악마」(한국어 이름이 없거나 ja·표시 언어 ja면 「精像：悪魔」)
   std::string lrig_type_name(uint32_t id) const;
   // 스크립트 콜백용(script/ 폴더의 파일, read_script_file)
   bool read_script(const std::string& name, std::string& code) const;
@@ -126,6 +129,7 @@ class CardDb {
   std::vector<sqlite3*> dbs_;  // 우선순위 낮은 것부터
   std::vector<std::string> paths_;
   std::string error_;
+  std::string lang_ = "ko";
   std::map<wx::Cid, wx::CardData> cache_;
   std::map<wx::Cid, Text> text_cache_;
   std::map<wx::Cid, Props> props_cache_;
