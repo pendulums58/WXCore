@@ -454,6 +454,20 @@ void Game::flush() {
 
 void Game::show(int v, const uint8_t* m, size_t len) {
   const uint32_t type = Reader{m, len, 4}.get(2);
+  // 코인·배리어 효과음. 메시지는 가진 수만 주므로 반영 전 모델과 비교한다
+  const char* count_sound = nullptr;
+  if (type == WX_MSG_COIN && v < 3) {
+    Reader r{m, len, 6};
+    const int p = static_cast<int>(r.get(1));
+    const uint32_t n = r.get(1), before = shown_[v].player(p).coins;
+    if (n != before) count_sound = n > before ? "gain_coin" : "coin_bet";
+  } else if (type == WX_MSG_BARRIER && v < 3) {
+    // shortcut: 줄어든 배리어는 모두 공격을 막은 것으로 본다(효과로 잃는 것도 같은 소리). 구분하려면 코어 메시지가 필요
+    Reader r{m, len, 6};
+    const int p = static_cast<int>(r.get(1));
+    const uint32_t signi = r.get(1), lrig = r.get(1);
+    if (signi < shown_[v].barrier(p, 0) || lrig < shown_[v].barrier(p, 1)) count_sound = "barrier_guard";
+  }
   if (v < 3) shown_[v].apply(m, len);  // 로그를 만들기 전에 장 모델부터
   if (type == WX_MSG_RESET) {
     fx_[v].clear();
@@ -491,7 +505,7 @@ void Game::show(int v, const uint8_t* m, size_t len) {
     f.cid = card(v, f.handle).cid;
     fx_[v].push_back(f);
   }
-  if (const char* s = sound_of(v, m, len); s && !fx_mute_) {
+  if (const char* s = count_sound ? count_sound : sound_of(v, m, len); s && !fx_mute_) {
     FxEvent f;
     f.kind = FxEvent::Sound;
     f.sound = s;
@@ -593,11 +607,7 @@ const char* Game::sound_of(int view, const uint8_t* m, size_t len) {
   auto zname = [&](uint32_t z) -> std::string { return z < zones_.size() ? zones_[z].name : ""; };
   bool& guard = guard_open_[view & 3];
   switch (type) {
-    case WX_MSG_NEW_TURN: {
-      guard = false;
-      const int who = static_cast<int>(r.get(1));
-      return who == view || view >= 2 ? "turn" : nullptr;  // 대전자는 자기 턴만, 관전은 매 턴
-    }
+    case WX_MSG_NEW_TURN:
     case WX_MSG_NEW_PHASE:
     case WX_MSG_BATTLE:
     case WX_MSG_DAMAGE: guard = false; return nullptr;
@@ -606,14 +616,10 @@ const char* Game::sound_of(int view, const uint8_t* m, size_t len) {
       guard = zname(c.zone).rfind("lrig", 0) == 0;
       return "attack";
     }
-    case WX_MSG_TRIGGER: {
-      r.get(1);
-      r.get(4);
-      return r.get(4) % 32 == 31 ? "burst" : nullptr;  // desc slot 31 = 라이프 버스트
-    }
-    case WX_MSG_WIN: {
-      const int w = static_cast<int>(r.get(1));
-      return view < 2 && w != view ? "lose" : "win";
+    case WX_MSG_TRIGGER: return "activation";  // 【起】·【自】·【出】·라이프 버스트·아츠·스펠·피스 모두
+    case WX_MSG_SHUFFLE: {
+      const std::string z = zname(r.get(2));
+      return z.size() >= 4 && z.compare(z.size() - 4, 4, "deck") == 0 ? "shuffle" : nullptr;  // main_deck·lrig_deck
     }
     case WX_MSG_MOVE: {
       r.get(4);
@@ -628,17 +634,16 @@ const char* Game::sound_of(int view, const uint8_t* m, size_t len) {
       if (f == "main_deck" && t == "hand") return "draw";
       if (f == "life_cloth" && t == "check") {
         guard = false;
-        return "crush";
+        return "life_crash";
       }
       if (f == "hand" && t == "trash" && guard) {
         guard = false;
         return "guard";
       }
-      if (signi(t) && !signi(f)) return "summon";
+      if (signi(t) && !signi(f)) return "signi_place";
       if (signi(f) && (t == "trash" || t == "ena")) return "banish";
       if (f == "lrig_deck" && (t == "lrig_center" || t.rfind("lrig_assist", 0) == 0)) return "grow";
-      if (t == "check" && (f == "hand" || f == "lrig_deck")) return "arts";
-      if (t == "ena") return "ena";
+      if (t == "key" && f != "key") return "unlock_key";
       return nullptr;
     }
     default: return nullptr;

@@ -1319,6 +1319,7 @@ void App::update_fx() {
       if (game_.model(viewer_).game().turn_count == 0) {
         coin_t0_ = now;
         coin_first_ = f.who;
+        sounds_.play("toss");
       }
       continue;
     }

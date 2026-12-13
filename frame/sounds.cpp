@@ -1,6 +1,5 @@
 #include "sounds.h"
 
-#include "strings.h"
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -24,7 +23,7 @@ namespace fs = std::filesystem;
 
 namespace {
 constexpr int kSfxStreams = 8;      // 동시에 나는 효과음 수
-constexpr uint64_t kSameSlotMs = 60;  // 같은 자리가 이보다 빨리 또 오면(드로 5장 등) 한 번만
+constexpr uint64_t kSameSlotMs = 70;  // 같은 자리 사이 간격. 이보다 빨리 또 오면(드로 5장 등) 띄워서 틀거나(stack) 한 번만
 
 std::string sounds_dir() { return wxtest::data_dir() + "/sounds"; }
 
@@ -34,15 +33,6 @@ bool is_sound(const fs::path& p) {
   return ext == ".ogg" || ext == ".wav" || ext == ".mp3";
 }
 }  // namespace
-
-const std::vector<Sounds::Slot>& Sounds::slots() {
-  static const std::vector<Slot> s = {
-      {"draw", wxstr(1166)},          {"summon", wxstr(1414)}, {"grow", wxstr(1128)},     {"attack", wxstr(1033)},
-      {"banish", wxstr(1413)},      {"crush", wxstr(1252)},       {"burst", wxstr(1040)}, {"ena", wxstr(1412)},
-      {"arts", wxstr(1411)},     {"guard", wxstr(1036)},         {"turn", wxstr(1410)},    {"win", wxstr(1409)},
-      {"lose", wxstr(1408)},          {"click", wxstr(1407)}};
-  return s;
-}
 
 Sounds::Sounds() {
   if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) return;
@@ -72,12 +62,7 @@ Sounds::~Sounds() {
   if (dev_) SDL_QuitSubSystem(SDL_INIT_AUDIO);
 }
 
-std::string Sounds::choice(const std::string& slot) const {
-  auto it = choice_.find(slot);
-  return it == choice_.end() ? std::string() : it->second;
-}
-
-std::string Sounds::default_path(const std::string& slot) const {
+std::string Sounds::default_path(const std::string& slot) {
   std::error_code ec;
   for (const char* ext : {".ogg", ".wav", ".mp3"}) {
     const std::string p = sounds_dir() + "/" + slot + ext;
@@ -161,15 +146,16 @@ void Sounds::put(SDL_AudioStream* s, const Clip& c, float gain) {
 void Sounds::play(const std::string& slot) {
   if (!dev_ || sfx_.empty() || sfx_volume <= 0) return;
   const uint64_t now = SDL_GetTicks();
-  if (auto it = last_play_.find(slot); it != last_play_.end() && now - it->second < kSameSlotMs) return;
-  last_play_[slot] = now;
-  const std::string pick = choice(slot);
-  if (pick == "-") return;
-  std::string path;
-  if (!pick.empty()) path = sounds_dir() + "/" + slot + "/" + pick;
-  std::error_code ec;
-  if (path.empty() || !fs::is_regular_file(path, ec)) path = default_path(slot);
-  if (!path.empty()) play_file(path);
+  uint64_t at = now;
+  if (auto it = last_play_.find(slot); it != last_play_.end() && it->second + kSameSlotMs > now) {
+    if (!stack || it->second >= now + kSameSlotMs * (kSfxStreams - 1)) return;  // 너무 많이 밀리면 버린다
+    at = it->second + kSameSlotMs;
+  }
+  const std::string path = default_path(slot);
+  if (path.empty()) return;
+  last_play_[slot] = at;
+  if (at == now) play_file(path);
+  else pending_.emplace_back(at, path);
 }
 
 void Sounds::play_file(const std::string& path) {
@@ -193,6 +179,14 @@ void Sounds::next_bgm() {
 }
 
 void Sounds::update() {
+  const uint64_t now = SDL_GetTicks();
+  for (size_t i = 0; i < pending_.size();)
+    if (pending_[i].first <= now) {
+      play_file(pending_[i].second);
+      pending_.erase(pending_.begin() + static_cast<std::ptrdiff_t>(i));
+    } else {
+      ++i;
+    }
   if (!bgm_) return;
   if (!bgm_on || bgm_volume <= 0) {
     if (bgm_playing_) next_bgm();

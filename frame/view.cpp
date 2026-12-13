@@ -92,12 +92,10 @@ void App::load_settings() {
   if (const wxtest::Json* v = j.get("move_anim"); v && v->boolean()) move_anim_ = *v->boolean();
   if (const wxtest::Json* v = j.get("show_cid"); v && v->boolean()) show_cid_ = *v->boolean();
   if (const wxtest::Json* v = j.get("move_speed"); v && v->num()) move_speed_ = std::clamp(static_cast<int>(*v->num()), 25, 400);
-  if (const wxtest::Json* t = j.get("sounds"))
-    for (const auto& k : Sounds::slots())
-      if (const wxtest::Json* v = t->get(k.slot); v && v->str()) sounds_.set_choice(k.slot, *v->str());
   if (const wxtest::Json* v = j.get("sfx_volume"); v && v->num()) sounds_.sfx_volume = std::clamp(static_cast<int>(*v->num()), 0, 100);
   if (const wxtest::Json* v = j.get("bgm_volume"); v && v->num()) sounds_.bgm_volume = std::clamp(static_cast<int>(*v->num()), 0, 100);
   if (const wxtest::Json* v = j.get("bgm_on"); v && v->boolean()) sounds_.bgm_on = *v->boolean();
+  if (const wxtest::Json* v = j.get("sfx_stack"); v && v->boolean()) sounds_.stack = *v->boolean();
   if (const wxtest::Json* v = j.get("nickname"); v && v->str()) std::snprintf(nick_, sizeof nick_, "%s", v->str()->c_str());
   if (const wxtest::Json* v = j.get("avatar"); v && v->str()) avatar_ = *v->str();
   if (const wxtest::Json* v = j.get("sd"); v && v->str()) sd_ = *v->str();
@@ -117,14 +115,9 @@ void App::save_settings() {
   }
   f << "\n  },\n  \"move_anim\": " << (move_anim_ ? "true" : "false") << ",\n  \"move_speed\": " << move_speed_;
   f << ",\n  \"show_cid\": " << (show_cid_ ? "true" : "false");
-  f << ",\n  \"sounds\": {";
-  first = true;
-  for (const auto& k : Sounds::slots()) {
-    f << (first ? "" : ",") << "\n    \"" << k.slot << "\": \"" << json_escape(sounds_.choice(k.slot)) << "\"";
-    first = false;
-  }
-  f << "\n  },\n  \"sfx_volume\": " << sounds_.sfx_volume << ",\n  \"bgm_volume\": " << sounds_.bgm_volume
-    << ",\n  \"bgm_on\": " << (sounds_.bgm_on ? "true" : "false") << ",\n  \"nickname\": \"" << json_escape(nick_)
+  f << ",\n  \"sfx_volume\": " << sounds_.sfx_volume << ",\n  \"bgm_volume\": " << sounds_.bgm_volume
+    << ",\n  \"bgm_on\": " << (sounds_.bgm_on ? "true" : "false") << ",\n  \"sfx_stack\": " << (sounds_.stack ? "true" : "false")
+    << ",\n  \"nickname\": \"" << json_escape(nick_)
     << "\",\n  \"avatar\": \"" << json_escape(avatar_) << "\",\n  \"sd\": \"" << json_escape(sd_)
     << "\",\n  \"theme_color\": " << theme::accent() << "\n}\n";
 }
@@ -320,52 +313,15 @@ bool App::pick_picture(const char* id, const char* folder, std::string& cur, boo
   return changed;
 }
 
-// 소리: 음량·BGM, 효과음 자리마다 「기본」(sounds/<자리>.*)·끔·sounds/<자리>/의 파일
+// 소리: 음량·BGM 켜기·효과음 겹치기만(효과음은 sounds/<자리>.* 파일을 바꿔 넣는다)
 bool App::draw_sound_settings() {
   bool changed = false;
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10);
   changed |= ImGui::SliderInt(wxstr(1544), &sounds_.sfx_volume, 0, 100);
+  changed |= ImGui::Checkbox(wxstr(1592), &sounds_.stack);
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10);
   changed |= ImGui::SliderInt(wxstr(1543), &sounds_.bgm_volume, 0, 100);
   changed |= ImGui::Checkbox("BGM", &sounds_.bgm_on);
-  ImGui::SameLine();
-  if (ImGui::SmallButton(wxstr(1542))) sounds_.next_bgm();
-  ImGui::TextDisabled(wxstr(1541), static_cast<int>(Sounds::files("bgm").size()));
-  ImGui::SeparatorText(wxstr(1540));
-  {
-    ImGui::TextDisabled(wxstr(1539));
-    for (const auto& k : Sounds::slots()) {
-      ImGui::PushID(k.slot);
-      const std::string cur = sounds_.choice(k.slot);
-      const std::string def = sounds_.default_path(k.slot);
-      auto label = [&](const std::string& c) -> std::string {
-        if (c == "-") return wxstr(1271);
-        if (c.empty()) return def.empty() ? wxstr(1538) : wxstr(1537);
-        return c;
-      };
-      ImGui::SetNextItemWidth(ImGui::GetFontSize() * 12);
-      if (ImGui::BeginCombo("##pick", label(cur).c_str())) {
-        std::vector<std::string> opts{"", "-"};
-        for (auto& f : Sounds::files(k.slot)) opts.push_back(f);
-        for (const std::string& o : opts)
-          if (ImGui::Selectable(label(o).c_str(), o == cur) && o != cur) {
-            sounds_.set_choice(k.slot, o);
-            changed = true;
-          }
-        ImGui::EndCombo();
-      }
-      ImGui::SameLine();
-      if (ImGui::SmallButton(wxstr(1536))) {
-        if (cur.empty() && !def.empty()) sounds_.play_file(def);
-        else if (!cur.empty() && cur != "-") sounds_.play_file(wxtest::data_dir() + "/sounds/" + k.slot + "/" + cur);
-      }
-      ImGui::SameLine();
-      ImGui::Text("%s", k.label);
-      ImGui::SameLine();
-      ImGui::TextDisabled("%s", k.slot);
-      ImGui::PopID();
-    }
-  }
   return changed;
 }
 
@@ -548,7 +504,6 @@ void App::draw() {
   tex_.begin_frame();
   sounds_.update();
   // 누르기 소리: 지난 프레임에 마우스가 올라가 있던 항목(버튼·카드·칸)을 눌렀다
-  if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsAnyItemHovered()) sounds_.play("click");
   poll_online();
   // 저장소를 다 받았으면 대전 밖에서 카드 DB를 다시 읽는다. 코어는 다시 시작해야 바뀐다
   if (repos_.finished() && !repos_applied_ && !game_.running()) {

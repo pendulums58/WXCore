@@ -59,7 +59,7 @@ struct MoveFx {
 struct FxEvent {
   enum Kind : uint8_t { FirstPlayer, Activate, Sound, Choice };  // Choice: 받아들여진 모드·대상·선언(MSG_CHOICE)
   Kind kind = Activate;
-  const char* sound = nullptr;  // Sound: 자리 이름(draw·summon 등)
+  const char* sound = nullptr;  // Sound: 자리 이름(draw·signi_place 등)
   int who = -1;         // 선공 플레이어 / 발동한 플레이어
   uint32_t handle = 0;  // 발동한 카드
   uint32_t cid = 0;     // 그 뷰가 아는 cid(모르면 0)
