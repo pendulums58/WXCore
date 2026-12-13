@@ -7,6 +7,7 @@
 #include "core_loader.h"
 #include "theme.h"
 
+#include <SDL3/SDL.h>
 #include <imgui.h>
 
 #include <algorithm>
@@ -263,22 +264,36 @@ std::pair<ImVec2, ImVec2> App::draw_sd(ImDrawList* dl, const std::string& file, 
   return {lo, hi};
 }
 
-// 설정 「플레이어」: 닉네임(방 만들기·들어가기에 쓴다)과 프사(avatars/의 그림, 플레이어 칸에 보인다)
+// 설정 「플레이어」: 닉네임(방 만들기·들어가기에 쓴다), 프로필 이미지(avatars/의 그림, 플레이어 칸에 보인다),
+// 어시스턴트(sd/의 그림, 내 쪽에 서서 양쪽의 대상 지정·선택 알림을 말풍선으로 말한다. 이 PC에서만 보인다)
 bool App::draw_player_settings() {
   bool changed = false;
+  ImGui::AlignTextToFramePadding();
+  ImGui::TextUnformatted(wxstr(1577));
+  ImGui::SameLine();
   ImGui::SetNextItemWidth(260);
-  ImGui::InputTextWithHint(wxstr(1577), wxstr(1300), nick_, sizeof nick_);
+  ImGui::InputTextWithHint("##nick", wxstr(1300), nick_, sizeof nick_);
   changed |= ImGui::IsItemDeactivatedAfterEdit();
-  ImGui::SeparatorText(wxstr(1576));
-  ImGui::PushTextWrapPos(0.0f);
-  ImGui::TextDisabled(wxstr(1575));
-  ImGui::PopTextWrapPos();
+  // 그림 칸 제목 + 「폴더 열기」(없으면 만든다)
+  auto heading = [&](const char* label, const char* folder, const char* tip) {
+    ImGui::Spacing();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(label);
+    if (tip && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tip);
+    ImGui::SameLine();
+    ImGui::PushID(folder);
+    if (ImGui::SmallButton(wxstr(1575))) {
+      const std::filesystem::path dir = std::filesystem::path(wxtest::data_dir()) / folder;
+      std::error_code ec;
+      std::filesystem::create_directories(dir, ec);
+      const std::u8string url = u8"file:///" + std::filesystem::absolute(dir, ec).generic_u8string();
+      SDL_OpenURL(reinterpret_cast<const char*>(url.c_str()));
+    }
+    ImGui::PopID();
+  };
+  heading(wxstr(1576), "avatars", nullptr);
   changed |= pick_picture("avatar", "avatars", avatar_, false);
-  // SD 캐릭터: 내 쪽에 서서 양쪽의 대상 지정·선택 알림을 말풍선으로 말한다. 이 PC에서만 보인다
-  ImGui::SeparatorText(wxstr(1586));
-  ImGui::PushTextWrapPos(0.0f);
-  ImGui::TextDisabled(wxstr(1585));
-  ImGui::PopTextWrapPos();
+  heading(wxstr(1586), "sd", wxstr(1585));
   changed |= pick_picture("sd", "sd", sd_, true);
   return changed;
 }

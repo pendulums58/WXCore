@@ -65,7 +65,7 @@ Copy-Item "$root\decks\AI_*.json" "$client\decks"
 # 기본 프사·SD 캐릭터(assets/avatars·assets/sd, git에 없음 → avatars/·sd/). 이름이 basic_*라 사용자 그림을 덮지 않으므로 업데이트 zip에도 넣는다
 foreach ($dir in 'avatars', 'sd') {
   New-Item -ItemType Directory -Force "$client\$dir" | Out-Null
-  if (Test-Path "$root\assets\$dir") { Copy-Item "$root\assets\$dir\*" "$client\$dir" }
+  if (Test-Path "$root\assets\$dir") { Copy-Item "$root\assets\$dir\*" "$client\$dir" -Recurse -Force }  # sd/dialogue/예시.txt도
   else { Write-Warning "assets\$dir 없음: 기본 그림이 빠진다" }
 }
 # 업데이트 주소를 채운다(최신 릴리즈의 update.json)

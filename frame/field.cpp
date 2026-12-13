@@ -13,6 +13,8 @@
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 #include "view.h"
@@ -403,6 +405,35 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
   ImGui::PopID();
 }
 
+std::string App::dialogue(const std::string& key, const std::vector<std::pair<std::string, std::string>>& args) {
+  if (dialogue_for_ != sd_) {
+    dialogue_for_ = sd_;
+    dialogue_.clear();
+    const std::filesystem::path p = std::filesystem::path(wxtest::data_dir()) / "sd" / "dialogue" /
+                                    std::filesystem::path(sd_).stem().concat(".txt");
+    std::ifstream in(p, std::ios::binary);
+    std::string line;
+    auto trim = [](std::string s) {
+      const size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");
+      return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
+    };
+    while (std::getline(in, line)) {
+      if (line.rfind("\xEF\xBB\xBF", 0) == 0) line.erase(0, 3);  // BOM
+      const size_t eq = line.find('=');
+      if (line.empty() || line[0] == '#' || eq == std::string::npos) continue;
+      dialogue_[trim(line.substr(0, eq))] = trim(line.substr(eq + 1));
+    }
+  }
+  auto it = dialogue_.find(key);
+  if (it == dialogue_.end() || it->second.empty()) return {};
+  std::string s = it->second;
+  for (const auto& [name, value] : args) {
+    const std::string tag = "{" + name + "}";
+    for (size_t at = s.find(tag); at != std::string::npos; at = s.find(tag, at + value.size())) s.replace(at, tag.size(), value);
+  }
+  return s;
+}
+
 // SD 캐릭터와 말풍선(내 쪽만): 양쪽의 알림을 한 말풍선에 쌓는다(예전 알림 창처럼 「나·상대 · 카드」 머리 + 내용).
 // 알림마다 3초쯤 뒤 흐려지며 빠지고, 다 빠지면 말풍선도 사라진다
 void App::draw_speech() {
@@ -430,9 +461,11 @@ void App::draw_speech() {
   float bw = 0, bh = pad;
   for (const Toast& t : speech_) {
     Part pt;
-    pt.head = std::string(t.who == viewer_ ? wxstr(1120) : wxstr(1119)) + " · " +
-              (t.cid ? game_.db().text_of(t.cid).name : std::string(wxstr(1118)));
-    pt.hs = rich_text_at(dl, ImVec2(0, 0), pt.head, wrap, 0, false);
+    if (!t.said) {
+      pt.head = std::string(t.who == viewer_ ? wxstr(1120) : wxstr(1119)) + " · " +
+                (t.cid ? game_.db().text_of(t.cid).name : std::string(wxstr(1118)));
+      pt.hs = rich_text_at(dl, ImVec2(0, 0), pt.head, wrap, 0, false);
+    }
     pt.bs = rich_text_at(dl, ImVec2(0, 0), t.body, wrap, 0, false);
     bw = std::max({bw, pt.hs.x, pt.bs.x});
     bh += pt.hs.y + 2 + pt.bs.y + pad;
@@ -457,8 +490,8 @@ void App::draw_speech() {
     const float al = fade(t);
     const ImVec4 hc = t.who == viewer_ ? ImVec4(0.45f, 0.75f, 1.0f, al) : ImVec4(1.0f, 0.55f, 0.45f, al);
     if (i > 0) dl->AddLine(ImVec2(a.x + pad, y - pad / 2), ImVec2(b.x - pad, y - pad / 2), IM_COL32(90, 95, 110, static_cast<int>(200 * al)));
-    rich_text_at(dl, ImVec2(a.x + pad, y), parts[i].head, wrap, ImGui::GetColorU32(hc));
-    rich_text_at(dl, ImVec2(a.x + pad, y + parts[i].hs.y + 2), t.body, wrap, ImGui::GetColorU32(ImVec4(1, 1, 1, al)));
+    if (!t.said) rich_text_at(dl, ImVec2(a.x + pad, y), parts[i].head, wrap, ImGui::GetColorU32(hc));
+    rich_text_at(dl, ImVec2(a.x + pad, y + parts[i].hs.y + 2), t.body, wrap, ImGui::GetColorU32(t.said ? hc : ImVec4(1, 1, 1, al)));
     y += parts[i].hs.y + 2 + parts[i].bs.y + pad;
   }
 }
@@ -1321,6 +1354,7 @@ void App::update_fx() {
   const double now = ImGui::GetTime();
   // 효과음: 한꺼번에 아주 많이 오면(관전 따라잡기·리플레이 건너뛰기) 틀지 않는다. 같은 자리가 몰리면 Sounds가 한 번만 튼다
   const auto n_sound = std::count_if(ev.begin(), ev.end(), [](const FxEvent& f) { return f.kind == FxEvent::Sound; });
+  auto card_name = [&](uint32_t cid) { return cid ? game_.db().text_of(cid).name : std::string(wxstr(1118)); };
   for (const FxEvent& f : ev) {
     if (f.kind == FxEvent::Sound) {
       if (n_sound <= 24) sounds_.play(f.sound);
@@ -1341,14 +1375,25 @@ void App::update_fx() {
       // SD 캐릭터를 골랐으면 양쪽의 대상·모드·선언을 모두 그 말풍선에(알림 창 설정과 상관없이)
       if (!sd_.empty()) {
         Toast t{f.who, f.cid, {}, now};
-        if (!f.targets.empty()) {
-          t.body = wxstr(1476);
-          for (uint32_t h : f.targets)
-            if (const wx_card_info c = game_.card(viewer_, h); c.known) t.body += " 「" + game_.db().text_of(c.cid).name + "」";
-        }
+        std::string targets, modes;
+        for (uint32_t h : f.targets)
+          targets += (targets.empty() ? "" : ", ") + card_name(game_.card(viewer_, h).known ? game_.card(viewer_, h).cid : 0);
         for (uint32_t d : f.modes)
-          if (const std::string s = game_.db().desc_text(d); !s.empty()) t.body += (t.body.empty() ? "" : "\n") + s;
-        if (!f.declared.empty()) t.body += (t.body.empty() ? "" : "\n") + (wxstr(1125) + f.declared);
+          if (const std::string s = game_.db().desc_text(d); !s.empty()) modes += (modes.empty() ? "" : "\n") + s;
+        // 대사 파일에 그 key가 있으면 그 문장 하나, 없으면 「대상: 「…」」·모드·「선언: …」
+        const std::string key = std::string(!f.targets.empty() ? "target" : !f.modes.empty() ? "mode" : "declare") +
+                                (f.who == viewer_ ? "_me" : "_opp");
+        t.body = dialogue(key, {{"card", card_name(f.cid)}, {"target", targets}, {"mode", modes}, {"value", f.declared}});
+        t.said = !t.body.empty();
+        if (!t.said) {
+          if (!f.targets.empty()) {
+            t.body = wxstr(1476);
+            for (uint32_t h : f.targets)
+              if (const wx_card_info c = game_.card(viewer_, h); c.known) t.body += " 「" + game_.db().text_of(c.cid).name + "」";
+          }
+          if (!modes.empty()) t.body += (t.body.empty() ? "" : "\n") + modes;
+          if (!f.declared.empty()) t.body += (t.body.empty() ? "" : "\n") + (wxstr(1125) + f.declared);
+        }
         if (!t.body.empty()) speech_.push_back(std::move(t));
         if (speech_.size() > 4) speech_.erase(speech_.begin());
         continue;
@@ -1365,7 +1410,13 @@ void App::update_fx() {
       continue;
     }
     if (f.handle) glow_until_[f.handle] = now + 1.4;
-    const bool show = fx_mode_ == 2 || (fx_mode_ == 1 && f.who != viewer_);
+    // 발동 대사는 대사 파일에 activate_me·activate_opp가 있을 때만
+    if (!sd_.empty())
+      if (std::string s = dialogue(f.who == viewer_ ? "activate_me" : "activate_opp", {{"card", card_name(f.cid)}}); !s.empty()) {
+        speech_.push_back(Toast{f.who, f.cid, std::move(s), now, true});
+        if (speech_.size() > 4) speech_.erase(speech_.begin());
+      }
+    const bool show =fx_mode_ == 2 || (fx_mode_ == 1 && f.who != viewer_);
     if (show && f.cid) flash_ = Flash{f.cid, std::max<int>(1, game_.card(viewer_, f.handle).print), f.who, now};
   }
   std::erase_if(glow_until_, [&](const auto& kv) { return kv.second < now; });

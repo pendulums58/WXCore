@@ -159,6 +159,8 @@ class App {
   // SD 캐릭터(sd/의 그림): 칸 안에 비율 그대로, 아래에 맞춘다(가로는 align 0 왼쪽 ~ 1 오른쪽). 그린 사각형(못 그리면 a==b)
   std::pair<ImVec2, ImVec2> draw_sd(ImDrawList* dl, const std::string& file, ImVec2 a, ImVec2 b, float align = 0.5f);
   void draw_speech();  // SD 캐릭터와 말풍선(장 위에, 양쪽 draw_side 뒤)
+  // 어시스턴트 대사: sd/dialogue/<그림 이름>.txt의 「key = 문장」에서 {이름}을 채운 것. 그 key가 없으면 빈 문자열
+  std::string dialogue(const std::string& key, const std::vector<std::pair<std::string, std::string>>& args);
   bool pick_picture(const char* id, const char* folder, std::string& cur, bool sd);  // 설정의 그림 고르기 칸. 바뀌면 true
   void field_slot(int p, const char* name, ImVec2 c, float cw);
   void pile(int p, const char* name, ImVec2 c, float cw, bool lrig_back);
@@ -309,11 +311,14 @@ class App {
     uint32_t cid = 0;  // 그 효과의 카드(모르면 0)
     std::string body;  // 고른 모드 문장·선언
     double t0 = 0;
+    bool said = false;  // 대사 파일의 문장(말풍선에 「나·상대 · 카드」 머리를 붙이지 않는다)
   };
   std::vector<Toast> toasts_;  // 알아서 사라지는 알림(위가 오래된 것)
   // SD 캐릭터 말풍선: 양쪽의 대상 지정·모드·선언(MSG_CHOICE)을 한 말풍선에 쌓는다(위가 오래된 것).
   // SD 캐릭터를 골랐으면 toasts_ 대신 여기로
   std::vector<Toast> speech_;
+  std::map<std::string, std::string> dialogue_;  // 지금 어시스턴트의 대사(key → 문장)
+  std::string dialogue_for_ = "-";               // dialogue_를 읽은 sd_
   ImVec2 sd_lo_, sd_hi_;  // 이번 프레임 SD 캐릭터 칸(내 쪽 draw_side가 채운다)
   float sd_align_ = 0.0f;  // 칸 안 가로 위치(바깥쪽)
   std::map<uint32_t, Spot> card_spot_, card_spot_prev_;  // 이번·지난 프레임에 그린 카드 자리
