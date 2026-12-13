@@ -2,6 +2,7 @@
 
 #include "strings.h"
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 #include <ctime>
 
@@ -434,7 +435,10 @@ bool Game::play(int view, MoveFx& move) {
     move.from = static_cast<uint16_t>(r.get(2));
     move.to = static_cast<uint16_t>(r.get(2));
   }
+  defer_move_sound_ = true;
   show(view, m.data(), m.size());
+  defer_move_sound_ = false;
+  move.sound = last_sound_;
   return true;
 }
 
@@ -456,11 +460,13 @@ void Game::show(int v, const uint8_t* m, size_t len) {
   const uint32_t type = Reader{m, len, 4}.get(2);
   // 코인·배리어 효과음. 메시지는 가진 수만 주므로 반영 전 모델과 비교한다
   const char* count_sound = nullptr;
+  int repeat = 1;
   if (type == WX_MSG_COIN && v < 3) {
     Reader r{m, len, 6};
     const int p = static_cast<int>(r.get(1));
-    const uint32_t n = r.get(1), before = shown_[v].player(p).coins;
+    const int n = static_cast<int>(r.get(1)), before = static_cast<int>(shown_[v].player(p).coins);
     if (n != before) count_sound = n > before ? "gain_coin" : "coin_bet";
+    repeat = std::min(std::abs(n - before), 10);  // 코인 2개면 1개씩 두 번(Sounds가 띄워서 튼다)
   } else if (type == WX_MSG_BARRIER && v < 3) {
     // shortcut: 줄어든 배리어는 모두 공격을 막은 것으로 본다(효과로 잃는 것도 같은 소리). 구분하려면 코어 메시지가 필요
     Reader r{m, len, 6};
@@ -505,11 +511,16 @@ void Game::show(int v, const uint8_t* m, size_t len) {
     f.cid = card(v, f.handle).cid;
     fx_[v].push_back(f);
   }
+  last_sound_ = nullptr;
   if (const char* s = count_sound ? count_sound : sound_of(v, m, len); s && !fx_mute_) {
-    FxEvent f;
-    f.kind = FxEvent::Sound;
-    f.sound = s;
-    fx_[v].push_back(f);
+    if (type == WX_MSG_MOVE && defer_move_sound_) {
+      last_sound_ = s;
+    } else {
+      FxEvent f;
+      f.kind = FxEvent::Sound;
+      f.sound = s;
+      for (int i = 0; i < repeat; ++i) fx_[v].push_back(f);
+    }
   }
   if (type == WX_MSG_RESET) {
     log_[v].clear();

@@ -27,7 +27,7 @@ class Sounds {
   int sfx_volume = 70;  // 0~100
   int bgm_volume = 40;
   bool bgm_on = true;
-  bool stack = true;  // 같은 자리가 몰리면(드로 5장 등) 조금씩 띄워 그 수만큼. 끄면 한 번만
+  bool stack = true;  // 같은 자리가 한꺼번에 오면(연출을 끈 드로 5장·코인 2개 등) 조금씩 띄워 그 수만큼. 끄면 한 번만
  private:
   void next_bgm();  // 지금 곡을 끊고 목록을 비운다(다음 update가 BGM 폴더를 다시 읽는다)
   void play_file(const std::string& path);

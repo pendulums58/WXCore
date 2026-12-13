@@ -1246,6 +1246,11 @@ void App::update_moves() {
     if (v != view) game_.flush(v);  // 보지 않는 뷰는 바로
   const double now = ImGui::GetTime();
   const float dur = fly_time();
+  for (Flight& f : flights_)
+    if (f.sound && now >= f.t0) {
+      sounds_.play(f.sound);
+      f.sound = nullptr;
+    }
   std::erase_if(flights_, [&](const Flight& f) { return now >= f.t0 + dur; });
   if (!flights_.empty()) return;
   if (zone_spot_prev_.empty()) return;  // 장을 아직 안 그렸다. 자리를 안 뒤에 꺼낸다
@@ -1265,9 +1270,16 @@ void App::update_moves() {
       if (f.handle) {
         f.lrig_back = lrig_zone(mv.from) || lrig_zone(mv.to);  // 모르는 카드가 루리그 덱 쪽을 오가면 루리그 뒷면
         f.t0 = now + gap * static_cast<float>(group++);
+        f.sound = mv.sound;
+        if (f.t0 <= now && f.sound) {
+          sounds_.play(f.sound);
+          f.sound = nullptr;
+        }
         flights_.push_back(f);
+        mv.sound = nullptr;
       }
     }
+    if (mv.sound) sounds_.play(mv.sound);  // 날아가지 않는 이동(자리를 모름 등)은 바로
     if (group > 0 && (group >= kMaxGroup || !game_.next_is_move(view))) break;
   }
 }

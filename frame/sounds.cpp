@@ -23,7 +23,7 @@ namespace fs = std::filesystem;
 
 namespace {
 constexpr int kSfxStreams = 8;      // 동시에 나는 효과음 수
-constexpr uint64_t kSameSlotMs = 70;  // 같은 자리 사이 간격. 이보다 빨리 또 오면(드로 5장 등) 띄워서 틀거나(stack) 한 번만
+constexpr uint64_t kSameSlotMs = 50;  // 같은 자리 사이 간격. 이보다 빨리 또 오면(연출을 끈 드로 5장·코인 2개 등) 띄워서 틀거나(stack) 한 번만
 
 std::string sounds_dir() { return wxtest::data_dir() + "/sounds"; }
 

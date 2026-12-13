@@ -53,6 +53,7 @@ struct LogLine {
 struct MoveFx {
   uint32_t old_handle = 0, new_handle = 0;
   uint16_t from = 0xFFFF, to = 0xFFFF;
+  const char* sound = nullptr;  // 이 이동의 효과음(화면이 카드가 날아갈 때 튼다)
 };
 
 // 화면 연출 사건: 선공 결정(코인토스), 능력·아츠·스펠 발동(MSG_TRIGGER), 효과음(Sounds 자리 이름)
@@ -174,6 +175,8 @@ class Game {
   LogLine choice_wait_[4];  // 아직 발동 줄이 없는 선택(who·desc·modes·targets·declared만 쓴다)
   std::vector<FxEvent> fx_[4];
   bool fx_mute_ = false;
+  bool defer_move_sound_ = false;    // play() 중: 이동 효과음은 연출 사건 대신 MoveFx.sound로
+  const char* last_sound_ = nullptr;  // 그때 나온 이동 효과음
   bool guard_open_[4] = {};  // 루리그 어택 뒤 배틀·데미지 전: 패 → 트래시를 가드로 본다(효과음)
   std::string retry_[4];
   std::vector<ZoneMeta> zones_;

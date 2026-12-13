@@ -205,6 +205,7 @@ class App {
     Spot from;
     bool lrig_back = false;
     double t0 = 0;
+    const char* sound = nullptr;  // 출발할 때 틀 효과음(틀면 비운다)
   };
   void update_moves();
   void draw_moves();
