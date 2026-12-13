@@ -1376,8 +1376,7 @@ void App::update_fx() {
       if (!sd_.empty()) {
         Toast t{f.who, f.cid, {}, now};
         std::string targets, modes;
-        for (uint32_t h : f.targets)
-          targets += (targets.empty() ? "" : ", ") + card_name(game_.card(viewer_, h).known ? game_.card(viewer_, h).cid : 0);
+        for (uint32_t c : f.target_cids) targets += (targets.empty() ? "" : ", ") + card_name(c);
         for (uint32_t d : f.modes)
           if (const std::string s = game_.db().desc_text(d); !s.empty()) modes += (modes.empty() ? "" : "\n") + s;
         // 대사 파일에 그 key가 있으면 그 문장 하나, 없으면 「대상: 「…」」·모드·「선언: …」
@@ -1388,8 +1387,7 @@ void App::update_fx() {
         if (!t.said) {
           if (!f.targets.empty()) {
             t.body = wxstr(1476);
-            for (uint32_t h : f.targets)
-              if (const wx_card_info c = game_.card(viewer_, h); c.known) t.body += " 「" + game_.db().text_of(c.cid).name + "」";
+            for (uint32_t c : f.target_cids) t.body += " 「" + card_name(c) + "」";
           }
           if (!modes.empty()) t.body += (t.body.empty() ? "" : "\n") + modes;
           if (!f.declared.empty()) t.body += (t.body.empty() ? "" : "\n") + (wxstr(1125) + f.declared);

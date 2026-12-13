@@ -65,8 +65,8 @@ struct FxEvent {
   uint32_t handle = 0;  // 발동한 카드
   uint32_t cid = 0;     // 그 뷰가 아는 cid(모르면 0)
   uint32_t desc = 0;    // 효과 설명 번호
-  // Choice: 고른 모드의 설명 번호, 대상 카드 handle, 선언(숫자·카드명)
-  std::vector<uint32_t> modes, targets;
+  // Choice: 고른 모드의 설명 번호, 대상 카드 handle, 그때의 대상 cid(모르면 0. 화면이 꺼낼 때는 이미 옮겨져 handle이 바뀌었을 수 있다), 선언(숫자·카드명)
+  std::vector<uint32_t> modes, targets, target_cids;
   std::string declared;
 };
 

@@ -497,7 +497,10 @@ void Game::show(int v, const uint8_t* m, size_t len) {
     for (uint32_t i = 0; i < n; ++i) {
       const uint32_t val = r.get(4), d = r.get(4);
       if (hint == WX_HINT_MODE && d) f.modes.push_back(d);
-      else if (hint == WX_HINT_TARGET && rtype == WX_REQ_SELECT_CARDS && val) f.targets.push_back(val);
+      else if (hint == WX_HINT_TARGET && rtype == WX_REQ_SELECT_CARDS && val) {
+        f.targets.push_back(val);
+        f.target_cids.push_back(card(v, val).cid);
+      }
       else if (hint == WX_HINT_DECLARE) f.declared += (f.declared.empty() ? "" : ", ") + std::to_string(val);
       else if (hint == WX_HINT_ANNOUNCE || hint == WX_HINT_BOND) f.declared += (f.declared.empty() ? "" : ", ") + db_.text_of(val).name;
     }
