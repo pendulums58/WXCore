@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <cctype>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -403,35 +404,6 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
     sd_align_ = c0.x < c1.x ? 0.0f : 1.0f;  // 바깥쪽에 붙인다
   }
   ImGui::PopID();
-}
-
-std::string App::dialogue(const std::string& key, const std::vector<std::pair<std::string, std::string>>& args) {
-  if (dialogue_for_ != sd_) {
-    dialogue_for_ = sd_;
-    dialogue_.clear();
-    const std::filesystem::path p = std::filesystem::path(wxtest::data_dir()) / "sd" / "dialogue" /
-                                    std::filesystem::path(sd_).stem().concat(".txt");
-    std::ifstream in(p, std::ios::binary);
-    std::string line;
-    auto trim = [](std::string s) {
-      const size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");
-      return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
-    };
-    while (std::getline(in, line)) {
-      if (line.rfind("\xEF\xBB\xBF", 0) == 0) line.erase(0, 3);  // BOM
-      const size_t eq = line.find('=');
-      if (line.empty() || line[0] == '#' || eq == std::string::npos) continue;
-      dialogue_[trim(line.substr(0, eq))] = trim(line.substr(eq + 1));
-    }
-  }
-  auto it = dialogue_.find(key);
-  if (it == dialogue_.end() || it->second.empty()) return {};
-  std::string s = it->second;
-  for (const auto& [name, value] : args) {
-    const std::string tag = "{" + name + "}";
-    for (size_t at = s.find(tag); at != std::string::npos; at = s.find(tag, at + value.size())) s.replace(at, tag.size(), value);
-  }
-  return s;
 }
 
 // SD 캐릭터와 말풍선(내 쪽만): 양쪽의 알림을 한 말풍선에 쌓는다(예전 알림 창처럼 「나·상대 · 카드」 머리 + 내용).
@@ -1040,7 +1012,66 @@ unsigned next_cp(const std::string& s, size_t& i) {
   i = std::min(s.size(), i + n);  // 끝이 잘린 글자
   return cp;
 }
+// 조사(을/를·이/가·은/는·과/와·으로/로, 어느 쪽을 써도 된다): 이름의 마지막 한글 받침으로 고른다.
+// 끝의 기호(†·）·★·공백 등)는 건너뛰고, 영문·숫자·가나·한자로 끝나면 읽는 법을 몰라 「을(를)」처럼 둘 다
+std::string josa(const std::string& name, const std::string& p) {
+  static const std::pair<const char*, const char*> kPairs[] = {{"을", "를"}, {"이", "가"}, {"은", "는"}, {"과", "와"}, {"으로", "로"}};
+  const auto pr = std::find_if(std::begin(kPairs), std::end(kPairs), [&](const auto& k) { return p == k.first || p == k.second; });
+  if (pr == std::end(kPairs)) return p;
+  int jong = -1;  // 마지막으로 읽을 수 있는 글자의 받침(0 = 없음), -1 = 모름
+  for (size_t i = 0; i < name.size();) {
+    const unsigned c = next_cp(name, i);
+    if (c >= 0xAC00 && c <= 0xD7A3) jong = static_cast<int>((c - 0xAC00) % 28);
+    else if ((c < 0x80 && std::isalnum(static_cast<int>(c))) || (c >= 0xC0 && c < 0x250) || (c >= 0x3040 && c <= 0x30FF) ||
+             (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0xFF10 && c <= 0xFF5A && std::isalnum(static_cast<int>(c - 0xFEE0))))
+      jong = -1;
+  }
+  const bool ro = std::string(pr->second) == "로";
+  if (jong < 0) return ro ? "(으)로" : std::string(pr->first) + "(" + pr->second + ")";
+  if (ro) return jong == 0 || jong == 8 ? "로" : "으로";  // ㄹ 받침은 「로」
+  return jong ? pr->first : pr->second;
+}
 }  // namespace
+
+std::string App::dialogue(const std::string& key, const std::vector<std::pair<std::string, std::string>>& args) {
+  if (dialogue_for_ != sd_) {
+    dialogue_for_ = sd_;
+    dialogue_.clear();
+    const std::filesystem::path p = std::filesystem::path(wxtest::data_dir()) / "sd" / "dialogue" /
+                                    std::filesystem::path(sd_).stem().concat(".txt");
+    std::ifstream in(p, std::ios::binary);
+    std::string line;
+    auto trim = [](std::string s) {
+      const size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");
+      return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
+    };
+    while (std::getline(in, line)) {
+      if (line.rfind("\xEF\xBB\xBF", 0) == 0) line.erase(0, 3);  // BOM
+      const size_t eq = line.find('=');
+      if (line.empty() || line[0] == '#' || eq == std::string::npos) continue;
+      dialogue_[trim(line.substr(0, eq))] = trim(line.substr(eq + 1));
+    }
+  }
+  auto it = dialogue_.find(key);
+  if (it == dialogue_.end() || it->second.empty()) return {};
+  // {이름} → 값, {이름|조사} → 값 + 받침에 맞춘 조사. 모르는 이름은 그대로 둔다
+  const std::string& s = it->second;
+  std::string out;
+  for (size_t i = 0; i < s.size();) {
+    const size_t close = s[i] == '{' ? s.find('}', i) : std::string::npos;
+    const std::string tag = close == std::string::npos ? std::string() : s.substr(i + 1, close - i - 1);
+    const size_t bar = tag.find('|');
+    const auto arg = std::find_if(args.begin(), args.end(), [&](const auto& a) { return a.first == tag.substr(0, bar); });
+    if (close == std::string::npos || arg == args.end()) {
+      out += s[i++];
+      continue;
+    }
+    out += arg->second;
+    if (bar != std::string::npos) out += josa(arg->second, tag.substr(bar + 1));
+    i = close + 1;
+  }
+  return out;
+}
 
 ImVec2 App::rich_text_at(ImDrawList* dl, ImVec2 pos, const std::string& text, float width, ImU32 col, bool draw) {
   ImFont* font = ImGui::GetFont();

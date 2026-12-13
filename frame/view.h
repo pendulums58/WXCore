@@ -159,7 +159,7 @@ class App {
   // SD 캐릭터(sd/의 그림): 칸 안에 비율 그대로, 아래에 맞춘다(가로는 align 0 왼쪽 ~ 1 오른쪽). 그린 사각형(못 그리면 a==b)
   std::pair<ImVec2, ImVec2> draw_sd(ImDrawList* dl, const std::string& file, ImVec2 a, ImVec2 b, float align = 0.5f);
   void draw_speech();  // SD 캐릭터와 말풍선(장 위에, 양쪽 draw_side 뒤)
-  // 어시스턴트 대사: sd/dialogue/<그림 이름>.txt의 「key = 문장」에서 {이름}을 채운 것. 그 key가 없으면 빈 문자열
+  // 어시스턴트 대사: sd/dialogue/<그림 이름>.txt의 「key = 문장」에서 {이름}·{이름|조사}를 채운 것. 그 key가 없으면 빈 문자열
   std::string dialogue(const std::string& key, const std::vector<std::pair<std::string, std::string>>& args);
   bool pick_picture(const char* id, const char* folder, std::string& cur, bool sd);  // 설정의 그림 고르기 칸. 바뀌면 true
   void field_slot(int p, const char* name, ImVec2 c, float cw);
