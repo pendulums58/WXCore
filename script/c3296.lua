@@ -3,7 +3,7 @@
 -- ライフバースト：どちらか１つを選ぶ。①対戦相手のアップ状態のシグニ１体を対象とし、それをバニッシュする。②カードを１枚引く。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 근사: 「得たとき」는 효과로 「ターン終了時まで…を得る」(aux.GrantKeyword)를 받았을 때. 하나씩 따로 트리거한다(FAQ 1)
+  -- 「得たとき」: 코어가 얻은 수가 늘 때마다(효과로 받기·【常】으로 갖게 되기·【常】 아래로 나오기). 하나씩 따로 트리거한다(FAQ 1)
   for _,code in ipairs{EFFECT_ASSASSIN,EFFECT_LANCER,EFFECT_DOUBLE_CRUSH} do
     local e1=Effect.CreateEffect(c)
     e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)

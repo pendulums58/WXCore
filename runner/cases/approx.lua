@@ -1949,3 +1949,220 @@ end
 case("リル・祈祷: 이 능력보다 먼저 한 상대 어택도 「二度目以降」에 센다", "WXDi-P08-030 FAQ 4", function(t)
   t:expect(rill(t), "두 번째 어택한 시그니가 바니시된다")
 end)
+
+-- ── 크러시한 카드 ──
+
+case("Duel.Crush: 상대 시그니의 라이프 버스트로 크러시돼도 크러시한 카드는 그 시그니(장 밖)", "WXDi-P12-030 FAQ 1", function(t)
+  base(t)
+  local BURST, PROBE = 909705, 909706
+  t:card{cid = BURST, power = 1000, level = 1, color = COLOR_RED, burst = 1}
+  t:script(BURST, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_LIFEBURST)
+  e1:SetOperation(function(e,tp) Duel.Crush(1-tp,1) end)
+  c:RegisterEffect(e1)
+end]])
+  t:card{cid = PROBE, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(PROBE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e1:SetCode(EVENT_CRUSHED)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetCondition(function(e,tp,eg,ep) return ep==tp end)
+  e1:SetOperation(function(e,tp)
+    local x=Duel.GetCrusher()
+    CRUSHER = x and (x:GetCode() .. (x:IsType(TYPE_SIGNI) and " signi" or "") .. (x:GetControler()~=tp and " opp" or "")) or "nil"
+  end)
+  c:RegisterEffect(e1)
+end]])
+  t:put(PROBE, 0, "signi_left")
+  local a = t:put(WS, 0, "signi_center")
+  t:put(BURST, 1, "life_cloth")
+  t:begin(0, PHASE_ATTACK)
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI) and t:answer(a), "시그니 어택")
+  t:expect(until_hint(t, HINT_LIFEBURST) and t:request().player == 1 and t:answer(1), "상대가 라이프 버스트를 쓴다")
+  for _ = 1, 20 do
+    t:step()
+    local r = t:request()
+    if not r or t:global("CRUSHER") then break end
+    t:answer(table.unpack(r.options, 1, math.max(r.min, 1)))
+  end
+  t:expect(t:global("CRUSHER") == BURST .. " signi opp", "크러시한 카드: " .. tostring(t:global("CRUSHER")))
+end)
+
+-- ── 이 턴 체크 존 순서 ──
+
+-- 메인 페이즈: (pre장 먼저 크러시) → エルドラ！オンステージ！의 【出】 → 내 라이프 3장을 한 번에 크러시. 내게 라이프 버스트를 묻는 횟수
+local function eldora(t, pre)
+  base(t)
+  local PROBE = 909707
+  t:card{cid = PROBE, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(PROBE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp)
+    if ]] .. pre .. [[>0 then Duel.Crush(tp,]] .. pre .. [[) end
+    local x=Duel.GetMatchingGroup(function(y) return y:IsType(TYPE_ASSIST_LRIG) end,tp,LOCATION_LRIGZONE,0,nil):GetFirst()
+    Duel.FireTrigger(x,aux.Ability(]] .. t:no("WXDi-P12-036") .. [[,0))
+  end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_IGNITION)
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetOperation(function(e,tp) Duel.Crush(tp,3) end)
+  c:RegisterEffect(e2)
+end]])
+  t:put(t:no("WXDi-P12-036"), 0, "lrig_assist_left")
+  local p = t:put(PROBE, 0, "signi_left")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN), "(먼저 크러시) + 【出】")
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 1)), "3장 한 번에 크러시")
+  local n = 0
+  for _ = 1, 30 do
+    t:step()
+    local r = t:request()
+    if not r or r.hint == HINT_MAIN then break end
+    if r.hint == HINT_LIFEBURST and r.player == 0 then n = n + 1; t:answer(0)
+    else t:answer(table.unpack(r.options, 1, math.max(r.min, 1))) end
+  end
+  return n
+end
+
+case("エルドラ！オンステージ！: 한 번에 여러 장 크러시돼도 1·2장째는 라이프 버스트를 얻는다", "WXDi-P12-036", function(t)
+  t:expect(eldora(t, 0) == 2, "1·2장째만")
+end)
+
+case("エルドラ！オンステージ！: 1·2장째는 이 턴 처음부터 센다", "WXDi-P12-036, 사용자 결정 2026-12-14", function(t)
+  t:expect(eldora(t, 1) == 1, "효과 전에 1장 → 효과 뒤에는 2장째 하나만")
+end)
+
+-- ── 키워드를 얻었을 때 ──
+
+-- アレキサンドライト + 시험 카드(【常】: 내 다른 시그니는 【ランサー】). how = "enter": 패의 시그니를 장에 낸다, "grant": 장의 시그니에 aux.GrantKeyword로 【アサシン】
+-- アレキサンドライト가 「낼까?」를 묻는 횟수
+local function alexandrite(t, how)
+  base(t)
+  local LORD, RED = 909708, 909709
+  t:card{cid = RED, power = 1000, level = 1, color = COLOR_RED}
+  t:card{cid = LORD, power = 1000, level = 1, color = COLOR_RED}
+  t:script(LORD, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD)
+  e1:SetCode(EFFECT_LANCER)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetTargetRange(LOCATION_SZONE,0)
+  e1:SetTarget(function(e,x) return x~=e:GetHandler() and x:GetCode()==]] .. WS .. [[ end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_IGNITION)
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetOperation(function(e,tp)
+    if ]] .. tostring(how == "enter") .. [[ then
+      Duel.PutOnField(Duel.GetMatchingGroup(nil,tp,LOCATION_HAND,0,nil):GetFirst(),tp)
+    else
+      aux.GrantKeyword(e,Duel.GetMatchingGroup(function(x) return x:GetCode()==]] .. WS .. [[ end,tp,LOCATION_SZONE,0,nil):GetFirst(),EFFECT_ASSASSIN)
+    end
+  end)
+  c:RegisterEffect(e2)
+  local e3=Effect.CreateEffect(c)
+  e3:SetType(EFFECT_TYPE_IGNITION)
+  e3:SetRange(LOCATION_SZONE)
+  e3:SetOperation(function() end)
+  c:RegisterEffect(e3)
+end]])
+  t:put(t:no("WXDi-P04-035"), 0, "signi_left")
+  local l = t:put(LORD, 0, "signi_center")
+  if how == "enter" then t:put(WS, 0, "hand") else t:put(WS, 0, "signi_right") end
+  t:put(RED, 0, "ena")
+  t:put(RED, 0, "ena")
+  main(t)
+  -- 키워드 감시는 처음 돌 때 지금 상태만 기록한다(실제 대전은 준비 단계부터 돈다). 아무것도 안 하는 【起】로 한 번 돌린다
+  t:expect(t:answer(t:action(ACT_ABILITY, l, 1)) and until_hint(t, HINT_MAIN), "감시 시작")
+  t:answer(t:action(ACT_ABILITY, l, 0))
+  local n = 0
+  for _ = 1, 30 do
+    t:step()
+    local r = t:request()
+    if not r or r.hint == HINT_MAIN then break end
+    if r.hint == HINT_SCRIPT and r.player == 0 then n = n + 1; t:answer(0)
+    else t:answer(table.unpack(r.options, 1, math.max(r.min, 1))) end
+  end
+  return n
+end
+
+case("羅輝石　アレキサンドライト: 【常】으로 【ランサー】를 주는 카드 아래로 새로 나온 시그니도 「得た」", "WXDi-P04-035, 용어집: 能力を新たに得られない", function(t)
+  t:expect(alexandrite(t, "enter") == 1, "한 번 묻는다")
+end)
+
+case("羅輝石　アレキサンドライト: 효과로 「ターン終了時まで…を得る」도 한 번만 트리거", "WXDi-P04-035 FAQ 1", function(t)
+  local n = alexandrite(t, "grant")
+  t:expect(n == 1, "한 번 묻는다: " .. n)
+end)
+
+-- ── 「あなたの効果によって…２倍－」 ──
+
+case("掌握の冥者　ハナレ: 2배는 내 효과의 －만(상대 자신의 효과로 건 －는 그대로)", "WXDi-P10-009 텍스트: あなたの効果によって", function(t)
+  base(t)
+  t:move(t:center(0), 0, "lrig_trash")
+  t:put(t:no("WXDi-P10-009"), 0, "lrig_center")
+  local MINE, THEIRS, X = 909710, 909711, 909712
+  t:card{cid = X, power = 3000, level = 1, color = COLOR_RED}
+  t:card{cid = MINE, power = 1000, level = 1, color = COLOR_BLACK}
+  t:script(MINE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp)
+    Duel.FireTrigger(Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst(),aux.Ability(]] .. t:no("WXDi-P10-009") .. [[,0))
+  end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_IGNITION)
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetOperation(function(e,tp) aux.AddPower(e,Duel.GetMatchingGroup(Card.IsSigni,tp,0,LOCATION_SZONE,nil):GetFirst(),-500) end)
+  c:RegisterEffect(e2)
+end]])
+  t:card{cid = THEIRS, power = 1000, level = 1, color = COLOR_RED}
+  t:script(THEIRS, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e1:SetCode(EVENT_ATTACK)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetCountLimit(1)
+  e1:SetCondition(function(e,tp,eg) return eg:GetFirst():GetControler()~=tp end)
+  e1:SetOperation(function(e,tp)
+    aux.AddPower(e,Duel.GetMatchingGroup(function(y) return y:GetCode()==]] .. X .. [[ end,tp,LOCATION_SZONE,0,nil):GetFirst(),-1000)
+  end)
+  c:RegisterEffect(e1)
+end]])
+  local m = t:put(MINE, 0, "signi_left")
+  local x = t:put(X, 1, "signi_center")
+  t:put(THEIRS, 1, "hand")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, m, 0)) and until_hint(t, HINT_TARGET) and t:answer(x) and until_hint(t, HINT_MAIN), "ハナレ의 【出】: X를 대상으로")
+  t:expect(t:answer(t:action(ACT_ABILITY, m, 1)) and until_hint(t, HINT_MAIN), "내 효과로 －500")
+  t:expect(t:power(x) == 2000, "내 효과는 2배(－1000): " .. t:power(x))
+  t:move(t:cards(1, "hand")[1], 1, "signi_left")
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI) and t:answer(m), "어택(상대가 자기 X에 －1000)")
+  for _ = 1, 20 do
+    t:step()
+    if t:power(x) ~= 2000 then break end
+    local r = t:request()
+    if not r or r.hint == HINT_ATTACK_SIGNI then break end
+    t:answer(table.unpack(r.options, 1, math.max(r.min, 1)))
+  end
+  t:expect(t:power(x) == 1000, "상대 자신의 효과는 그대로(－1000): " .. t:power(x))
+end)

@@ -276,6 +276,7 @@ Task<> Duel::turn(uint32_t from) {
   bounced_this_turn_ = 0;
   for (auto& pl : players) pl.crushed_last_turn = pl.crushed_this_turn;
   players[0].crushed_this_turn = players[1].crushed_this_turn = 0;
+  players[0].checked_this_turn = players[1].checked_this_turn = 0;
   players[0].opp_effect_life_left_this_turn = players[1].opp_effect_life_left_this_turn = 0;
   players[0].crush_log.clear();
   players[1].crush_log.clear();
@@ -2769,7 +2770,12 @@ void Duel::crush(PlayerId p, uint32_t n, PlayerId by, bool damage, CardIdx src) 
     crushing_by_effect_ = (!damage && !lancer_crush_);
     move_card(c, to_trash ? state.zones.find(p, ZoneKind::Trash) : check, REASON_DAMAGE, by);
     crushing_by_effect_ = false;
-    if (!to_trash) crushed_.push_back(c);
+    if (!to_trash) {
+      crushed_.push_back(c);
+      Card& cc = state.cards.get(c);
+      cc.check_turn = static_cast<uint32_t>(turn_count) + 1;
+      cc.check_order = ++players[p].checked_this_turn;
+    }
     // 「ライフバーストは発動しない」(EFFECT_NO_BURST): 크러시하는 카드에 걸면 그 카드가 크러시한 것(WX16-067, EFFECT_FLAG_NEXT_USE면 어택 크러시 맨 위 1장만 WX26-P1-083 FAQ 1),
     // 라이프 클로스의 주인에 걸면 그 플레이어의 것(「次にクラッシュされる…」 WXEX1-72는 EFFECT_FLAG_NEXT_USE로 한 장)
     if (effects.seen(EFFECT_NO_BURST)) {

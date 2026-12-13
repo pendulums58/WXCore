@@ -53,6 +53,7 @@ struct Card {
   uint32_t enter_turn = 0;     // 장에 나온 턴 + 1(「このターンに場に出た」)
   uint8_t enter_by = 0xFF;     // 장에 나오게 한 효과의 플레이어(효과가 아니면 0xFF. 「あなたの効果によって場に出ていた」 WX24-P2-064)
   uint32_t discard_turn = 0;   // 패에서 버려진 턴 + 1(「このターンに手札から捨てた」). 다른 이동이면 0
+  uint32_t check_turn = 0, check_order = 0;  // 크러시로 체크 존에 놓인 턴 + 1과 그 턴의 몇 번째(「このターン、１枚目と２枚目にチェックゾーンに置かれたライフクロス」 WXDi-P12-036)
   bool face_up = false;
   uint8_t known_by = 0;  // bit p: 플레이어 p가 이 카드가 뭔지 안다. 셔플하면 0
   uint32_t flags = 0;

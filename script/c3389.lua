@@ -32,10 +32,12 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
     if not (tc and tc:IsRelateToEffect(e)) then return end
-    -- [まで] このターン. 카드에 거는 2배라 상대 자신의 효과로 걸린 －도 2배가 된다(근사: 상대가 자기 시그니에 －를 거는 일은 드물다)
+    -- [まで] このターン. 「あなたの効果によって」: label 1 = 이 효과를 건 플레이어의 효과로 거는 －만 2배
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_SINGLE)
     e1:SetCode(EFFECT_DOUBLE_MINUS)
+    e1:SetLabel(1)
+    e1:SetOwnerPlayer(tp)
     e1:SetReset(RESET_PHASE+PHASE_END)
     tc:RegisterEffect(e1)
   end)

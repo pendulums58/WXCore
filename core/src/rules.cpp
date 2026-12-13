@@ -52,6 +52,40 @@ Task<bool> Duel::rule_processing() {
     power_reached_ = std::move(now);
   }
 
+  // 「…を得たとき」: 장의 시그니가 그 키워드를 얻은 수(자기 인쇄 능력은 빼고)가 늘면 그만큼 EVENT_KEYWORD_GAINED + 코드.
+  // 장에 새로 나오면서 【常】으로 갖게 된 것도 얻은 것이다(용어집: 能力を新たに得られない 「新たに出たシグニ…にも能力を与える」). 하나의 효과로 둘을 얻으면 각각(WXDi-P04-035 FAQ 1)
+  {
+    static constexpr uint32_t kWatched[] = {EFFECT_ASSASSIN, EFFECT_LANCER, EFFECT_DOUBLE_CRUSH};
+    bool watch = false;
+    for (uint32_t k : kWatched) watch |= effects.seen(EVENT_KEYWORD_GAINED + k);
+    if (watch) {
+      std::map<std::pair<ObjId, uint32_t>, uint32_t> now;
+      for (PlayerId p : order)
+        for (ZoneId z : state.zones.in_group(p, ZG_FIELD))
+          for (CardIdx c : state.zones.get(z).cards) {
+            if (!(location_of(c) & LOCATION_SZONE) || !(type_of(c) & TYPE_SIGNI)) continue;
+            const ObjId oid = state.cards.get(c).oid;
+            for (uint32_t k : kWatched) {
+              if (!effects.seen(EVENT_KEYWORD_GAINED + k)) continue;
+              uint32_t n = 0;
+              if (has_keyword(c, k))
+                for (Effect* e : affecting(c, k)) n += !(e->printed && e->handler == c);
+              now[{oid, k}] = n;
+              const auto it = keyword_gained_.find({oid, k});
+              for (uint32_t i = !keyword_watch_on_ ? n : it == keyword_gained_.end() ? 0 : it->second; i < n; ++i) {
+                Event ev;
+                ev.code = EVENT_KEYWORD_GAINED + k;
+                ev.cards = {c};
+                ev.player = state.cards.get(c).controller;
+                raise(ev);
+              }
+            }
+          }
+      keyword_gained_ = std::move(now);
+      keyword_watch_on_ = true;
+    }
+  }
+
   // 장의 시그니(시그니 존 + 치어 존)
   auto field_signi = [&](PlayerId p, bool include_cheer) {
     std::vector<CardIdx> out;

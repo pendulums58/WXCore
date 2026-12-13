@@ -11,7 +11,7 @@ function s.initial_effect(c)
     if i==2 then e1:SetEnaCost("{R}{C}") end
     e1:SetOperation(function(e)
       local h=e:GetHandler()
-      -- [まで] ターン終了時まで 이 루리그가 얻는 【自】. 크러시한 카드가 상대의 그 종류(FAQ 1: 시그니의 라이프 버스트는 근사로 세지 않는다)
+      -- [まで] ターン終了時まで 이 루리그가 얻는 【自】. 크러시한 카드가 상대의 그 종류(장 밖도. 상대 시그니의 라이프 버스트도 FAQ 1)
       local g=Effect.CreateEffect(h)
       g:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
       g:SetDescription(aux.Ability(id,i-1))

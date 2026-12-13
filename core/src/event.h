@@ -100,6 +100,8 @@ constexpr uint32_t EVENT_TRAP = 1024;  // 《トラップアイコン》이 발�
 constexpr uint32_t EVENT_PHASE_START = 0x10000;  // + PHASE_* : 그 페이즈 開始時
 constexpr uint32_t EVENT_PHASE_END = 0x20000;    // + PHASE_ATTACK : 「アタックフェイズ終了時」(루리그 어택 스텝·가드 스텝이 끝나고 엔드 페이즈 직전, WX24-P2-075 FAQ 1)
 constexpr uint32_t EVENT_CUSTOM = 0x10000000;    // 스크립트 정의 이벤트
+// 「…を得たとき」(WXDi-P04-035): + 키워드 코드(EFFECT_ASSASSIN 등). eg = 얻은 시그니, ep = 컨트롤러. 값은 aux.EVENT_KEYWORD_GAINED와 같다
+constexpr uint32_t EVENT_KEYWORD_GAINED = EVENT_CUSTOM + 0x4000000;
 
 // 능력의 분류(ABILITY_*)
 inline uint32_t ability_type_of(const Effect& e) {

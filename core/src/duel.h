@@ -60,6 +60,7 @@ struct PlayerState {
   uint32_t drawn_nonphase_this_turn = 0;  // 이 턴에 드로 페이즈 이외에 뽑은 장수(WXK02-036)
   uint32_t drawn_this_turn = 0;           // 이 턴에 뽑은 장수(EFFECT_DRAW_LIMIT)
   uint32_t crushed_this_turn = 0;      // 이 턴에 크러시된 자기 라이프 클로스 수
+  uint32_t checked_this_turn = 0;      // 그중 체크 존에 놓인 수(트래시로 간 것은 빼고)
   std::vector<CrushRecord> crush_log;  // 이 턴에 크러시된 자기 라이프 클로스마다(크러시한 카드가 있을 때만)
   uint32_t crushed_last_turn = 0;      // 직전 턴에 크러시된 자기 라이프 클로스 수(「直前のターンに…クラッシュされていた」)
   uint32_t extra_turns = 0;            // 「このターンの次に、追加の１ターンを得る」
@@ -388,6 +389,8 @@ class Duel {
   std::vector<CardIdx> down_log_[2];  // 이 턴 메인 페이즈에 다운 상태가 된 카드(같은 카드가 여러 번이면 여러 번). WX05-042  // 카드의 사용 효과(EFFECT_TYPE_ACTIVATE)
   int32_t signi_limit(PlayerId p);       // EFFECT_SIGNI_LIMIT(없으면 3)  // EFFECT_GROW_COST_ZERO
   std::unordered_map<ObjId, bool> power_reached_;  // EFFECT_POWER_WATCH: 지난번에 값 이상이었나
+  std::map<std::pair<ObjId, uint32_t>, uint32_t> keyword_gained_;  // EVENT_KEYWORD_GAINED: 지난번 (시그니, 키워드)의 얻은 수
+  bool keyword_watch_on_ = false;  // 감시가 처음 켜질 때는 지금 상태만 기록한다(이미 가진 것은 「得た」가 아니다)
   bool bloom(CardIdx c);  // 【シード】를 개화한다(용어집: 開花する). 같은 존에 시그니가 있으면 false
   bool reface(CardIdx c);  // 장의 시그니를 뒷면으로 했다가 그 자리에서 앞면으로(새 객체). 장의 앞면 시그니가 아니면 false
   void open_trap(CardIdx c);
