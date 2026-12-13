@@ -5,24 +5,8 @@
 local s,id=GetID()
 function s.initial_effect(c)
   -- [の間] 【常】 상대 턴 동안. 뒷면은 시그니 존의 뒷면 층 LAYER_FACEDOWN(용어집 「効果で裏向きになったカード」: 시그니가 아니고, 앞면으로 해도 새로 나온 것이 아니다).
-  -- 근사: 바니시는 EFFECT_BANISH_REPLACE, 그 밖에는 상대 효과로 옮길 때(aux.LeaveGuard)만 대신한다. 룰·코스트로 떠나는 것은 대신하지 않는다
-  local con=function(e) return Duel.GetTurnPlayer()~=e:GetHandlerPlayer() end
-  local e1=Effect.CreateEffect(c)
-  e1:SetType(EFFECT_TYPE_SINGLE)
-  e1:SetDescription(aux.Ability(id,0))
-  e1:SetCode(EFFECT_BANISH_REPLACE)
-  e1:SetRange(LOCATION_SZONE)
-  e1:SetCondition(con)
-  e1:SetOperation(function(e,tp,eg) s.flip(e:GetHandler()) end)
-  c:RegisterEffect(e1)
-  local e2=Effect.CreateEffect(c)
-  e2:SetType(EFFECT_TYPE_SINGLE)
-  e2:SetDescription(aux.Ability(id,0))
-  e2:SetCode(EFFECT_LEAVE_GUARD)
-  e2:SetRange(LOCATION_SZONE)
-  e2:SetCondition(con)
-  c:RegisterEffect(e2)
-  aux.LEAVE_GUARD_OPS[id]=function(ge,x) s.flip(ge:GetHandler()) end
+  -- 「場を離れる場合、代わりに」: 원인을 가리지 않는다(효과·배틀·룰. 코스트는 대신하지 않는다)
+  aux.AddLeaveReplace(c,aux.Ability(id,0),function(e,x) s.flip(e:GetHandler()) end,function(e) return Duel.GetTurnPlayer()~=e:GetHandlerPlayer() end)
   local e3=Effect.CreateEffect(c)
   e3:SetType(EFFECT_TYPE_LIFEBURST)
   e3:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)

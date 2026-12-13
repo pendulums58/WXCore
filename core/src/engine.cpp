@@ -977,6 +977,40 @@ Task<> Duel::attack_phase() {
   co_await resolve();
 }
 
+// 코어가 직접 장에서 옮기는 이동(배틀·룰 처리)의 「場を離れる場合、代わりに…してもよい」(EFFECT_LEAVE_GUARD).
+// 배틀이면 label 2·3, 룰 처리면 label 3(원인을 가리지 않는 대체). 처리는 SetOperation(e, tp, eg = 떠나려던 카드). 대신했으면 true
+Task<bool> Duel::ask_leave_guard(CardIdx d, bool battle) {
+  if (!effects.seen(EFFECT_LEAVE_GUARD) || !(location_of(d) & LOCATION_SZONE)) co_return false;
+  if (std::find(guarding_.begin(), guarding_.end(), d) != guarding_.end()) co_return false;
+  for (EffectId gid : leave_guards(d)) {
+    const Effect* ge = effects.get(gid);
+    if (!ge || !(ge->label == 3 || (battle && ge->label == 2))) continue;
+    const PlayerId gp = state.cards.get(ge->handler).controller;
+    Request yr;
+    yr.type = ReqType::YesNo;
+    yr.player = gp;
+    yr.hint = HINT_SCRIPT;
+    yr.options = {0, 1};
+    yr.source = ge->handler;
+    yr.source_desc = desc_of(gid);
+    if (!(co_await ask(std::move(yr))).picks[0]) continue;
+    if (ge->operation_ref) {
+      Pending t;
+      t.effect = gid;
+      t.handler = ge->handler;
+      t.player = gp;
+      t.event.cards = {d};
+      chain.push_back(ActCtx{gid, gp, ge->handler, {}, false});
+      guarding_.push_back(d);
+      co_await run_lua(ge->operation_ref, t, false);
+      guarding_.pop_back();
+      chain.pop_back();
+    }
+    co_return true;
+  }
+  co_return false;
+}
+
 // 대신하면 바니시가 아니다: 【ランサー】도 트리거하지 않는다(용어집: ランサー 例１). 여러 개면 컨트롤러가 하나를 고른다
 Task<bool> Duel::replace_banish(CardIdx c, uint32_t reason, EffectId re) {
   const Effect* rsrc = effects.get(re);
@@ -1211,33 +1245,10 @@ Task<> Duel::signi_battle(CardIdx a, PlayerId tp, ZoneId neighbor, ZoneId target
     for (size_t i = 0; i < lost.size(); ++i) {
       const CardIdx d = lost[i];
       const auto [s_lancer, lancer] = lancers[i];
-      // 배틀로 장을 떠나는 것의 대체(EFFECT_LEAVE_GUARD label 2, WXDi-CP02-TK01A ペロロ人形 FAQ 5: 바니시는 되고 이동만 대체 → 【ランサー】 발동)
+      // 배틀로 장을 떠나는 것의 대체(EFFECT_LEAVE_GUARD label 2·3, WXDi-CP02-TK01A ペロロ人形 FAQ 5: 바니시는 되고 이동만 대체 → 【ランサー】 발동, 용어집: ランサー 例２)
       bool stay = false;
       if (effects.seen(EFFECT_LEAVE_GUARD)) {
-        for (EffectId gid : leave_guards(d)) {
-          const Effect* ge = effects.get(gid);
-          if (!ge || ge->label != 2) continue;
-          const PlayerId gp = state.cards.get(ge->handler).controller;
-          Request yr;
-          yr.type = ReqType::YesNo;
-          yr.player = gp;
-          yr.hint = HINT_SCRIPT;
-          yr.options = {0, 1};
-          yr.source = ge->handler;
-          yr.source_desc = desc_of(gid);
-          if ((co_await ask(std::move(yr))).picks[0]) {
-            if (ge->operation_ref) {
-              Pending t;
-              t.effect = gid;
-              t.handler = ge->handler;
-              t.player = gp;
-              t.event.cards = {d};
-              co_await run_lua(ge->operation_ref, t, false);
-            }
-            stay = true;
-            break;
-          }
-        }
+        stay = co_await ask_leave_guard(d, true);
       }
       // 【ランサー】는 트리거 능력. 여러 개여도 1장(용어집: ランサー). 「バニッシュされない」로 바니시되지 않으면 트리거하지 않는다(룰 해설 171222)
       // 【Ｓランサー】와 같이 있으면 【Ｓランサー】 1번(용어집: Sランサー). 2체를 바니시하면 2번(WD20-009 FAQ 3)

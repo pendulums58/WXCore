@@ -420,6 +420,8 @@ class Duel {
   bool lancer_hits(CardIdx a, CardIdx d, uint32_t code);  // 【ランサー】·【ランサー（…）】가 배틀로 바니시하는 d에 듣는가
   // 바니시되는 대신 【チャーム】을 트래시에 놓을 수 있는가(EFFECT_CHARM_GUARD). 하면 charm_trash
   std::vector<EffectId> leave_guards(CardIdx c);
+  Task<bool> ask_leave_guard(CardIdx d, bool battle);  // 배틀·룰 처리로 떠나는 것의 EFFECT_LEAVE_GUARD(label 2·3)
+  std::vector<CardIdx> guarding_;  // 지금 떠남 대체를 처리하는 중인 카드(그 처리 안의 이동에는 다시 묻지 않는다)
   bool has_data(Cid cid);  // 카드 데이터가 있는가
   bool can_charm_guard(CardIdx c, uint32_t reason, EffectId re);
   void charm_trash(CardIdx c);

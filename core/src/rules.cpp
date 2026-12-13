@@ -107,8 +107,14 @@ Task<bool> Duel::rule_processing() {
     // 대체(チャーム 등)를 먼저 다 정하고 나머지를 같이 바니시한다. 대체해도 파워가 그대로면 다음 룰 처리에서 바니시된다(WD22-020 FAQ)
     std::vector<CardIdx> gone;
     for (CardIdx c : dead) {
-      if (co_await replace_banish(c, REASON_RULE)) any = true;
-      else gone.push_back(c);
+      if (co_await replace_banish(c, REASON_RULE)) {
+        any = true;
+      } else if (co_await ask_leave_guard(c, false)) {  // 떠나는 곳만 바뀐다: 바니시는 한 것(용어집: ランサー 例２)
+        banish(c, REASON_RULE, kNoPlayer, kNoEffect, kNoCard, false, true);
+        any = true;
+      } else {
+        gone.push_back(c);
+      }
     }
     for (CardIdx c : gone) co_await choose_redirect(c, LOCATION_ENA, REASON_RULE | REASON_BANISH, kNoPlayer);
     for (CardIdx c : gone) any |= banish(c, REASON_RULE, kNoPlayer);
@@ -127,7 +133,8 @@ Task<bool> Duel::rule_processing() {
       Response res = co_await ask(std::move(r));
       drop.insert(drop.end(), res.picks.begin(), res.picks.end());
     }
-    for (CardIdx c : drop) move_card(c, zone_of(c, ZoneKind::Trash), REASON_RULE, kNoPlayer);
+    for (CardIdx c : drop)
+      if (!co_await ask_leave_guard(c, false)) move_card(c, zone_of(c, ZoneKind::Trash), REASON_RULE, kNoPlayer);
     any |= !drop.empty();
   }
 
@@ -161,7 +168,7 @@ Task<bool> Duel::rule_processing() {
         Response r = co_await ask(pick_one(p, HINT_RULE_TRASH, cands));
         pick = r.picks[0];
       }
-      move_card(pick, zone_of(pick, ZoneKind::Trash), REASON_RULE, kNoPlayer);
+      if (!co_await ask_leave_guard(pick, false)) move_card(pick, zone_of(pick, ZoneKind::Trash), REASON_RULE, kNoPlayer);
       any = true;
     }
   }
@@ -362,7 +369,8 @@ Task<bool> Duel::rule_processing() {
             }
     for (CardIdx key : state.zones.get(state.zones.find(p, ZoneKind::Key)).cards)
       if (!limit_cond_ok(key, p)) bad.push_back(key);
-    for (CardIdx s : bad) move_card(s, zone_of(s, ZoneKind::Trash), REASON_RULE, kNoPlayer);
+    for (CardIdx s : bad)
+      if (!co_await ask_leave_guard(s, false)) move_card(s, zone_of(s, ZoneKind::Trash), REASON_RULE, kNoPlayer);
     any |= !bad.empty();
   }
 

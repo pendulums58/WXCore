@@ -2567,3 +2567,47 @@ end]])
   t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN), "뒷면 + シード")
   t:expect(t:global("R") == "11x3-OSh", "シード 1·뒷면 1, 층 3, 開花 안 됨, OpenLayer로 시그니, シード는 그대로: " .. tostring(t:global("R")))
 end)
+
+-- ── 「このシグニが場を離れる場合、代わりに…してもよい」(EFFECT_LEAVE_GUARD label 3) ──
+
+local function leave_probe(t, code)
+  local PROBE = 909730
+  t:card{cid = PROBE, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(PROBE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp) ]] .. code .. [[ end)
+  c:RegisterEffect(e1)
+end]])
+  return PROBE
+end
+
+case("コードラビリンス　アト//メモリア: 내 효과로 떠날 때도 「덱 맨 아래로 대신할까」를 묻는다(아니오면 그대로)", "WXDi-P08-046 텍스트: 場を離れる場合…してもよい", function(t)
+  for _, yes in ipairs{true, false} do
+    base(t)
+    local a = t:put(t:no("WXDi-P08-046"), 0, "signi_center")
+    local p = t:put(leave_probe(t, "Duel.SendToTrash(Duel.GetMatchingGroup(function(y) return y:GetCode()==" .. t:no("WXDi-P08-046") .. " end,tp,LOCATION_SZONE,0,nil),REASON_EFFECT)"), 0, "signi_left")
+    main(t)
+    t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and t:wait(HINT_SCRIPT) and t:request().player == 0, "대신할지 묻는다")
+    t:answer(yes and 1 or 0)
+    until_hint(t, HINT_MAIN)
+    t:expect(t:is_in(a, 0, yes and "main_deck" or "trash"), yes and "덱으로" or "그대로 트래시")
+  end
+end)
+
+case("コードイート　オンタマ: 바니시가 아닌 이동(패로)도 대신한다. 시그니는 다운 상태로 남는다", "WXDi-P09-TK03A FAQ 2, 텍스트: 場を離れる場合", function(t)
+  base(t)
+  local w = t:put(WS, 0, "signi_center")
+  local o = t:put(t:no("WXDi-P09-TK03A"), 0, "hand")
+  t:attach(o, w, true)
+  local p = t:put(leave_probe(t, "Duel.SendToHand(Duel.GetMatchingGroup(function(y) return y:GetCode()==" .. WS .. " end,tp,LOCATION_SZONE,0,nil),REASON_EFFECT)"), 0, "signi_left")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and t:wait(HINT_SCRIPT) and t:request().player == 0, "대신할지 묻는다")
+  t:answer(1)
+  until_hint(t, HINT_MAIN)
+  t:expect(t:is_in(w, 0, "signi_center") and t:flags(w) & 1 == 1, "다운 상태로 남는다")
+  t:expect(t:is_in(o, 0, "exclude"), "オンタマ는 제외")
+end)

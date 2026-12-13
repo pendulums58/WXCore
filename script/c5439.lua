@@ -4,18 +4,8 @@
 -- ライフバースト：あなたのデッキの一番上と一番下を見る。その中からシグニを１枚まで場に出し、残りを手札に加える。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- [の間] 【常】 근사: 「てもよい」를 묻지 않고 늘 덱 맨 아래로(이동 대체는 처리 중에 물을 수 없다)
-  local e1=Effect.CreateEffect(c)
-  e1:SetType(EFFECT_TYPE_FIELD)
-  e1:SetDescription(aux.Ability(id,0))
-  e1:SetCode(EFFECT_MOVE_REDIRECT)
-  e1:SetRange(LOCATION_SZONE)
-  e1:SetTargetRange(1,0)
-  e1:SetValue(function(e,x,from,to)
-    if x~=e:GetHandler() or from&LOCATION_SZONE==0 or to&(LOCATION_SZONE+LOCATION_MDECK)~=0 then return nil end
-    return LOCATION_MDECK,true
-  end)
-  c:RegisterEffect(e1)
+  -- [の間] 【常】 「場を離れる場合、代わりに…デッキの一番下に置いてもよい」: 묻고, 원인을 가리지 않는다. 덱 맨 아래로 가니 장을 떠난 것(아래 【自】가 발동, FAQ 1)
+  aux.AddLeaveReplace(c,aux.Ability(id,0),function(e,x) Duel.SendToDeckBottom(x,false) end)
   -- 덱 맨 아래에 간 이 카드도 섞인다(FAQ 1). 덱이 1장이면 그것을 트래시에 두고 끝(FAQ 2)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)

@@ -786,30 +786,59 @@ end
 -- 대신하는 행동이 파워 －가 아닌 카드는 aux.LEAVE_GUARD_OPS[cid] = function(ge, c) … end (WXEX2-28 등)
 aux.LEAVE_GUARD_OPS = aux.LEAVE_GUARD_OPS or {}
 -- banish면 바니시에 의한 이동이다. label 1인 대체는 「その移動がバニッシュによるものでないなら」(WX25-P1-056)라 건너뛴다
-function aux.LeaveGuard(c, banish)
-  for _, ge in ipairs(Duel.GetLeaveGuards(c)) do
+aux.GUARDING = aux.GUARDING or {}  -- 떠남 대체를 처리하는 중인 카드(그 처리 안의 이동에는 다시 묻지 않는다)
+function aux.LeaveGuard(c, banish, r)
+  local fid = c:GetFieldID()
+  if aux.GUARDING[fid] then return false end
+  for _, ge in ipairs(Duel.GetLeaveGuards(c, r)) do
     local h = ge:GetHandler()
     if not (banish and ge:GetLabel() == 1) and Duel.SelectYesNo(h:GetControler(), h, ge:GetDescription()) then
       -- 다른 카드가 준 능력이면 준 카드의 처리(「…を得る」 WX25-P2-071)
       local o = ge:GetOwner()
       local op = (o and aux.LEAVE_GUARD_OPS[o:GetOriginalCode()]) or aux.LEAVE_GUARD_OPS[h:GetOriginalCode()]
+      aux.GUARDING[fid] = true
       if op then op(ge, c) else aux.AddPower(ge, h, ge:GetValue()) end  -- [まで] ターン終了時まで
+      aux.GUARDING[fid] = nil
       return true
     end
   end
   return false
 end
 
--- 효과로 장에서 옮기는 함수도 같다. 코스트·룰로 옮기는 것(reason에 REASON_EFFECT가 없음)은 대신할 수 없다
+-- 「このシグニが場を離れる場合、代わりに…してもよい」(원인을 가리지 않는다: 효과·배틀·룰. 코스트는 대신하지 않는다): EFFECT_LEAVE_GUARD label 3.
+-- 대신할지 물은 뒤 op(e, c)(c = 떠나려던 시그니). 배틀·룰의 바니시는 바니시는 한 것이고 떠나는 곳만 바뀐다(용어집: ランサー 例２).
+-- field면 FIELD 효과(target = 대신하는 시그니 필터), 아니면 이 시그니 자신. con(e)이 있으면 그때만
+function aux.AddLeaveReplace(c, desc, op, con, field)
+  local e = Effect.CreateEffect(c)
+  e:SetType(field and EFFECT_TYPE_FIELD or EFFECT_TYPE_SINGLE)
+  e:SetDescription(desc)
+  e:SetCode(EFFECT_LEAVE_GUARD)
+  e:SetLabel(3)
+  if field then
+    e:SetRange(field.range)
+    e:SetTargetRange(LOCATION_SZONE, 0)
+    e:SetTarget(field.target)
+  else
+    e:SetRange(LOCATION_SZONE)
+  end
+  if con then e:SetCondition(con) end
+  e:SetOperation(function(e2, tp, eg) op(e2, eg:GetFirst()) end)
+  c:RegisterEffect(e)
+  aux.LEAVE_GUARD_OPS[c:GetOriginalCode()] = op
+  return e
+end
+
+-- 장에서 옮기는 함수도 같다. 코스트로 옮기는 것은 대신할 수 없다. 상대의 효과가 아니면 label 3(「このシグニが場を離れる場合」)만
 for _, name in ipairs{"SendToTrash", "SendToHand", "SendToEna", "SendToLife", "Exclude", "SendToDeckBottom", "SendToDeckPosition", "SendToDeckShuffle"} do
   local raw = Duel[name]
   local moves = name:sub(1, 10) ~= "SendToDeck"  -- 두 번째 인자가 이유인 함수
   Duel[name] = function(x, a, ...)
-    if not x or (moves and a and a & REASON_EFFECT == 0) then return raw(x, a, ...) end
+    local r = moves and a or REASON_EFFECT
+    if not x or r & REASON_COST ~= 0 then return raw(x, a, ...) end
     local g, n = Group.CreateGroup(), 0
     if type(x) == "table" then
-      for c in x:Iter() do if aux.LeaveGuard(c) then n = n + 1 else g:AddCard(c) end end
-    elseif aux.LeaveGuard(x) then
+      for c in x:Iter() do if aux.LeaveGuard(c, false, r) then n = n + 1 else g:AddCard(c) end end
+    elseif aux.LeaveGuard(x, false, r) then
       n = 1
     end
     if n == 0 then return raw(x, a, ...) end
