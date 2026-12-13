@@ -49,8 +49,11 @@ void load_fonts(ImGuiIO& io, float size, const std::string& text) {
 
   const char* ko[] = {"C:/Windows/Fonts/malgun.ttf", "C:/Windows/Fonts/gulim.ttc"};
   const char* jp[] = {"C:/Windows/Fonts/meiryo.ttc", "C:/Windows/Fonts/YuGothM.ttc", "C:/Windows/Fonts/msgothic.ttc"};
+  // 일본어 화면이면 일본어 글꼴을 먼저(맑은 고딕의 가나는 폭이 넓어 글자 사이가 벌어져 보인다)
+  std::vector<const char*> first(std::begin(ko), std::end(ko)), second(std::begin(jp), std::end(jp));
+  if (wxstr_language() == "ja") std::swap(first, second);
   ImFont* base = nullptr;
-  for (const char* f : ko)
+  for (const char* f : first)
     if (std::filesystem::exists(f)) {
       base = io.Fonts->AddFontFromFileTTF(f, size, nullptr, ranges.Data);
       break;
@@ -61,7 +64,7 @@ void load_fonts(ImGuiIO& io, float size, const std::string& text) {
   }
   ImFontConfig merge;
   merge.MergeMode = true;
-  for (const char* f : jp)
+  for (const char* f : second)
     if (std::filesystem::exists(f)) {
       io.Fonts->AddFontFromFileTTF(f, size, &merge, ranges.Data);
       break;

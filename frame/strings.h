@@ -8,5 +8,7 @@
 const char* wxstr(int id);
 // 응답 거부 사유(MSG_RETRY의 WX_RETRY_*·arg)
 std::string wxretry(int code, int arg);
-// 처음 읽기 전에 부른다. 이미 읽었으면 다음 실행부터 바뀐다(정적 배열에 든 문구가 있어서)
-void wxstr_language(const std::string& lang);
+// 표시 언어("ko"·"ja"): config/settings.json의 language. 실행 중에는 바뀌지 않는다(바꾸면 다시 켜야 적용)
+const std::string& wxstr_language();
+// 읽은 화면 문구를 모두 이은 것. 글꼴이 담을 글자를 정하는 데 쓴다(일본어 화면의 드문 한자)
+std::string wxstr_all_text();

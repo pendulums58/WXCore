@@ -15,6 +15,7 @@
 #include "online.h"
 #include "pic_downloader.h"
 #include "repo_manager.h"
+#include "strings.h"
 #include "updater.h"
 #include "sounds.h"
 #include "textures.h"
@@ -52,7 +53,7 @@ class App {
   void start_repos();
   bool quit_requested() const { return quit_; }  // 업데이트 뒤 다시 시작
   // 화면 글꼴에 담을 글자(카드 DB의 이름·문장). 카드 DB를 다시 읽었으면 take_font_rebuild가 한 번 true
-  std::string font_text() { return db_.all_text(); }
+  std::string font_text() { return db_.all_text() + wxstr_all_text(); }
   bool take_font_rebuild() { return std::exchange(font_rebuild_, false); }
   void set_preview(uint32_t cid) {
     preview_cid_ = cid;

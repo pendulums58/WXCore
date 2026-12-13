@@ -5,10 +5,12 @@
 #include <fstream>
 #include <map>
 #include <mutex>
+#include <sstream>
 #include <string>
 #include <vector>
 
 #include "card_db.h"
+#include "json.h"
 
 namespace {
 
@@ -16,8 +18,17 @@ struct Table {
   std::map<int, std::string> system, retry;
 };
 
+// 표시 언어: config/settings.json의 "language"(설정 「화면」, 다시 켜면 적용). wxstr은 정적 초기화에서도 불려 App보다 먼저 직접 읽는다
 std::string& language() {
-  static std::string lang = "ko";
+  static std::string lang = [] {
+    std::ifstream f(wxtest::data_dir() + "/config/settings.json", std::ios::binary);
+    std::stringstream ss;
+    ss << f.rdbuf();
+    wxtest::Json j;
+    if (wxtest::parse_json(ss.str(), j) && j.obj())
+      if (const wxtest::Json* v = j.get("language"); v && v->str() && *v->str() == "ja") return std::string("ja");
+    return std::string("ko");
+  }();
   return lang;
 }
 
@@ -100,4 +111,12 @@ std::string wxretry(int code, int arg) {
   return s;
 }
 
-void wxstr_language(const std::string& lang) { language() = lang; }
+const std::string& wxstr_language() { return language(); }
+
+std::string wxstr_all_text() {
+  std::string out;
+  for (const auto* m : {&table().system, &table().retry})
+    for (const auto& [id, s] : *m) out += s;
+  std::erase(out, '\0');  // 콤보 구분자(1437). 글꼴 범위 목록은 0에서 끝나서 넣으면 글자가 모두 빠진다
+  return out;
+}

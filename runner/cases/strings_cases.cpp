@@ -1,6 +1,8 @@
 // 화면 문자열(유프로 strings.conf): 프레임 문구는 lang/<언어>/strings.conf의 !system, 응답 거부 사유는 !retry
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <regex>
 #include <sstream>
 #include <string>
 
@@ -79,4 +81,36 @@ TEST_CASE("응답 거부 사유: 모든 WX_RETRY_*에 !retry 문장이 있고 %d
     CHECK(s == wx::retry_text(wx::Retry{static_cast<uint16_t>(code), 2}));  // 코어의 로그 문장과 같다(한국어)
   }
   CHECK(wxretry(WX_RETRY_GUARD_PER, 3) == "가드 한 번에 3장을 버려야 함");
+}
+
+TEST_CASE("strings.conf 일본어판: 모든 번호가 ko에 있고 서식(%s·%d·이스케이프)과 앞뒤 공백이 같다", "결정 2026-12-13: 표시 언어 설정") {
+  // 번호 → 문장(!system·!retry). ko에 새로 생긴 번호가 ja에 없으면 ko를 쓰므로 그건 괜찮다
+  auto read = [](const char* lang) {
+    std::map<std::string, std::string> out;
+    std::ifstream f(std::string(WX_CASES_DIR) + "/../../lang/" + lang + "/strings.conf", std::ios::binary);
+    for (std::string line; std::getline(f, line);) {
+      if (!line.empty() && line.back() == '\r') line.pop_back();
+      if (line.rfind("!system ", 0) != 0 && line.rfind("!retry ", 0) != 0) continue;
+      const size_t a = line.find(' '), b = line.find(' ', a + 1);
+      if (b != std::string::npos) out[line.substr(0, b)] = line.substr(b + 1);
+    }
+    return out;
+  };
+  // printf 서식(%s·%.1f·%zu·%llu·%%)과 C 이스케이프(\n·\0)만 차례대로
+  auto marks = [](const std::string& s) {
+    static const std::regex re(R"(%[-.0-9]*(zu|llu|[sduf%])|\\[n0t])");
+    std::string m;
+    for (std::sregex_iterator it(s.begin(), s.end(), re), end; it != end; ++it) m += it->str();
+    return m;
+  };
+  const auto ko = read("ko"), ja = read("ja");
+  CHECK(ja.size() > 600);
+  int bad = 0;
+  for (const auto& [key, text] : ja) {
+    auto it = ko.find(key);
+    const bool ok = it != ko.end() && marks(it->second) == marks(text) && (it->second.front() == ' ') == (text.front() == ' ') &&
+                    (it->second.back() == ' ') == (text.back() == ' ');
+    if (!ok && ++bad <= 5) std::printf("    %s: %s\n", key.c_str(), text.c_str());
+  }
+  CHECK(bad == 0);
 }
