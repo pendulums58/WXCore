@@ -111,6 +111,7 @@ bool Duel::effect_source(const Effect& src, CardIdx& from, bool& burst) {
   // 플레이어가 얻은 능력(핸들러 없는 【起】·【自】)은 카드가 아니다. 색이 없어 【シャドウ（赤）】 등에 맞지 않는다(WX25-P2-003 FAQ 3)
   if (own && src.handler == kNoCard && (src.type & (EFFECT_TYPE_IGNITION | EFFECT_TYPE_TRIGGER_F | EFFECT_TYPE_TRIGGER_O))) return false;
   from = own && src.handler != kNoCard ? src.handler : src.owner_card;
+  if (!chain.empty() && chain.back().effect == src.id && chain.back().as_card != kNoCard) from = chain.back().as_card;
   if (from == kNoCard) return false;
   // 라이프 버스트(또는 그것이 처리 중에 만든 효과)인가: 「ライフバーストの効果を受けない」(WX11-027)
   burst = (src.type & EFFECT_TYPE_LIFEBURST) != 0;

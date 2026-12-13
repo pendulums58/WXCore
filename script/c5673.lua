@@ -15,7 +15,7 @@ function s.initial_effect(c)
     if chk==0 then return true end
     Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil)
   end)
-  -- 색 아이콘: 그 색을 가졌는가. 《無2》는 무색 카드(근사)
+  -- 색 아이콘: 그 색을 가졌는가(「宣言されたアイコン」은 카드 오른쪽 위 아이콘만, WX05-006 FAQ). 《無2》는 무색 카드(무색 카드는 「無色」 아이콘을 가진다, PR-105 FAQ)
   e1:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
     local h=Duel.GetMatchingGroup(nil,tp,LOCATION_HAND,0,nil)

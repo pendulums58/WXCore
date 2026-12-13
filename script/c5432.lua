@@ -21,7 +21,7 @@ function s.initial_effect(c)
   e2:SetCondition(function(e) return e:GetHandler():IsAwakened() end)
   e2:SetValue(function(e,x) return x and x:IsType(TYPE_SIGNI) and x:GetLevel()>=3 end)
   c:RegisterEffect(e2)
-  -- 근사: 내 시그니를 덱 위 2번째에 넣고 공개한 시그니를 그 존에 낸다. 낼 수 없으면 원래 시그니를 그 존에 되돌린다(새 객체가 된다. FAQ 1·2)
+  -- 「場所を入れ替える」: 둘 다 옮길 수 있을 때만(Duel.CanPutInstead). 한쪽이라도 안 되면 아무것도 움직이지 않는다(FAQ 1·2). 내 시그니는 덱 위 2번째 → 공개한 시그니가 나가면 맨 위
   local e3=Effect.CreateEffect(c)
   e3:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e3:SetDescription(aux.Ability(id,1))
@@ -32,11 +32,11 @@ function s.initial_effect(c)
     local g=Duel.GetMatchingGroup(function(y) return y:IsSigni() and y:IsUp() end,tp,LOCATION_SZONE,0,nil)
     if g:GetCount()==0 or not Duel.SelectYesNo(tp) then return end
     local y=Duel.SelectCards(tp,g,1,1):GetFirst()
-    local name
-    for _,n in ipairs{"signi_left","signi_center","signi_right"} do if y:IsInZone(n) then name=n end end
-    if not name then return end
+    if not Duel.CanPutInstead(x,y) then return end
+    local z=y:GetZone()
     Duel.SendToDeckPosition(y,2)
-    if not Duel.PutOnField(x,tp,true,false,false,name) then Duel.PutOnField(y,tp,true,false,false,name) end
+    if y:IsLocation(LOCATION_SZONE) then return end  -- 이동 금지로 덱에 가지 않았다
+    Duel.PutOnField(x,tp,true,false,false,z)
   end)
   c:RegisterEffect(e3)
   c:RegisterEffect(s.AwakenOnBattleBanish(c,aux.Ability(id,2)))

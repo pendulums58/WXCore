@@ -1006,11 +1006,26 @@ int d_PutUnder(lua_State* L) {
 }
 
 // Duel.GetReasonCard() — 지금 처리 중인 효과를 낸 카드(「…の効果によってしか新たに場に出せない」 WXDi-P11-050). 없으면 nil
+// Duel.GetChainPlayer() → 지금 처리 중인 효과의 플레이어. 처리 중인 효과가 없으면 nil(「あなたの能力か効果によって…参照する場合」 WXDi-P05-004)
+int d_GetChainPlayer(lua_State* L) {
+  Duel& d = D(L);
+  if (d.chain.empty() || d.chain.back().player > 1) lua_pushnil(L);
+  else lua_pushinteger(L, d.chain.back().player);
+  return 1;
+}
 int d_GetReasonCard(lua_State* L) {
   Duel& d = D(L);
   const Effect* re = d.effects.get(reason_effect(d));
-  push_card(L, !re ? kNoCard : (re->type & kActionTypes) || re->printed ? re->handler : re->owner_card);
+  if (re && d.chain.back().as_card != kNoCard) push_card(L, d.chain.back().as_card);
+  else push_card(L, !re ? kNoCard : (re->type & kActionTypes) || re->printed ? re->handler : re->owner_card);
   return 1;
+}
+// Duel.UseAs(c) — 지금 처리 중인 효과를 c의 효과로 다룬다(【シャドウ】·「効果を受けない」·Duel.GetReasonCard). nil이면 원래대로.
+// 「あなたのセンタールリグはそのカードの【歌のカケラ】を使用する」(WX26-CP1-101 FAQ 2)
+int d_UseAs(lua_State* L) {
+  Duel& d = D(L);
+  if (!d.chain.empty()) d.chain.back().as_card = lua_isnoneornil(L, 1) ? kNoCard : check_card(L, 1);
+  return 0;
 }
 
 // Duel.SendToDeckBottom(g, shuffle) — 「（シャッフルして）デッキの一番下に置く」
@@ -2914,7 +2929,7 @@ void Duel::init_lua() {
                                         {"AnnounceCard", d_AnnounceCard}, {"GainBond", d_GainBond}, {"GetBonds", d_GetBonds}, {"SelectPile", d_SelectPile}, {"GetLeaveGuards", d_GetLeaveGuards}, {"SelectModes", d_SelectModes}, {"ReplaceBanish", d_ReplaceBanish}, {"LoseAbility", d_LoseAbility}, {"NegateCoinTechs", d_NegateCoinTechs}, {"IsAttackGuarded", d_IsAttackGuarded}, {"ModifyCost", d_ModifyCost}, {"IsAttackDamaged", d_IsAttackDamaged}, {"Charm", d_Charm}, {"AttachFaceDown", d_AttachFaceDown}, {"SetLrigType", d_SetLrigType}, {"GetPhase", d_GetPhase}, {"GetStep", d_GetStep}, {"ShuffleLife", d_ShuffleLife}, {"GetCrushedCount", d_GetCrushedCount}, {"GetCrushLog", d_GetCrushLog}, {"Exclude", d_Exclude}, {"Beat", d_Beat}, {"PutLrigFaceDown", d_PutLrigFaceDown}, {"SkipTurn", d_SkipTurn}, {"Acce", d_Acce}, {"Soul", d_Soul}, {"HasGainedCoin", d_HasGainedCoin}, {"PayCoin", d_PayCoin}, {"HasVirus", d_HasVirus}, {"PlaceVirus", d_PlaceVirus}, {"PlaceHastur", d_PlaceHastur}, {"GetHastur", d_GetHastur}, {"Awaken", d_Awaken}, {"RemoveVirus", d_RemoveVirus},
                                         {"GetSigniZones", d_GetSigniZones}, {"SelectZone", d_SelectZone},
                                         {"GetTurnPlayer", d_GetTurnPlayer}, {"GetTurnCount", d_GetTurnCount}, {"SelectYesNo", d_SelectYesNo},
-                                        {"IsBet", d_IsBet}, {"GetBetCount", d_GetBetCount}, {"SetUseCost", d_SetUseCost}, {"GetUseCost", d_GetUseCost}, {"ReduceCost", d_ReduceCost}, {"GetBanisher", d_GetBanisher}, {"GetRiser", d_GetRiser}, {"GetFrontZone", d_GetFrontZone}, {"GetCrusher", d_GetCrusher}, {"GetBattleOpponent", d_GetBattleOpponent}, {"GetArtsUsedCount", d_GetArtsUsedCount}, {"GetPiecesUsedCount", d_GetPiecesUsedCount}, {"GetUsedCards", d_GetUsedCards}, {"SetBurstCost", d_SetBurstCost}, {"GetCoinsPaid", d_GetCoinsPaid}, {"GetRevivedCount", d_GetRevivedCount}, {"GetDiscardedCount", d_GetDiscardedCount}, {"GetDiscardedThisTurn", d_GetDiscardedThisTurn}, {"GetDeckTrashedThisTurn", d_GetDeckTrashedThisTurn}, {"GetOppEffectLifeLeftCount", d_GetOppEffectLifeLeftCount}, {"CanGrowAssistToMain", d_CanGrowAssistToMain}, {"GrowAssistToMain", d_GrowAssistToMain}, {"Up", d_Up}, {"PutUnder", d_PutUnder}, {"GetReasonCard", d_GetReasonCard}, {"SendToLrigDeck", d_SendToLrigDeck}, {"ReturnLrig", d_ReturnLrig}, {"SendToLrigTrash", d_SendToLrigTrash}, {"CanPayEna", d_CanPayEna},
+                                        {"IsBet", d_IsBet}, {"GetBetCount", d_GetBetCount}, {"SetUseCost", d_SetUseCost}, {"GetUseCost", d_GetUseCost}, {"ReduceCost", d_ReduceCost}, {"GetBanisher", d_GetBanisher}, {"GetRiser", d_GetRiser}, {"GetFrontZone", d_GetFrontZone}, {"GetCrusher", d_GetCrusher}, {"GetBattleOpponent", d_GetBattleOpponent}, {"GetArtsUsedCount", d_GetArtsUsedCount}, {"GetPiecesUsedCount", d_GetPiecesUsedCount}, {"GetUsedCards", d_GetUsedCards}, {"SetBurstCost", d_SetBurstCost}, {"GetCoinsPaid", d_GetCoinsPaid}, {"GetRevivedCount", d_GetRevivedCount}, {"GetDiscardedCount", d_GetDiscardedCount}, {"GetDiscardedThisTurn", d_GetDiscardedThisTurn}, {"GetDeckTrashedThisTurn", d_GetDeckTrashedThisTurn}, {"GetOppEffectLifeLeftCount", d_GetOppEffectLifeLeftCount}, {"CanGrowAssistToMain", d_CanGrowAssistToMain}, {"GrowAssistToMain", d_GrowAssistToMain}, {"Up", d_Up}, {"PutUnder", d_PutUnder}, {"GetReasonCard", d_GetReasonCard}, {"UseAs", d_UseAs}, {"GetChainPlayer", d_GetChainPlayer}, {"SendToLrigDeck", d_SendToLrigDeck}, {"ReturnLrig", d_ReturnLrig}, {"SendToLrigTrash", d_SendToLrigTrash}, {"CanPayEna", d_CanPayEna},
                                         {"SelectEnaCost", d_SelectEnaCost}, {"PutOnFieldAttacking", d_PutOnFieldAttacking},
                                         {"IsExistingTarget", d_IsExistingTarget},
                                         {"GetMatchingGroup", d_GetMatchingGroup},

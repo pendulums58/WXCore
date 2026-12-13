@@ -308,6 +308,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.PlaceHastur(zone)` · `Duel.GetHastur(zone)` | 「シグニゾーン１つに【ハスターリク】１つを置く」: 시그니 존의 표식(카드가 아니다, 여러 개 놓인다) / 그 존의 개수. 【ハスターリク】의 【自】는 놓은 스크립트가 플레이어 효과로 건다(WXDi-P05-016) |
 | `aux.EVENT_KEYWORD_GAINED + code` | 「…を得たとき」: `aux.GrantKeyword`로 장의 시그니가 키워드를 얻었다(eg = 그 시그니) |
 | `Duel.AnnounceClass(p, full)` · `WX_HINT_CLASS` | 「クラス１つを宣言する」 → 클래스 코드(系統 << 16 \| 種族). 선택지는 이 대전의 카드가 가진 클래스. `full`이 아니면 種族만(＜天使＞ = ＜精像：天使＞·＜奏像：天使＞ 모두, PR-Di027 FAQ. `c:IsClass(cls >> 16, cls & 0xffff)`로 찾는다), `full`이면 「：」 앞까지(「宣言されたクラスを得る」 WX25-P1-058 FAQ 1). API 3.37 |
+| `Duel.GetChainPlayer()` · `Duel.UseAs(c)` · `EFFECT_NEGATE_NEXT_ATTACK` label 1 · `EFFECT_MUST_ATTACK` label 1 · 검색 범위 `LOCATION_UNDER`·`SOUL`·`ACCE` | 지금 처리 중인 효과의 플레이어(없으면 nil. 「あなたの能力か効果によって…参照する場合」 WXDi-P05-004) · 그 동안 처리 중인 효과를 c의 효과로(【シャドウ】·「効果を受けない」·`GetReasonCard`. nil이면 원래대로, 「センタールリグは…使用する」 WX26-CP1-101) · 「次にシグニがアタックしたとき」(루리그 어택은 무효로 하지 않는다, WXDi-P02-079) · 「他のシグニより先にアタックしなければならない」(WXDi-P06-042 FAQ 2). 어택 코스트가 드는 시그니는 강제가 아니다(FAQ 3) · `GetMatchingGroup`·`SelectTarget` 등의 범위에 넣으면 시그니에 붙은 카드(아래·【ソウル】·【アクセ】)도(WX24-P4-022 FAQ 2. 예전에는 늘 비어 있었다). 정면 강제(EFFECT_MUST_FRONT)는 코스트가 드는 칸·잠긴 칸을 강제하지 않는다(WXDi-P03-043 FAQ 4). API 3.38 |
 | `c:GetUnderGroup()` `Duel.Exclude(g)` `Duel.GetCrushedCount(p)` | 밑의 카드 · 게임에서 제외 · 이 턴에 크러시된 p의 라이프 수 |
 | `aux.EichiCon(n)` | 「英知=Ｎ」 조건: `e:SetCondition(aux.EichiCon(7))` |
 | `Duel.SkipTurn(p)` | 「次の…ターンをスキップする」 |

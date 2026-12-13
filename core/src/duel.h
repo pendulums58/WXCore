@@ -121,6 +121,7 @@ struct ActCtx {
   uint32_t bet_coins = 0;  // ベット한 코인 수(Duel.GetBetCount)
   bool encore_fn = false;  // 함수로 낸 アンコール 코스트(확정 뒤에 낸다)
   CardIdx event_source = kNoCard;  // 트리거한 사건을 일으킨 시그니(Duel.GetBanisher·GetCrusher)
+  CardIdx as_card = kNoCard;  // Duel.UseAs: 이 동안의 효과는 그 카드의 효과(「センタールリグは…【歌のカケラ】を使用する」 WX26-CP1-101)
   std::string base_cost;  // 카드 밖의 감소까지 뺀 사용 코스트(Duel.GetUseCost)
   std::optional<std::string> use_cost;  // 선언 때 정한 사용 코스트(Duel.SetUseCost)
 };
@@ -283,7 +284,7 @@ class Duel {
   // Duel.PutOnField: zones 중 하나를 고르고(2체 이상 라이즈면 소재도) 효과로 낸다
   Task<bool> put_on_field(CardIdx c, PlayerId p, std::vector<ZoneId> zones, bool no_play, bool down, EffectId re);
   bool zone_ok(CardIdx c, ZoneId z, PlayerId p);  // 빈 존(라이즈면 조건에 맞는 시그니가 있는 존), 리미트, 정면 강제
-  bool front_ok(PlayerId p, ZoneId z);  // EFFECT_MUST_FRONT
+  bool front_ok(PlayerId p, ZoneId z, CardIdx c = kNoCard);  // EFFECT_MUST_FRONT(c = 놓을 카드, 알면 그 카드를 막는 존 잠금도 본다)
   // 그 존(센터·어시스트)의 루리그 위에 next로 그로우할 수 있는가. 그로우 코스트를 낼 수 있는지까지
   bool can_grow(ZoneId z, CardIdx next);
   // 「レベル２のアシストルリグ１体はあなたのルリグデッキのレベル３のルリグ１枚にグロウする」(WX26-P1-049):
@@ -381,7 +382,7 @@ class Duel {
   uint32_t center_grew_turn_[2] = {0, 0};  // 센터 루리그가 그로우한 턴(turn_count + 1. 0 = 아직). 「このターンにグロウしていない」
   bool grow_cost_zero(PlayerId p, CardIdx next);
   EffectId activate_effect(CardIdx c);
-  bool next_attack_negated();
+  bool next_attack_negated(bool signi);
   bool lancer_crush_ = false;  // EVENT_CRUSHED에 REASON_LANCER
   bool crushing_by_effect_ = false;  // 직접 효과 크러시 중(대미지·랜서 제외, WX26-P1-048)
   std::unordered_map<CardIdx, std::vector<Cid>> resona_mats_;  // 레조나가 출현 조건으로 트래시에 둔 카드(WX07-009)

@@ -231,7 +231,7 @@ bool Duel::zone_ok(CardIdx c, ZoneId z, PlayerId p) {
     if (const std::string cost = zone_lock_cost(p, z); !cost.empty() && !can_pay(p, cost)) return false;
   }
   if (!rise && !play_limit_ok(c, z, p, {})) return false;
-  if (!rise) return front_ok(p, z);
+  if (!rise) return front_ok(p, z, c);
   // 정면 강제(EFFECT_MUST_FRONT): 라이즈할 수 있는 정면 존이 있으면 그중 하나에
   bool forced = false;
   for (ZoneId s : state.zones.zones_of(opponent(p), ZoneKind::Signi)) {
@@ -245,14 +245,16 @@ bool Duel::zone_ok(CardIdx c, ZoneId z, PlayerId p) {
 }
 
 // 「対戦相手がシグニを配置する場合、可能ならばこのシグニの正面に配置しなければならない」(EFFECT_MUST_FRONT):
-// 그런 상대 시그니의 정면 중 빈 칸이 하나라도 있으면 p는 그 칸들에만 놓는다. 여럿이면 p가 고른다(WD07-009 FAQ 1)
-bool Duel::front_ok(PlayerId p, ZoneId z) {
+// 그런 상대 시그니의 정면 중 빈 칸이 하나라도 있으면 p는 그 칸들에만 놓는다. 여럿이면 p가 고른다(WD07-009 FAQ 1).
+// 놓을 수 없는 칸(잠김)이나 놓는 데 코스트가 드는 칸(「…を支払わないかぎり配置できない」)은 강제하지 않는다(WXDi-P03-043 FAQ 1·4)
+bool Duel::front_ok(PlayerId p, ZoneId z, CardIdx c) {
   bool forced = false;
   for (ZoneId s : state.zones.zones_of(opponent(p), ZoneKind::Signi)) {
     CardIdx o = occupant(s);
     if (o == kNoCard || !has_keyword(o, EFFECT_MUST_FRONT)) continue;
     const ZoneId f = state.zones.front(s);
     if (f == kNoZone || state.zones.get(f).absent || !state.zones.get(f).cards.empty()) continue;
+    if (effects.seen(EFFECT_ZONE_LOCK) && ((c != kNoCard && zone_locked(c, f, p)) || !zone_lock_cost(p, f).empty())) continue;
     if (f == z) return true;
     forced = true;
   }

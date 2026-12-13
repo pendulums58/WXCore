@@ -4,7 +4,7 @@
 -- 【自】：対戦相手のシグニ１体がこのシグニの正面に配置されたとき、ターン終了時まで、それのパワーを－3000してもよい。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- [の間] 【常】 앞이 막혀 있으면 다른 존에(FAQ 1·2). 배치에 코스트가 들면 그것까지 강제하지 않는다(FAQ 4: 근사, 코어의 정면 강제를 따른다)
+  -- [の間] 【常】 앞이 막혀 있으면 다른 존에(FAQ 1·2). 배치에 코스트가 들거나 잠긴 칸이면 강제하지 않는다(FAQ 4, 코어의 정면 강제)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE)
   e1:SetDescription(aux.Ability(id,0))

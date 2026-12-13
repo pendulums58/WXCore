@@ -580,9 +580,11 @@ void Duel::fire_lifeburst(CardIdx c, PlayerId p) {
   }
 }
 
-bool Duel::next_attack_negated() {
+// label 1 = 「次にシグニがアタックしたとき」: 시그니 어택만(루리그 어택에는 남는다, WXDi-P02-079)
+bool Duel::next_attack_negated(bool signi) {
   for (PlayerId p = 0; p < 2; ++p)
     for (Effect* e : player_effects(p, EFFECT_NEGATE_NEXT_ATTACK)) {
+      if (e->label == 1 && !signi) continue;
       delete_effect(e->id);
       return true;
     }
@@ -856,9 +858,23 @@ Task<> Duel::attack_phase() {
         c != kNoCard && !(state.cards.get(c).flags & CF_DOWN) && can_attack(c) && attack_cost_ok(c))
       attackers.push_back(c);
     if (attackers.empty()) break;
-    // 「可能ならばアタックしなければならない」 시그니가 어택할 수 있으면 스텝을 끝낼 수 없다(WD07-004 FAQ 1)
-    const bool must = std::any_of(attackers.begin(), attackers.end(), [&](CardIdx c) { return has_keyword(c, EFFECT_MUST_ATTACK); });
-    Response r = co_await ask(cards_req(tp, HINT_ATTACK_SIGNI, attackers, must ? 1 : 0, 1));
+    // 「可能ならばアタックしなければならない」 시그니가 어택할 수 있으면 스텝을 끝낼 수 없다(WD07-004 FAQ 1).
+    // 어택 코스트를 내야 하면 강제가 아니다(WXDi-P06-042 FAQ 3). label 1 = 「他のシグニより先に」: 그것들이 먼저(FAQ 2)
+    auto forced = [&](CardIdx c) {
+      if (!has_keyword(c, EFFECT_MUST_ATTACK)) return false;
+      const auto [ena, discard] = attack_cost(c);
+      return ena.empty() && !discard;
+    };
+    const bool must = std::any_of(attackers.begin(), attackers.end(), forced);
+    std::vector<CardIdx> first;
+    for (CardIdx c : attackers)
+      if (forced(c))
+        for (Effect* e : affecting(c, EFFECT_MUST_ATTACK))
+          if (e->label == 1) {
+            first.push_back(c);
+            break;
+          }
+    Response r = co_await ask(cards_req(tp, HINT_ATTACK_SIGNI, first.empty() ? attackers : first, must ? 1 : 0, 1));
     if (r.picks.empty()) break;
     const CardIdx a = r.picks[0];
     // 어택 코스트를 낸다(「…を支払わないかぎりアタックできない」)
@@ -894,7 +910,7 @@ Task<> Duel::attack_phase() {
     msg_attack(a);
     ++signi_attacks;
     ++signi_attacks_this_turn_;
-    attack_negated = next_attack_negated();
+    attack_negated = next_attack_negated(true);
     extra_attackers_.clear();
     Event ev;
     ev.code = EVENT_ATTACK;
@@ -1417,7 +1433,7 @@ Task<> Duel::lrig_attack_step(PlayerId tp, PlayerId opp) {
       ++attacks_this_turn_;
       attacking = center;
       msg_attack(center);
-      attack_negated = next_attack_negated();
+      attack_negated = next_attack_negated(false);
       Event ev;
       ev.code = EVENT_ATTACK;
       ev.cards = {center};
@@ -1670,6 +1686,14 @@ std::vector<CardIdx> Duel::cards_in(PlayerId p, uint32_t self_loc, uint32_t opp_
     if (zone.seed_card != kNoCard && (mask & LOCATION_SEED)) out.push_back(zone.seed_card);
     if (zone.box_card != kNoCard && (mask & LOCATION_MAGICBOX)) out.push_back(zone.box_card);
   }
+  // 시그니에 붙은 카드(아래 카드·【ソウル】·【アクセ】): 붙은 시그니가 있는 쪽의 범위로(WX24-P4-022 FAQ 2)
+  if ((self_loc | opp_loc) & (LOCATION_UNDER | LOCATION_SOUL | LOCATION_ACCE))
+    for (CardIdx c = 0; c < state.cards.size(); ++c) {
+      const CardIdx host = state.cards.get(c).host;
+      if (host == kNoCard || state.cards.get(host).zone == kNoZone) continue;
+      const uint32_t mask = state.zones.get(state.cards.get(host).zone).owner == p ? self_loc : opp_loc;
+      if (location_of(c) & mask & (LOCATION_UNDER | LOCATION_SOUL | LOCATION_ACCE)) out.push_back(c);
+    }
   return out;
 }
 

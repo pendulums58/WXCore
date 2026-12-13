@@ -4,11 +4,12 @@
 -- 【出】：このシグニがトラッシュから場に出た場合、対戦相手のシグニ１体を対象とし、ターン終了時まで、それのパワーを－1000する。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- [の間] 【常】 근사: 「先に」 순서는 코어의 EFFECT_MUST_ATTACK(어택할 수 있는 동안 스텝을 끝낼 수 없다)로
+  -- [の間] 【常】 EFFECT_MUST_ATTACK label 1: 정면 시그니가 다른 시그니보다 먼저(FAQ 2). 어택 코스트가 있으면 강제가 아니다(FAQ 3)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EFFECT_MUST_ATTACK)
+  e1:SetLabel(1)  -- 「他のシグニより先に」
   e1:SetRange(LOCATION_SZONE)
   e1:SetTargetRange(0,LOCATION_SZONE)
   e1:SetTarget(function(e,x) return x:IsSigni() and x==e:GetHandler():GetFrontCard() end)

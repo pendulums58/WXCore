@@ -42,12 +42,12 @@ function s.initial_effect(c)
   e2:SetDescription(aux.Ability(id,2))
   e2:SetRange(LOCATION_LRIG)
   e2:SetCountLimit(1,true)
-  -- 색마다 시그니 존이나 에나 존에서 1장까지, 같이 패로(FAQ 2). 아래 카드·【ソウル】은 고르지 않는다(근사)
+  -- 색마다 시그니 존이나 에나 존에서 1장까지, 같이 패로(FAQ 2). 시그니 존은 아래 카드·【ソウル】·【アクセ】도, クラフト는 카드가 아니라 빼고(FAQ 2)
   e2:SetOperation(function(e,tp)
     if not recollect(tp,4) then return end
     local g=Group.CreateGroup()
     for _,col in ipairs{COLOR_WHITE,COLOR_RED,COLOR_BLUE,COLOR_GREEN,COLOR_BLACK} do
-      local x=Duel.SelectTarget(tp,function(y) return y:IsColor(col) and not g:IsContains(y) end,tp,0,LOCATION_SIGNI+LOCATION_ENA,0,1,nil):GetFirst()
+      local x=Duel.SelectTarget(tp,function(y) return y:IsColor(col) and not y:IsType(TYPE_CRAFT) and not g:IsContains(y) end,tp,0,LOCATION_SIGNI+LOCATION_UNDER+LOCATION_SOUL+LOCATION_ACCE+LOCATION_ENA,0,1,nil):GetFirst()
       if x then g:AddCard(x) end
     end
     if g:GetCount()>0 then Duel.SendToHand(g) end

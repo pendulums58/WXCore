@@ -2221,3 +2221,315 @@ case("コードラビリンス　タビノトビラ: 선언한 클래스(「：�
   local st = t:card_state(x)
   t:expect(#st.classes == 1 and st.classes[1] == SEIZOU_TENSHI, "＜精像：天使＞만 가진다: " .. table.concat(st.classes, ","))
 end)
+
+-- ── 「次にシグニがアタックしたとき」 ──
+
+case("EFFECT_NEGATE_NEXT_ATTACK label 1: 시그니 어택만 무효(루리그 어택은 그대로)", "WXDi-P02-079 텍스트: 次にシグニがアタックしたとき", function(t)
+  base(t)
+  local PROBE = 909716
+  t:card{cid = PROBE, power = 1000, level = 1, color = COLOR_GREEN}
+  t:script(PROBE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp)
+    local x=Effect.CreateEffect(e:GetHandler())
+    x:SetType(EFFECT_TYPE_FIELD)
+    x:SetCode(EFFECT_NEGATE_NEXT_ATTACK)
+    x:SetLabel(1)
+    x:SetTargetRange(1,1)
+    x:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(x,tp)
+  end)
+  c:RegisterEffect(e1)
+end]])
+  local p = t:put(PROBE, 0, "signi_left")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN), "다음 시그니 어택 무효")
+  local life = t:count(1, "life_cloth")
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI) and t:answer(), "시그니는 어택하지 않는다")
+  t:expect(until_hint(t, HINT_ATTACK_LRIG) and t:answer(t:center(0)), "루리그 어택")
+  t:expect(until_hint(t, HINT_ATTACK_LRIG) or true)
+  t:expect(t:count(1, "life_cloth") == life - 1, "루리그 어택은 무효가 아니다: " .. t:count(1, "life_cloth"))
+end)
+
+-- ── 「あなたの能力か効果１つによって…参照する場合」 ──
+
+case("パラダイスうちゅう: 레벨 1로 다루는 것은 내 효과가 참조할 때만(상대 효과는 원래 레벨)", "WXDi-P05-004 텍스트: あなたの能力か効果", function(t)
+  base(t)
+  local U, MINE, THEIRS = 909717, 909718, 909719
+  t:card{cid = U, power = 10000, level = 3, color = COLOR_BLUE, classes = {"精羅：宇宙"}}
+  t:card{cid = MINE, power = 1000, level = 1, color = COLOR_BLUE}
+  t:script(MINE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp)
+    -- WXDi-P05-004의 효과와 같다
+    local x=Effect.CreateEffect(e:GetHandler())
+    x:SetType(EFFECT_TYPE_FIELD)
+    x:SetCode(EFFECT_ANY_LEVEL)
+    x:SetTargetRange(LOCATION_MDECK+LOCATION_TRASH,0)
+    x:SetTarget(function(e2,y)
+      local cp=Duel.GetChainPlayer()
+      return (cp==nil or cp==tp) and y:IsSigni() and y:IsClass(0,RACE_UCHU) and y:GetLevel()<=3
+    end)
+    x:SetValue(1<<1)
+    Duel.RegisterEffect(x,tp)
+  end)
+  c:RegisterEffect(e1)
+  local e2=Effect.CreateEffect(c)
+  e2:SetType(EFFECT_TYPE_IGNITION)
+  e2:SetRange(LOCATION_SZONE)
+  e2:SetOperation(function(e,tp)
+    MINE_LV1=Duel.GetMatchingGroup(function(y) return y:GetCode()==]] .. U .. [[ end,tp,LOCATION_TRASH,0,nil):GetFirst():IsLevelBetween(1,1)
+  end)
+  c:RegisterEffect(e2)
+end]])
+  t:card{cid = THEIRS, power = 1000, level = 1, color = COLOR_RED}
+  t:script(THEIRS, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e1:SetCode(EVENT_ATTACK)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetCountLimit(1)
+  e1:SetCondition(function(e,tp,eg) return eg:GetFirst():GetControler()~=tp end)
+  e1:SetOperation(function(e,tp)
+    THEIRS_LV1=Duel.GetMatchingGroup(function(y) return y:GetCode()==]] .. U .. [[ end,tp,0,LOCATION_TRASH,nil):GetFirst():IsLevelBetween(1,1)
+  end)
+  c:RegisterEffect(e1)
+end]])
+  local m = t:put(MINE, 0, "signi_left")
+  t:put(THEIRS, 1, "signi_left")
+  t:put(U, 0, "trash")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, m, 0)) and until_hint(t, HINT_MAIN), "효과 등록")
+  t:expect(t:answer(t:action(ACT_ABILITY, m, 1)) and until_hint(t, HINT_MAIN) and t:global("MINE_LV1") == true, "내 효과는 레벨 1로 다룰 수 있다")
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI) and t:answer(m), "어택(상대 효과가 U를 본다)")
+  for _ = 1, 20 do
+    t:step()
+    if t:global("THEIRS_LV1") ~= nil then break end
+    local r = t:request()
+    if not r then break end
+    t:answer(table.unpack(r.options, 1, math.max(r.min, 1)))
+  end
+  t:expect(t:global("THEIRS_LV1") == false, "상대 효과는 원래 레벨 3: " .. tostring(t:global("THEIRS_LV1")))
+end)
+
+-- ── 「他のシグニより先にアタックしなければならない」 ──
+
+case("コードアンシエンツ　イオナ//メモリア: 정면 시그니가 다른 시그니보다 먼저 어택한다", "WXDi-P06-042 FAQ 2", function(t)
+  base(t)
+  t:put(t:no("WXDi-P06-042"), 1, "signi_center")
+  local f = t:put(WS, 0, "signi_center")
+  local g = t:put(WS, 0, "signi_left")
+  t:begin(0, PHASE_ATTACK)
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI), "어택 고르기")
+  local r = t:request()
+  t:expect(#r.options == 1 and r.options[1] == f and r.min == 1, "정면 시그니만, 강제")
+  t:expect(t:answer(f) and until_hint(t, HINT_ATTACK_SIGNI), "정면 시그니가 어택한 뒤")
+  local has = false
+  for _, v in ipairs(t:request().options) do has = has or v == g end
+  t:expect(has, "다른 시그니도 어택할 수 있다")
+end)
+
+-- ── 「可能ならばこのシグニの正面に配置しなければならない」 ──
+
+case("コードラビリンス　ギロッポン: 정면 배치에 코스트가 들면 강제가 아니라 다른 존에 놓을 수 있다", "WXDi-P03-043 FAQ 4", function(t)
+  base(t)
+  local PROBE = 909720
+  t:card{cid = PROBE, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(PROBE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp)
+    local d=Duel.GetMatchingGroup(function(x) return x:GetCode()==]] .. OPP .. [[ end,tp,LOCATION_SZONE,0,nil):GetFirst()
+    local z=d:GetZone()
+    Duel.SendToTrash(d,REASON_EFFECT)
+    local x=Effect.CreateEffect(e:GetHandler())
+    x:SetType(EFFECT_TYPE_FIELD)
+    x:SetCode(EFFECT_ZONE_LOCK)
+    x:SetTargetRange(1,0)
+    x:SetValue(z)
+    x:SetEnaCost("{C}{C}{C}{C}{C}")
+    x:SetReset(RESET_PHASE+PHASE_END)
+    Duel.RegisterEffect(x,tp)
+  end)
+  c:RegisterEffect(e1)
+end]])
+  t:put(t:no("WXDi-P03-043"), 1, "signi_center")
+  t:put(OPP, 0, "signi_center")
+  local p = t:put(PROBE, 0, "signi_right")
+  local h = t:put(WS, 0, "hand")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN), "가운데(정면)에 《無》×5 잠금")
+  t:expect(t:action(ACT_PLAY, h, "signi_left") ~= nil, "왼쪽 존에 낼 수 있다")
+end)
+
+-- ── 「場所を入れ替える」 ──
+
+case("大装　タマ//メモリア: 공개한 시그니를 낼 수 없으면 아무것도 움직이지 않는다(같은 객체 그대로)", "WXDi-P08-037 FAQ 1", function(t)
+  base(t)
+  local BIG = 909721
+  t:card{cid = BIG, power = 15000, level = 5, color = COLOR_WHITE}
+  local a = t:put(t:no("WXDi-P08-037"), 0, "signi_left")
+  local y = t:put(WS, 0, "signi_right")
+  t:put(BIG, 0, "main_deck")
+  local oid = t:oid(y)
+  t:begin(0, PHASE_ATTACK)
+  t:expect(until_hint(t, HINT_ATTACK_SIGNI) and t:answer(a), "어택(덱 위 공개)")
+  for _ = 1, 20 do
+    t:step()
+    local r = t:request()
+    if not r or r.hint == HINT_ATTACK_SIGNI then break end
+    if r.hint == HINT_SCRIPT then t:answer(1)
+    elseif r.hint == HINT_SELECT then t:answer(y)
+    else t:answer(table.unpack(r.options, 1, math.max(r.min, 1))) end
+  end
+  t:expect(t:is_in(y, 0, "signi_right") and t:oid(y) == oid, "고른 시그니는 그대로(새 객체가 아니다)")
+end)
+
+-- ── 양쪽이 고른 뒤 낸다 ──
+
+case("バン＝ビッグバン: 두 플레이어가 낼 시그니를 먼저 정한 뒤 존을 정해 낸다", "WXDi-P01-026 FAQ 1", function(t)
+  base(t)
+  local PROBE = 909722
+  t:card{cid = PROBE, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(PROBE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_HAND)
+  e1:SetOperation(function(e,tp)
+    local x=Duel.GetMatchingGroup(function(y) return y:IsType(TYPE_ASSIST_LRIG) end,tp,LOCATION_LRIGZONE,0,nil):GetFirst()
+    Duel.FireTrigger(x,aux.Ability(]] .. t:no("WXDi-P01-026") .. [[,0))
+  end)
+  c:RegisterEffect(e1)
+end]])
+  t:put(t:no("WXDi-P01-026"), 0, "lrig_assist_left")
+  local p = t:put(PROBE, 0, "hand")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)), "【出】")
+  local seq = {}
+  for _ = 1, 40 do
+    t:step()
+    local r = t:request()
+    if not r or r.hint == HINT_MAIN then break end
+    seq[#seq + 1] = r.player .. ":" .. r.hint
+    if r.hint == HINT_SELECT then t:answer(r.options[1]) else t:answer(table.unpack(r.options, 1, math.max(r.min, 1))) end
+  end
+  -- 턴 플레이어(0)의 고르기 다음은 상대(1)의 고르기(존 고르기보다 먼저)
+  local first0, first1, zone0 = nil, nil, nil
+  for i, s in ipairs(seq) do
+    if s == "0:" .. HINT_SELECT and not first0 then first0 = i end
+    if s == "1:" .. HINT_SELECT and not first1 then first1 = i end
+    if s == "0:" .. HINT_ZONE and not zone0 then zone0 = i end
+  end
+  t:expect(first0 and first1 and zone0 and first0 < first1 and first1 < zone0, "고르기 0 → 고르기 1 → 존 0: " .. table.concat(seq, " "))
+end)
+
+-- ── 다른 카드의 효과로 ──
+
+case("Duel.UseAs: 그 동안은 그 카드의 효과(센터 루리그면 【シャドウ（ルリグ）】는 대상으로 못 한다)", "WX26-CP1-101 FAQ 2", function(t)
+  base(t)
+  local SH, PROBE = 909723, 909724
+  t:card{cid = SH, power = 1000, level = 1, color = COLOR_RED}
+  t:script(SH, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_SINGLE)
+  e1:SetCode(EFFECT_SHADOW)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetValue(function(e,x) return x and x:IsType(TYPE_LRIG) end)
+  c:RegisterEffect(e1)
+end]])
+  t:card{cid = PROBE, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(PROBE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  for i,as in ipairs{true,false} do
+    local e1=Effect.CreateEffect(c)
+    e1:SetType(EFFECT_TYPE_IGNITION)
+    e1:SetRange(LOCATION_SZONE)
+    e1:SetOperation(function(e,tp)
+      if as then Duel.UseAs(Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()) end
+      Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,0,1,nil)
+      Duel.UseAs(nil)
+    end)
+    c:RegisterEffect(e1)
+  end
+end]])
+  local sh = t:put(SH, 1, "signi_left")
+  t:put(OPP, 1, "signi_right")
+  local p = t:put(PROBE, 0, "signi_left")
+  main(t)
+  for i, want in ipairs{false, true} do
+    t:expect(t:answer(t:action(ACT_ABILITY, p, i - 1)) and until_hint(t, HINT_TARGET), "대상 고르기")
+    local has = false
+    for _, v in ipairs(t:request().options) do has = has or v == sh end
+    t:expect(has == want, (want and "그냥 고르면 후보에 있다" or "센터 루리그의 효과면 후보에 없다"))
+    t:expect(t:answer() and until_hint(t, HINT_MAIN))
+  end
+end)
+
+case("SelectTarget: 범위에 LOCATION_UNDER를 넣으면 시그니 아래 카드도 후보", "WX24-P4-022 FAQ 2", function(t)
+  base(t)
+  local PROBE, BLUE = 909725, 909726
+  t:card{cid = BLUE, power = 1000, level = 1, color = COLOR_BLUE}
+  t:card{cid = PROBE, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(PROBE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp)
+    Duel.SelectTarget(tp,function(y) return y:IsColor(COLOR_BLUE) end,tp,0,LOCATION_SIGNI+LOCATION_UNDER+LOCATION_SOUL+LOCATION_ACCE+LOCATION_ENA,0,1,nil)
+  end)
+  c:RegisterEffect(e1)
+end]])
+  local host = t:put(OPP, 1, "signi_center")
+  local b = t:put(BLUE, 1, "hand")
+  t:put_under(b, host)
+  local p = t:put(PROBE, 0, "signi_left")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_TARGET), "대상 고르기")
+  local has = false
+  for _, v in ipairs(t:request().options) do has = has or v == b end
+  t:expect(has, "아래 카드가 후보에 있다")
+end)
+
+case("クリムゾン・リボーン: 2장은 동시에 나와서 그 둘끼리는 【ライズ】할 수 없다", "WX24-P4-010 FAQ 1", function(t)
+  base(t, nil, COLOR_RED)
+  local R, B = 909727, 909728
+  t:card{cid = R, power = 1000, level = 1, color = COLOR_RED}
+  t:card{cid = B, power = 1000, level = 1, color = COLOR_BLACK}
+  t:put(R, 0, "ena")
+  t:put(B, 0, "ena")
+  local w = t:put(WS, 0, "trash")
+  local tm = t:put(t:no("WXDi-P05-033"), 0, "trash")
+  local a = t:put(t:no("WX24-P4-010"), 0, "lrig_deck")
+  main(t)
+  t:expect(t:answer(t:action(ACT_USE, a)), "クリムゾン・リボーン")
+  for _ = 1, 30 do
+    t:step()
+    local r = t:request()
+    if not r or r.hint == HINT_MAIN then break end
+    if r.hint == HINT_TARGET and r.max >= 2 then t:answer(w, tm)
+    elseif r.hint == HINT_PAY_ENA then t:answer(table.unpack(t:cards(0, "ena"), 1, 2))
+    else t:answer(table.unpack(r.options, 1, math.max(r.min, 1))) end
+  end
+  t:expect(not t:is_in(w, 0, "trash"), "일반 시그니는 나온다")
+  t:expect(t:is_in(tm, 0, "trash"), "【ライズ】 시그니는 나오지 못한다")
+end)

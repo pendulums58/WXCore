@@ -90,8 +90,10 @@ function s.initial_effect(c)
         local x=Duel.SelectCards(tp,g,1,1):GetFirst()
         local code=x:GetOriginalCode()
         Duel.SendToTrash(x,REASON_EFFECT)
-        -- 근사: 센터 루리그가 쓰는 것이지만 이 스펠의 효과로 처리한다(【シャドウ（ルリグ）】 판정 등)
+        -- 센터 루리그가 쓴다: 그 동안은 센터 루리그의 효과(【シャドウ（ルリグ）】는 대상으로 못 한다, FAQ 2)
+        Duel.UseAs(Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst())
         aux.UseSong(e,tp,code)
+        Duel.UseAs(nil)
       end
     end
     -- [の間] 「このターン」
