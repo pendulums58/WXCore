@@ -396,12 +396,17 @@ void App::draw_side(int p, ImVec2 mid, float s, float cw) {
   const ImVec2 a(outer, at(0, g).y), b = at(-5.12f, y_life - L / 2 - g / 2);
   player_panel(p, ImVec2(std::min(a.x, b.x), std::min(a.y, b.y)), ImVec2(std::max(a.x, b.x), std::max(a.y, b.y)),
                static_cast<int>(life.size()));
-  // SD 캐릭터 칸(내 쪽만): 라이프·패 줄의 바깥 끝. 그리기는 draw_speech가 장 맨 위에
+  // SD 캐릭터 칸(내 쪽만): 라이프·패 줄의 바깥 끝 영역 안에 정사각형(SD 그림은 1:1). 벽에서 조금 띄우고 위아래는 가운데.
+  // 그리기는 draw_speech가 장 맨 위에
   if (p == viewer_) {
     const ImVec2 c0(outer, at(0, y_life - L / 2).y), c1 = at(-3.4f, y_hand + hand_w * kRatio / 2);
-    sd_lo_ = ImVec2(std::min(c0.x, c1.x), std::min(c0.y, c1.y));
-    sd_hi_ = ImVec2(std::max(c0.x, c1.x), std::max(c0.y, c1.y));
-    sd_align_ = c0.x < c1.x ? 0.0f : 1.0f;  // 바깥쪽에 붙인다
+    const ImVec2 r0(std::min(c0.x, c1.x), std::min(c0.y, c1.y)), r1(std::max(c0.x, c1.x), std::max(c0.y, c1.y));
+    const float margin = std::max(ImGui::GetFontSize(), (r1.x - r0.x) * 0.1f);
+    const float side = std::max(0.0f, std::min(r1.x - r0.x - margin, r1.y - r0.y));
+    const float x0 = c0.x < c1.x ? r0.x + margin : r1.x - margin - side, y0 = (r0.y + r1.y - side) / 2;
+    sd_lo_ = ImVec2(x0, y0);
+    sd_hi_ = ImVec2(x0 + side, y0 + side);
+    sd_align_ = 0.5f;
   }
   ImGui::PopID();
 }

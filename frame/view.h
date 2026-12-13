@@ -220,6 +220,7 @@ class App {
   void save_settings();
   void draw_display_settings();
   bool draw_sound_settings();  // 바뀌었으면 true
+  void update_bgm();           // 매 프레임: 지금 상황(메뉴·덱 편집·배틀 보통/유리/불리)의 BGM 폴더
   bool draw_player_settings();  // 설정 「플레이어」: 닉네임·프사. 바뀌었으면 true
   void draw_menu_bg(ImVec2 size);
   // 화면 그림(자리 slot)을 배경에 pos·size를 덮도록 잘라 붙이고 dim만큼 어둡게 덮는다. 그림이 없으면 false
@@ -229,6 +230,8 @@ class App {
 
   Textures& tex_;
   Sounds sounds_;  // 효과음·BGM(sounds/)
+  const char* bgm_battle_ = "normal";  // 배틀 BGM: normal → 라이프 2장 이하에 처음 들어간 쪽(advantage·disadvantage)
+  bool bgm_low_[2] = {};               // 나·상대 라이프가 2장 이하에 들어간 적이 있다(한 번만 바꾼다)
   IconMap icons_;  // 카드 텍스트의 아이콘 토큰 → 그림(데이터 폴더의 icons/icons.json)
   Screen screen_ = Screen::Menu;
   wxtest::CardDb db_;
@@ -319,6 +322,7 @@ class App {
   std::vector<Toast> speech_;
   std::map<std::string, std::string> dialogue_;  // 지금 어시스턴트의 대사(key → 문장)
   std::string dialogue_for_ = "-";               // dialogue_를 읽은 sd_
+  int skin_pick_ = -1;                           // 설정 「화면」: 그림을 고르는 창의 자리(kSkins 번호)
   ImVec2 sd_lo_, sd_hi_;  // 이번 프레임 SD 캐릭터 칸(내 쪽 draw_side가 채운다)
   float sd_align_ = 0.0f;  // 칸 안 가로 위치(바깥쪽)
   std::map<uint32_t, Spot> card_spot_, card_spot_prev_;  // 이번·지난 프레임에 그린 카드 자리

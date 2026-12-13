@@ -7,7 +7,8 @@
 
 namespace wxframe::theme {
 
-constexpr int kColors = 2;  // 0 백회색, 1 파랑
+constexpr int kColors = 6;  // 0 무색(백회색), 1 청, 2 백, 3 적, 4 녹, 5 흑. 번호는 settings.json에 저장되므로 예전 0·1을 그대로 둔다
+constexpr int kOrder[kColors] = {2, 3, 1, 4, 5, 0};  // 설정 견본 순서(위크로스 색 순서: 백·적·청·녹·흑·무색)
 int accent();
 // 프리셋을 바꾸고 ImGui 색표를 다시 칠한다
 void set_accent(int preset);

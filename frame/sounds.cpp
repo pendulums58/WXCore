@@ -178,6 +178,12 @@ void Sounds::next_bgm() {
   bgm_fail_ = 0;
 }
 
+void Sounds::set_bgm(const std::string& folder) {
+  if (folder == bgm_folder_) return;
+  bgm_folder_ = folder;
+  next_bgm();
+}
+
 void Sounds::update() {
   const uint64_t now = SDL_GetTicks();
   for (size_t i = 0; i < pending_.size();)
@@ -197,7 +203,9 @@ void Sounds::update() {
   bgm_playing_ = false;
   if (loading_.valid()) {
     if (loading_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
-    if (const std::shared_ptr<Clip> c = loading_.get()) {
+    const std::shared_ptr<Clip> c = loading_.get();
+    if (loading_folder_ != bgm_folder_) return;  // 읽는 사이 상황이 바뀌었다
+    if (c) {
       put(bgm_, *c, bgm_volume / 100.0f);
       bgm_playing_ = true;
       bgm_fail_ = 0;
@@ -207,14 +215,17 @@ void Sounds::update() {
     return;
   }
   if (bgm_fail_ > 0 && bgm_fail_ >= playlist_.size()) return;
-  // 곡 목록을 다 돌았으면 폴더를 다시 읽고 섞는다(그사이 넣은 곡도 들어간다)
+  // 곡 목록을 다 돌았으면 폴더를 다시 읽는다(그사이 넣은 곡도 들어간다). 고른 곡이 폴더에 있으면 그 곡만 되풀이, 없으면 섞어서
   if (track_ >= playlist_.size()) {
-    playlist_ = files("bgm");
+    playlist_ = bgm_files(bgm_folder_);
+    const auto pick = bgm_pick.find(bgm_folder_);
+    if (pick != bgm_pick.end() && std::find(playlist_.begin(), playlist_.end(), pick->second) != playlist_.end()) playlist_ = {pick->second};
     if (playlist_.empty()) return;
     std::shuffle(playlist_.begin(), playlist_.end(), std::mt19937(static_cast<uint32_t>(SDL_GetTicks())));
     track_ = 0;
   }
-  const std::string path = sounds_dir() + "/bgm/" + playlist_[track_++];
+  const std::string path = sounds_dir() + "/bgm/" + bgm_folder_ + "/" + playlist_[track_++];
+  loading_folder_ = bgm_folder_;
   loading_ = std::async(std::launch::async, [path] { return decode(path); });
 }
 

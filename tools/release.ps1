@@ -81,8 +81,8 @@ New-Item -ItemType Directory -Force "$client\textures" | Out-Null
 if (Test-Path "$root\assets\textures") { Copy-Item "$root\assets\textures\*" "$client\textures" }
 else { Write-Warning "assets\textures 없음: 풀버전에 기본 화면 그림이 빠진다" }
 foreach ($slot in 'bg', 'menu_bg', 'deck_bg', 'cover', 'cover_lrig') { New-Item -ItemType Directory -Force "$client\textures\$slot" | Out-Null }
-# 기본 소리(assets/sounds/<자리>.ogg|wav|mp3, git에 없음 → sounds/), BGM 폴더 sounds/bgm/(기본 곡 없음)
-New-Item -ItemType Directory -Force "$client\sounds\bgm" | Out-Null
+# 기본 소리(assets/sounds/<자리>.ogg|wav|mp3, git에 없음 → sounds/), BGM 상황 폴더 sounds/bgm/<상황>/(기본 곡 없음)
+foreach ($b in 'menu', 'deck', 'normal', 'advantage', 'disadvantage') { New-Item -ItemType Directory -Force "$client\sounds\bgm\$b" | Out-Null }
 if (Test-Path "$root\assets\sounds") { Copy-Item "$root\assets\sounds\*" "$client\sounds" -Exclude 'bgm' }
 $full = "BatoruPath-$ver.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($client, "$dist\$full")
