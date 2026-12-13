@@ -65,6 +65,8 @@ def main():
         shutil.copyfile(ROOT / "lang" / "ja" / "wixoss.db", work / "lang" / "ja" / "wixoss.db")
         if (ROOT / "icons" / "icons.json").exists():
             shutil.copytree(ROOT / "icons", work / "icons")
+        if (ROOT / "lang" / "ko" / "icons").exists():  # 한국어판 아이콘 그림(tools/make_icons_ko.py)
+            shutil.copytree(ROOT / "lang" / "ko" / "icons", work / "lang" / "ko" / "icons")
         git("add", "-A", cwd=work)
         changes = git("status", "--short", cwd=work, capture=True)
         if not changes.strip():

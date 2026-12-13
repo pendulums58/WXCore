@@ -111,6 +111,8 @@ if ($LASTEXITCODE -ne 0) { throw "lang_blocks.py 클래스 실패" }
 Copy-Item "$root\lang\ja\wixoss.db" "$db\lang\ja\wixoss.db"
 # 텍스트 아이콘(tools/copy_icons.py로 만든 최상단 icons/)
 if (Test-Path "$root\icons\icons.json") { Copy-Item -Recurse "$root\icons" "$db\icons" }
+# 한국어판 아이콘 그림(tools/make_icons_ko.py → copy_icons.py)
+if (Test-Path "$root\lang\ko\icons") { Copy-Item -Recurse "$root\lang\ko\icons" "$db\lang\ko\icons" }
 
 Write-Host "완료: $dist"
 Write-Host "  $full(풀버전), $zip(업데이트, md5 $md5)"

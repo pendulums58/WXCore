@@ -44,6 +44,8 @@ def main():
     shutil.copyfile(ROOT / "lang" / "ja" / "wixoss.db", OUT / "lang" / "ja" / "wixoss.db")  # 언어별 DB의 일본어판
     if (ROOT / "icons" / "icons.json").exists():
         shutil.copytree(ROOT / "icons", OUT / "icons")
+    if (ROOT / "lang" / "ko" / "icons").exists():  # 한국어판 아이콘 그림(tools/make_icons_ko.py)
+        shutil.copytree(ROOT / "lang" / "ko" / "icons", OUT / "lang" / "ko" / "icons")
     missing = []
     for cid, idx in prints:
         src = ROOT / "pics" / (f"{cid}.jpg" if idx == 1 else f"{cid}_{idx}.jpg")
