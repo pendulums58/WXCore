@@ -79,7 +79,6 @@ class Game {
   wxtest::Replay& record() { return rec_; }
   const wxtest::Replay& record() const { return rec_; }
   void set_autosave(bool on) { autosave_ = on; }  // 끄면 파일로 저장하지 않는다(케이스)
-  const std::string& saved_replay() const { return saved_path_; }  // 마지막으로 저장한 파일(없으면 빈 문자열)
   // 리플레이를 연다: 같은 덱·시드로 대전을 만들고, 응답은 replay_step으로 하나씩 넣는다. 사람에게는 요청을 주지 않는다
   bool start_replay(const wxtest::Replay& r, std::string& err);
   bool replaying() const { return replaying_; }

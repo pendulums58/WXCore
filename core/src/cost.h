@@ -16,9 +16,6 @@ std::string reduce_ena_cost(std::string cost, const std::string& symbols);
 // 장수가 같아야 하고, 색 기호마다 그 색을 가진 카드를 하나씩 대응시킬 수 있어야 한다.
 bool ena_pays(const std::vector<uint8_t>& cost, const std::vector<uint8_t>& colors);
 
-// 가진 에나 중 일부로 낼 수 있는가
-bool ena_can_pay(const std::vector<uint8_t>& cost, const std::vector<uint8_t>& colors);
-
 // 지불 수단 하나: 에나 존의 카드, 또는 「…を支払える」 카드(WXK02-023의 키)
 struct PaySource {
   uint32_t card = 0;

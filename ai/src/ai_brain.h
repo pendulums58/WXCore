@@ -112,7 +112,6 @@ class Brain {
   void option_features(const wxframe::FieldModel& f, const Request& r, size_t i, float* out);
   // 행동 이득 모델(ai-design 3-6). 특징 이름이 지금과 다르면 쓰지 않는다(false)
   bool set_action_model(const std::string& json);
-  bool has_action_model() const { return !model_.empty(); }
   static int situation(uint32_t turn, bool my_turn) { return (turn <= 4 ? 0 : turn <= 8 ? 1 : 2) * 2 + (my_turn ? 1 : 0); }
   const CardStatic& static_of(uint32_t cid) { return card_static(cid); }  // 신경망 토큰(ai_tokens)
   int effective_limit(const wxframe::FieldModel& f) {

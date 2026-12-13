@@ -280,32 +280,6 @@ float tag(ImDrawList* dl, ImVec2 p, const char* text, float h) {
   return w;
 }
 
-namespace {
-
-void badge_text(ImDrawList* dl, ImVec2 c, float size, const char* text, ImU32 col) {
-  const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0, text);
-  bold_text(dl, ImVec2(c.x - ts.x / 2, c.y - ts.y / 2), size, col, text);
-}
-
-}  // namespace
-
-void hex_badge(ImDrawList* dl, ImVec2 c, float r, const char* text, ImU32 text_col) {
-  const float hx = r * 0.9f, hy = r;
-  const ImVec2 pts[6] = {ImVec2(c.x, c.y - hy),          ImVec2(c.x + hx, c.y - hy / 2), ImVec2(c.x + hx, c.y + hy / 2),
-                         ImVec2(c.x, c.y + hy),          ImVec2(c.x - hx, c.y + hy / 2), ImVec2(c.x - hx, c.y - hy / 2)};
-  dl->AddConvexPolyFilled(pts, 6, bg(0.9f));
-  dl->AddConvexPolyFilled(pts, 6, glass(0.10f));
-  dl->AddPolyline(pts, 6, line(0.8f), ImDrawFlags_Closed, 1.3f * unit());
-  badge_text(dl, c, r * 1.05f, text, text_col);
-}
-
-void circle_badge(ImDrawList* dl, ImVec2 c, float r, const char* text, ImU32 text_col) {
-  dl->AddCircleFilled(c, r, bg(0.9f), 24);
-  dl->AddCircleFilled(c, r, glass(0.10f), 24);
-  dl->AddCircle(c, r, line(0.8f), 24, 1.3f * unit());
-  badge_text(dl, c, r, text, text_col);
-}
-
 bool plate_button(const char* label, ImVec2 size) {
   const bool pressed = ImGui::InvisibleButton(label, size);
   const bool hovered = ImGui::IsItemHovered(), held = ImGui::IsItemActive();

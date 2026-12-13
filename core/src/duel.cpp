@@ -414,17 +414,6 @@ bool Duel::can_charm_guard(CardIdx c, uint32_t reason, EffectId re) {
   return !(src && (reason & REASON_EFFECT) && immune(c, *src));
 }
 
-Request Duel::charm_request(CardIdx c) {
-  Request r;
-  r.type = ReqType::YesNo;
-  r.player = state.cards.get(c).controller;
-  r.hint = HINT_SCRIPT;
-  r.options = {0, 1};
-  r.source = c;
-  r.source_desc = desc_of(affecting(c, EFFECT_CHARM_GUARD).front()->id);
-  return r;
-}
-
 void Duel::charm_trash(CardIdx c) {
   const CardIdx ch = state.charm_of(c);
   move_card(ch, state.zones.find(state.cards.get(ch).owner, ZoneKind::Trash), REASON_EFFECT, state.cards.get(c).controller);

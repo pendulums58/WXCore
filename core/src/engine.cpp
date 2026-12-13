@@ -186,6 +186,13 @@ Task<> Duel::setup() {
   first_player = cfg_.first_player != kNoPlayer ? cfg_.first_player : static_cast<PlayerId>(state.rng.below(2));
   turn_player = first_player;
   msg_start();
+  // 대전 최소 조건: 시작 센터 루리그(레벨 0 루리그). 없으면 요청 없이 턴만 끝없이 돈다. 없는 쪽이 지고, 둘 다 없으면 승자 없음
+  if (start_center[0] == kNoCard || start_center[1] == kNoCard) {
+    for (PlayerId p = 0; p < 2; ++p)
+      if (start_center[p] == kNoCard)
+        log("대전 최소 조건을 충족하지 못해 끝남: P" + std::to_string(p + 1) + "에게 시작 센터 루리그(레벨 0 루리그)가 없다");
+    throw GameEnd{start_center[0] != kNoCard ? PlayerId{0} : start_center[1] != kNoCard ? PlayerId{1} : kNoPlayer};
+  }
 
   // 3. 셔플, 5장, 引き直し(선공부터 선언, 동시에 처리. 용어집: 引き直し)
   for (PlayerId p = 0; p < 2; ++p) {

@@ -172,8 +172,4 @@ bool ena_pays(const std::vector<uint8_t>& cost, const std::vector<uint8_t>& colo
   return colors.size() == cost.size() && colored_match(cost, colors);
 }
 
-bool ena_can_pay(const std::vector<uint8_t>& cost, const std::vector<uint8_t>& colors) {
-  return colors.size() >= cost.size() && colored_match(cost, colors);
-}
-
 }  // namespace wx

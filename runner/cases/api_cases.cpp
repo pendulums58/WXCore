@@ -444,3 +444,21 @@ TEST_CASE("api: 선공을 정하면 바로 START(引き直し 요청보다 먼�
   for (const Msg& m : split(t.log[WX_VIEW_P1])) starts += m.type == WX_MSG_START;
   CHECK(starts == 1);
 }
+
+TEST_CASE("api: 시작 센터 루리그가 없으면 대전을 바로 끝낸다(없는 쪽 패배, 둘 다 없으면 승자 없음)", "결정 2026-12-13: 대전 최소 조건") {
+  auto run = [](bool lrig0, bool lrig1) {
+    Game g(5);
+    std::vector<uint32_t> main(40, 100);
+    const uint32_t lrig[] = {1};
+    wx_add_deck(g.duel, 0, main.data(), main.size(), lrig, lrig0 ? 1 : 0);
+    wx_add_deck(g.duel, 1, main.data(), main.size(), lrig, lrig1 ? 1 : 0);
+    wx_start(g.duel);
+    for (int i = 0; i < 20 && wx_process(g.duel) != WX_END; ++i) g.pull();
+    wx_game_info info{};
+    wx_query_game(g.duel, &info);
+    return info.ended ? static_cast<int>(info.winner) : -1;
+  };
+  CHECK(run(true, false) == 0);
+  CHECK(run(false, true) == 1);
+  CHECK(run(false, false) == 0xFF);
+}

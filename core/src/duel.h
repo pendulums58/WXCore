@@ -416,7 +416,6 @@ class Duel {
   std::vector<EffectId> leave_guards(CardIdx c);
   bool has_data(Cid cid);  // 카드 데이터가 있는가
   bool can_charm_guard(CardIdx c, uint32_t reason, EffectId re);
-  Request charm_request(CardIdx c);
   void charm_trash(CardIdx c);
   // 「バニッシュされる場合、代わりに…」(【チャーム】·EFFECT_BANISH_REPLACE): 컨트롤러가 하나를 고르고 대신했으면 true
   Task<bool> replace_banish(CardIdx c, uint32_t reason, EffectId re = kNoEffect);

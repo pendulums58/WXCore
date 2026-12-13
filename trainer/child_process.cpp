@@ -42,14 +42,6 @@ std::wstring widen(const std::string& s) {
   return w;
 }
 
-std::string narrow(const std::wstring& w) {
-  if (w.empty()) return {};
-  const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
-  std::string s(static_cast<size_t>(n), '\0');
-  WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), s.data(), n, nullptr, nullptr);
-  return s;
-}
-
 std::wstring quote_arg(const std::wstring& a) {
   if (!a.empty() && a.find_first_of(L" \t\"") == std::wstring::npos) return a;
   std::wstring o = L"\"";

@@ -1,6 +1,7 @@
 // 화면 문자열(유프로 strings.conf): 프레임 문구는 lang/<언어>/strings.conf의 !system, 응답 거부 사유는 !retry
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <regex>
 #include <sstream>
@@ -68,9 +69,17 @@ TEST_CASE("frame/의 화면 문구는 소스에 없고 strings.conf에 있다(to
 
 TEST_CASE("strings.conf: !system 문구를 읽고 C 이스케이프를 푼다. 없는 번호는 #번호", "결정 2026-12-11: 유프로식 strings.conf") {
   CHECK(std::string(wxstr(999999)) == "#999999");
-  int found = 0;
-  for (int id = 1000; id < 1100; ++id) found += wxstr(id)[0] != '#';
-  CHECK(found == 100);
+  // frame/ 소스가 부르는 wxstr(번호)는 모두 strings.conf에 있다(쓰는 문구를 지우지 않았다)
+  namespace fs = std::filesystem;
+  static const std::regex re(R"(wxstr\((\d+)\))");
+  int calls = 0, missing = 0;
+  for (const auto& e : fs::directory_iterator(fs::path(WX_CASES_DIR) / ".." / ".." / "frame")) {
+    std::ifstream f(e.path(), std::ios::binary);
+    const std::string s((std::istreambuf_iterator<char>(f)), {});
+    for (std::sregex_iterator it(s.begin(), s.end(), re), end; it != end; ++it, ++calls)
+      if (wxstr(std::stoi((*it)[1]))[0] == '#' && ++missing <= 5) std::printf("    없는 번호: %s\n", (*it)[1].str().c_str());
+  }
+  CHECK(calls > 500 && missing == 0);
 }
 
 TEST_CASE("응답 거부 사유: 모든 WX_RETRY_*에 !retry 문장이 있고 %d는 숫자로", "결정 2026-12-11: MSG_RETRY는 사유 번호(스키마 8)") {

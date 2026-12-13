@@ -48,6 +48,5 @@ class Process {
 // Windows 명령줄 인용(CommandLineToArgvW 규칙)
 std::wstring quote_arg(const std::wstring& a);
 std::wstring widen(const std::string& s);
-std::string narrow(const std::wstring& s);
 
 }  // namespace wxtrainer
