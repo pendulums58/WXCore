@@ -5,7 +5,7 @@
 local s,id=GetID()
 function s.initial_effect(c)
   -- [の間] 【常】 상대 턴 동안. 뒷면은 시그니 존의 뒷면 층 LAYER_FACEDOWN(용어집 「効果で裏向きになったカード」: 시그니가 아니고, 앞면으로 해도 새로 나온 것이 아니다).
-  -- 「場を離れる場合、代わりに」: 원인을 가리지 않는다(효과·배틀·룰. 코스트는 대신하지 않는다)
+  -- 「場を離れる場合、代わりに」: 원인을 가리지 않는다(효과·코스트·배틀·룰)
   aux.AddLeaveReplace(c,aux.Ability(id,0),function(e,x) s.flip(e:GetHandler()) end,function(e) return Duel.GetTurnPlayer()~=e:GetHandlerPlayer() end)
   local e3=Effect.CreateEffect(c)
   e3:SetType(EFFECT_TYPE_LIFEBURST)

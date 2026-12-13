@@ -805,7 +805,7 @@ function aux.LeaveGuard(c, banish, r)
   return false
 end
 
--- 「このシグニが場を離れる場合、代わりに…してもよい」(원인을 가리지 않는다: 효과·배틀·룰. 코스트는 대신하지 않는다): EFFECT_LEAVE_GUARD label 3.
+-- 「このシグニが場を離れる場合、代わりに…してもよい」(원인을 가리지 않는다: 효과·코스트·배틀·룰. 사용자 결정 2026-12-14): EFFECT_LEAVE_GUARD label 3.
 -- 대신할지 물은 뒤 op(e, c)(c = 떠나려던 시그니). 배틀·룰의 바니시는 바니시는 한 것이고 떠나는 곳만 바뀐다(용어집: ランサー 例２).
 -- field면 FIELD 효과(target = 대신하는 시그니 필터), 아니면 이 시그니 자신. con(e)이 있으면 그때만
 function aux.AddLeaveReplace(c, desc, op, con, field)
@@ -828,13 +828,13 @@ function aux.AddLeaveReplace(c, desc, op, con, field)
   return e
 end
 
--- 장에서 옮기는 함수도 같다. 코스트로 옮기는 것은 대신할 수 없다. 상대의 효과가 아니면 label 3(「このシグニが場を離れる場合」)만
+-- 장에서 옮기는 함수도 같다. 상대의 효과가 아니면(코스트 포함) label 3(「このシグニが場を離れる場合」)만
 for _, name in ipairs{"SendToTrash", "SendToHand", "SendToEna", "SendToLife", "Exclude", "SendToDeckBottom", "SendToDeckPosition", "SendToDeckShuffle"} do
   local raw = Duel[name]
   local moves = name:sub(1, 10) ~= "SendToDeck"  -- 두 번째 인자가 이유인 함수
   Duel[name] = function(x, a, ...)
     local r = moves and a or REASON_EFFECT
-    if not x or r & REASON_COST ~= 0 then return raw(x, a, ...) end
+    if not x then return raw(x, a, ...) end
     local g, n = Group.CreateGroup(), 0
     if type(x) == "table" then
       for c in x:Iter() do if aux.LeaveGuard(c, false, r) then n = n + 1 else g:AddCard(c) end end

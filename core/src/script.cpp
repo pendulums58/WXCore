@@ -2215,15 +2215,15 @@ int c_IsCardName(lua_State* L) {
   return 1;
 }
 // Duel.GetLeaveGuards(c, reason) → 장을 떠나려는 c를 대신할 수 있는 효과의 표(EFFECT_LEAVE_GUARD).
-// label 3(「このシグニが場を離れる場合」)은 원인을 가리지 않는다(코스트는 대신하지 않는다). 그 밖은 상대의 효과로 떠날 때만(「対戦相手の効果によって」)
+// label 3(「このシグニが場を離れる場合」)은 원인을 가리지 않는다(코스트도, 사용자 결정 2026-12-14). 그 밖은 상대의 효과로 떠날 때만(「対戦相手の効果によって」)
 int d_GetLeaveGuards(lua_State* L) {
   Duel& d = D(L);
   const CardIdx c = check_card(L, 1);
   const uint32_t reason = lua_isnoneornil(L, 2) ? REASON_EFFECT : check_u32(L, 2);
   lua_newtable(L);
-  if (!d.effects.seen(EFFECT_LEAVE_GUARD) || !(d.location_of(c) & LOCATION_SZONE) || (reason & REASON_COST)) return 1;
+  if (!d.effects.seen(EFFECT_LEAVE_GUARD) || !(d.location_of(c) & LOCATION_SZONE)) return 1;
   if (std::find(d.guarding_.begin(), d.guarding_.end(), c) != d.guarding_.end()) return 1;  // 그 카드의 떠남 대체를 처리하는 중
-  const bool by_opp = (reason & REASON_EFFECT) && !d.chain.empty() && d.chain.back().player != d.state.cards.get(c).controller;
+  const bool by_opp = (reason & REASON_EFFECT) && !(reason & REASON_COST) && !d.chain.empty() && d.chain.back().player != d.state.cards.get(c).controller;
   lua_Integer n = 0;
   for (EffectId id : d.leave_guards(c)) {
     if (d.effects.get(id)->label != 3 && !by_opp) continue;
