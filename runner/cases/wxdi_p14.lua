@@ -196,3 +196,22 @@ case("P14-027: 합계를 맞출 수 없으면 대상으로 하지 않는다(하�
   local a, b = flash(t, OPP2, OPP2)
   t:expect(t:flags(a) & CF_DOWN == 0 and t:flags(b) & CF_DOWN == 0, "레벨 2 둘로는 3이 안 된다")
 end)
+
+case("P14-048: 상대 시그니 자신에게 인쇄된 【常】의 ＋도 막는다(緑子//フェゾーネ의 ＋4000)", "WXDi-P14-048 텍스트, 사용자 결정 2026-12-14", function(t)
+  p14(t)
+  t:put(N["048"], 0, "signi_left")
+  local m = t:put(N["063"], 1, "signi_center")
+  t:card{cid = 909803, power = 1000, level = 1, color = COLOR_GREEN}
+  t:fill(909803, 1, "ena", 3)
+  main(t, 0)
+  t:expect(t:power(m) == 3000, "＋4000이 붙지 않는다 " .. t:power(m))
+end)
+
+case("P14-048 대조: ハナレ가 없으면 緑子//フェゾーネ는 ＋4000", "WXDi-P14-063", function(t)
+  p14(t)
+  local m = t:put(N["063"], 1, "signi_center")
+  t:card{cid = 909803, power = 1000, level = 1, color = COLOR_GREEN}
+  t:fill(909803, 1, "ena", 3)
+  main(t, 0)
+  t:expect(t:power(m) == 7000, "＋4000 " .. t:power(m))
+end)

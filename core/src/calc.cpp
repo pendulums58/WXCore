@@ -486,10 +486,11 @@ int32_t Duel::power_raw(CardIdx c) {
       add_block(e->value & 3, (e->value & 4) ? ctrl : opponent(ctrl));
     }
   }
+  // 시그니에 인쇄된 수정(「このシグニのパワーは＋…」)도 그 시그니 컨트롤러의 효과라 막는다(사용자 결정 2026-12-14)
   auto ok = [&](const Effect* e) {
     if (!blocked) return true;
     const PlayerId by = e->handler != kNoCard && (e->type & EFFECT_TYPE_FIELD) ? state.cards.get(e->handler).controller : e->owner_player;
-    return by >= 2 || !(blocked & (1u << by)) || (e->printed && e->handler == c);
+    return by >= 2 || !(blocked & (1u << by));
   };
   for (Effect* e : affecting(c, EFFECT_SET_BASE_POWER)) v = eval_value(*e, c);
   for (Effect* e : affecting(c, EFFECT_SET_POWER))
@@ -513,9 +514,8 @@ int32_t Duel::power_raw(CardIdx c) {
     int32_t x = eval_value(*e, c);
     if (block_dec | block_inc | block_inc_cont) {
       const PlayerId by = e->handler != kNoCard && (e->type & EFFECT_TYPE_FIELD) ? state.cards.get(e->handler).controller : e->owner_player;
-      const bool own = e->printed && e->handler == c;
       const bool cont = e->is_ability() && ability_type_of(*e) == ABILITY_CONTINUOUS;
-      if (!own && by < 2 && (((x < 0) && (block_dec & (1u << by))) || ((x > 0) && (block_inc & (1u << by))) ||
+      if (by < 2 && (((x < 0) && (block_dec & (1u << by))) || ((x > 0) && (block_inc & (1u << by))) ||
                              ((x > 0) && cont && (block_inc_cont & (1u << by)))))
         continue;
     }
