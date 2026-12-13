@@ -29,7 +29,15 @@ function s.initial_effect(c)
     e1:SetOperation(function()
       if not x:IsLocation(LOCATION_FACEDOWN) then return end
       if not Duel.SelectYesNo(tp) then Duel.SendToHand(x) return end
-      -- 스펠은 시그니 존에 있을 수 없어 트래시(FAQ 1). 시그니가 있는 존이면 둘 중 하나를 트래시(근사: 뒷면이던 쪽)
+      -- 스펠은 시그니 존에 있을 수 없어 트래시(FAQ 1). 시그니가 있는 존이면 룰 처리로 둘 중 하나를 트래시(FAQ 2, 고르는 건 시그니 수 상한처럼 컨트롤러)
+      local y=x:IsSigni() and Duel.GetMatchingGroup(function(z) return z:IsSigni() and z:GetZone()==x:GetZone() end,tp,LOCATION_SZONE,0,nil):GetFirst()
+      if y then
+        local g=Group.CreateGroup()
+        g:AddCard(x)
+        g:AddCard(y)
+        local pick=Duel.SelectCards(tp,g,1,1):GetFirst()
+        if pick==y then Duel.SendToTrash(y,REASON_RULE) end
+      end
       if not x:IsSigni() or not Duel.OpenLayer(x) then Duel.SendToTrash(x,REASON_RULE) return end
       -- [の間] 그 시그니가 장에 있는 동안
       local e2=Effect.CreateEffect(x)

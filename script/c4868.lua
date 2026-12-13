@@ -23,15 +23,19 @@ end
 function s.flip(c)
   local tp,z=c:GetControler(),c:GetZone()
   if not Duel.SetLayer(c,LAYER_FACEDOWN,tp,z) then return end
-  -- 次の次のあなたのメインフェイズ開始時: 지금은 상대 턴이라 두 번 뒤의 내 턴(추가 턴은 세지 않는 근사)
-  local now=Duel.GetTurnCount()
+  -- 次の次のあなたのメインフェイズ開始時: 내 메인 페이즈 개시를 센다(추가 턴도 턴이다). 첫 번째 턴 번호를 기억하고 그 다음 것에서
+  local first,done
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_PHASE_START+PHASE_MAIN)
-  e1:SetCondition(function(e,p) return Duel.GetTurnPlayer()==p and Duel.GetTurnCount()==now+3 end)
-  e1:SetCountLimit(1)
+  e1:SetCondition(function(e,p)
+    if done or Duel.GetTurnPlayer()~=p then return false end
+    first=first or Duel.GetTurnCount()
+    return Duel.GetTurnCount()~=first
+  end)
   e1:SetOperation(function(e,p)
+    done=true
     if c:IsLocation(LOCATION_FACEDOWN) and Duel.OpenLayer(c) then aux.Discard(1-p,2) end
   end)
   Duel.RegisterEffect(e1,tp)

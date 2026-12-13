@@ -320,3 +320,37 @@ case("P00-073: ＜バーチャル＞ 3체 이상이면 －2000, 정한 값은 �
   t:put(119, 0, "signi_right")
   t:expect(t:power(o) == 4000, "늘어도 그대로")
 end)
+
+case("P00-038: 「次の次のあなたのメインフェイズ」는 추가 턴의 메인 페이즈도 센다", "WXDi-P00-038 텍스트(추가 턴도 턴)", function(t)
+  p00(t)
+  local pa = t:put(N["038"], 0, "signi_center")
+  t:card{cid = 117, power = 20000, level = 1, color = COLOR_RED}
+  local atk = t:put(117, 1, "signi_center")
+  -- 내 첫 메인 페이즈 개시 시에 추가 턴을 얻는 시험 카드
+  t:card{cid = 909731, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(909731, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local done
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
+  e1:SetCode(EVENT_PHASE_START+PHASE_MAIN)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetCondition(function(e,tp) return not done and Duel.GetTurnPlayer()==tp end)
+  e1:SetOperation(function(e,tp) done=true Duel.ExtraTurn(tp) end)
+  c:RegisterEffect(e1)
+end]])
+  t:put(909731, 0, "signi_left")
+  t:begin(1, PHASE_ATTACK)
+  pick(t, HINT_ATTACK_SIGNI, atk)
+  pick(t, HINT_SCRIPT, 1)
+  t:expect(t:wait(HINT_ATTACK_LRIG))
+  local function next_main(p)
+    t:expect(t:answer(t:action(ACT_END)))
+    t:expect(t:wait(HINT_MAIN) and t:turn_player() == p)
+  end
+  t:expect(t:wait(HINT_MAIN) and t:turn_player() == 0, "내 턴 1번째")
+  t:expect(t:layer(0, "signi_center", 3) == pa, "아직")
+  next_main(0)
+  t:expect(t:layer(0, "signi_center", 3) == nil and t:is_in(pa, 0, "signi_center"), "추가 턴(내 2번째 메인 페이즈)에 앞면")
+end)

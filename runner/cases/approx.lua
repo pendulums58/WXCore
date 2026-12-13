@@ -2611,3 +2611,27 @@ case("コードイート　オンタマ: 바니시가 아닌 이동(패로)도 �
   t:expect(t:is_in(w, 0, "signi_center") and t:flags(w) & 1 == 1, "다운 상태로 남는다")
   t:expect(t:is_in(o, 0, "exclude"), "オンタマ는 제외")
 end)
+
+case("羅植姫　ユキ//メモリア: 시그니가 있는 존에서 앞면으로 하면 둘 중 하나를 골라 트래시(이미 있던 쪽을 고르면 뒷면이던 쪽이 남는다)", "WXDi-P10-034 FAQ 2", function(t)
+  base(t)
+  t:put(t:no("WXDi-P10-034"), 0, "signi_center")
+  t:put(WS, 0, "signi_left")
+  t:put(WS, 0, "signi_right")
+  t:begin(0, PHASE_ATTACK)
+  t:expect(until_hint(t, HINT_MAIN) and t:turn_player() == 1, "상대 턴")
+  local x, zone
+  for _, z in ipairs{"signi_left", "signi_center", "signi_right"} do
+    if t:layer(0, z, 3) then x, zone = t:layer(0, z, 3), z end
+  end
+  t:expect(x ~= nil, "뒷면으로 놓였다")
+  t:expect(t:answer(t:action(ACT_END)) and until_hint(t, HINT_SCRIPT) and t:request().player == 0, "앞면으로 할까")
+  t:answer(1)
+  t:step()
+  local r = t:request()
+  t:expect(r and #r.options == 2 and r.player == 0, "둘 중 고른다")
+  local drop = r.options[1] == x and r.options[2] or r.options[1]
+  t:answer(drop)
+  t:expect(until_hint(t, HINT_MAIN))
+  t:expect(t:is_in(x, 0, zone) and t:layer(0, zone, 3) == nil, "뒷면이던 쪽이 앞면으로 남는다")
+  t:expect(t:is_in(drop, 0, "trash"), "고른 쪽은 트래시")
+end)
