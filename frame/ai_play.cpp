@@ -21,10 +21,7 @@ int read_card(void* user, uint32_t cid, wx_card_data* out) {
 
 const wxai_card_props* read_props(void* user, uint32_t cid) { return wxtest::ai_props(*static_cast<wxtest::CardDb*>(user), cid); }
 
-std::string read_file(const std::string& path) {
-  std::ifstream f(path, std::ios::binary);
-  return std::string(std::istreambuf_iterator<char>(f), {});
-}
+using wxtest::read_file;
 
 constexpr int kMaxAnswers = 50000;  // 요청 하나에 낼 수 있는 응답 수(wxai의 후보 한도보다 크게)
 

@@ -1,6 +1,7 @@
 #pragma once
 // 카드 DB(최상단 wixoss.db 등)와 덱 파일(decks/*.json)을 읽는다. 러너 쪽 코드다.
 // 코어는 파일을 직접 열지 않으므로 여기서 읽은 것을 콜백으로 넘긴다.
+#include <filesystem>
 #include <map>
 #include <memory>
 #include <string>
@@ -179,5 +180,7 @@ std::vector<std::string> data_dirs();
 std::string find_data_file(const std::string& sub, const std::string& name);
 // 스크립트 파일 읽기(<데이터 폴더>/script/c<cid>.lua). 없으면 false
 bool read_script_file(const std::string& name, std::string& code);
+// 파일 내용 전체. 없거나 못 열면 빈 문자열
+std::string read_file(const std::filesystem::path& path);
 
 }  // namespace wxtest

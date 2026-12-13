@@ -652,14 +652,6 @@ end
 -- 「コラボライバーＮ人を呼ぶ」: 「ライバートークン」을 N개 얻는다. 「コラボライバー１人とコラボする」: 그 토큰 1개를 쓴다(게임에서 제외).
 -- 플레이어가 가진 개수라 코어의 배리어 칸 2에 둔다(WXDi-CP01-005 FAQ 1)
 function aux.CallLiver(tp, n) Duel.GainBarrier(tp, 2, n) end
-function aux.LiverCount(tp) return Duel.GetBarrier(tp, 2) end
--- 처리 중 「コラボしてもよい」: 있으면 묻고 썼으면 true
-function aux.Collab(tp, n)
-  n = n or 1
-  if Duel.GetBarrier(tp, 2) < n then return false end
-  Duel.GainBarrier(tp, 2, -n)
-  return true
-end
 -- ── 【歌のカケラ】 ──
 -- 시그니의 【歌のカケラ】 능력은 그 자체로는 아무것도 하지 않고, 루리그가 「【歌のカケラ】を使用する」로 쓴다. 쓰면 그 루리그의 효과다
 -- (【シャドウ（ルリグ）】는 대상으로 할 수 없다. WX26-CP1 룰 가이드). 시그니 스크립트가 aux.AddSong(c, op)로 처리 함수 op(e, tp)를 등록하고,

@@ -149,7 +149,7 @@ void td_update(Model& m, const std::vector<State>& seq, double z, double lambda,
   m.clamp();
 }
 
-std::string read_file(const std::string& path);
+using wxtest::read_file;
 
 // 카드 점수표: (cid, 행동 종류, 상황) → [횟수, V 상승 합]. 상황 = 턴 구간 × 내 턴(Brain::situation과 같게)
 using Cells = std::map<std::tuple<uint32_t, uint32_t, uint32_t>, std::pair<double, double>>;
@@ -232,11 +232,6 @@ Metrics evaluate(const Model& m, const std::vector<Sample>& data) {
   }
   for (int i = 0; i < 3; ++i) r.acc_stage[i] = r.n_stage[i] ? static_cast<double>(right_stage[i]) / r.n_stage[i] : 0;
   return r;
-}
-
-std::string read_file(const std::string& path) {
-  std::ifstream f(path, std::ios::binary);
-  return std::string(std::istreambuf_iterator<char>(f), {});
 }
 
 // value.json: {"games": N, "bias": b, "weights": {"이름": 값, ...}}(이름 순서는 wxai_feature_name)

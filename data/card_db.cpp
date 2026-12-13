@@ -10,6 +10,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -780,6 +781,11 @@ std::string find_data_file(const std::string& sub, const std::string& name) {
     if (std::filesystem::exists(path)) return path;
   }
   return {};
+}
+
+std::string read_file(const std::filesystem::path& path) {
+  std::ifstream f(path, std::ios::binary);
+  return std::string(std::istreambuf_iterator<char>(f), {});
 }
 
 bool read_script_file(const std::string& name, std::string& code) {

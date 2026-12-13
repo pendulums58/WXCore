@@ -26,10 +26,7 @@ namespace {
 
 using Weights = std::map<std::string, double>;
 
-std::string read_file(const std::string& path) {
-  std::ifstream f(path, std::ios::binary);
-  return std::string(std::istreambuf_iterator<char>(f), {});
-}
+using wxtest::read_file;
 
 // pos부터 숫자 하나. 없으면 false(MSVC std::regex는 긴 입력에서 스택이 넘쳐 쓰지 않는다)
 bool number_at(const std::string& s, size_t pos, double& v, size_t* end = nullptr) {

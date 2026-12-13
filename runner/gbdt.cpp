@@ -26,10 +26,7 @@ uint64_t mix(uint64_t z) {
   return z ^ (z >> 31);
 }
 
-std::string read_file(const std::string& path) {
-  std::ifstream f(path, std::ios::binary);
-  return std::string(std::istreambuf_iterator<char>(f), {});
-}
+using wxtest::read_file;
 
 // 기록(runner/value.cpp SampleWriter와 같은 형식)
 struct Data {

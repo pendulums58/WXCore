@@ -10,6 +10,8 @@
 #include <iterator>
 #include <thread>
 
+#include "card_db.h"
+
 #define NOMINMAX
 #include <windows.h>
 #include <shellapi.h>
@@ -24,10 +26,7 @@ constexpr unsigned kBlue = IM_COL32(106, 168, 255, 255), kGold = IM_COL32(200, 1
                    kOk = IM_COL32(92, 200, 122, 255);
 const ImVec4 kOkText(0.36f, 0.78f, 0.48f, 1), kBadText(0.88f, 0.48f, 0.42f, 1), kDimText(0.54f, 0.56f, 0.61f, 1);
 
-std::string read_file(const fs::path& p) {
-  std::ifstream f(p, std::ios::binary);
-  return std::string(std::istreambuf_iterator<char>(f), {});
-}
+using wxtest::read_file;
 
 // 덱 파일의 "name"·"format"(맨 앞쪽에 있다)
 std::string json_field(const std::string& t, const char* key) {

@@ -2,6 +2,7 @@
 # 화면 없는 부품(진행 JSON·작업·잠금·채택)은 러너도 쓴다(진행 출력, 케이스)
 add_library(wxjob STATIC job.cpp)
 target_include_directories(wxjob PUBLIC .)
+target_link_libraries(wxjob PRIVATE wxdata)  # read_file
 
 if(WX_BUILD_FRAME)
   find_package(SDL3 CONFIG REQUIRED)

@@ -16,15 +16,6 @@ namespace wxtest {
 
 namespace {
 
-bool read_file(const std::string& path, std::string& out) {
-  std::ifstream f(path, std::ios::binary);
-  if (!f) return false;
-  std::stringstream ss;
-  ss << f.rdbuf();
-  out = ss.str();
-  return true;
-}
-
 CardDb* g_db = nullptr;  // 검사 하나 동안만(Lua 함수에서 쓴다)
 
 // Deck.NameHasFormat(name_key, bits): 같은 이름(카드 표의 name_key)에 bits 포맷 아이콘이 붙은 인쇄본이 있는가
@@ -117,7 +108,6 @@ DeckCheck check_deck(CardDb& db, const DeckFile& deck) {
     const std::string found = find_data_file("formats", name);
     return found.empty() ? data_dir() + "/formats/" + name : found;
   };
-  std::string common, script;
   if (deck.format.empty()) {
     out.error = "덱 포맷이 비었음";
     return out;
@@ -128,7 +118,8 @@ DeckCheck check_deck(CardDb& db, const DeckFile& deck) {
       out.error = "덱 포맷 이름에 쓸 수 없는 글자가 있음";
       return out;
     }
-  if (!read_file(locate("common.lua"), common) || !read_file(locate(deck.format + ".lua"), script)) {
+  const std::string common = read_file(locate("common.lua")), script = read_file(locate(deck.format + ".lua"));
+  if (common.empty() || script.empty()) {
     out.error = "formats/" + deck.format + ".lua 를 못 읽음";
     return out;
   }

@@ -1020,7 +1020,7 @@ unsigned next_cp(const std::string& s, size_t& i) {
 // 조사(을/를·이/가·은/는·과/와·으로/로, 어느 쪽을 써도 된다): 이름의 마지막 한글 받침으로 고른다.
 // 끝의 기호(†·）·★·공백 등)는 건너뛰고, 영문·숫자·가나·한자로 끝나면 읽는 법을 몰라 「을(를)」처럼 둘 다
 std::string josa(const std::string& name, const std::string& p) {
-  static const std::pair<const char*, const char*> kPairs[] = {{"을", "를"}, {"이", "가"}, {"은", "는"}, {"과", "와"}, {"으로", "로"}};
+  static const std::pair<const char*, const char*> kPairs[] = {{"을", "를"}, {"이", "가"}, {"은", "는"}, {"과", "와"}, {"으로", "로"}};  // wxstr 제외: 한국어 조사
   const auto pr = std::find_if(std::begin(kPairs), std::end(kPairs), [&](const auto& k) { return p == k.first || p == k.second; });
   if (pr == std::end(kPairs)) return p;
   int jong = -1;  // 마지막으로 읽을 수 있는 글자의 받침(0 = 없음), -1 = 모름
@@ -1031,9 +1031,9 @@ std::string josa(const std::string& name, const std::string& p) {
              (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0xFF10 && c <= 0xFF5A && std::isalnum(static_cast<int>(c - 0xFEE0))))
       jong = -1;
   }
-  const bool ro = std::string(pr->second) == "로";
-  if (jong < 0) return ro ? "(으)로" : std::string(pr->first) + "(" + pr->second + ")";
-  if (ro) return jong == 0 || jong == 8 ? "로" : "으로";  // ㄹ 받침은 「로」
+  const bool ro = std::string(pr->second) == "로";  // wxstr 제외
+  if (jong < 0) return ro ? "(으)로" : std::string(pr->first) + "(" + pr->second + ")";  // wxstr 제외
+  if (ro) return jong == 0 || jong == 8 ? "로" : "으로";  // ㄹ 받침은 「로」. wxstr 제외
   return jong ? pr->first : pr->second;
 }
 }  // namespace

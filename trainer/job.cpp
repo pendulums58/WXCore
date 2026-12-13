@@ -9,6 +9,8 @@
 #include <iterator>
 #include <sstream>
 
+#include "card_db.h"
+
 #ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
@@ -31,10 +33,7 @@ std::string escape(const std::string& v) {
   return o;
 }
 
-std::string read_file(const fs::path& p) {
-  std::ifstream f(p, std::ios::binary);
-  return std::string(std::istreambuf_iterator<char>(f), {});
-}
+using wxtest::read_file;
 
 bool write_file(const fs::path& p, const std::string& text) {
   std::error_code ec;
