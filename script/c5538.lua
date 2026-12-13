@@ -3,7 +3,7 @@
 -- ライフバースト：対戦相手のアップ状態のシグニ１体を対象とし、それをトラッシュに置く。
 local s,id=GetID()
 function s.initial_effect(c)
-  -- 뒷면은 그 존의 【シード】 층으로 근사(WXDi-P05-037과 같다). 시그니가 있는 존에도 둔다(FAQ 2).
+  -- 뒷면은 시그니 존의 뒷면 층 LAYER_FACEDOWN(용어집 「効果で裏向きになったカード」: 시그니가 아니고, 앞면으로 해도 새로 나온 것이 아니다). 시그니가 있는 존에도 둔다(FAQ 2).
   -- 이 시그니가 떠나거나 능력을 잃어도 다음 메인 페이즈 개시 시는 처리한다(FAQ 3)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
@@ -16,7 +16,7 @@ function s.initial_effect(c)
     if g:GetCount()==0 then return end
     Duel.ConfirmCards(tp,g)
     local x=Duel.SelectCards(tp,g,1,1):GetFirst()
-    local set=x and Duel.SetSeed(x,tp)
+    local set=x and Duel.SetLayer(x,LAYER_FACEDOWN,tp)
     local r=g:Filter(function(y) return y:IsLocation(LOCATION_MDECK) end,nil)
     if r:GetCount()>0 then Duel.SendToDeckBottom(Duel.SelectOrder(tp,r),false) end
     if not set then return end
@@ -27,10 +27,10 @@ function s.initial_effect(c)
     e1:SetCountLimit(1)
     e1:SetCondition(function() return Duel.GetTurnPlayer()==tp and Duel.GetTurnCount()>now end)
     e1:SetOperation(function()
-      if not x:IsLocation(LOCATION_SEED) then return end
+      if not x:IsLocation(LOCATION_FACEDOWN) then return end
       if not Duel.SelectYesNo(tp) then Duel.SendToHand(x) return end
       -- 스펠은 시그니 존에 있을 수 없어 트래시(FAQ 1). 시그니가 있는 존이면 둘 중 하나를 트래시(근사: 뒷면이던 쪽)
-      if not x:IsSigni() or not Duel.Bloom(x) then Duel.SendToTrash(x,REASON_RULE) return end
+      if not x:IsSigni() or not Duel.OpenLayer(x) then Duel.SendToTrash(x,REASON_RULE) return end
       -- [の間] 그 시그니가 장에 있는 동안
       local e2=Effect.CreateEffect(x)
       e2:SetType(EFFECT_TYPE_SINGLE)

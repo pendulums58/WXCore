@@ -373,6 +373,8 @@ class Duel {
   void set_trap(CardIdx c, ZoneId z);
   void set_seed(CardIdx c, ZoneId z);
   void set_magicbox(CardIdx c, ZoneId z);  // 【マジックボックス】로 설치(있던 것은 앞면으로 트래시에, 용어집)
+  bool set_layer(CardIdx c, ZoneId z, uint32_t layer);  // 3번 이후 뒷면 층에 놓는다(있던 것은 앞면으로 트래시)
+  bool open_layer(CardIdx c);  // 3번 이후 뒷면 층의 카드를 그 자리에서 앞면으로
   bool open_magicbox(CardIdx c);           // 「表向きにしてシグニにする」: 그 존의 시그니로(장에 새로 나온 것이 아니다). 시그니가 아니거나 존에 시그니가 있으면 false
   bool trash_magicbox(CardIdx c, PlayerId rp);  // 「表向きにしトラッシュに置く」
   // 효과로 그로우한다(코스트 없이, 같은 레벨도 된다. 공통 루리그 타입은 필요). WX03-024

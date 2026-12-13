@@ -737,7 +737,7 @@ int t_set_trap(lua_State* L) {
   return 0;
 }
 int t_trap(lua_State* L) {
-  const CardIdx c = D(L).state.zones.get(zone_arg(L, 2)).set_card;
+  const CardIdx c = D(L).state.zones.get(zone_arg(L, 2)).layer(kLayerTrap);
   if (c == kNoCard) lua_pushnil(L);
   else lua_pushinteger(L, c);
   return 1;
@@ -750,7 +750,14 @@ int t_set_seed(lua_State* L) {
   return 0;
 }
 int t_seed(lua_State* L) {
-  const CardIdx c = D(L).state.zones.get(zone_arg(L, 2)).seed_card;
+  const CardIdx c = D(L).state.zones.get(zone_arg(L, 2)).layer(kLayerSeed);
+  if (c == kNoCard) lua_pushnil(L);
+  else lua_pushinteger(L, c);
+  return 1;
+}
+// t:layer(p, zone, layer) → 그 존의 그 뒷면 층 카드(없으면 nil. 3 = 효과로 뒷면이 된 카드)
+int t_layer(lua_State* L) {
+  const CardIdx c = D(L).state.zones.get(zone_arg(L, 2)).layer(static_cast<uint32_t>(luaL_checkinteger(L, 4)));
   if (c == kNoCard) lua_pushnil(L);
   else lua_pushinteger(L, c);
   return 1;
@@ -852,7 +859,7 @@ const luaL_Reg kMethods[] = {
     {"oid", t_oid}, {"flags", t_flags}, {"face_up", t_face_up}, {"turn_player", t_turn_player},
     {"ended", t_ended}, {"winner", t_winner}, {"refreshes", t_refreshes}, {"center", t_center}, {"cards", t_cards},
     {"under", t_under}, {"can_see", t_can_see}, {"global", t_global}, {"logs", t_logs}, {"move", t_move},
-    {"attach", t_attach}, {"put_under", t_put_under}, {"set_trap", t_set_trap}, {"set_seed", t_set_seed}, {"seed", t_seed}, {"trap", t_trap}, {"drive", t_drive}, {"set_flags", t_set_flags},
+    {"attach", t_attach}, {"put_under", t_put_under}, {"layer", t_layer}, {"set_trap", t_set_trap}, {"set_seed", t_set_seed}, {"seed", t_seed}, {"trap", t_trap}, {"drive", t_drive}, {"set_flags", t_set_flags},
     {"remove_zone", t_remove_zone}, {"reset_phase", t_reset_phase}, {"single", t_single}, {"grant", t_grant},
     {"field", t_field}, {"suppress", t_suppress}, {"copy", t_copy}, {"expect", t_expect},
     {"allow_logs", t_allow_logs}, {"undo", t_undo}, {"keyword", t_keyword}, {"cross", t_cross}, {"abilities", t_abilities}, {"granted", t_granted}, {"desc_text", t_desc_text}, {"has_script", t_has_script}, {"step", t_step}, {"script_cids", t_script_cids},

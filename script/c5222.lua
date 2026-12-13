@@ -14,7 +14,7 @@ function s.initial_effect(c)
     if not e:GetHandler():HasKeyword(EFFECT_NO_NEGATE) then Duel.NegateAttack() end
   end)
   c:RegisterEffect(e1)
-  -- 뒷면은 그 존의 【シード】 층으로 근사(WXDi-P01-040과 같다). 붙은 카드는 룰 처리로 치운다(FAQ 3)
+  -- 뒷면은 시그니 존의 뒷면 층 LAYER_FACEDOWN(용어집 「効果で裏向きになったカード」: 시그니가 아니고, 앞면으로 해도 새로 나온 것이 아니다). 붙은 카드는 룰 처리로 치운다(FAQ 3)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
   e2:SetDescription(aux.Ability(id,1))
@@ -30,15 +30,15 @@ function s.initial_effect(c)
     local tc=Duel.GetFirstTarget()
     if not (tc and tc:IsRelateToEffect(e)) or not Duel.CanPayEna(tp,"{U}{U}") or not Duel.SelectYesNo(tp) or not Duel.PayEna(tp,"{U}{U}") then return end
     local z=tc:GetZone()
-    if not Duel.SetSeed(tc,1-tp,z) then return end
+    if not Duel.SetLayer(tc,LAYER_FACEDOWN,1-tp,z) then return end
     -- 같은 존(FAQ 2)에 시그니가 없으면 앞면으로, 있으면 트래시에
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
     e1:SetCode(EVENT_TURN_END)
     e1:SetCountLimit(1)
     e1:SetOperation(function()
-      if not tc:IsLocation(LOCATION_SEED) then return end
-      if not Duel.Bloom(tc) then Duel.SendToTrash(tc,REASON_EFFECT) end
+      if not tc:IsLocation(LOCATION_FACEDOWN) then return end
+      if not Duel.OpenLayer(tc) then Duel.SendToTrash(tc,REASON_EFFECT) end
     end)
     e1:SetReset(RESET_PHASE+PHASE_END)
     Duel.RegisterEffect(e1,tp)

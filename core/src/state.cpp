@@ -84,9 +84,7 @@ void State::detach_from_source(CardIdx c) {
   Zone& z = zones.get(card.zone);
   erase_one(z.cards, c);
   erase_one(z.leftovers, c);
-  if (z.set_card == c) z.set_card = kNoCard;
-  if (z.seed_card == c) z.seed_card = kNoCard;
-  if (z.box_card == c) z.box_card = kNoCard;
+  std::erase_if(z.layers, [c](const auto& kv) { return kv.second == c; });
 }
 
 void State::move(CardIdx c, ZoneId to, Pos pos) {
@@ -218,13 +216,17 @@ CardIdx State::soul_of(CardIdx host) const {
   return kNoCard;
 }
 
-void State::set_face_down(CardIdx c, ZoneId z, int layer) {
-  MoveRecord rec = begin_record(c, layer == 2 ? MoveKind::MagicBox : layer == 1 ? MoveKind::Seed : MoveKind::Set);
+void State::set_face_down(CardIdx c, ZoneId z, uint32_t layer) {
+  MoveRecord rec = begin_record(c, layer == kLayerBox    ? MoveKind::MagicBox
+                                   : layer == kLayerSeed ? MoveKind::Seed
+                                   : layer == kLayerTrap ? MoveKind::Set
+                                                         : MoveKind::Layer);
+  rec.layer = layer;
   Card& card = cards.get(c);
   card.known_by |= viewers(c);
   detach_from_source(c);
   card.acce = card.charm = card.soul = false;
-  (layer == 2 ? zones.get(z).box_card : layer == 1 ? zones.get(z).seed_card : zones.get(z).set_card) = c;
+  zones.get(z).layers[layer] = c;
   card.zone = z;
   card.face_up = false;
   card.flags = 0;
@@ -234,30 +236,26 @@ void State::set_face_down(CardIdx c, ZoneId z, int layer) {
   finish_record(rec);
 }
 
-bool State::is_set(CardIdx c) const {
+uint32_t State::layer_of(CardIdx c) const {
   const Card& card = cards.get(c);
-  if (card.zone == kNoZone || card.host != kNoCard) return false;
-  const Zone& z = zones.get(card.zone);
-  return z.set_card == c || z.seed_card == c || z.box_card == c;
+  if (card.zone == kNoZone || card.host != kNoCard) return kNoLayer;
+  for (const auto& [l, x] : zones.get(card.zone).layers)
+    if (x == c) return l;
+  return kNoLayer;
 }
 
-bool State::is_box(CardIdx c) const {
-  const Card& card = cards.get(c);
-  return card.zone != kNoZone && card.host == kNoCard && zones.get(card.zone).box_card == c;
-}
-
-bool State::is_seed(CardIdx c) const {
-  const Card& card = cards.get(c);
-  return card.zone != kNoZone && card.host == kNoCard && zones.get(card.zone).seed_card == c;
-}
+bool State::is_set(CardIdx c) const { return layer_of(c) != kNoLayer; }
+bool State::is_box(CardIdx c) const { return layer_of(c) == kLayerBox; }
+bool State::is_seed(CardIdx c) const { return layer_of(c) == kLayerSeed; }
 
 void State::swap_set(CardIdx a, ZoneId zb) {
   Card& ca = cards.get(a);
   const ZoneId za = ca.zone;
-  const CardIdx b = zones.get(zb).set_card;
+  const CardIdx b = zones.get(zb).layer(kLayerTrap);
   MoveRecord ra = begin_record(a, MoveKind::Set);
-  zones.get(za).set_card = b;
-  zones.get(zb).set_card = a;
+  if (b != kNoCard) zones.get(za).layers[kLayerTrap] = b;
+  else zones.get(za).layers.erase(kLayerTrap);
+  zones.get(zb).layers[kLayerTrap] = a;
   ca.zone = zb;
   ra.to = zb;
   finish_record(ra);

@@ -25,7 +25,7 @@ function s.initial_effect(c)
     if z then Duel.PlaceVirus(z) end
   end)
   c:RegisterEffect(e2)
-  -- 뒷면은 그 존의 【シード】 층으로 근사(WXDi-P05-037과 같다). 붙은 카드는 룰 처리로 치운다(FAQ 5)
+  -- 뒷면은 시그니 존의 뒷면 층 LAYER_FACEDOWN(용어집 「効果で裏向きになったカード」: 시그니가 아니고, 앞면으로 해도 새로 나온 것이 아니다). 붙은 카드는 룰 처리로 치운다(FAQ 5)
   local e3=Effect.CreateEffect(c)
   e3:SetType(EFFECT_TYPE_IGNITION)
   e3:SetDescription(aux.Ability(id,2))
@@ -41,7 +41,7 @@ function s.initial_effect(c)
     e1:SetOperation(function()
       local downs=Group.CreateGroup()
       for x in Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SZONE,0,nil):Iter() do
-        if Duel.SetSeed(x,tp,x:GetZone()) then downs:AddCard(x) end
+        if Duel.SetLayer(x,LAYER_FACEDOWN,tp,x:GetZone()) then downs:AddCard(x) end
       end
       if downs:GetCount()==0 then return end
       -- 상대 쪽 「アタックフェイズ開始時」가 먼저(FAQ 4). 같은 존에 시그니가 있으면 게임 끝까지 뒷면(FAQ 3)
@@ -52,7 +52,7 @@ function s.initial_effect(c)
       e2:SetCondition(function() return Duel.GetTurnPlayer()~=tp and Duel.GetTurnCount()>now end)
       e2:SetOperation(function()
         for x in downs:Iter() do
-          if x:IsLocation(LOCATION_SEED) then Duel.Bloom(x) end
+          if x:IsLocation(LOCATION_FACEDOWN) then Duel.OpenLayer(x) end
         end
       end)
       e2:SetReset(RESET_PHASE+PHASE_END,2)

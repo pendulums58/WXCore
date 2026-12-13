@@ -10,7 +10,8 @@ namespace wx {
 enum class Pos : uint8_t { Top, Bottom };
 
 // 카드 위치·정체가 바뀔 때마다 훅으로 넘기는 기록. 메시지(가시성)는 이걸로 만든다.
-enum class MoveKind : uint8_t { Move, Under, Attach, FaceDown, Set, Seed, MagicBox };
+// MOVE 메시지 kind와 같은 번호. Layer = 3번 이후 뒷면 층(메시지의 host 자리에 층 번호)
+enum class MoveKind : uint8_t { Move, Under, Attach, FaceDown, Set, Seed, MagicBox, Layer };
 struct MoveRecord {
   CardIdx card = kNoCard;
   MoveKind kind = MoveKind::Move;
@@ -18,6 +19,7 @@ struct MoveRecord {
   ZoneId from = kNoZone, to = kNoZone;
   Pos pos = Pos::Top;
   CardIdx host = kNoCard;
+  uint32_t layer = 0;  // MoveKind::Layer의 층 번호
   uint8_t seen_before = 0, seen_after = 0;  // bit p: 플레이어 p가 그 카드를 안다
   bool public_before = false, public_after = false;
 };
@@ -53,8 +55,10 @@ class State {
   // 장을 떠난 시그니에 붙어 있던·아래에 있던 카드(룰 처리 3 전). 장의 시그니가 아니다
   bool is_leftover(CardIdx c) const;
   // 존의 세트 층에 뒷면으로 둔다(【トラップ】). 주인은 언제나 볼 수 있다
-  void set_face_down(CardIdx c, ZoneId z, int layer = 0);  // layer: 0 【トラップ】, 1 【シード】, 2 【マジックボックス】
-  bool is_set(CardIdx c) const;   // 세트 층의 카드(【トラップ】·【シード】·【マジックボックス】)
+  void set_face_down(CardIdx c, ZoneId z, uint32_t layer = kLayerTrap);  // 시그니 존 뒷면 층(zone.h kLayer*)에 놓는다
+  static constexpr uint32_t kNoLayer = UINT32_MAX;
+  uint32_t layer_of(CardIdx c) const;  // 시그니 존 뒷면 층의 번호(아니면 kNoLayer)
+  bool is_set(CardIdx c) const;   // 뒷면 층의 카드(【トラップ】·【シード】·【マジックボックス】·그 밖의 층)
   bool is_seed(CardIdx c) const;
   bool is_box(CardIdx c) const;   // 【マジックボックス】
   void bloom(CardIdx c);

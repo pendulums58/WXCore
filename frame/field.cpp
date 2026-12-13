@@ -641,6 +641,12 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
   if (trap) card_widget(trap, tc, tw, CardOpt{});
   if (seed) card_widget(seed, sc, tw, CardOpt{});
   if (box) card_widget(box, bxc, tw, CardOpt{});
+  // 그 밖의 뒷면 층(효과로 뒷면이 된 카드·오리카 층): 칸 위쪽에 가로로
+  const auto others = z >= 0 ? game_.model(viewer_).layers(static_cast<uint16_t>(z)) : std::vector<std::pair<uint32_t, uint32_t>>{};
+  auto other_at = [&](size_t i) {
+    return ImVec2(c.x + (static_cast<float>(i) - (others.size() - 1) / 2.0f) * tw * 1.1f, c.y - S / 2 + tw * kRatio * 0.55f);
+  };
+  for (size_t i = 0; i < others.size(); ++i) card_widget(others[i].second, other_at(i), tw, CardOpt{});
   if (!cards.empty()) card_widget(cards.back(), c, cw, opt);
   // 키를 여러 장 낼 수 있을 때(夢限 -Ｐ-): 맨 위 키만 그리고 장 수 배지를 누르면 모두 펼쳐 본다
   if (cards.size() > 1) {
@@ -665,6 +671,7 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
   set_layer(trap, tc, IM_COL32(230, 180, 60, 255));
   set_layer(seed, sc, IM_COL32(90, 210, 110, 255));
   set_layer(box, bxc, IM_COL32(200, 90, 200, 255));
+  for (size_t i = 0; i < others.size(); ++i) set_layer(others[i].second, other_at(i), IM_COL32(120, 170, 230, 255));
   if (gate) badge(dl, fs, ImVec2(c.x, c.y - S / 2 + fs * 0.6f), IM_COL32(120, 60, 170, 230), "ゲート");
   // 【ウィルス】: 칸 위쪽 배지(【ゲート】가 있으면 그 아래). 아래쪽은 파워 표시 자리라 피한다
   if (z >= 0 && game_.model(viewer_).virus(static_cast<uint16_t>(z)))

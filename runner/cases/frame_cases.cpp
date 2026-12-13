@@ -261,3 +261,18 @@ TEST_CASE("frame: 화면 재생 줄을 다 꺼내면 장 모델이 코어와 같
   CHECK(!g.playing());
   for (int v = 0; v < 3; ++v) CHECK(g.model(v).make_update(g.duel(), static_cast<uint8_t>(v)).empty());
 }
+
+TEST_CASE("frame: MSG_MOVE kind 7은 그 밖의 뒷면 층(host 자리 = 층 번호), 존의 카드 목록에는 넣지 않는다", "결정 2026-12-14: 시그니 존 뒷면 층") {
+  wxframe::FieldModel m;
+  std::vector<uint8_t> b;
+  auto u = [&](uint64_t v, int n) {
+    for (int i = 0; i < n; ++i) b.push_back(static_cast<uint8_t>(v >> (8 * i)));
+  };
+  u(0, 4);  // 길이(apply는 보지 않는다)
+  u(WX_MSG_MOVE, 2);
+  u(0, 4), u(77, 4), u(1234, 4), u(0xFFFF, 2), u(5, 2), u(0, 1), u(7, 1), u(100, 4), u(0, 1), u(0, 2);
+  m.apply(b.data(), b.size());
+  const auto l = m.layers(5);
+  CHECK(l.size() == 1 && l[0].first == 100 && l[0].second == 77);
+  CHECK(m.seed(5) == 0 && m.zone(5).empty());
+}

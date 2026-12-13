@@ -93,9 +93,9 @@ case("P01-040: 어택 페이즈 개시 때 뒷면으로 하고, 턴 종료 시 �
   pick(t, HINT_TARGET, x)
   pick(t, HINT_SCRIPT, 1)
   t:expect(t:wait(HINT_ATTACK_SIGNI) or t:wait(HINT_ATTACK_LRIG))
-  t:expect(t:seed(0, "signi_left") == x, "뒷면")
+  t:expect(t:layer(0, "signi_left", 3) == x, "뒷면")
   t:expect(t:wait(HINT_MAIN) and t:turn_player() == 1)
-  t:expect(t:seed(0, "signi_left") == nil and t:is_in(x, 0, "signi_left"), "앞면")
+  t:expect(t:layer(0, "signi_left", 3) == nil and t:is_in(x, 0, "signi_left"), "앞면")
 end)
 
 -- ── 046 チョウウン ──

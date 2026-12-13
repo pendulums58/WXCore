@@ -919,10 +919,10 @@ Task<> Duel::attack_phase() {
     ev.reason_player = tp;
     raise(ev);
     // 정면의 【トラップ】: 방어하는 쪽의 트리거(용어집: トラップ)
-    if (const ZoneId f = state.zones.front(state.cards.get(a).zone); f != kNoZone && state.zones.get(f).set_card != kNoCard) {
+    if (const ZoneId f = state.zones.front(state.cards.get(a).zone); f != kNoZone && state.zones.get(f).layer(kLayerTrap) != kNoCard) {
       Pending tp_open;
       tp_open.builtin = Builtin::TrapOpen;
-      tp_open.handler = state.zones.get(f).set_card;
+      tp_open.handler = state.zones.get(f).layer(kLayerTrap);
       tp_open.player = state.zones.get(f).owner;
       tp_open.trap_oid = state.cards.get(tp_open.handler).oid;
       pending_[tp_open.player].push_back(std::move(tp_open));
@@ -1682,9 +1682,8 @@ std::vector<CardIdx> Duel::cards_in(PlayerId p, uint32_t self_loc, uint32_t opp_
   for (ZoneId z = 0; z < state.zones.size(); ++z) {
     const Zone& zone = state.zones.get(z);
     const uint32_t mask = zone.owner == p ? self_loc : opp_loc;
-    if (zone.set_card != kNoCard && (mask & LOCATION_TRAP)) out.push_back(zone.set_card);
-    if (zone.seed_card != kNoCard && (mask & LOCATION_SEED)) out.push_back(zone.seed_card);
-    if (zone.box_card != kNoCard && (mask & LOCATION_MAGICBOX)) out.push_back(zone.box_card);
+    for (const auto& [l, c] : zone.layers)
+      if (mask & layer_loc(l)) out.push_back(c);
   }
   // 시그니에 붙은 카드(아래 카드·【ソウル】·【アクセ】): 붙은 시그니가 있는 쪽의 범위로(WX24-P4-022 FAQ 2)
   if ((self_loc | opp_loc) & (LOCATION_UNDER | LOCATION_SOUL | LOCATION_ACCE))
@@ -1933,7 +1932,7 @@ Task<bool> Duel::rearrange(PlayerId chooser, PlayerId p, bool trap) {
     for (ZoneId z : state.zones.zones_of(p, ZoneKind::Signi)) {
       if (state.zones.get(z).absent) continue;
       zones.push_back(z);
-      const CardIdx c = trap ? state.zones.get(z).set_card : occupant(z);
+      const CardIdx c = trap ? state.zones.get(z).layer(kLayerTrap) : occupant(z);
       if (c != kNoCard) cards.push_back(c);
     }
     if (cards.empty()) break;

@@ -157,7 +157,7 @@ void Duel::on_move(const MoveRecord& r) {
     w.u16(r.to);
     w.u8(r.pos == Pos::Bottom ? 1 : 0);
     w.u8(static_cast<uint8_t>(r.kind));
-    w.u32(handle(r.host));
+    w.u32(r.kind == MoveKind::Layer ? r.layer : handle(r.host));  // kind 7: host 자리에 층 번호
     w.u8(face ? 1 : 0);
     w.u16(knows ? print : 0);
   });

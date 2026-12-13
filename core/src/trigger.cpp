@@ -155,7 +155,8 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
       pos = Pos::Top;
     }
   }
-  const bool set = state.is_set(c), seed = state.is_seed(c), box = state.is_box(c);
+  const uint32_t layer = state.layer_of(c);
+  const bool set = layer != State::kNoLayer;
   const bool leftover = state.is_leftover(c) || set;  // 【トラップ】, 붙어 있던·아래 카드는 장의 시그니가 아니다
   const bool from_field = from != kNoZone && card.host == kNoCard && !leftover && state.zones.has_group(from, ZG_FIELD);
   if (from_field) card.prev_acce = state.has_acce(c);
@@ -211,7 +212,7 @@ bool Duel::move_card(CardIdx c, ZoneId to, uint32_t reason, PlayerId rp, Pos pos
   rise_extra_.clear();
   card.prev_zone = from;
   card.prev_flags = card.flags;
-  card.prev_loc = seed ? LOCATION_SEED : box ? LOCATION_MAGICBOX : set ? LOCATION_TRAP : from != kNoZone && !leftover ? loc_bit(state.zones.get(from).kind) : 0;
+  card.prev_loc = set ? layer_loc(layer) : from != kNoZone && !leftover ? loc_bit(state.zones.get(from).kind) : 0;
 
   const PlayerId under_p = under_lrig_owner(c);  // 루리그의 아래 카드가 옮겨진다(EVENT_UNDER_LEFT)
   state.move(c, to, pos);
@@ -657,8 +658,9 @@ void Duel::remove_zone(ZoneId z, PlayerId rp, EffectId re) {
     const bool lrig = data(state.cards.get(c).cid).type & (TYPE_LRIG | TYPE_ASSIST_LRIG);
     move_card(c, lrig ? state.zones.find(state.cards.get(c).owner, ZoneKind::LrigTrash) : trash_of(c), REASON_RULE, rp);
   }
-  for (CardIdx c : {zone.set_card, zone.seed_card, zone.box_card})
-    if (c != kNoCard) move_card(c, trash_of(c), REASON_EFFECT, rp, Pos::Top, re);
+  std::vector<CardIdx> faced;  // 뒷면 층(옮기면 맵이 바뀌므로 먼저 모은다)
+  for (const auto& [l, c] : zone.layers) faced.push_back(c);
+  for (CardIdx c : faced) move_card(c, trash_of(c), REASON_EFFECT, rp, Pos::Top, re);
   // 【ゲート】·【ウィルス】는 카드가 아니라 그냥 사라진다(WXK03-005 FAQ 5)
   for (bool* mark : {&zone.gate, &zone.virus})
     if (*mark) {

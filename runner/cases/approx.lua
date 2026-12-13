@@ -2533,3 +2533,37 @@ case("クリムゾン・リボーン: 2장은 동시에 나와서 그 둘끼리�
   t:expect(not t:is_in(w, 0, "trash"), "일반 시그니는 나온다")
   t:expect(t:is_in(tm, 0, "trash"), "【ライズ】 시그니는 나오지 못한다")
 end)
+
+-- ── 시그니 존 뒷면 층 ──
+
+case("뒷면 층: 효과로 뒷면이 된 카드(LAYER_FACEDOWN)는 【シード】와 다른 층(같은 존에 같이, 開花 안 됨, OpenLayer로 앞면)", "용어집: 「効果で裏向きになったカード」·シード", function(t)
+  base(t)
+  local PROBE = 909729
+  t:card{cid = PROBE, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(PROBE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp)
+    local x=Duel.GetMatchingGroup(function(y) return y:GetCode()==]] .. OPP .. [[ end,tp,LOCATION_SZONE,0,nil):GetFirst()
+    local h=Duel.GetMatchingGroup(nil,tp,LOCATION_HAND,0,nil):GetFirst()
+    local z=x:GetZone()
+    Duel.SetLayer(x,LAYER_FACEDOWN,tp,z)
+    Duel.SetSeed(h,tp,z)
+    local seeds=Duel.GetMatchingGroup(nil,tp,LOCATION_SEED,0,nil)
+    local downs=Duel.GetMatchingGroup(nil,tp,LOCATION_FACEDOWN,0,nil)
+    R = seeds:GetCount() .. downs:GetCount() .. (downs:GetFirst()==x and "x" or "?") .. (x:GetLayer() or "nil")
+      .. (Duel.Bloom(x) and "B" or "-") .. (Duel.OpenLayer(x) and "O" or "-") .. (x:IsLocation(LOCATION_SIGNI) and "S" or "-")
+      .. (Duel.GetLayerCard(z,LAYER_SEED)==h and "h" or "?")
+  end)
+  c:RegisterEffect(e1)
+end]])
+  t:put(OPP, 0, "signi_center")
+  t:put(WS, 0, "hand")
+  local p = t:put(PROBE, 0, "signi_left")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN), "뒷면 + シード")
+  t:expect(t:global("R") == "11x3-OSh", "シード 1·뒷면 1, 층 3, 開花 안 됨, OpenLayer로 시그니, シード는 그대로: " .. tostring(t:global("R")))
+end)

@@ -4,7 +4,7 @@
 -- (2022-09-22 誤表記 수정: 【自】 → 【常】)
 local s,id=GetID()
 function s.initial_effect(c)
-  -- [の間] 【常】 상대 턴 동안. 뒷면은 그 존의 【シード】 층(시그니가 아니고, 앞면으로 해도 새로 나온 것이 아니다)으로 근사.
+  -- [の間] 【常】 상대 턴 동안. 뒷면은 시그니 존의 뒷면 층 LAYER_FACEDOWN(용어집 「効果で裏向きになったカード」: 시그니가 아니고, 앞면으로 해도 새로 나온 것이 아니다).
   -- 근사: 바니시는 EFFECT_BANISH_REPLACE, 그 밖에는 상대 효과로 옮길 때(aux.LeaveGuard)만 대신한다. 룰·코스트로 떠나는 것은 대신하지 않는다
   local con=function(e) return Duel.GetTurnPlayer()~=e:GetHandlerPlayer() end
   local e1=Effect.CreateEffect(c)
@@ -38,7 +38,7 @@ function s.initial_effect(c)
 end
 function s.flip(c)
   local tp,z=c:GetControler(),c:GetZone()
-  if not Duel.SetSeed(c,tp,z) then return end
+  if not Duel.SetLayer(c,LAYER_FACEDOWN,tp,z) then return end
   -- 次の次のあなたのメインフェイズ開始時: 지금은 상대 턴이라 두 번 뒤의 내 턴(추가 턴은 세지 않는 근사)
   local now=Duel.GetTurnCount()
   local e1=Effect.CreateEffect(c)
@@ -48,7 +48,7 @@ function s.flip(c)
   e1:SetCondition(function(e,p) return Duel.GetTurnPlayer()==p and Duel.GetTurnCount()==now+3 end)
   e1:SetCountLimit(1)
   e1:SetOperation(function(e,p)
-    if c:IsLocation(LOCATION_SEED) and Duel.Bloom(c) then aux.Discard(1-p,2) end
+    if c:IsLocation(LOCATION_FACEDOWN) and Duel.OpenLayer(c) then aux.Discard(1-p,2) end
   end)
   Duel.RegisterEffect(e1,tp)
 end

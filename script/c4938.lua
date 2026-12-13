@@ -21,7 +21,7 @@ function s.initial_effect(c)
   e1:SetLabelObject(g)
   e1:SetCondition(function(e) return Duel.GetMatchingGroup(Card.IsSigni,e:GetHandlerPlayer(),LOCATION_SZONE,0,e:GetHandler()):GetCount()==0 end)
   c:RegisterEffect(e1)
-  -- 뒷면은 그 존의 【シード】 층으로 근사(시그니가 아니고, 앞면으로 해도 새로 나온 것이 아니다. FAQ 2·3)
+  -- 뒷면은 시그니 존의 뒷면 층 LAYER_FACEDOWN(용어집 「効果で裏向きになったカード」: 시그니가 아니고, 앞면으로 해도 새로 나온 것이 아니다)(FAQ 2·3)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
   e2:SetDescription(aux.Ability(id,1))
@@ -40,7 +40,7 @@ function s.initial_effect(c)
     if #list==0 or not Duel.SelectYesNo(tp) then return end
     local down={}
     for _,x in ipairs(list) do
-      if Duel.SetSeed(x,tp,x:GetZone()) then down[#down+1]=x end
+      if Duel.SetLayer(x,LAYER_FACEDOWN,tp,x:GetZone()) then down[#down+1]=x end
     end
     if #down==0 then return end
     -- 이 시그니가 떠나도 턴 종료 시에 앞면으로. 그때 못 하면 계속 뒷면(FAQ 4·5)
@@ -50,7 +50,7 @@ function s.initial_effect(c)
     e1:SetCountLimit(1)
     e1:SetOperation(function()
       for _,x in ipairs(down) do
-        if x:IsLocation(LOCATION_SEED) then Duel.Bloom(x) end
+        if x:IsLocation(LOCATION_FACEDOWN) then Duel.OpenLayer(x) end
       end
     end)
     e1:SetReset(RESET_PHASE+PHASE_END)

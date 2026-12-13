@@ -423,21 +423,69 @@ void Duel::charm_trash(CardIdx c) {
 
 void Duel::set_seed(CardIdx c, ZoneId z) {
   Zone& zone = state.zones.get(z);
-  if (zone.kind != ZoneKind::Signi || zone.absent || zone.seed_card == c) return;
+  if (zone.kind != ZoneKind::Signi || zone.absent || zone.layer(kLayerSeed) == c) return;
   // 이미 있던 【シード】는 앞면으로 트래시에(용어집: シード)
-  if (const CardIdx old = zone.seed_card; old != kNoCard)
+  if (const CardIdx old = zone.layer(kLayerSeed); old != kNoCard)
     move_card(old, state.zones.find(state.cards.get(old).owner, ZoneKind::Trash), REASON_RULE, kNoPlayer);
   state.cards.get(c).prev_loc = location_of(c);
-  state.set_face_down(c, z, true);
+  state.set_face_down(c, z, kLayerSeed);
 }
 
 void Duel::set_magicbox(CardIdx c, ZoneId z) {
   Zone& zone = state.zones.get(z);
-  if (zone.kind != ZoneKind::Signi || zone.absent || zone.box_card == c) return;
+  if (zone.kind != ZoneKind::Signi || zone.absent || zone.layer(kLayerBox) == c) return;
   // 이미 있던 【マジックボックス】는 앞면으로 해서 트래시에 둔 뒤 설치한다(용어집: マジックボックス)
-  if (const CardIdx old = zone.box_card; old != kNoCard) trash_magicbox(old, kNoPlayer);
+  if (const CardIdx old = zone.layer(kLayerBox); old != kNoCard) trash_magicbox(old, kNoPlayer);
   state.cards.get(c).prev_loc = location_of(c);
-  state.set_face_down(c, z, 2);
+  state.set_face_down(c, z, kLayerBox);
+}
+
+// 3번 이후 뒷면 층(효과로 뒷면이 된 카드·오리카 층): 층마다 한 장, 이미 있던 것은 앞면으로 트래시(シード·マジックボックス와 같은 공통 룰).
+// 놓이면 EVENT_FACEDOWN_SET(eg = 그 카드, ev = 층 번호)
+bool Duel::set_layer(CardIdx c, ZoneId z, uint32_t layer) {
+  Zone& zone = state.zones.get(z);
+  if (layer <= kLayerBox || zone.kind != ZoneKind::Signi || zone.absent || zone.layer(layer) == c) return false;
+  if (const CardIdx old = zone.layer(layer); old != kNoCard) {
+    Card& o = state.cards.get(old);
+    o.face_up = true;
+    o.known_by = 0b11;
+    msg_reveal(old, true);
+    move_card(old, state.zones.find(o.owner, ZoneKind::Trash), REASON_RULE, kNoPlayer);
+  }
+  state.cards.get(c).prev_loc = location_of(c);
+  state.set_face_down(c, z, layer);
+  Event ev;
+  ev.code = EVENT_FACEDOWN_SET;
+  ev.cards = {c};
+  ev.player = zone.owner;
+  ev.value = static_cast<int32_t>(layer);
+  raise(ev);
+  return true;
+}
+
+// 3번 이후 뒷면 층의 카드를 그 자리에서 앞면으로(시그니면 그 존의 시그니가 된다. 장에 새로 나온 것이 아니라 【出】 없음).
+// 존에 시그니가 있으면 못 한다. 시그니가 아니면 앞면으로 트래시. 앞면이 되면 EVENT_FACEDOWN_OPENED(ev = 층 번호)
+bool Duel::open_layer(CardIdx c) {
+  const uint32_t layer = state.layer_of(c);
+  if (layer == State::kNoLayer || layer <= kLayerBox) return false;
+  Card& card = state.cards.get(c);
+  if (!state.zones.get(card.zone).cards.empty()) return false;
+  if (!(data(card.cid).type & TYPE_SIGNI)) {
+    card.face_up = true;
+    card.known_by = 0b11;
+    msg_reveal(c, true);
+    move_card(c, state.zones.find(card.owner, ZoneKind::Trash), REASON_RULE, kNoPlayer);
+    return true;
+  }
+  card.prev_loc = layer_loc(layer);
+  state.bloom(c);
+  Event ev;
+  ev.code = EVENT_FACEDOWN_OPENED;
+  ev.cards = {c};
+  ev.player = card.controller;
+  ev.value = static_cast<int32_t>(layer);
+  raise(ev);
+  return true;
 }
 
 bool Duel::trash_magicbox(CardIdx c, PlayerId rp) {
@@ -508,9 +556,9 @@ bool Duel::reface(CardIdx c) {
 
 void Duel::set_trap(CardIdx c, ZoneId z) {
   Zone& zone = state.zones.get(z);
-  if (zone.kind != ZoneKind::Signi || zone.absent || zone.set_card == c) return;
+  if (zone.kind != ZoneKind::Signi || zone.absent || zone.layer(kLayerTrap) == c) return;
   // 이미 있던 【トラップ】은 트래시로(용어집: トラップ)
-  if (const CardIdx old = zone.set_card; old != kNoCard)
+  if (const CardIdx old = zone.layer(kLayerTrap); old != kNoCard)
     move_card(old, state.zones.find(state.cards.get(old).owner, ZoneKind::Trash), REASON_RULE, kNoPlayer);
   state.cards.get(c).prev_loc = location_of(c);
   state.set_face_down(c, z);
@@ -976,7 +1024,7 @@ uint32_t Duel::location_of(CardIdx c) const {
     return std::find(u.begin(), u.end(), c) != u.end() ? static_cast<uint32_t>(LOCATION_UNDER) : 0;
   }
   if (card.zone == kNoZone || state.is_leftover(c)) return 0;
-  if (state.is_set(c)) return static_cast<uint32_t>(state.is_seed(c) ? LOCATION_SEED : state.is_box(c) ? LOCATION_MAGICBOX : LOCATION_TRAP);
+  if (const uint32_t l = state.layer_of(c); l != State::kNoLayer) return layer_loc(l);
   return loc_bit(state.zones.get(card.zone).kind);
 }
 

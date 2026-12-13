@@ -37,10 +37,12 @@ class FieldModel {
   const wx_card_state* state(uint32_t handle) const;
   const std::vector<uint32_t>& zone(uint16_t z) const;
   // host의 붙은 카드(attached) 또는 아래 카드(놓인 순서대로)
-  static constexpr uint32_t kAttachedFlag = 256, kSetFlag = 512, kSeedFlag = 1024, kMagicBoxFlag = 2048;
+  static constexpr uint32_t kAttachedFlag = 256, kSetFlag = 512, kSeedFlag = 1024, kMagicBoxFlag = 2048, kLayerFlag = 8192;
   uint32_t trap(uint16_t z) const;  // 【トラップ】 handle. 없으면 0
   uint32_t seed(uint16_t z) const;  // 【シード】 handle. 없으면 0
   uint32_t magicbox(uint16_t z) const;  // 【マジックボックス】 handle. 없으면 0
+  // 그 밖의 뒷면 층(3번 이후: 효과로 뒷면이 된 카드·오리카 층) (층 번호, handle). 층 번호 순
+  std::vector<std::pair<uint32_t, uint32_t>> layers(uint16_t z) const;
   std::vector<uint32_t> hosted(uint32_t host, bool attached) const;
   // 존 표식 비트: 1 【ゲート】, 2 【ウィルス】
   uint8_t markers(uint16_t z) const { return z < markers_.size() ? markers_[z] : 0; }
@@ -70,6 +72,7 @@ class FieldModel {
   std::vector<std::vector<uint32_t>> zone_cards_;
   std::vector<uint8_t> markers_;
   std::map<uint32_t, wx_card_info> cards_;
+  std::map<uint32_t, uint32_t> layer_no_;  // MSG_MOVE kind 7로 온 뒷면 층 카드의 층 번호
   std::map<uint32_t, std::vector<wx_granted_info>> granted_;
   std::map<uint32_t, wx_card_state> states_;
   wx_game_info game_{};

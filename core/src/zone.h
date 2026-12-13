@@ -1,4 +1,5 @@
 #pragma once
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -68,6 +69,8 @@ enum Location : uint32_t {
   LOCATION_TRAP = 1u << 29,
   LOCATION_SEED = 1u << 28,  // 존의 세트 층(【シード】)
   LOCATION_MAGICBOX = 1u << 25,  // 존의 세트 층(【マジックボックス】, 용어집. 시그니가 아니다)
+  // 시그니 존의 뒷면 층 중 위 셋이 아닌 것(효과로 뒷면이 된 카드, 오리카 층). 층 번호는 c:GetLayer()
+  LOCATION_FACEDOWN = 1u << 24,
   // 다른 카드의 아래에 있다(「このカードの上にある…」의 SetRange)
   LOCATION_UNDER = 1u << 27,
   // 【ソウル】로 시그니에 붙어 있다(「このカードが【ソウル】として付いているシグニは…」의 SetRange)
@@ -79,6 +82,12 @@ enum Location : uint32_t {
   // 루리그 존 전체(센터·어시스트·키·뒷면 카드). 용어집: ルリグゾーン
   LOCATION_LRIGZONE = LOCATION_LRIG | LOCATION_ASSIST | LOCATION_KEY | LOCATION_LRIG_FACEDOWN,
 };
+
+// 시그니 존 뒷면 층 번호. 0~2는 코어 룰(トラップ·シード·マジックボックス), 3은 효과로 뒷면이 된 카드, 100부터는 오리카(규칙은 스크립트)
+constexpr uint32_t kLayerTrap = 0, kLayerSeed = 1, kLayerBox = 2, kLayerFaceDown = 3;
+constexpr uint32_t layer_loc(uint32_t l) {
+  return l == kLayerTrap ? LOCATION_TRAP : l == kLayerSeed ? LOCATION_SEED : l == kLayerBox ? LOCATION_MAGICBOX : LOCATION_FACEDOWN;
+}
 
 struct Zone {
   ZoneId id = kNoZone;
@@ -101,8 +110,12 @@ struct Zone {
 
   // 들어 있는 객체. 순서 있는 존은 back()이 맨 위.
   std::vector<CardIdx> cards;
-  // 세트 층: 트랩 한 장, 씨앗(【シード】) 한 장, 【マジックボックス】 한 장
-  CardIdx set_card = kNoCard, seed_card = kNoCard, box_card = kNoCard;
+  // 시그니 존의 뒷면 층: 층 번호 → 카드(층마다 한 장. 용어집: シード·マジックボックス·トラップ, 「効果で裏向きになったカード」)
+  std::map<uint32_t, CardIdx> layers;
+  CardIdx layer(uint32_t l) const {
+    const auto it = layers.find(l);
+    return it == layers.end() ? kNoCard : it->second;
+  }
   // 장을 떠난 객체가 남긴 아래 카드·붙은 카드. 룰 처리 3이 치운다.
   std::vector<CardIdx> leftovers;
 };
