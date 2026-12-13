@@ -872,7 +872,7 @@ const Const kConstants[] = {
     WX_C(HINT_RULE_TRASH), WX_C(HINT_SCRIPT), WX_C(HINT_PRE_ATTACK), WX_C(HINT_DEFENSE), WX_C(HINT_CUTIN), WX_C(HINT_TARGET),
     WX_C(HINT_MODE), WX_C(HINT_SELECT), WX_C(HINT_ZONE), WX_C(HINT_EXCEED), WX_C(HINT_ENCORE), WX_C(HINT_DECLARE),
     WX_C(HINT_ORDER), WX_C(HINT_BET), WX_C(HINT_RESONA), WX_C(HINT_TRAP), WX_C(HINT_ANNOUNCE), WX_C(HINT_PILE),
-    WX_C(HINT_BOND),
+    WX_C(HINT_BOND), WX_C(HINT_CLASS),
     {"ACT_END", static_cast<lua_Integer>(ActionKind::EndPhase)},
     {"ACT_PLAY", static_cast<lua_Integer>(ActionKind::PlaySigni)},
     {"ACT_REMOVE", static_cast<lua_Integer>(ActionKind::Remove)},

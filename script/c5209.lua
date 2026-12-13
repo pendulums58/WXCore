@@ -19,7 +19,7 @@ function s.initial_effect(c)
     if g:GetCount()>0 then Duel.Soul(Duel.SelectCards(tp,g,1,1):GetFirst(),tc) end
   end)
   c:RegisterEffect(e1)
-  -- 근사: 「それぞれ共通する色」는 10장 모두가 공통으로 가진 색이 하나 있다
+  -- 「それぞれ共通する色」: 10장 모두가 공통으로 가진 색이 하나 있다(같은 문구의 WDK10-008 FAQ 2 「すべてが共通の色を持つ場合」. 무색은 색이 아니다)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
   e2:SetDescription(aux.Ability(id,1))

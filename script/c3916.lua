@@ -11,7 +11,7 @@ local function shares(x,g)
   return false
 end
 function s.initial_effect(c)
-  -- 클래스 선언은 장에 있는 시그니 하나를 골라 「이 시그니와 같은 클래스」로 한다(FAQ 1이 허용하는 선언 방법. 임의 클래스 선언은 근사)
+  -- 클래스 선언은 「：」 앞부분까지(FAQ 1). 선택지는 이 대전의 카드가 가진 클래스(「このシグニと同じクラス」 선언도 그 안에 있다)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,0))
@@ -25,13 +25,12 @@ function s.initial_effect(c)
   e1:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
     if not (tc and tc:IsRelateToEffect(e)) or not Duel.CanPayEna(tp,"{C}") or not Duel.SelectYesNo(tp) or not Duel.PayEna(tp,"{C}") then return end
-    local src=Duel.SelectCards(tp,Duel.GetMatchingGroup(function(x) return x:IsSigni() and #x:GetClasses()>0 end,tp,LOCATION_SIGNI,LOCATION_SIGNI,nil),1,1):GetFirst()
-    if not src then return end
+    local cls=Duel.AnnounceClass(tp,true)
     -- [まで] ターン終了時まで
     local e1=Effect.CreateEffect(e:GetHandler())
     e1:SetType(EFFECT_TYPE_SINGLE)
     e1:SetCode(EFFECT_SET_CLASS)
-    e1:SetValue(src:GetClasses()[1])
+    e1:SetValue(cls)
     e1:SetReset(RESET_PHASE+PHASE_END)
     tc:RegisterEffect(e1)
   end)

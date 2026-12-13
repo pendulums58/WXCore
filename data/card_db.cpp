@@ -189,6 +189,7 @@ std::string CardDb::class_name(uint32_t code, bool ja) const {
     if (it == class_names_.end()) return "?" + std::to_string(id);
     return ((ja || lang_ == "ja") && !it->second.ja.empty()) || it->second.ko.empty() ? it->second.ja : it->second.ko;
   };
+  if (!wx::class_sys(code)) return name(kClassRace, wx::class_race(code));  // 系統 0 = 種族만(클래스 선언 「＜天使＞」)
   std::string s = name(kClassSys, wx::class_sys(code));
   if (wx::class_race(code)) s += "\xEF\xBC\x9A" + name(kClassRace, wx::class_race(code));
   return s;

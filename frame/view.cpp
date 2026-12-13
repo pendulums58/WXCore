@@ -1162,6 +1162,25 @@ void App::draw_prompt() {
         ImGui::EndChild();
         break;
       }
+      if (r.hint == WX_HINT_CLASS) {  // 클래스 선언: 이 대전의 클래스 이름 목록, 이름으로 거른다
+        ImGui::SetNextItemWidth(300);
+        ImGui::InputTextWithHint("##class", wxstr(1613), announce_, sizeof announce_);
+        ImGui::BeginChild("classes", ImVec2(420, 260));
+        for (const auto& o : r.options) {
+          const std::string name = game_.db().class_name(o.value);
+          if (announce_[0] && name.find(announce_) == std::string::npos) continue;
+          ImGui::PushID(static_cast<int>(o.value));
+          const bool pressed = ImGui::Selectable(name.c_str());
+          ImGui::PopID();
+          if (pressed) {
+            announce_[0] = 0;
+            game_.respond({o.value});
+            break;
+          }
+        }
+        ImGui::EndChild();
+        break;
+      }
       if (r.max > 1) ImGui::TextDisabled(r.min == r.max ? wxstr(1490) : wxstr(1489), r.min, r.max);
       if (r.hint == WX_HINT_ZONE) ImGui::TextDisabled(wxstr(1488));
       for (const auto& o : r.options) {

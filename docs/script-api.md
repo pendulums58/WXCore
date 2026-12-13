@@ -307,6 +307,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.Awaken(c)` · `c:IsAwakened()` | 「このシグニは覚醒する」: 장의 앞면 시그니를 覚醒状態로(장을 떠나거나 뒷면이 되면 풀린다, WXDi-P05-041 FAQ 1). 이미 그 상태면 false |
 | `Duel.PlaceHastur(zone)` · `Duel.GetHastur(zone)` | 「シグニゾーン１つに【ハスターリク】１つを置く」: 시그니 존의 표식(카드가 아니다, 여러 개 놓인다) / 그 존의 개수. 【ハスターリク】의 【自】는 놓은 스크립트가 플레이어 효과로 건다(WXDi-P05-016) |
 | `aux.EVENT_KEYWORD_GAINED + code` | 「…を得たとき」: `aux.GrantKeyword`로 장의 시그니가 키워드를 얻었다(eg = 그 시그니) |
+| `Duel.AnnounceClass(p, full)` · `WX_HINT_CLASS` | 「クラス１つを宣言する」 → 클래스 코드(系統 << 16 \| 種族). 선택지는 이 대전의 카드가 가진 클래스. `full`이 아니면 種族만(＜天使＞ = ＜精像：天使＞·＜奏像：天使＞ 모두, PR-Di027 FAQ. `c:IsClass(cls >> 16, cls & 0xffff)`로 찾는다), `full`이면 「：」 앞까지(「宣言されたクラスを得る」 WX25-P1-058 FAQ 1). API 3.37 |
 | `c:GetUnderGroup()` `Duel.Exclude(g)` `Duel.GetCrushedCount(p)` | 밑의 카드 · 게임에서 제외 · 이 턴에 크러시된 p의 라이프 수 |
 | `aux.EichiCon(n)` | 「英知=Ｎ」 조건: `e:SetCondition(aux.EichiCon(7))` |
 | `Duel.SkipTurn(p)` | 「次の…ターンをスキップする」 |

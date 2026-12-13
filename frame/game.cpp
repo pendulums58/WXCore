@@ -503,6 +503,7 @@ void Game::show(int v, const uint8_t* m, size_t len) {
       }
       else if (hint == WX_HINT_DECLARE) f.declared += (f.declared.empty() ? "" : ", ") + std::to_string(val);
       else if (hint == WX_HINT_ANNOUNCE || hint == WX_HINT_BOND) f.declared += (f.declared.empty() ? "" : ", ") + db_.text_of(val).name;
+      else if (hint == WX_HINT_CLASS) f.declared += (f.declared.empty() ? "" : ", ") + db_.class_name(val);
     }
     if (!f.modes.empty() || !f.targets.empty() || !f.declared.empty()) fx_[v].push_back(std::move(f));
   } else if (!fx_mute_ && type == WX_MSG_TRIGGER) {
@@ -797,6 +798,7 @@ LogLine Game::describe(int view, const uint8_t* m, size_t len) {
         else if (hint == WX_HINT_TARGET && rtype == WX_REQ_SELECT_CARDS) add.targets.push_back(cid_of(v));
         else if (hint == WX_HINT_DECLARE) add.declared += (add.declared.empty() ? "" : ", ") + std::to_string(v);
         else if (hint == WX_HINT_ANNOUNCE || hint == WX_HINT_BOND) add.declared += (add.declared.empty() ? "" : ", ") + cname(v);
+        else if (hint == WX_HINT_CLASS) add.declared += (add.declared.empty() ? "" : ", ") + db_.class_name(v);
       }
       if (add.modes.empty() && add.targets.empty() && add.declared.empty()) return l;
       if (sd) {
@@ -862,6 +864,7 @@ const char* hint_name(uint32_t hint) {
     case WX_HINT_ANNOUNCE: return wxstr(1199);
     case WX_HINT_PILE: return wxstr(1198);
     case WX_HINT_BOND: return wxstr(1197);
+    case WX_HINT_CLASS: return wxstr(1613);
     case WX_HINT_RESONA: return wxstr(1196);
     default: return wxstr(1195);
   }

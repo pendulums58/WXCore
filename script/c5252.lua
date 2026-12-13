@@ -4,7 +4,7 @@
 -- ライフバースト：どちらか１つを選ぶ。①対戦相手のアップ状態のシグニ１体を対象とし、それをバニッシュする。②【エナチャージ１】
 local s,id=GetID()
 function s.initial_effect(c)
-  -- [の間] 【常】 근사: 「それぞれ共通する色」는 그 루리그들이 모두 가진 색이 하나 있다
+  -- [の間] 【常】 「それぞれ共通する色」: 그 루리그들이 모두 가진 색이 하나 있다(같은 문구의 WDK10-008 FAQ 2 「すべてが共通の色を持つ場合」)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_SINGLE)
   e1:SetDescription(aux.Ability(id,0))

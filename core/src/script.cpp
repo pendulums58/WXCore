@@ -2117,6 +2117,29 @@ int d_AnnounceCard(lua_State* L) {
   };
   return lua_yield(L, 0);
 }
+// Duel.AnnounceClass(p, full) → 선언한 클래스 코드(「クラス１つを宣言する」). 선택지는 이 대전의 카드가 가진 클래스.
+// full이 아니면 種族만(＜天使＞ = ＜精像：天使＞·＜奏像：天使＞ 모두, PR-Di027 FAQ), full이면 「：」 앞까지(「宣言されたクラスを得る」 WX25-P1-058 FAQ 1). 種族 없는 클래스는 그대로
+int d_AnnounceClass(lua_State* L) {
+  Duel& d = D(L);
+  Request r;
+  r.type = ReqType::SelectOption;
+  r.player = check_player(L, 1);
+  r.hint = HINT_CLASS;
+  const bool full = lua_toboolean(L, 2);
+  for (CardIdx i = 0; i < static_cast<CardIdx>(d.state.cards.size()); ++i)
+    for (uint32_t code : d.data(d.state.cards.get(i).cid).classes) {
+      const uint32_t v = full || !class_race(code) ? code : class_code(0, class_race(code));
+      if (std::find(r.options.begin(), r.options.end(), v) == r.options.end()) r.options.push_back(v);
+    }
+  std::sort(r.options.begin(), r.options.end());
+  luaL_argcheck(L, !r.options.empty(), 1, "선언할 클래스가 없음");
+  d.lua_request = std::move(r);
+  d.lua_reply = [](lua_State* T, const Response& res) {
+    lua_pushinteger(T, res.picks[0]);
+    return 1;
+  };
+  return lua_yield(L, 0);
+}
 int c_IsCardName(lua_State* L) {
   Duel& d = D(L);
   auto key = [&](Cid cid) { const Cid a = d.data(cid).alias; return a ? a : cid; };
@@ -2883,7 +2906,7 @@ void Duel::init_lua() {
                                         {"GetCoin", d_GetCoin}, {"GetAttackCount", d_GetAttackCount}, {"EndMainPhase", d_EndMainPhase}, {"AddAttackPhase", d_AddAttackPhase}, {"IsExtraAttackPhase", d_IsExtraAttackPhase}, {"EndAttackPhase", d_EndAttackPhase}, {"SendToCheck", d_SendToCheck}, {"RaiseEvent", d_RaiseEvent}, {"Unride", d_Unride}, {"Grow", d_Grow}, {"SuppressOpponent", d_SuppressOpponent}, {"GetDrawCount", d_GetDrawCount}, {"GetBouncedCount", d_GetBouncedCount}, {"AddCraft", d_AddCraft}, {"LoseGranted", d_LoseGranted}, {"AddCoin", d_AddCoin}, {"GetSubscribers", d_GetSubscribers}, {"GainBarrier", d_GainBarrier}, {"GetBarrier", d_GetBarrier}, {"PlaceLimitUpper", d_PlaceLimitUpper}, {"HasLimitUpper", d_HasLimitUpper}, {"Lose", d_Lose}, {"GainAbilities", d_GainAbilities}, {"GainLayer", d_GainLayer}, {"RemoveZone", d_RemoveZone}, {"RestoreZone", d_RestoreZone}, {"FireTrigger", d_FireTrigger}, {"GetMovedByOpp", d_GetMovedByOpp}, {"GetEnaTrashedByOpp", d_GetEnaTrashedByOpp}, {"GetDeckTrashedCount", d_GetDeckTrashedCount}, {"GetGrowCount", d_GetGrowCount}, {"AddSubscribers", d_AddSubscribers},
                                         {"SendToDeckPosition", d_SendToDeckPosition},
                                         {"SendToDeckShuffle", d_SendToDeckShuffle}, {"RevealCards", d_RevealCards},
-                                        {"MoveSigni", d_MoveSigni}, {"Cheer", d_Cheer}, {"BecomeCopy", d_BecomeCopy}, {"Flip", d_Flip}, {"GetAttackZone", d_GetAttackZone}, {"AnnounceNumber", d_AnnounceNumber},
+                                        {"MoveSigni", d_MoveSigni}, {"Cheer", d_Cheer}, {"BecomeCopy", d_BecomeCopy}, {"Flip", d_Flip}, {"GetAttackZone", d_GetAttackZone}, {"AnnounceNumber", d_AnnounceNumber}, {"AnnounceClass", d_AnnounceClass},
                                         {"SelectOrder", d_SelectOrder}, {"GetDeckMovedCount", d_GetDeckMovedCount},
                                         {"HasGate", d_HasGate}, {"PlaceGate", d_PlaceGate},
                                         {"BloodArm", d_BloodArm}, {"GetSpellsUsedCount", d_GetSpellsUsedCount}, {"GetRefreshCount", d_GetRefreshCount}, {"Damage", d_Damage}, {"GetBanishedCount", d_GetBanishedCount}, {"FireLifeBurst", d_FireLifeBurst}, {"IsExtraTurn", d_IsExtraTurn}, {"GetDownLog", d_GetDownLog}, {"ExtraTurn", d_ExtraTurn}, {"EndTurn", d_EndTurn}, {"UseFree", d_UseFree}, {"UseExceedFree", d_UseExceedFree}, {"GetFieldTrashedCount", d_GetFieldTrashedCount}, {"GetLeftFieldThisPhase", d_GetLeftFieldThisPhase}, {"GetEnaPlacedThisTurn", d_GetEnaPlacedThisTurn}, {"SwapSigni", d_SwapSigni}, {"IsPlayerAffected", d_IsPlayerAffected}, {"GetPaidEna", d_GetPaidEna}, {"GrowByEffect", d_GrowByEffect}, {"CenterGrewThisTurn", d_CenterGrewThisTurn}, {"SetSeed", d_SetSeed}, {"Bloom", d_Bloom}, {"Reface", d_Reface}, {"SetMagicBox", d_SetMagicBox}, {"GetMagicBox", d_GetMagicBox}, {"OpenMagicBox", d_OpenMagicBox}, {"TrashMagicBox", d_TrashMagicBox}, {"GetDeckbottomGroup", d_GetDeckbottomGroup}, {"NegateAttack", d_NegateAttack}, {"PutKey", d_PutKey}, {"Ride", d_Ride}, {"SetTrap", d_SetTrap}, {"OpenTrap", d_OpenTrap}, {"FireTrapIcon", d_FireTrapIcon}, {"GetTrap", d_GetTrap}, {"FireTrapOf", d_FireTrapOf}, {"GetAttacker", d_GetAttacker}, {"Rearrange", d_Rearrange}, {"PayEna", d_PayEna}, {"CanPutAll", d_CanPutAll}, {"CanPutInstead", d_CanPutInstead},

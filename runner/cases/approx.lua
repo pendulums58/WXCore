@@ -2166,3 +2166,58 @@ end]])
   end
   t:expect(t:power(x) == 1000, "상대 자신의 효과는 그대로(－1000): " .. t:power(x))
 end)
+
+-- ── 클래스 선언 ──
+
+local ANGEL, ARMX = 909713, 909714
+local SEIZOU_TENSHI = (SYS_SEIZOU << 16) | RACE_TENSHI
+
+case("Duel.AnnounceClass: 찾기용은 種族만(＜天使＞), full이면 「：」 앞까지(＜精像：天使＞). 선택지는 이 대전의 클래스", "PR-Di027 FAQ, WX25-P1-058 FAQ 1, 용어집: クラス", function(t)
+  base(t)
+  t:card{cid = ANGEL, power = 1000, level = 1, color = COLOR_WHITE, classes = {"精像：天使"}}
+  local PROBE = 909715
+  t:card{cid = PROBE, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(PROBE, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  for i,full in ipairs{false,true} do
+    local e1=Effect.CreateEffect(c)
+    e1:SetType(EFFECT_TYPE_IGNITION)
+    e1:SetRange(LOCATION_SZONE)
+    e1:SetOperation(function(e,tp) DECLARED=Duel.AnnounceClass(tp,full) end)
+    c:RegisterEffect(e1)
+  end
+end]])
+  t:put(ANGEL, 0, "signi_right")
+  local p = t:put(PROBE, 0, "signi_left")
+  main(t)
+  for i, want in ipairs{RACE_TENSHI, SEIZOU_TENSHI} do
+    t:expect(t:answer(t:action(ACT_ABILITY, p, i - 1)) and until_hint(t, HINT_CLASS), "선언 요청")
+    local has = false
+    for _, v in ipairs(t:request().options) do has = has or v == want end
+    t:expect(has, "선택지에 " .. want)
+    t:expect(t:answer(want) and until_hint(t, HINT_MAIN) and t:global("DECLARED") == want, "고른 클래스를 돌려준다")
+  end
+end)
+
+case("コードラビリンス　タビノトビラ: 선언한 클래스(「：」 앞까지)로 바뀐다", "WX25-P1-058 FAQ 1", function(t)
+  base(t)
+  t:card{cid = ANGEL, power = 1000, level = 1, color = COLOR_WHITE, classes = {"精像：天使"}}
+  t:card{cid = ARMX, power = 3000, level = 1, color = COLOR_RED, classes = {"精武：アーム"}}
+  t:put(t:no("WX25-P1-058"), 0, "signi_left")
+  t:put(ANGEL, 0, "signi_right")
+  local x = t:put(ARMX, 1, "signi_center")
+  t:put(WS, 0, "ena")
+  t:begin(0, PHASE_ATTACK)
+  for _ = 1, 30 do
+    t:step()
+    local r = t:request()
+    if not r or r.hint == HINT_ATTACK_SIGNI or r.hint == HINT_PRE_ATTACK then break end
+    if r.hint == HINT_TARGET then t:answer(x)
+    elseif r.hint == HINT_SCRIPT then t:answer(1)
+    elseif r.hint == HINT_CLASS then t:answer(SEIZOU_TENSHI)
+    else t:answer(table.unpack(r.options, 1, math.max(r.min, 1))) end
+  end
+  local st = t:card_state(x)
+  t:expect(#st.classes == 1 and st.classes[1] == SEIZOU_TENSHI, "＜精像：天使＞만 가진다: " .. table.concat(st.classes, ","))
+end)
