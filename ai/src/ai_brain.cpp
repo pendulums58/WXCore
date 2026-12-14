@@ -128,6 +128,54 @@ bool Brain::front_open(uint16_t zone) {
   return front == kNoZone || f_->zone(front).empty();
 }
 
+bool Brain::pointless(const Option& o) {
+  if (!guard_ || o.kind != WX_ACT_USE || !o.handle) return false;
+  const wx_card_info* c = f_->card(o.handle);
+  if (!c || !(card_static(c->cid).type & (kArts | kSpell | kPiece))) return false;
+  const ArtsProfile& p = profile(c->cid);
+  if (p.needs_targets) {
+    bool any = false;
+    for (const auto& z : f_->zones())
+      if (z.front != kNoZone && z.owner == 1 - me_ && !f_->zone(z.id).empty()) any = true;
+    if (!any) return true;
+  }
+  if (p.grow_skip_level) {
+    const auto l = cards_in(me_, "lrig_center");
+    if (l.empty() || static_cast<int>(l.back()->level) != p.grow_skip_level) return true;
+  }
+  return false;
+}
+
+void Brain::guard_mask(const wxframe::FieldModel& f, const Request& r, std::vector<uint8_t>& blocked) {
+  if (!reader_ || r.type != WX_REQ_SELECT_ACTION) return;
+  f_ = &f;
+  for (size_t i = 0; i < r.options.size() && i < blocked.size(); ++i)
+    if (pointless(r.options[i])) blocked[i] = 1;
+}
+
+size_t Brain::better_zone(const wxframe::FieldModel& f, const Request& r, size_t i) {
+  if (!guard_ || !reader_ || r.type != WX_REQ_SELECT_ACTION || i >= r.options.size()) return i;
+  f_ = &f;
+  const Option& o = r.options[i];
+  // 빈 칸에 낼 때만(겹쳐 내기·라이즈는 신경망이 고른 그대로)
+  if (o.kind != WX_ACT_PLAY_SIGNI || !f.zone(o.zone).empty()) return i;
+  const wx_card_info* c = f.card(o.handle);
+  if (!c) return i;
+  const int power = card_static(c->cid).power;
+  size_t best = i;
+  double best_sc = place_score(o.zone, power, c->cid);
+  for (size_t j = 0; j < r.options.size(); ++j) {
+    const Option& x = r.options[j];
+    if (j == i || x.kind != WX_ACT_PLAY_SIGNI || x.handle != o.handle || !f.zone(x.zone).empty()) continue;
+    const double sc = place_score(x.zone, power, c->cid);
+    if (sc > best_sc + 1e-9) {
+      best_sc = sc;
+      best = j;
+    }
+  }
+  return best;
+}
+
 double Brain::place_score(uint16_t zone, int power, uint32_t cid) {
   // 정면이 비면 다음 턴 어택이 대미지, 정면이 나보다 약하면 바니시, 세면 막기만 한다(라이프가 적을수록 막는 값이 크다)
   const uint16_t front = zone < f_->zones().size() ? f_->zones()[zone].front : kNoZone;
@@ -1065,7 +1113,7 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
     }
     const ActKey key{o.kind, cid, o.kind == WX_ACT_PLAY_SIGNI ? o.zone : o.effect};
     if (o.kind != WX_ACT_END) {
-      if (failed_.count(key)) sc = -1e6;
+      if (failed_.count(key) || pointless(o)) sc = -1e6;
       if (auto u = used_.find(key); u != used_.end()) sc -= w_["act_repeat"] * u->second;
     }
     Explain e;

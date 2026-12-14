@@ -46,6 +46,7 @@ const wxai_card_props* read_props(void*, uint32_t cid) { return wxtest::ai_props
 
 // ai/data/weights.json(없으면 빈 문자열 → 기본값)
 std::string g_weights_path;  // --weights(비우면 ai/data/weights.json)
+bool g_guard_ab = false;     // --guard-ab
 std::string g_weights_ab;    // --weights-ab: AI 자리(판마다 번갈아)만 쓰는 가중치 내용(특징 추가 전후 비교)
 std::string g_card_values_ab;  // --card-values-ab: AI 자리만 쓰는 카드 점수표 내용(표끼리 비교)
 std::string g_action_model_ab;  // --action-model-ab: AI 자리만 쓰는 행동 이득 모델 내용(표·모델을 같이 바꿔 비교)
@@ -202,6 +203,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
     ao.seed = mix(seed * 2 + p);
     ao.player = p;
     ao.flags = judged[p] ? 0 : WXAI_FLAG_RANDOM;
+    if (g_guard_ab && p != ai_seat) ao.flags |= WXAI_FLAG_NO_GUARD;
     ao.card_reader = wxfuzz::read_real_card;
     ao.props_reader = read_props;
     lists[p].assign(deck[p].main.begin(), deck[p].main.end());
@@ -341,7 +343,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
         branch->ended = true;
         branch->winner = winner;
       }
-      if (ai_vs_ai && exec != Exec::AB && g_weights_ab.empty() && g_card_values_ab.empty() && g_action_model_ab.empty() && g_policy_ab.empty() && !seat_weights ? winner == 0 : winner == ai_seat) ++sum.ai_wins;
+      if (ai_vs_ai && exec != Exec::AB && !g_guard_ab && g_weights_ab.empty() && g_card_values_ab.empty() && g_action_model_ab.empty() && g_policy_ab.empty() && !seat_weights ? winner == 0 : winner == ai_seat) ++sum.ai_wins;
       sum.turns += turns;
       for (int p = 0; p < 2; ++p)
         if (judged[p]) sum.rejections += wxai_rejections(ai[p]);
@@ -575,6 +577,7 @@ Summary run(const Options& opt) {
     return bad;
   }
   g_weights_path = opt.weights;
+  g_guard_ab = opt.guard_ab;
   g_weights_ab.clear();
   if (!opt.weights_ab.empty()) {
     std::ifstream f(opt.weights_ab, std::ios::binary);
@@ -615,7 +618,7 @@ Summary run(const Options& opt) {
     }
   };
   // ai_wins를 세는 자리: AI 대 랜덤·비교(--*-ab, executor AB)는 AI 자리, 그냥 AI 대 AI는 0번 자리
-  const bool ab = opt.exec == Exec::AB || !g_weights_ab.empty() || !g_card_values_ab.empty() || !g_action_model_ab.empty() ||
+  const bool ab = opt.exec == Exec::AB || g_guard_ab || !g_weights_ab.empty() || !g_card_values_ab.empty() || !g_action_model_ab.empty() ||
                   !g_policy_ab.empty();
   auto counted_seat = [&](int ai_seat) { return opt.ai_vs_ai && !ab ? 0 : ai_seat; };
   if (!opt.verbose && !opt.trace && wxpar::threads() > 1) {

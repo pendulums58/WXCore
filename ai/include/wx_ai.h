@@ -81,6 +81,7 @@ typedef struct wxai_token {
 
 /* 판단 없이 후보 모양에 맞춘 무작위로 답한다(러너의 랜덤 상대, 학습 리그의 랜덤 상대) */
 #define WXAI_FLAG_RANDOM 0x1
+#define WXAI_FLAG_NO_GUARD 0x2  /* 헛수 가드(헛쓰는 아츠·레벨이 안 맞는 그로우 보조·빈 칸 고르기)를 끈다. 비교(--guard-ab)용 */
 
 /* wxai_respond 결과 */
 #define WXAI_ANSWER 0      /* picks를 wx_set_response로 */

@@ -62,9 +62,11 @@ CardProps props_from_text(const std::string& t, const std::function<std::string(
 }
 
 std::string encode_arts(const ArtsProfile& p) {
-  if (p.clauses.empty() && !p.modal && !p.variable && !p.idle_on_own_turn) return {};
+  if (p.clauses.empty() && !p.modal && !p.variable && !p.idle_on_own_turn && !p.grow_skip_level) return {};
   std::ostringstream o;
-  o << (p.modal ? 1 : 0) << ' ' << (p.variable ? 1 : 0) << ' ' << (p.idle_on_own_turn ? 1 : 0);
+  // 머리 칸 끝에 덧붙인다(2026-12-14 needs_targets·grow_skip_level. 예전 해석기는 앞의 셋만 읽는다)
+  o << (p.modal ? 1 : 0) << ' ' << (p.variable ? 1 : 0) << ' ' << (p.idle_on_own_turn ? 1 : 0) << ' ' << (p.needs_targets ? 1 : 0) << ' '
+    << p.grow_skip_level;
   for (const ArtsClause& c : p.clauses)
     o << '|' << static_cast<int>(c.kind) << ',' << c.count << ',' << c.minus << ',' << c.level_sum << ',' << c.max_power << ',' << c.min_power;
   return o.str();
@@ -76,9 +78,11 @@ ArtsProfile decode_arts(const std::string& s) {
   std::istringstream in(s);
   std::string head;
   std::getline(in, head, '|');
-  int m = 0, v = 0, i = 0;
+  int m = 0, v = 0, i = 0, t = 0, g = 0;
   std::istringstream h(head);
-  h >> m >> v >> i;
+  h >> m >> v >> i >> t >> g;
+  p.needs_targets = t != 0;
+  p.grow_skip_level = g;
   p.modal = m != 0;
   p.variable = v != 0;
   p.idle_on_own_turn = i != 0;

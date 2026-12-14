@@ -114,17 +114,19 @@ ArtsProfile parse_arts(const std::string& ja) {
   const std::string t = strip_quotes(normalize(ja));
   p.modal = has(t, "以下の") && has(t, "選ぶ");
   bool other = false, this_turn_ban = true;  // 어택 금지 말고 다른 효과 문장이 있나, 어택 금지가 모두 이번 턴뿐인가
+  bool side = false, future = false;         // 상대 시그니 말고 다른 효과 문장이 있나, 「次の」(나중에 거는 효과)가 있나
   for (const std::string& s : sentences(t)) {
     // 코스트·사용 조건 문장은 효과가 아니다
     const bool rule = has(s, "使用コスト") || has(s, "使用する際") || has(s, "ベット") || has(s, "アンコール") || has(s, "使用できない");
     if (!has(s, "対戦相手") || !has(s, "シグニ")) {
-      if (!rule) other = true;
+      if (!rule) other = side = true;
       continue;
     }
+    if (has(s, "次の")) future = true;
     // 조건이 맞으면 바뀌거나 더하는 문장은 믿지 않는다(기본 면 수만)
     if (has(s, "代わりに") || has(s, "追加で")) {
       p.variable = true;
-      other = true;
+      other = side = true;
       continue;
     }
     if (has(s, "場合")) p.variable = true;
@@ -156,13 +158,17 @@ ArtsProfile parse_arts(const std::string& ja) {
     } else if (has(s, "凍結")) {
       c.kind = ArtsClause::Freeze;
     } else {
-      if (!rule) other = true;
+      if (!rule) other = side = true;
       continue;  // 상대 시그니가 나오지만 거는 효과가 아니다(조건 등)
     }
     if (c.kind != ArtsClause::NoAttack) other = true;
     p.clauses.push_back(c);
   }
   p.idle_on_own_turn = !p.clauses.empty() && !p.modal && !other && this_turn_ban;
+  p.needs_targets = !p.clauses.empty() && !p.modal && !side && !future;
+  if (has(t, "レベルを無視して") && has(t, "グロウ"))
+    for (int n = 1; n <= 5 && !p.grow_skip_level; ++n)
+      if (has(t, ("レベル" + std::to_string(n) + "のルリグ").c_str())) p.grow_skip_level = n;
   return p;
 }
 

@@ -345,6 +345,8 @@ int main(int argc, char** argv) {
         o.policy = argv[++i];
       else if (std::strcmp(argv[i], "--policy-ab") == 0 && i + 1 < argc)
         o.policy_ab = argv[++i];
+      else if (std::strcmp(argv[i], "--guard-ab") == 0)
+        o.guard_ab = true;
       else if (std::strcmp(argv[i], "--policy-temp") == 0 && i + 1 < argc)
         o.policy_temp = static_cast<float>(std::atof(argv[++i]));
       else if (std::strcmp(argv[i], "--action-model-ab") == 0 && i + 1 < argc)
@@ -382,7 +384,7 @@ int main(int argc, char** argv) {
     }
     std::printf("ai %d판(%s): 실패 %d, %s %d승(%.1f%%), 평균 %.1f턴, 결정 평균 %.3fms·최대 %.1fms, 요청 %llu·거부 %llu\n",
                 s.games, o.ai_vs_ai ? "AI 대 AI" : "AI 대 랜덤", s.failed,
-                o.exec == wxaimatch::Exec::AB ? "executor 쪽" : !o.weights_ab.empty() ? "--weights-ab 쪽" : !o.card_values_ab.empty() || !o.action_model_ab.empty() ? "--card-values-ab·--action-model-ab 쪽" : !o.policy_ab.empty() ? "--policy-ab 쪽" : o.ai_vs_ai ? "0번 자리" : "AI", s.ai_wins,
+                o.exec == wxaimatch::Exec::AB ? "executor 쪽" : o.guard_ab ? "--guard-ab 쪽" : !o.weights_ab.empty() ? "--weights-ab 쪽" : !o.card_values_ab.empty() || !o.action_model_ab.empty() ? "--card-values-ab·--action-model-ab 쪽" : !o.policy_ab.empty() ? "--policy-ab 쪽" : o.ai_vs_ai ? "0번 자리" : "AI", s.ai_wins,
                 ok ? 100.0 * s.ai_wins / ok : 0.0, ok ? double(s.turns) / ok : 0.0,
                 s.requests ? s.total_ms / s.requests : 0.0, s.max_ms, static_cast<unsigned long long>(s.requests),
                 static_cast<unsigned long long>(s.rejections));

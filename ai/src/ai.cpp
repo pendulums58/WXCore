@@ -127,6 +127,7 @@ struct wxai {
   std::vector<uint8_t> nn_blocked() {
     std::vector<uint8_t> blocked(option_count(), 0);
     if (net.empty() || req.type != WX_REQ_SELECT_ACTION) return blocked;
+    brain.guard_mask(field, req, blocked);  // 헛쓰는 행동(사용자 관전 2026-12-14). 아래 반복 막기는 |=로 더한다
     if (field.game().turn_count != nn_turn) {
       nn_turn = field.game().turn_count;
       nn_uses.clear();
@@ -135,7 +136,7 @@ struct wxai {
     for (size_t i = 0; i < req.options.size(); ++i)
       if (req.options[i].kind != WX_ACT_END) {
         const auto it = nn_uses.find(act_key(i));
-        blocked[i] = nn_failed.count(act_key(i)) || (it != nn_uses.end() && it->second >= kNnMaxUses);
+        blocked[i] |= nn_failed.count(act_key(i)) || (it != nn_uses.end() && it->second >= kNnMaxUses);
       }
     return blocked;
   }
@@ -189,6 +190,8 @@ struct wxai {
         break;
       }
       if (action) {
+        // 빈 칸 고르기는 정면 상황으로(사용자 관전 2026-12-14). 뽑기(학습 기록, 온도 > 0)에서는 바꾸지 않는다: 기록한 확률과 어긋난다
+        if (opt.policy_temp <= 0) pick = brain.better_zone(field, req, pick);
         nn_last = act_key(pick);
         nn_last_valid = true;
         ++nn_uses[nn_last];
@@ -265,6 +268,7 @@ wxai* wxai_create(const wxai_options* opt) {
   std::vector<uint32_t> deck(opt->deck, opt->deck + (opt->deck ? opt->n_deck : 0));
   ai->deck = deck;
   ai->brain.setup(opt->player, opt->card_reader, opt->props_reader, opt->card_user, deck, opt->weights_json);
+  ai->brain.set_guard(!(opt->flags & WXAI_FLAG_NO_GUARD));
   if (opt->card_values_json) ai->brain.set_card_values(opt->card_values_json);
   if (opt->action_tags_json) ai->brain.set_action_tags(opt->action_tags_json);
   if (opt->action_model_json) ai->brain.set_action_model(opt->action_model_json);

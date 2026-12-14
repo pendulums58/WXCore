@@ -53,6 +53,10 @@ class Brain {
   const std::string& executor_error() const { return exec_.last_error(); }
   bool choose(const wxframe::FieldModel& f, const Request& r, Rng& rng, std::vector<uint32_t>& out);
   bool choose_base(const Request& r, std::vector<uint32_t>& out);
+  // 신경망 정책 위의 가드(사용자 관전 2026-12-14): 헛쓰는 행동을 가리고(blocked[i] = 1), 시그니를 낼 빈 칸은 정면 상황으로 다시 고른다
+  void guard_mask(const wxframe::FieldModel& f, const Request& r, std::vector<uint8_t>& blocked);
+  void set_guard(bool on) { guard_ = on; }
+  size_t better_zone(const wxframe::FieldModel& f, const Request& r, size_t i);
   double bonus(size_t i) const {
     auto it = bonus_.find(i);
     return it == bonus_.end() ? 0 : it->second;
@@ -143,6 +147,8 @@ class Brain {
   // 효과 설명 번호(cid×32+16+줄)의 능력 줄이 mask(down_cost·key_leave)에 든다
   bool line_has(uint32_t cid, uint32_t desc, uint16_t CardProps::*mask);
   double place_score(uint16_t zone, int power, uint32_t cid);  // 시그니를 그 칸에 낼 때(정면 상황)
+  bool guard_ = true;  // WXAI_FLAG_NO_GUARD면 false
+  bool pointless(const Option& o);  // 지금 쓰면 아무 일도 없는 아츠·스펠·피스(상대 장이 비었는데 상대 시그니에게만 거는 것, 레벨이 안 맞는 그로우 보조)
   bool down_user(uint32_t cid);  // 「《ダウン》」이 코스트인 【起】가 있다(어택보다 능력이 본업)
   bool front_open(uint16_t zone);
   uint32_t restrictions(uint32_t cid);  // 그 카드가 거는 제약 종류(비트)

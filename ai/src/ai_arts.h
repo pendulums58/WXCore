@@ -26,6 +26,10 @@ struct ArtsProfile {
   bool variable = false;            // 「代わりに」 등으로 면 수가 바뀐다(기본 면 수만 담았다)
   // 효과가 「ターン終了時まで」(이번 턴) 어택 금지뿐이다(다른 효과 문장 없음): 내 턴에 쓰면 아무 일도 없다(ナンバー・バインド 등)
   bool idle_on_own_turn = false;
+  // 효과가 모두 지금 장의 상대 시그니에게만 건다(「次の」 없음, 모드 아님): 상대 장이 비면 아무 일도 없다(사용자 관전 2026-12-14)
+  bool needs_targets = false;
+  // 「レベルNのルリグが…レベルを無視してグロウ」(ビカム・ユアセルフ): 센터가 레벨 N이 아니면 헛쓴다(사용자 관전 2026-12-14). 0 = 없음
+  int grow_skip_level = 0;
   bool interacts() const { return !clauses.empty(); }
   // 상대 시그니(파워, 레벨) 가운데 몇 체의 면을 비울 수 있나(Minus는 파워 이하만)
   int clear_capacity(const std::vector<std::pair<int, int>>& targets) const;

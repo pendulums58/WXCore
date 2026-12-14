@@ -27,6 +27,7 @@ struct Options {
   std::string action_model_ab;  // AI 자리만 이 행동 이득 모델 파일(다른 자리는 ai/data/action_model.json). ai_wins는 그 자리의 승수
   // 신경망 정책 파일(.wxn, ai-design 3-7): policy는 판단하는 두 자리 모두, policy_ab는 AI 자리만(ai_wins는 그 자리의 승수). temp 0 = 가장 높은 후보
   std::string policy, policy_ab;
+  bool guard_ab = false;  // --guard-ab: AI 자리만 헛수 가드를 켠다(나머지는 WXAI_FLAG_NO_GUARD)
   float policy_temp = 0;
   bool verbose = false;     // 판마다 시드·덱·결과
   bool trace = false;       // 전체 뷰 메시지·응답을 전부 찍는다

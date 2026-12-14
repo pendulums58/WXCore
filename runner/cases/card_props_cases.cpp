@@ -36,6 +36,16 @@ TEST_CASE("card props: 텍스트에서 속성을 읽는 규칙(빌드 도구)", 
   const ArtsProfile a = parse_arts("対戦相手のパワー10000以下のシグニ２体を対象とし、それらをバニッシュする。");
   const ArtsProfile b = decode_arts(encode_arts(a));
   CHECK(b.clauses.size() == 1 && b.clauses[0].count == 2 && b.clauses[0].max_power == 10000 && b.describe() == a.describe());
+  // 상대 시그니에게만 거는 아츠는 대상이 있어야 한다(사용자 관전 2026-12-14). 「次の」·다른 효과 문장이 있으면 아니다
+  CHECK(a.needs_targets && b.needs_targets);
+  CHECK(!parse_arts("次の対戦相手のターンの間、対戦相手のシグニはアタックできない。").needs_targets);
+  CHECK(!parse_arts("対戦相手のシグニ１体を対象とし、それをバニッシュする。カードを１枚引く。").needs_targets);
+  // ビカム・ユアセルフ(PR-477): 레벨 3에서만
+  const ArtsProfile by = parse_arts("以下の３つから２つまで選ぶ。①このカードをあなたのセンタールリグの下に置く。②次のあなたのグロウフェイズの間、"
+                                    "あなたのルリグがそのカードと完全に同一のルリグタイプを持つルリグにグロウする場合、グロウコストを支払わずにグロウできる。"
+                                    "③次のあなたのグロウフェイズの間、あなたのレベル３のルリグがそのカードと完全に同一のルリグタイプを持つルリグにグロウする場合、レベルを無視してグロウできる。");
+  CHECK(by.grow_skip_level == 3 && decode_arts(encode_arts(by)).grow_skip_level == 3);
+  CHECK(decode_arts("0 0 0|0,2,0,0,10000,0").clauses.size() == 1);  // 예전 형식(머리 칸 셋)도 읽는다
   int8_t m[32] = {};
   decode_modes("0:3,5:2", m);
   CHECK(m[0] == 3 && m[5] == 2 && m[1] == 0);
