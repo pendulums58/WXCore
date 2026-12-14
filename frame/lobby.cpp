@@ -216,6 +216,7 @@ void App::draw_host(ImVec2 size) {
     ImGui::EndCombo();
   }
   ImGui::Checkbox(wxstr(1274), &room_check_);
+  ImGui::Checkbox(wxstr(1635), &room_time_);
   if (ImGui::Button(wxstr(1302), ImVec2(140, 0))) {
     host_ = std::make_unique<OnlineHost>(db_, game_);
     online_error_.clear();
@@ -224,7 +225,7 @@ void App::draw_host(ImVec2 size) {
       host_.reset();
     } else {
       host_->set_avatar(avatar_);  // open이 방 상태를 새로 만들므로 그 뒤에
-      host_->set_rules(kRoomFormats[room_format_], room_mayu_, room_check_);
+      host_->set_rules(kRoomFormats[room_format_], room_mayu_, room_check_, room_time_);
     }
   }
   ImGui::SameLine();
@@ -414,6 +415,7 @@ void App::draw_room(ImVec2 size) {
   ImGui::SeparatorText(wxstr(1275));
   ImGui::TextDisabled(wxstr(1619), format_label(room.format), room.mayu_id.empty() ? wxstr(1617) : room.mayu_name.c_str());
   ImGui::TextDisabled(wxstr(1273), room.check_decks ? wxstr(1272) : wxstr(1271));
+  ImGui::TextDisabled(wxstr(1636), room.time_limit ? wxstr(1272) : wxstr(1271));
   ImGui::EndChild();
 
   ImGui::SameLine();

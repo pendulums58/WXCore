@@ -349,6 +349,14 @@ void App::draw_middle_bar(ImVec2 a, ImVec2 b) {
   if (game_.ended()) {
     std::snprintf(buf, sizeof buf, wxstr(1164), game_.winner() + 1);
     text_center(dl, fs * 1.2f, ImVec2((a.x + b.x) / 2, (a.y + b.y) / 2), IM_COL32(255, 215, 60, 255), buf);
+  } else if (const ClockState* c = host_ && host_->is_open() ? &host_->clock() : guest_ ? &guest_->clock() : nullptr; c && c->on) {
+    // 시간 제한: 가운데에 「P1 2:41  P2 3:00」. 고르는 사람은 밝게, 30초 아래는 빨갛게
+    for (int p = 0; p < 2; ++p) {
+      const int s = (std::max(0, c->left_ms[p]) + 999) / 1000;
+      std::snprintf(buf, sizeof buf, "P%d %d:%02d", p + 1, s / 60, s % 60);
+      const ImU32 col = s <= 30 && c->player == p ? IM_COL32(255, 90, 90, 255) : c->player == p ? kText : kFaint;
+      text_center(dl, fs * 1.1f, ImVec2((a.x + b.x) / 2 + (p ? 70.0f : -70.0f), (a.y + b.y) / 2), col, buf);
+    }
   }
   // 오른쪽 버튼
   const float bh = b.y - a.y - 8;

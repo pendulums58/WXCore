@@ -2,6 +2,7 @@
 
 #include "strings.h"
 #include <algorithm>
+#include <chrono>
 
 #include "deck_check.h"
 
@@ -41,7 +42,7 @@ std::vector<uint8_t> encode_room(const RoomState& r) {
   for (const auto& s : r.spectators) w.str(s);
   w.u8(r.host_watching).u8(r.in_duel).u8(r.check_decks).u8(r.locked);
   for (const auto& s : r.seat) w.str(s.avatar);  // 끝에 덧붙임(예전 클라이언트는 무시)
-  w.str(r.format).str(r.mayu_id).str(r.mayu_name);
+  w.str(r.format).str(r.mayu_id).str(r.mayu_name).u8(r.time_limit);
   return w.b;
 }
 
@@ -66,6 +67,7 @@ RoomState decode_room(PacketReader& r) {
   s.format = r.str();
   s.mayu_id = r.str();
   s.mayu_name = r.str();
+  s.time_limit = r.u8() != 0;
   return s;
 }
 
@@ -221,7 +223,51 @@ const char* format_label(const std::string& format) {
   return wxstr(1615);
 }
 
-void OnlineHost::set_rules(const std::string& format, const std::string& mayu_id, bool check_decks) {
+// 시간 제한(docs/server-design.md 5): 턴이 바뀌면 둘 다 3분, 고를 차례인 사람만 줄고, 받아들여진 응답마다 +3초(3분 상한).
+// 0이 되면 시간 초과로 진다. 코어는 시간을 모른다(결정적이어야 한다)
+void OnlineHost::tick_clock() {
+  if (!clock_.on || !game_.running() || game_.ended() || !game_.duel()) return;
+  const int64_t now = now_ms ? now_ms()
+                             : std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+  wx_game_info gi{};
+  wx_query_game(game_.duel(), &gi);
+  if (gi.turn_count != clock_turn_) {
+    clock_turn_ = gi.turn_count;
+    clock_.left_ms[0] = clock_.left_ms[1] = kTurnTimeMs;
+  }
+  // 응답이 받아들여졌으면(취소·항복 말고) 그 사람에게 +3초
+  const auto& steps = game_.record().steps;
+  if (steps.size() > clock_steps_) {
+    const auto& last = steps.back();
+    if (!last.cancel && last.surrender < 0 && clock_.player >= 0)
+      clock_.left_ms[clock_.player] = std::min(kTurnTimeMs, clock_.left_ms[clock_.player] + kResponseBonusMs);
+    clock_steps_ = steps.size();
+  }
+  const auto& req = game_.core_request();
+  const int p = req ? static_cast<int>(req->player) : -1;
+  if (p >= 0 && p == clock_.player) clock_.left_ms[p] -= static_cast<int32_t>(std::min<int64_t>(now - clock_last_, kTurnTimeMs));
+  clock_.player = p;
+  clock_last_ = now;
+  if (p >= 0 && clock_.left_ms[p] <= 0) {
+    clock_.left_ms[p] = 0;
+    game_.surrender(p, WX_WIN_TIMEOUT);
+    clock_.player = -1;
+  }
+  // 초가 바뀌거나 고르는 사람이 바뀌면 알린다
+  auto sec = [](int32_t ms) { return (ms + 999) / 1000; };
+  if (clock_.player != clock_sent_.player || sec(clock_.left_ms[0]) != sec(clock_sent_.left_ms[0]) ||
+      sec(clock_.left_ms[1]) != sec(clock_sent_.left_ms[1])) {
+    clock_sent_ = clock_;
+    broadcast(kTime, PacketWriter()
+                         .u8(clock_.player < 0 ? 0xFF : static_cast<uint32_t>(clock_.player))
+                         .u32(static_cast<uint32_t>(clock_.left_ms[0]))
+                         .u32(static_cast<uint32_t>(clock_.left_ms[1]))
+                         .b);
+  }
+}
+
+void OnlineHost::set_rules(const std::string& format, const std::string& mayu_id, bool check_decks, bool time_limit) {
+  room_.time_limit = time_limit;
   room_.format = format;
   room_.mayu_id = mayu_id;
   room_.mayu_name.clear();
@@ -277,6 +323,7 @@ void OnlineHost::poll() {
     w.u32(kProtocol).u16(net_port_).str(room_.room_name).str(room_.host_name).u8(static_cast<uint8_t>((seat_[0] != 0) + (seat_[1] != 0))).u8(game_.running()).u8(room_.locked);
     lan_.send_to(ip, port, w.b);
   }
+  tick_clock();
   flush();
   // 대전이 끝나면 리플레이를 모두에게(게스트·관전자도 저장할 수 있게. 끝난 뒤라 비공개 정보는 상관없다)
   if (game_.running() && game_.ended() && !replay_sent_) {
@@ -422,6 +469,13 @@ bool OnlineHost::start(const wxtest::DeckFile& mine, uint64_t seed, std::string&
   const wxtest::DeckFile& p1 = seat_[0] == kHostPeer ? mine : deck_[0];
   const wxtest::DeckFile& p2 = seat_[1] == kHostPeer ? mine : deck_[1];
   replay_sent_ = false;
+  clock_ = ClockState{};
+  clock_.on = room_.time_limit;
+  clock_.left_ms[0] = clock_.left_ms[1] = kTurnTimeMs;
+  clock_turn_ = 0xFFFFFFFF;
+  clock_steps_ = 0;
+  clock_last_ = 0;
+  clock_sent_ = ClockState{};
   const bool started = game_.start(p1, p2, seed, false, err);
   for (int i = 0; started && i < 2; ++i) game_.record().side[i].name = room_.seat[i].name;
   if (!started) {
@@ -541,6 +595,7 @@ void OnlineGuest::on_packet(const Net::Event& e) {
     case kStart: {
       const int view = static_cast<int>(r.u8());
       if (view < 0 || view > 2 || view != (role_ == 1 ? seat_ : role_ == 2 ? 2 : -1)) break;
+      clock_ = ClockState{};  // 시간 제한이면 방장이 곧 kTime을 보낸다
       game_.start_remote(view, [this](const std::vector<uint32_t>& picks, bool cancel) {
         if (cancel) {
           net_.send(peer_, kCancel, {});
@@ -557,6 +612,14 @@ void OnlineGuest::on_packet(const Net::Event& e) {
     case kMessages:
       if (game_.remote()) game_.feed(e.body.data(), e.body.size());
       break;
+    case kTime: {
+      clock_.on = true;
+      const uint32_t p = r.u8();
+      clock_.player = p == 0xFF ? -1 : static_cast<int>(p);
+      clock_.left_ms[0] = static_cast<int32_t>(r.u32());
+      clock_.left_ms[1] = static_cast<int32_t>(r.u32());
+      break;
+    }
     case kReplay: {
       wxtest::Replay rec;
       std::string err;

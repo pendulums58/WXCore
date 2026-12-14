@@ -369,7 +369,7 @@ class App {
   // 방 만들기 규칙: 포맷(0 자유, 1 디바, 2 키, 3 올스타), 繭の部屋 목록 id(빈 = 없음, 처음엔 공식 최신), 덱 검사
   int room_format_ = 0;
   std::string room_mayu_;
-  bool room_mayu_set_ = false, room_check_ = true;
+  bool room_mayu_set_ = false, room_check_ = true, room_time_ = false;
   char chat_input_[256] = "";
   struct ChatEntry {
     std::string name, text;

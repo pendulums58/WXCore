@@ -331,3 +331,53 @@ TEST_CASE("online: 게스트가 항복하면 방장 코어에서 게스트가 �
     guest.close();
   }
 }
+
+TEST_CASE("online: 시간 제한 — 고를 차례인 사람만 줄고, 응답하면 +3초(3분 상한), 0이 되면 시간 초과로 진다", "docs/server-design.md 5(사용자 결정 2026-12-14)") {
+  std::string err;
+  wxtest::DeckFile host_deck;
+  CHECK(wxtest::load_deck(wxtest::data_dir() + "/decks/WXDi-D01_ancient_surprise.json", db(), host_deck, err));
+  wxframe::Game hg(db()), gg(db());
+  wxframe::OnlineHost host(db(), hg);
+  wxframe::OnlineGuest guest(db(), gg);
+  int64_t t = 1000000;
+  host.now_ms = [&] { return t; };
+  CHECK(host.open(27980, "방장", "방", "", err, true, 28980));
+  host.set_rules("", "", true, true);
+  CHECK(guest.connect("127.0.0.1", 27980, "게스트", "", false, err));
+  guest.send_deck(deck_text("WDK09_blue_umr"));
+  auto pump = [&] {
+    host.poll();
+    guest.poll();
+  };
+  CHECK(pump_until(pump, [&] { return host.room().seat[1].deck_ok && guest.room().time_limit; }));
+  guest.set_ready(true);
+  CHECK(pump_until(pump, [&] { return host.can_start(); }));
+  CHECK(host.start(host_deck, 3, err));
+  CHECK(pump_until(pump, [&] { return hg.core_request() && host.clock().player >= 0 && guest.clock().on; }));
+  const int p = host.clock().player;
+  CHECK(host.clock().left_ms[0] == wxframe::kTurnTimeMs && host.clock().left_ms[1] == wxframe::kTurnTimeMs);
+  t += 10000;
+  pump();
+  CHECK(host.clock().left_ms[p] == wxframe::kTurnTimeMs - 10000 && host.clock().left_ms[1 - p] == wxframe::kTurnTimeMs);
+  CHECK(pump_until(pump, [&] { return guest.clock().left_ms[p] == wxframe::kTurnTimeMs - 10000; }));
+  // 그 사람이 응답하면 +3초
+  std::mt19937_64 rng(3);
+  const size_t before = hg.record().steps.size();
+  for (int a = 0; a < 300 && hg.record().steps.size() == before; ++a) {
+    if (p == 0 && hg.request()) hg.respond(random_picks(*hg.request(), rng));
+    else if (p == 1 && gg.request()) gg.respond(random_picks(*gg.request(), rng));
+    pump();
+  }
+  CHECK(pump_until(pump, [&] { return hg.record().steps.size() > before; }));
+  pump();
+  CHECK(host.clock().left_ms[p] == wxframe::kTurnTimeMs - 10000 + wxframe::kResponseBonusMs);
+  // 고를 차례인 사람이 3분을 넘기면 진다
+  CHECK(pump_until(pump, [&] { return host.clock().player >= 0; }));
+  const int q = host.clock().player;
+  t += wxframe::kTurnTimeMs + 1000;
+  pump();
+  CHECK(hg.ended() && hg.winner() == 1 - q && hg.win_reason() == WX_WIN_TIMEOUT);
+  CHECK(pump_until(pump, [&] { return gg.ended() && gg.win_reason() == WX_WIN_TIMEOUT; }));
+  host.close();
+  guest.close();
+}

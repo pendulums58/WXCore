@@ -15,6 +15,7 @@
 //   kChat       str 내용                               kChat       str 이름, str 내용
 //   kToSpectator / kToDuelist
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -46,6 +47,7 @@ enum Packet : uint8_t {
   kError = 0x85,
   kBackToRoom = 0x86,
   kChatOut = 0x87,
+  kTime = 0x89,  // 시간 제한: u8 고르는 플레이어(0xFF 없음), u32 남은 ms ×2
   kReplay = 0x88,  // 대전이 끝나면 리플레이 파일 내용(본문 전체, 길이 제한 없음)
 };
 
@@ -67,7 +69,16 @@ struct RoomState {
   bool in_duel = false, check_decks = true, locked = false;
   // 방 규칙(만들 때 정한다): format 비면 덱의 포맷대로, mayu_id 비면 繭の部屋 없음. mayu_name은 표시용
   std::string format, mayu_id, mayu_name;
+  bool time_limit = false;  // 턴당 3분, 고를 때마다 +3초(3분 상한). docs/server-design.md 5
 };
+
+// 시간 제한의 지금 상태(방장이 재고 모두에게 보낸다)
+struct ClockState {
+  bool on = false;
+  int player = -1;  // 지금 고르는 플레이어(-1 없음)
+  int32_t left_ms[2] = {0, 0};
+};
+constexpr int32_t kTurnTimeMs = 180000, kResponseBonusMs = 3000;
 
 // 포맷 이름(diva·key·allstar) → 화면 이름. 빈 이름은 「자유」
 const char* format_label(const std::string& format);
@@ -91,7 +102,9 @@ class OnlineHost {
   int host_seat() const;  // 방장이 앉은 자리(0·1), 관전이면 -1
   bool can_start() const;
   // 방 규칙. 방을 연 직후(아무도 들어오기 전)에 한 번
-  void set_rules(const std::string& format, const std::string& mayu_id, bool check_decks);
+  void set_rules(const std::string& format, const std::string& mayu_id, bool check_decks, bool time_limit = false);
+  const ClockState& clock() const { return clock_; }
+  std::function<int64_t()> now_ms;  // 시계(케이스가 바꿔 끼운다). 비면 steady_clock
   // 방 규칙으로 덱 검사(방장 덱·게스트 덱 둘 다)
   wxtest::DeckCheck check(const wxtest::DeckFile& deck) const;
   void host_to_spectator();  // 대전 밖에서만
@@ -141,6 +154,12 @@ class OnlineHost {
   std::vector<uint8_t> pending_[3];  // 뷰마다 아직 안 보낸 메시지(0·1 대전자, 2 관전)
   std::vector<uint8_t> history_;     // 관전 뷰 전체(중간에 들어온 관전자에게)
   bool replay_sent_ = false;         // 이번 대전의 리플레이를 보냈다
+  // 시간 제한
+  void tick_clock();
+  ClockState clock_, clock_sent_;
+  uint32_t clock_turn_ = 0xFFFFFFFF;
+  size_t clock_steps_ = 0;
+  int64_t clock_last_ = 0;
   std::vector<ChatLine> chat_;
   uint64_t chat_count_ = 0;
 };
@@ -166,12 +185,14 @@ class OnlineGuest {
   int seat() const { return seat_; }  // 대전자일 때 내 자리(0·1)
   bool ready() const { return ready_; }
   const RoomState& room() const { return room_; }
+  const ClockState& clock() const { return clock_; }
   const std::vector<ChatLine>& chat_log() const { return chat_; }
   uint64_t chat_count() const { return chat_count_; }  // 지금까지 받은 줄 수(기록은 200줄까지만 남는다)
   std::string status;
 
  private:
   void on_packet(const Net::Event& e);
+  ClockState clock_;
 
   wxtest::CardDb& db_;
   Game& game_;
