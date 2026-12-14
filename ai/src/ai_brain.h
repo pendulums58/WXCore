@@ -27,6 +27,7 @@ struct CardStatic {
   int32_t level = 0, limit = 0, power = 0;
   std::vector<uint8_t> cost;  // 에나 코스트: 색 비트 묶음 하나가 1개. 0x3F = 아무 색(《無》)
   bool guard = false, life_burst = false;
+  std::vector<uint32_t> lrig_types;
 };
 
 class Brain {
@@ -164,6 +165,7 @@ class Brain {
 
   bool action(const Request& r, std::vector<uint32_t>& out);
   bool pay_ena(const Request& r, std::vector<uint32_t>& out);
+  bool start_lrig(const Request& r, std::vector<uint32_t>& out);
   bool attack_signi(const Request& r, std::vector<uint32_t>& out);
   bool guard(const Request& r, std::vector<uint32_t>& out);
   void pick_by(const Request& r, bool high, double (Brain::*score)(uint32_t), uint32_t k, std::vector<uint32_t>& out);

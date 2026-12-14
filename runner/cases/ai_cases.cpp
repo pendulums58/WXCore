@@ -1566,3 +1566,34 @@ TEST_CASE("ai: 신경망 기록은 배우는 자리만, 버전 2(차례별 log �
   CHECK(wxnn::run_record(o) == 0);
   std::filesystem::remove_all(dir);
 }
+
+TEST_CASE("ai: 디바 시작 루리그 — 그로우할 카드가 있는 루리그를 센터로, 3체로 시작한다(규칙 AI·신경망)",
+          "faq.txt 「ゲーム開始時」 1, 신경망이 WXDi-D02 アンジュ 덱에서 リゼ 1체로 시작해 레벨 0에 갇혔다(2026-12-15)") {
+  constexpr uint32_t kAnge = 635, kRize = 312;
+  for (const std::string& policy : {std::string(), std::string(WX_CASES_DIR) + "/nn/parity.wxn"}) {
+    std::string why;
+    NN_REQUIRE(wxaimatch::set_policy(policy, "", 0, why));
+    wxaimatch::Summary sum;
+    std::vector<uint8_t> view;
+    wxaimatch::play(3, "WXDi-D02_ange", "WXDi-D02_rize", true, 0, why, sum, &view);  // 시험용 망은 판이 안 끝나도 된다: 시작 배치만 본다
+    // 전체 뷰를 다시 놓아 보며 각 자리 센터에 처음 놓인 카드와 어시스트 수를 본다
+    wxframe::FieldModel f;
+    uint32_t center[2] = {}, assists[2] = {};
+    for (size_t pos = 0; pos + 4 <= view.size();) {
+      uint32_t len = 0;
+      std::memcpy(&len, view.data() + pos, 4);
+      f.apply(view.data() + pos, len + 4);
+      pos += len + 4;
+      for (const auto& z : f.zones()) {
+        if (z.owner > 1 || f.zone(z.id).empty()) continue;
+        if (z.name == "lrig_center" && !center[z.owner]) center[z.owner] = f.card(f.zone(z.id).front())->cid;
+        if (z.name.rfind("lrig_assist", 0) == 0) assists[z.owner] |= 1u << (z.name == "lrig_assist_left" ? 0 : 1);
+      }
+    }
+    CHECK(center[0] == kAnge);
+    CHECK(center[1] == kRize);
+    CHECK(assists[0] == 3 && assists[1] == 3);
+  }
+  std::string why;
+  wxaimatch::set_policy("", "", 0, why);
+}

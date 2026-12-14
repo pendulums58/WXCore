@@ -32,6 +32,7 @@ struct Options {
   // run_states: V 상태 기록 파일(비우면 ai/data/samples/value.wxs), 판·자리마다 상태 every개 중 하나만 남긴다
   std::string states;
   int every = 4;
+  std::string policy;  // run_stats: 신경망 정책 파일(.wxn, 두 자리 모두 온도 0). 비우면 손 규칙 AI
 };
 
 // 학습한 판 수

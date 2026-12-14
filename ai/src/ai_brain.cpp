@@ -13,7 +13,7 @@ namespace wxai_impl {
 
 namespace {
 
-constexpr uint32_t kLrig = 1u << 0, kSigni = 1u << 1, kArts = 1u << 2, kSpell = 1u << 3, kPiece = 1u << 6, kKey = 1u << 7;
+constexpr uint32_t kLrig = 1u << 0, kSigni = 1u << 1, kArts = 1u << 2, kSpell = 1u << 3, kAssist = 1u << 4, kPiece = 1u << 6, kKey = 1u << 7;
 constexpr uint8_t kAnyColor = 0x3F;
 constexpr uint16_t kNoZone = 0xFFFF;
 
@@ -719,6 +719,7 @@ const CardStatic& Brain::card_static(uint32_t cid) {
     s.cost = parse_cost(d.cost_ena);
     s.guard = d.guard != 0;
     s.life_burst = d.life_burst != 0;
+    if (d.lrig_types) s.lrig_types.assign(d.lrig_types, d.lrig_types + d.n_lrig_types);
   }
   return cards_.emplace(cid, std::move(s)).first->second;
 }
@@ -957,6 +958,9 @@ bool Brain::choose_base(const Request& r, std::vector<uint32_t>& out) {
   switch (r.hint) {
     case WX_HINT_MULLIGAN:
       return true;  // 引き直さない
+    case WX_HINT_START_LRIG:
+    case WX_HINT_CENTER_LRIG:
+      return start_lrig(r, out);
     case WX_HINT_ENA_CHARGE:
       // 덱이 쓸 에나보다 이미 넉넉하면 차지하지 않는다(사용자 관전: 에나가 넘친다)
       if (lo == 0 && static_cast<double>(cards_in(me_, "ena").size()) >= ena_need() + w_["charge_stop_margin"]) return true;
@@ -1162,6 +1166,41 @@ bool Brain::action(const Request& r, std::vector<uint32_t>& out) {
 
 void Brain::on_failed(const Request&) {
   if (last_valid_) failed_[last_] = true;
+}
+
+// 시작 루리그(디바는 3체): 루리그 덱에 그로우할 카드(같은 루리그 타입, 레벨 1 이상)가 가장 많은 루리그를 센터로,
+// 나머지는 어시스트 루리그 카드가 많은 순. 신경망이 1장만 골라 어시스트 없이, 그로우할 수 없는 센터로 시작했다(2026-12-15)
+bool Brain::start_lrig(const Request& r, std::vector<uint32_t>& out) {
+  const auto deck = cards_in(me_, "lrig_deck");
+  auto growth = [&](const wx_card_info* c, uint32_t kind) {
+    const auto& base = card_static(c->cid).lrig_types;
+    int n = 0;
+    for (const auto* d : deck) {
+      const CardStatic& s = card_static(d->cid);
+      if (!(s.type & kind) || s.level < 1) continue;
+      n += std::any_of(s.lrig_types.begin(), s.lrig_types.end(),
+                       [&](uint32_t t) { return std::find(base.begin(), base.end(), t) != base.end(); });
+    }
+    return n;
+  };
+  std::vector<std::pair<const wx_card_info*, uint32_t>> opts;
+  for (const auto& o : r.options)
+    if (const wx_card_info* c = f_->card(o.handle); c && c->cid) opts.push_back({c, o.handle});
+  int center = -1, best = -1;
+  for (size_t i = 0; i < opts.size(); ++i)
+    if ((card_static(opts[i].first->cid).type & kLrig) && growth(opts[i].first, kLrig) > best)
+      best = growth(opts[i].first, kLrig), center = static_cast<int>(i);
+  if (center < 0) return false;
+  out.assign(1, opts[center].second);
+  if (r.hint != WX_HINT_START_LRIG || r.max < 3 || opts.size() < 3) return true;
+  std::vector<size_t> rest;
+  for (size_t i = 0; i < opts.size(); ++i)
+    if (static_cast<int>(i) != center) rest.push_back(i);
+  std::stable_sort(rest.begin(), rest.end(),
+                   [&](size_t a, size_t b) { return growth(opts[a].first, kAssist) > growth(opts[b].first, kAssist); });
+  out.push_back(opts[rest[0]].second);
+  out.push_back(opts[rest[1]].second);
+  return true;
 }
 
 bool Brain::pay_ena(const Request& r, std::vector<uint32_t>& out) {

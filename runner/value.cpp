@@ -101,10 +101,12 @@ struct Game {
 };
 
 // 한 판(AI 대 AI)을 두고 자리마다 판 특징 순서와 승패. 실패하면 false
-bool play_game(uint64_t seed, const std::vector<std::string>& pool, std::vector<State> states[2], int& winner) {
+bool play_game(uint64_t seed, const std::vector<std::string>& pool, std::vector<State> states[2], int& winner,
+               std::string* decks = nullptr) {
   const uint64_t h = mix(seed);
   const std::string& d0 = pool[h % pool.size()];
   const std::string& d1 = pool[(h >> 32) % pool.size()];
+  if (decks) decks[0] = d0, decks[1] = d1;
   const size_t n = wxai_features(nullptr, nullptr, 0);
   std::function<void(int, wxai*)> rec = [&](int seat, wxai* ai) {
     State s;
@@ -1373,6 +1375,10 @@ int run(const Options& opt) {
 int run_stats(const Options& opt) {
   const std::vector<std::string> pool = pool_of(opt);
   if (pool.empty()) return 0;
+  if (std::string why; !wxaimatch::set_policy(opt.policy, "", 0, why)) {
+    std::printf("FAIL value-stats: %s\n", why.c_str());
+    return 0;
+  }
   const size_t n = wxai_features(nullptr, nullptr, 0);
   size_t ia = 0, ie = 0, it = 0;
   for (size_t i = 0; i < n; ++i) {
@@ -1385,15 +1391,19 @@ int run_stats(const Options& opt) {
   end_sum[1].assign(n, 0);
   int ends = 0, played = 0;
   std::map<std::pair<int, int>, std::pair<int, int>> cell;  // (턴 구간, 남은 아츠) → (상태 수, 이긴 수)
+  std::map<std::tuple<std::string, int, int>, std::array<int, 2>> lv;  // (덱, 판 끝 턴 구간, 판 끝 센터 레벨) → [진 쪽, 이긴 쪽] 수
   for (int g = 0; g < opt.games; ++g) {
     std::vector<State> st[2];
     int winner = 0;
-    if (!play_game(mix(opt.seed * 31337 + g), pool, st, winner)) continue;
+    std::string decks[2];
+    if (!play_game(mix(opt.seed * 31337 + g), pool, st, winner, decks)) continue;
     ++played;
     for (int p = 0; p < 2; ++p) {
       if (st[p].empty()) continue;
       const auto& x = st[p].back().x;
       for (size_t i = 0; i < n; ++i) end_sum[p == winner][i] += x[i];
+      const int et = st[p].back().turn;
+      ++lv[{decks[p], et <= 6 ? 0 : et <= 9 ? 1 : 2, static_cast<int>(std::lround(x[3] * 5))}][p == winner];  // 특징 3 = 내 센터 레벨/5
       for (const auto& s : st[p]) {
         const int tb = s.turn <= 4 ? 0 : s.turn <= 8 ? 1 : 2;
         auto& c = cell[{tb, static_cast<int>(std::lround(s.x[ia] * 5))}];
@@ -1413,6 +1423,11 @@ int run_stats(const Options& opt) {
   static const char* kStage[] = {"턴 1~4", "턴 5~8", "턴 9~"};
   for (const auto& [k, v] : cell)
     std::printf("  %s 아츠 %d장: %.1f%% (%d)\n", kStage[k.first], k.second, 100.0 * v.second / v.first, v.first);
+  // 레벨이 멈춘 채 진 판(보상 설계 판단용): 덱·판 끝 턴 구간마다 센터 레벨 분포
+  std::printf("덱 × 판 끝 턴 구간 × 센터 레벨 → 진 쪽 / 이긴 쪽 판 수\n");
+  static const char* kEnd[] = {"턴 ~6", "턴 7~9", "턴 10~"};
+  for (const auto& [k, v] : lv)
+    std::printf("  %s %s 레벨 %d: %d / %d\n", std::get<0>(k).c_str(), kEnd[std::get<1>(k)], std::get<2>(k), v[0], v[1]);
   return played;
 }
 

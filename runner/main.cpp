@@ -216,6 +216,7 @@ int main(int argc, char** argv) {
       else if (a == "--out" && i + 1 < argc) o.out = argv[++i];
       else if (a == "--report" && i + 1 < argc) o.report = argv[++i];
       else if (a == "--seed" && i + 1 < argc) o.seed = std::strtoull(argv[++i], nullptr, 10);
+      else if (a == "--policy" && i + 1 < argc) o.policy = argv[++i];
       else if (pos++ == 0) o.games = std::atoi(argv[i]);
     }
     int n = 0;

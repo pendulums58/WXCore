@@ -205,7 +205,9 @@ struct wxai {
   // 첫 응답. 판단이 못 고르거나 모양이 안 맞으면 무작위
   std::vector<uint32_t> choose() {
     if (opt.flags & WXAI_FLAG_RANDOM || !brain.enabled()) return random_picks();
-    if (!net.empty()) {
+    // 시작 루리그는 덱 구성으로 판단이 정한다(Brain::start_lrig)
+    const bool start = req.type == WX_REQ_SELECT_CARDS && (req.hint == WX_HINT_START_LRIG || req.hint == WX_HINT_CENTER_LRIG);
+    if (!net.empty() && !start) {
       std::vector<uint32_t> out = nn_choose();
       if (out.size() >= lo() && out.size() <= hi()) {
         from_nn = true;
