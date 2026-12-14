@@ -599,22 +599,18 @@ void App::draw_menu(ImVec2 size) {
     reload_replay_list();
     screen_ = Screen::Replay;
   }
-  if (theme::plate_button(wxstr(1306), b)) {
+  // LAN 배틀(유프로 LAN 창처럼): 방 목록·IP 접속, 방 만들기는 그 안의 팝업
+  if (theme::plate_button(wxstr(1650), b)) {
     reload_deck_list();
     my_deck_cached_ = -1;
-    screen_ = Screen::Host;
-  }
-  if (theme::plate_button(wxstr(1525), b)) {
-    reload_deck_list();
     screen_ = Screen::Join;
   }
+  // 서버: 설정의 서버 목록에서 고르면 그 서버의 방 목록
   if (theme::plate_button(wxstr(1642), b)) {
     reload_deck_list();
     servers_ = load_server_list();
-    if (!server_addr_[0] && !servers_.empty()) {
-      std::snprintf(server_addr_, sizeof server_addr_, "%s", servers_[0].address.c_str());
-      server_port_ = servers_[0].port;
-    }
+    if (server_sel_ >= static_cast<int>(servers_.size())) server_sel_ = 0;
+    server_refresh_ = true;
     screen_ = Screen::Server;
   }
   if (theme::plate_button(wxstr(1471), b)) settings_open_ = true;

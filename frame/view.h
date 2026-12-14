@@ -88,11 +88,14 @@ class App {
   void draw_join(ImVec2 size);
   // 전용 서버(docs/server-design.md 4): 서버 고르기 → 방 목록 → 만들기·들어가기·관전. 들어가면 방 화면
   void draw_server(ImVec2 size);
+  void draw_host_form();  // LAN 배틀의 방 만들기 팝업
   void draw_room_rules();  // 방 규칙 칸(포맷·繭の部屋·덱 검사·시간 제한). 방 만들기·서버 방 만들기가 같이 쓴다
   std::unique_ptr<ServerBrowser> browser_;
   std::vector<ServerEntry> servers_;
-  char server_addr_[128] = "";
-  int server_port_ = kDefaultPort;
+  int server_sel_ = 0;           // servers_ 안의 고른 서버
+  bool server_refresh_ = false;  // 다음 프레임에 방 목록을 받는다(들어올 때·서버를 바꿀 때)
+  uint32_t server_pending_ = 0;  // 비밀번호를 묻는 중인 방
+  bool server_pending_spectate_ = false;
   bool via_server_ = false;  // 지금 방이 전용 서버의 방(나가면 서버 화면으로)
   void draw_room(ImVec2 size);  // 방 대기 화면(방장·게스트·관전 공통)
   void draw_chat(float height); // 채팅 기록 + 입력(대기실)
