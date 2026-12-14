@@ -26,8 +26,9 @@
   - 방 목록 요청 → 목록(방 이름·규칙·인원·잠김·대전 중)
   - 방 만들기(규칙 포함) → 그 방에 들어간 것과 같다
   - 방 들어가기(방 번호·비밀번호) → 지금의 `kJoin`과 같다
-- 카드 데이터는 서버 설정(`config/server.json`)의 `repos`(지금 `configs.json`과 같은 형식)에서 받는다. 서버의 `wixoss.db`·`script/`·`lflist/`·오리카 팩. 플레이어는 스크립트를 올릴 수 없다(덱은 cid만).
-- 서버 설정: `port`, `max_rooms`, `max_connections_per_ip`, `repos`, `motd`(접속 메시지). 방이 비면 지운다.
+- 카드 데이터는 서버 폴더의 `wixoss.db`·`script/`·`lflist/`·`repositories/`·`expansions/`(클라이언트와 같은 data_dirs). 플레이어는 스크립트를 올릴 수 없다(덱은 cid만).
+- 서버 방: 서버가 방장이고 자리에 앉지 않는다. 방을 만든 사람이 P1. 둘 다 준비하면 서버가 시작하고, 끝나면 리플레이를 보낸 뒤 3초 있다가 방으로 돌아간다.
+- 서버 설정: 지금은 실행 인자만(`--port`, `--max-rooms`, `--local`). 방이 비면 지운다. 데이터 폴더는 클라이언트와 같은 배치이고 저장소 갱신은 운영자가 git으로 한다(서버의 저장소 자동 받기·`max_connections_per_ip`·`motd`·설정 파일은 나중).
 - 대전 기록은 서버가 리플레이로 남긴다(`replays/`, 켜고 끌 수 있다).
 - 코어가 멈추면(스크립트 무한 반복 등) 그 방만 끝낸다. 지금 코어가 하는 「메시지가 너무 많이 쌓였다」 처리를 그대로 쓴다. 방마다 프로세스로 나누는 것(Multirole의 hornet)은 나중에.
 
@@ -58,7 +59,7 @@
 1. 대전이 끝난 뒤의 창·리플레이 저장(혼자·AI·온라인 방장), 온라인 게스트·관전자에게 리플레이 보내기 — 끝(2026-12-14, `kReplay` 0x88, `Game::save_record(name)`, 자동 저장 없앰)
 2. 코어 `wx_surrender`·`MSG_WIN` 이유, 화면의 「항복」 버튼, 끊김 처리 — 끝(2026-12-14, API 3.42, `kSurrender` 9. 끊김은 기다리지 않고 바로 진다: 재접속이 없어서)
 3. 시간 제한(방 규칙) — 끝(2026-12-14, `kTime` 0x89, `OnlineHost::tick_clock`. 장 가운데 줄에 「P1 2:41  P2 3:00」)
-4. `wx_server` + 서버 패킷(방 목록·만들기·들어가기), 클라이언트 「서버」 화면, `servers` 설정
+4. `wx_server` + 서버 패킷(방 목록·만들기·들어가기), 클라이언트 「서버」 화면, `servers` 설정 — 끝(2026-12-14). `server/main.cpp`(`wx_server [--port 7911] [--max-rooms 200] [--local]`), `frame/server.*`, 패킷 kList 10·kCreate 11·kEnter 12·kRoomList 0x8A, 방 상태 끝에 dedicated
 5. 단계마다 러너 케이스(온라인은 127.0.0.1)와 패치 릴리즈
 
 ## 8. 나중에

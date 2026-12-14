@@ -40,6 +40,10 @@ enum Packet : uint8_t {
   kToSpectator = 7,
   kToDuelist = 8,
   kSurrender = 9,  // 대전자가 항복
+  // 전용 서버 로비(방에 들어가기 전, docs/server-design.md 3)
+  kList = 10,    // u32 프로토콜 → kRoomList
+  kCreate = 11,  // str 방 이름, str 비밀번호, str 포맷, str 繭の部屋 id, u8 덱 검사, u8 시간 제한 → 그 방에 들어간다(다음은 kJoin)
+  kEnter = 12,   // u32 방 번호 → 그 방에 들어간다(다음은 kJoin)
   kWelcome = 0x81,
   kRoom = 0x82,
   kStart = 0x83,
@@ -47,6 +51,7 @@ enum Packet : uint8_t {
   kError = 0x85,
   kBackToRoom = 0x86,
   kChatOut = 0x87,
+  kRoomList = 0x8A,  // u16 n, 방마다 u32 번호, str 이름, u8 인원, u8 대전 중, u8 잠김, str 포맷, str 繭の部屋 이름, u8 시간 제한, u8 덱 검사
   kTime = 0x89,  // 시간 제한: u8 고르는 플레이어(0xFF 없음), u32 남은 ms ×2
   kReplay = 0x88,  // 대전이 끝나면 리플레이 파일 내용(본문 전체, 길이 제한 없음)
 };
@@ -70,6 +75,7 @@ struct RoomState {
   // 방 규칙(만들 때 정한다): format 비면 덱의 포맷대로, mayu_id 비면 繭の部屋 없음. mayu_name은 표시용
   std::string format, mayu_id, mayu_name;
   bool time_limit = false;  // 턴당 3분, 고를 때마다 +3초(3분 상한). docs/server-design.md 5
+  bool dedicated = false;   // 전용 서버의 방(방장 = 서버, 자리에 앉지 않는다)
 };
 
 // 시간 제한의 지금 상태(방장이 재고 모두에게 보낸다)
@@ -90,6 +96,12 @@ struct ChatLine {
 class OnlineHost {
  public:
   OnlineHost(wxtest::CardDb& db, Game& game) : db_(db), game_(game) {}
+  // 전용 서버의 방 하나: 공용 Net을 쓰고(포트를 열지 않는다), 서버가 방장이며 자리에 앉지 않는다
+  OnlineHost(wxtest::CardDb& db, Game& game, Net& shared, const std::string& room_name, const std::string& password);
+  void handle(const Net::Event& e);  // 접속·끊김·패킷 하나(poll이 부른다, 서버는 직접)
+  void update();                     // 매 프레임: 시간 제한·메시지 보내기·끝난 대전의 리플레이
+  bool empty() const { return members_.empty(); }
+  bool dedicated() const { return &net_ != &own_net_; }
   // local_only면 127.0.0.1만(검사용, 방화벽 창이 안 뜬다). LAN 방 찾기 응답도 같이 연다
   bool open(uint16_t port, const std::string& name, const std::string& room_name, const std::string& password,
             std::string& err, bool local_only = false, uint16_t lan_port = kLanPort);
@@ -140,7 +152,8 @@ class OnlineHost {
 
   wxtest::CardDb& db_;
   Game& game_;
-  Net net_;
+  Net own_net_;
+  Net& net_ = own_net_;  // 서버 방이면 서버의 Net
   UdpSocket lan_;  // LAN 방 찾기에 답한다
   std::string password_;
   uint16_t net_port_ = 0;
@@ -176,6 +189,10 @@ class OnlineGuest {
   void chat(const std::string& text);
   void to_spectator();
   void surrender();  // 대전 중인 대전자만
+  // 전용 서버: connect 전에 부르면 접속하자마자 그 방에 들어가거나 방을 만든 뒤 kJoin을 보낸다
+  void enter_server_room(uint32_t id);
+  void create_server_room(const std::string& room_name, const std::string& password, const std::string& format,
+                          const std::string& mayu_id, bool check_decks, bool time_limit);
   void to_duelist();
 
   bool connected() const { return peer_ != 0 && connected_; }
@@ -202,6 +219,8 @@ class OnlineGuest {
   int seat_ = 1;
   bool connected_ = false, ready_ = false, spectate_ = false;
   std::string name_, password_, deck_json_;
+  uint8_t pre_type_ = 0;  // kEnter·kCreate(0이면 바로 kJoin)
+  std::vector<uint8_t> pre_body_;
   std::string avatar_;
 
  public:
@@ -212,6 +231,36 @@ class OnlineGuest {
   std::vector<ChatLine> chat_;
   uint64_t chat_count_ = 0;
 };
+
+// 전용 서버의 방 목록 한 줄
+struct ServerRoomInfo {
+  uint32_t id = 0;
+  std::string name, format, mayu_name;
+  int players = 0;
+  bool in_duel = false, locked = false, time_limit = false, check_decks = true;
+};
+
+// 전용 서버에 잠깐 접속해 방 목록을 받는다(받으면 끊는다)
+class ServerBrowser {
+ public:
+  bool refresh(const std::string& ip, uint16_t port, std::string& err);
+  void poll();
+  bool busy() const { return peer_ != 0; }
+  const std::vector<ServerRoomInfo>& rooms() const { return rooms_; }
+  std::string status;
+
+ private:
+  Net net_;
+  int peer_ = 0;
+  std::vector<ServerRoomInfo> rooms_;
+};
+
+// 설정의 서버 목록: config/configs.json·user_configs.json의 "servers": [{"name", "address", "port"}]
+struct ServerEntry {
+  std::string name, address;
+  uint16_t port = kDefaultPort;
+};
+std::vector<ServerEntry> load_server_list();
 
 // LAN 방 찾기 결과 한 줄
 struct LanRoom {

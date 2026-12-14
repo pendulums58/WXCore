@@ -60,6 +60,7 @@ void App::leave_online() {
   if (guest_) guest_->close();
   host_.reset();
   guest_.reset();
+  via_server_ = false;
 }
 
 void App::poll_online() {
@@ -175,25 +176,12 @@ void App::draw_chat_bar(ImVec2 pos, ImVec2 size) {
   ImGui::End();
 }
 
-void App::draw_host(ImVec2 size) {
-  if (host_ && host_->is_open()) {
-    draw_room(size);
-    return;
-  }
-  ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-  ImGui::Begin(wxstr(1306), nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove);
-  ImGui::SetNextItemWidth(220);
-  if (!nick_[0]) std::snprintf(nick_, sizeof nick_, "%s", wxstr(1300));
-  ImGui::InputText(wxstr(1299), nick_, sizeof nick_);
-  if (ImGui::IsItemDeactivatedAfterEdit()) save_settings();  // 설정 「플레이어」의 닉네임과 같다
-  ImGui::SetNextItemWidth(220);
-  ImGui::InputTextWithHint(wxstr(1305), wxstr(1304), room_name_, sizeof room_name_);
-  ImGui::SetNextItemWidth(220);
-  ImGui::InputTextWithHint(wxstr(1292), wxstr(1303), password_, sizeof password_);
-  ImGui::SetNextItemWidth(220);
-  ImGui::InputInt(wxstr(1293), &port_);
-  // 방 규칙: 만들 때 정하고 방 안에서는 바꾸지 않는다(사용자 결정 2026-12-14)
-  static const char* const kRoomFormats[] = {"", "diva", "key", "allstar"};
+// 방 규칙: 만들 때 정하고 방 안에서는 바꾸지 않는다(사용자 결정 2026-12-14)
+namespace {
+const char* const kRoomFormats[] = {"", "diva", "key", "allstar"};
+}  // namespace
+
+void App::draw_room_rules() {
   ImGui::SetNextItemWidth(220);
   if (ImGui::BeginCombo(wxstr(1614), format_label(kRoomFormats[room_format_]))) {
     for (int i = 0; i < 4; ++i)
@@ -217,6 +205,26 @@ void App::draw_host(ImVec2 size) {
   }
   ImGui::Checkbox(wxstr(1274), &room_check_);
   ImGui::Checkbox(wxstr(1635), &room_time_);
+}
+
+void App::draw_host(ImVec2 size) {
+  if (host_ && host_->is_open()) {
+    draw_room(size);
+    return;
+  }
+  ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  ImGui::Begin(wxstr(1306), nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove);
+  ImGui::SetNextItemWidth(220);
+  if (!nick_[0]) std::snprintf(nick_, sizeof nick_, "%s", wxstr(1300));
+  ImGui::InputText(wxstr(1299), nick_, sizeof nick_);
+  if (ImGui::IsItemDeactivatedAfterEdit()) save_settings();  // 설정 「플레이어」의 닉네임과 같다
+  ImGui::SetNextItemWidth(220);
+  ImGui::InputTextWithHint(wxstr(1305), wxstr(1304), room_name_, sizeof room_name_);
+  ImGui::SetNextItemWidth(220);
+  ImGui::InputTextWithHint(wxstr(1292), wxstr(1303), password_, sizeof password_);
+  ImGui::SetNextItemWidth(220);
+  ImGui::InputInt(wxstr(1293), &port_);
+  draw_room_rules();
   if (ImGui::Button(wxstr(1302), ImVec2(140, 0))) {
     host_ = std::make_unique<OnlineHost>(db_, game_);
     online_error_.clear();
@@ -230,6 +238,103 @@ void App::draw_host(ImVec2 size) {
   }
   ImGui::SameLine();
   if (ImGui::Button(wxstr(1086), ImVec2(140, 0))) screen_ = Screen::Menu;
+  if (!online_error_.empty()) ImGui::TextColored(kBad, "%s", online_error_.c_str());
+  ImGui::End();
+}
+
+void App::draw_server(ImVec2 size) {
+  if (guest_ && guest_->joined() && (guest_->connected() || guest_->connecting())) {
+    draw_room(size);
+    return;
+  }
+  if (!browser_) browser_ = std::make_unique<ServerBrowser>();
+  browser_->poll();
+  ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSize(ImVec2(680, 0));
+  ImGui::Begin(wxstr(1642), nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove);
+  ImGui::SetNextItemWidth(220);
+  if (!nick_[0]) std::snprintf(nick_, sizeof nick_, "%s", wxstr(1300));
+  ImGui::InputText(wxstr(1299), nick_, sizeof nick_);
+  if (ImGui::IsItemDeactivatedAfterEdit()) save_settings();
+  // 서버 고르기(설정의 목록) 또는 주소 직접
+  if (!servers_.empty()) {
+    ImGui::SetNextItemWidth(220);
+    if (ImGui::BeginCombo("##servers", wxstr(1642))) {
+      for (const auto& e : servers_)
+        if (ImGui::Selectable((e.name + "  (" + e.address + ":" + std::to_string(e.port) + ")").c_str())) {
+          std::snprintf(server_addr_, sizeof server_addr_, "%s", e.address.c_str());
+          server_port_ = e.port;
+        }
+      ImGui::EndCombo();
+    }
+  } else {
+    ImGui::TextDisabled("%s", wxstr(1649));
+  }
+  ImGui::SetNextItemWidth(220);
+  ImGui::InputText(wxstr(1643), server_addr_, sizeof server_addr_);
+  ImGui::SetNextItemWidth(220);
+  ImGui::InputInt(wxstr(1293), &server_port_);
+  const bool busy = browser_->busy() || (guest_ && guest_->connecting());
+  ImGui::BeginDisabled(busy || !server_addr_[0]);
+  if (ImGui::Button(wxstr(1644), ImVec2(140, 0))) browser_->refresh(server_addr_, static_cast<uint16_t>(server_port_), online_error_);
+  ImGui::EndDisabled();
+  if (!browser_->status.empty()) {
+    ImGui::SameLine();
+    ImGui::TextDisabled("%s", browser_->status.c_str());
+  }
+  // 들어가기·만들기: 접속하자마자 방에 들어가 kJoin을 보낸다
+  auto join = [&](bool spectate, std::function<void(OnlineGuest&)> pre) {
+    leave_online();
+    guest_ = std::make_unique<OnlineGuest>(db_, game_);
+    guest_->set_avatar(avatar_);
+    pre(*guest_);
+    online_error_.clear();
+    via_server_ = true;
+    std::string text;
+    if (!guest_->connect(server_addr_, static_cast<uint16_t>(server_port_), nick_, password_, spectate, online_error_)) guest_.reset();
+    else if (online_deck_ < static_cast<int>(decks_.size()) &&
+             wxtest::read_deck_text(wxtest::data_dir() + "/decks/" + decks_[online_deck_] + ".json", text))
+      guest_->send_deck(text);  // 들어가면 보낸다(IP 참가와 같다)
+  };
+  ImGui::SeparatorText(wxstr(1642));
+  ImGui::SetNextItemWidth(220);
+  ImGui::InputTextWithHint(wxstr(1292), wxstr(1303), password_, sizeof password_);
+  if (browser_->rooms().empty()) ImGui::TextDisabled("%s", wxstr(1645));
+  for (const auto& r : browser_->rooms()) {
+    ImGui::PushID(static_cast<int>(r.id));
+    std::string line = (r.locked ? std::string(wxstr(1288)) : "") + r.name + "  " + std::to_string(r.players) + "/2  " + format_label(r.format);
+    if (!r.mayu_name.empty()) line += "  " + r.mayu_name;
+    if (r.time_limit) line += "  " + std::string(wxstr(1633));
+    if (r.in_duel) line += wxstr(1295);
+    ImGui::TextUnformatted(line.c_str());
+    ImGui::SameLine(ImGui::GetWindowWidth() - 200);
+    ImGui::BeginDisabled(busy || r.players >= 2 || r.in_duel);
+    if (ImGui::SmallButton(wxstr(1646))) join(false, [&](OnlineGuest& g) { g.enter_server_room(r.id); });
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::BeginDisabled(busy);
+    if (ImGui::SmallButton(wxstr(1647))) join(true, [&](OnlineGuest& g) { g.enter_server_room(r.id); });
+    ImGui::EndDisabled();
+    ImGui::PopID();
+  }
+  ImGui::SeparatorText(wxstr(1648));
+  ImGui::SetNextItemWidth(220);
+  ImGui::InputTextWithHint(wxstr(1305), wxstr(1304), room_name_, sizeof room_name_);
+  draw_room_rules();
+  ImGui::BeginDisabled(busy || !server_addr_[0]);
+  if (ImGui::Button(wxstr(1648), ImVec2(200, 0)))
+    join(false, [&](OnlineGuest& g) {
+      g.create_server_room(room_name_[0] ? room_name_ : std::string(nick_) + wxstr(1348), password_, kRoomFormats[room_format_], room_mayu_,
+                           room_check_, room_time_);
+    });
+  ImGui::EndDisabled();
+  ImGui::SameLine();
+  if (ImGui::Button(wxstr(1086), ImVec2(140, 0))) {
+    leave_online();
+    via_server_ = false;
+    screen_ = Screen::Menu;
+  }
+  if (guest_ && !guest_->status.empty()) ImGui::TextDisabled("%s", guest_->status.c_str());
   if (!online_error_.empty()) ImGui::TextColored(kBad, "%s", online_error_.c_str());
   ImGui::End();
 }
@@ -399,9 +504,9 @@ void App::draw_room(ImVec2 size) {
     ImGui::PopID();
   }
   // 관전자
-  const size_t watchers = room.spectators.size() + (room.host_watching ? 1 : 0);
+  const size_t watchers = room.spectators.size() + (room.host_watching && !room.dedicated ? 1 : 0);
   ImGui::SeparatorText((wxstr(1278) + std::to_string(watchers) + wxstr(1143)).c_str());
-  if (room.host_watching) ImGui::BulletText(wxstr(1277), room.host_name.c_str(), hosting ? wxstr(1122) : "");
+  if (room.host_watching && !room.dedicated) ImGui::BulletText(wxstr(1277), room.host_name.c_str(), hosting ? wxstr(1122) : "");
   for (size_t i = 0; i < room.spectators.size(); ++i) {
     ImGui::BulletText("%s", room.spectators[i].c_str());
     if (hosting) {
@@ -453,11 +558,12 @@ void App::draw_room(ImVec2 size) {
       screen_ = Screen::Menu;
     }
   } else {
-    ImGui::TextDisabled(room.in_duel ? wxstr(1265) : wxstr(1264));
+    ImGui::TextDisabled(room.in_duel ? wxstr(1265) : room.dedicated ? wxstr(1641) : wxstr(1264));
     ImGui::SameLine(ImGui::GetWindowWidth() - 170);
     if (ImGui::Button(wxstr(1171), ImVec2(160, 0))) {
+      const bool from_server = via_server_;
       leave_online();
-      screen_ = Screen::Menu;
+      screen_ = from_server ? Screen::Server : Screen::Menu;
     }
   }
   if (!online_error_.empty()) ImGui::TextColored(kBad, "%s", online_error_.c_str());

@@ -5,6 +5,9 @@
 #include <chrono>
 
 #include "deck_check.h"
+#include "json.h"
+#include <fstream>
+#include <sstream>
 
 namespace wxframe {
 
@@ -42,7 +45,7 @@ std::vector<uint8_t> encode_room(const RoomState& r) {
   for (const auto& s : r.spectators) w.str(s);
   w.u8(r.host_watching).u8(r.in_duel).u8(r.check_decks).u8(r.locked);
   for (const auto& s : r.seat) w.str(s.avatar);  // 끝에 덧붙임(예전 클라이언트는 무시)
-  w.str(r.format).str(r.mayu_id).str(r.mayu_name).u8(r.time_limit);
+  w.str(r.format).str(r.mayu_id).str(r.mayu_name).u8(r.time_limit).u8(r.dedicated);
   return w.b;
 }
 
@@ -68,6 +71,7 @@ RoomState decode_room(PacketReader& r) {
   s.mayu_id = r.str();
   s.mayu_name = r.str();
   s.time_limit = r.u8() != 0;
+  s.dedicated = r.u8() != 0;
   return s;
 }
 
@@ -105,12 +109,26 @@ bool OnlineHost::open(uint16_t port, const std::string& name, const std::string&
   return true;
 }
 
+OnlineHost::OnlineHost(wxtest::CardDb& db, Game& game, Net& shared, const std::string& room_name, const std::string& password)
+    : db_(db), game_(game), net_(shared) {
+  room_.host_name = wxstr(1637);
+  room_.room_name = room_name.empty() ? wxstr(1638) : room_name;
+  room_.locked = !password.empty();
+  room_.dedicated = true;
+  password_ = password;
+  seat_[0] = seat_[1] = 0;
+}
+
 void OnlineHost::close() {
-  net_.close_all();
+  if (dedicated()) {
+    for (const auto& m : members_) net_.close(m.peer);
+  } else {
+    net_.close_all();
+  }
   lan_.close();
   members_.clear();
   spectators_.clear();
-  seat_[0] = kHostPeer;
+  seat_[0] = dedicated() ? 0 : kHostPeer;
   seat_[1] = 0;
   deck_loaded_[0] = deck_loaded_[1] = false;
   game_.on_message = nullptr;
@@ -301,17 +319,19 @@ bool OnlineHost::can_start() const {
   return true;
 }
 
+void OnlineHost::handle(const Net::Event& e) {
+  if (e.kind == Net::Event::Connected) {
+    members_.push_back({e.peer, "", "", false});
+  } else if (e.kind == Net::Event::Closed) {
+    drop(e.peer, "");
+  } else {
+    on_packet(e);
+  }
+}
+
 void OnlineHost::poll() {
   net_.poll();
-  for (auto& e : net_.take_events()) {
-    if (e.kind == Net::Event::Connected) {
-      members_.push_back({e.peer, "", "", false});
-    } else if (e.kind == Net::Event::Closed) {
-      drop(e.peer, "");
-    } else {
-      on_packet(e);
-    }
-  }
+  for (auto& e : net_.take_events()) handle(e);
   // LAN 방 찾기에 답한다: 「WXOSS!」 u32 프로토콜, u16 포트, str 방 이름, str 방장, u8 인원, u8 대전 중, u8 잠김
   std::string ip;
   uint16_t port = 0;
@@ -323,6 +343,10 @@ void OnlineHost::poll() {
     w.u32(kProtocol).u16(net_port_).str(room_.room_name).str(room_.host_name).u8(static_cast<uint8_t>((seat_[0] != 0) + (seat_[1] != 0))).u8(game_.running()).u8(room_.locked);
     lan_.send_to(ip, port, w.b);
   }
+  update();
+}
+
+void OnlineHost::update() {
   tick_clock();
   flush();
   // 대전이 끝나면 리플레이를 모두에게(게스트·관전자도 저장할 수 있게. 끝난 뒤라 비공개 정보는 상관없다)
@@ -549,6 +573,17 @@ void OnlineGuest::surrender() {
   if (connected_ && game_.remote() && game_.seat() < 2 && !game_.ended()) net_.send(peer_, kSurrender, {});
 }
 
+void OnlineGuest::enter_server_room(uint32_t id) {
+  pre_type_ = kEnter;
+  pre_body_ = PacketWriter().u32(kProtocol).u32(id).b;
+}
+
+void OnlineGuest::create_server_room(const std::string& room_name, const std::string& password, const std::string& format,
+                                     const std::string& mayu_id, bool check_decks, bool time_limit) {
+  pre_type_ = kCreate;
+  pre_body_ = PacketWriter().u32(kProtocol).str(room_name).str(password).str(format).str(mayu_id).u8(check_decks).u8(time_limit).b;
+}
+
 void OnlineGuest::to_spectator() {
   if (connected_ && role_ == 1) net_.send(peer_, kToSpectator, {});
 }
@@ -563,6 +598,7 @@ void OnlineGuest::poll() {
     if (e.peer != peer_) continue;
     if (e.kind == Net::Event::Connected) {
       connected_ = true;
+      if (pre_type_) net_.send(peer_, pre_type_, pre_body_);  // 전용 서버: 방에 들어가거나 만든 뒤
       net_.send(peer_, kJoin, PacketWriter().u32(kProtocol).u32(WX_SCHEMA_VERSION).str(name_).str(password_).u8(spectate_).str(avatar_).b);
       status = wxstr(1332);
     } else if (e.kind == Net::Event::Closed) {
@@ -642,6 +678,77 @@ void OnlineGuest::on_packet(const Net::Event& e) {
     case kError: status = wxstr(1325) + r.str(); break;
     default: break;
   }
+}
+
+// ── 전용 서버 방 목록 ──
+
+bool ServerBrowser::refresh(const std::string& ip, uint16_t port, std::string& err) {
+  net_.close_all();
+  rooms_.clear();
+  peer_ = net_.connect(ip, port, err);
+  status = peer_ ? ip + ":" + std::to_string(port) + wxstr(1333) : err;
+  return peer_ != 0;
+}
+
+void ServerBrowser::poll() {
+  if (!peer_) return;
+  net_.poll();
+  for (auto& e : net_.take_events()) {
+    if (e.peer != peer_) continue;
+    if (e.kind == Net::Event::Connected) {
+      net_.send(peer_, kList, PacketWriter().u32(kProtocol).b);
+    } else if (e.kind == Net::Event::Closed) {
+      peer_ = 0;
+      if (status.rfind(wxstr(1325), 0) != 0) status = wxstr(1329);
+    } else if (e.type == kRoomList) {
+      PacketReader r{e.body};
+      rooms_.clear();
+      const uint32_t n = r.u16();
+      for (uint32_t i = 0; i < n && r.ok; ++i) {
+        ServerRoomInfo s;
+        s.id = r.u32();
+        s.name = r.str();
+        s.players = static_cast<int>(r.u8());
+        s.in_duel = r.u8() != 0;
+        s.locked = r.u8() != 0;
+        s.format = r.str();
+        s.mayu_name = r.str();
+        s.time_limit = r.u8() != 0;
+        s.check_decks = r.u8() != 0;
+        if (r.ok) rooms_.push_back(std::move(s));
+      }
+      status.clear();
+      net_.close_all();
+      peer_ = 0;
+    } else if (e.type == kError) {
+      PacketReader r{e.body};
+      status = wxstr(1325) + r.str();
+    }
+  }
+}
+
+std::vector<ServerEntry> load_server_list() {
+  std::vector<ServerEntry> out;
+  for (const char* file : {"/config/configs.json", "/config/user_configs.json"}) {
+    std::ifstream f(wxtest::data_dir() + file, std::ios::binary);
+    if (!f) continue;
+    std::stringstream ss;
+    ss << f.rdbuf();
+    wxtest::Json j;
+    if (!wxtest::parse_json(ss.str(), j)) continue;
+    const wxtest::Json* list = j.get("servers");
+    if (!list || !list->arr()) continue;
+    for (const auto& s : *list->arr()) {
+      ServerEntry e;
+      if (const wxtest::Json* v = s.get("address"); v && v->str()) e.address = *v->str();
+      if (const wxtest::Json* v = s.get("name"); v && v->str()) e.name = *v->str();
+      if (const wxtest::Json* v = s.get("port"); v && v->num() && *v->num() > 0 && *v->num() < 65536) e.port = static_cast<uint16_t>(*v->num());
+      if (e.address.empty()) continue;
+      if (e.name.empty()) e.name = e.address;
+      out.push_back(std::move(e));
+    }
+  }
+  return out;
 }
 
 // ── LAN 방 찾기 ──

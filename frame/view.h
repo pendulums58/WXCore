@@ -69,7 +69,7 @@ class App {
 
  private:
   // 대전 밖 화면: 메인 메뉴 → 혼자 하기 설정 / 덱 편집(deck_editor.cpp)
-  enum class Screen { Menu, Solo, DeckEdit, Host, Join, Replay };
+  enum class Screen { Menu, Solo, DeckEdit, Host, Join, Replay, Server };
   void draw_menu(ImVec2 size);
   // 저장소·그림 받기(repos_view.cpp): 메뉴의 저장소 칸, 토큰 입력 창
   void draw_repo_section();
@@ -86,6 +86,14 @@ class App {
   // 온라인(lobby.cpp): 방 만들기·참가. 대전 중에도 프레임마다 poll
   void draw_host(ImVec2 size);
   void draw_join(ImVec2 size);
+  // 전용 서버(docs/server-design.md 4): 서버 고르기 → 방 목록 → 만들기·들어가기·관전. 들어가면 방 화면
+  void draw_server(ImVec2 size);
+  void draw_room_rules();  // 방 규칙 칸(포맷·繭の部屋·덱 검사·시간 제한). 방 만들기·서버 방 만들기가 같이 쓴다
+  std::unique_ptr<ServerBrowser> browser_;
+  std::vector<ServerEntry> servers_;
+  char server_addr_[128] = "";
+  int server_port_ = kDefaultPort;
+  bool via_server_ = false;  // 지금 방이 전용 서버의 방(나가면 서버 화면으로)
   void draw_room(ImVec2 size);  // 방 대기 화면(방장·게스트·관전 공통)
   void draw_chat(float height); // 채팅 기록 + 입력(대기실)
   // 대전 화면 아래 줄의 채팅 창(YGOPro·CyanPro처럼 늘 떠 있다). 채팅과 스크립트 오류를 같이 보여 준다

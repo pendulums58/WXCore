@@ -608,6 +608,15 @@ void App::draw_menu(ImVec2 size) {
     reload_deck_list();
     screen_ = Screen::Join;
   }
+  if (theme::plate_button(wxstr(1642), b)) {
+    reload_deck_list();
+    servers_ = load_server_list();
+    if (!server_addr_[0] && !servers_.empty()) {
+      std::snprintf(server_addr_, sizeof server_addr_, "%s", servers_[0].address.c_str());
+      server_port_ = servers_[0].port;
+    }
+    screen_ = Screen::Server;
+  }
   if (theme::plate_button(wxstr(1471), b)) settings_open_ = true;
   ImGui::Dummy(ImVec2(0, foot_h));
   ImGui::End();
@@ -692,6 +701,7 @@ void App::draw() {
       case Screen::Host: draw_host(size); break;
       case Screen::Join: draw_join(size); break;
       case Screen::Replay: draw_replay_list(size); break;
+      case Screen::Server: draw_server(size); break;
     }
     return;
   }

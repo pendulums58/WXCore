@@ -192,7 +192,7 @@ void App::end_battle() {
     screen_ = Screen::Host;
   } else if (guest_ && (guest_->connected() || guest_->connecting())) {
     if (game_.running()) game_.reset();  // 방장이 아직 방으로 안 돌아갔어도 나는 방 화면으로(접속은 그대로)
-    screen_ = Screen::Join;
+    screen_ = via_server_ ? Screen::Server : Screen::Join;
   } else if (game_.running()) {
     const bool replay = game_.replaying();
     game_.reset();
