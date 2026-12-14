@@ -104,6 +104,10 @@ TEST_CASE("online: 방장·게스트가 끝까지 두고, 중간에 들어온 �
     CHECK(sg.ended() && sg.winner() == hg.winner());
     CHECK(sg.model(2).make_update(hg.duel(), 2).empty());
     CHECK(!sg.request());
+    // 끝나면 방장이 리플레이를 보낸다: 게스트·관전자도 방장과 같은 기록을 갖는다(docs/server-design.md 6)
+    CHECK(gg.has_record() && sg.has_record());
+    CHECK(gg.record().steps.size() == hg.record().steps.size() && sg.record().seed == hg.record().seed);
+    CHECK(gg.record().side[1].name == "게스트");
     // 방으로 돌아가면 준비가 풀린다
     host.back_to_room();
     CHECK(pump_until(pump, [&] { return !gg.running() && !sg.running(); }));

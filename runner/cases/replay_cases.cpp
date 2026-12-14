@@ -17,7 +17,6 @@ TEST_CASE("replay: 무작위 판을 기록해 다시 돌리면 같은 판(되돌
   const std::string path = (std::filesystem::temp_directory_path() / "wxcore_replay_case.json").string();
   for (uint64_t seed = 11; seed <= 13; ++seed) {
     wxframe::Game g(db);
-    g.set_autosave(false);
     CHECK(g.start(d1, d2, seed, true, err));
     std::mt19937_64 rng(seed);
     int undos = 0;
@@ -48,7 +47,6 @@ TEST_CASE("replay: 무작위 판을 기록해 다시 돌리면 같은 판(되돌
     CHECK(wxtest::load_replay(path, back, err));
     CHECK(back.seed == seed && back.steps.size() == rec.steps.size());
     wxframe::Game h(db);
-    h.set_autosave(false);
     CHECK(h.start_replay(back, err));
     while (h.replay_step()) {}
     CHECK(h.replay_pos() == back.steps.size());

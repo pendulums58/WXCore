@@ -2,6 +2,7 @@
 
 #include "strings.h"
 #include <algorithm>
+#include <filesystem>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -52,7 +53,6 @@ bool starts_with(const std::string& s, const char* p) { return s.rfind(p, 0) == 
 Game::~Game() { reset(); }
 
 void Game::reset() {
-  save_record();
   recording_ = replaying_ = false;
   if (duel_) wx_destroy_duel(duel_);
   duel_ = nullptr;
@@ -73,6 +73,7 @@ void Game::start_remote(int seat, SendFn send) {
   ended_ = false;
   winner_ = -1;
   practice_ = false;
+  rec_ = wxtest::Replay{};  // 끝나면 방장이 보낸 리플레이로 채운다(kReplay)
   remote_ = true;
   seat_ = seat;
   send_ = std::move(send);
@@ -95,7 +96,6 @@ void Game::feed(const uint8_t* data, size_t n) {
 
 bool Game::start(const wxtest::DeckFile& p1, const wxtest::DeckFile& p2, uint64_t seed, bool practice,
                  std::string& err) {
-  save_record();
   recording_ = replaying_ = false;
   if (duel_) wx_destroy_duel(duel_);
   duel_ = nullptr;
@@ -166,28 +166,42 @@ bool Game::start(const wxtest::DeckFile& p1, const wxtest::DeckFile& p2, uint64_
     }
   }
   recording_ = true;
-  saved_path_.clear();
   wx_start(duel_);
   advance();
   return true;
 }
 
-void Game::save_record() {
-  if (!recording_ || !autosave_ || rec_.steps.empty() || !saved_path_.empty()) return;
-  // 파일 이름: 20261206-213000_덱1_vs_덱2.json(파일 이름에 못 쓰는 글자는 _)
-  auto clean = [](std::string s) {
-    for (char& c : s)
-      if (std::strchr("\\/:*?\"<>|", c) || static_cast<unsigned char>(c) < 32) c = '_';
-    return s.empty() ? std::string("deck") : s;
-  };
+// 파일 이름: 20261206-213000_덱1_vs_덱2(파일 이름에 못 쓰는 글자는 _)
+namespace {
+std::string clean_name(std::string s) {
+  for (char& c : s)
+    if (std::strchr("\\/:*?\"<>|", c) || static_cast<unsigned char>(c) < 32) c = '_';
+  return s;
+}
+}  // namespace
+
+std::string Game::default_replay_name() const {
   std::string stamp = rec_.date;
   stamp.erase(std::remove_if(stamp.begin(), stamp.end(), [](char c) { return c == '-' || c == ':'; }), stamp.end());
   std::replace(stamp.begin(), stamp.end(), ' ', '-');
-  const std::string path = wxtest::replay_dir() + "/" + stamp + "_" + clean(rec_.side[0].deck) + "_vs_" + clean(rec_.side[1].deck) + ".json";
-  std::string err;
-  if (wxtest::save_replay(path, rec_, err)) saved_path_ = path;
-  else log_[WX_VIEW_ALL].push_back(LogLine{LogLine::Error, -1, wxstr(1261) + err});
+  auto deck = [](const std::string& d) { return d.empty() ? std::string("deck") : d; };
+  return clean_name(stamp + "_" + deck(rec_.side[0].deck) + "_vs_" + deck(rec_.side[1].deck));
 }
+
+bool Game::save_record(const std::string& name, std::string& path, std::string& err) {
+  if (rec_.steps.empty()) {
+    err = wxstr(1261);
+    return false;
+  }
+  std::string base = clean_name(name);
+  if (base.empty()) base = default_replay_name();
+  // 같은 이름이 있으면 덮지 않고 _2, _3을 붙인다
+  path = wxtest::replay_dir() + "/" + base + ".json";
+  for (int i = 2; std::filesystem::exists(path); ++i) path = wxtest::replay_dir() + "/" + base + "_" + std::to_string(i) + ".json";
+  return wxtest::save_replay(path, rec_, err);
+}
+
+void Game::set_record(const wxtest::Replay& r) { rec_ = r; }
 
 bool Game::start_replay(const wxtest::Replay& r, std::string& err) {
   wxtest::DeckFile d[2];
@@ -276,7 +290,6 @@ void Game::advance() {
       ended_ = true;
       req_.reset();
       rec_.winner = winner_;
-      save_record();
       return;
     }
     if (r == WX_NEED_RESPONSE) return;

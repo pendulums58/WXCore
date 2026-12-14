@@ -185,6 +185,13 @@ class App {
   void draw_zone_window();
   void draw_host_window();  // 붙은 카드·밑의 카드
   void draw_exit_button(ImVec2 right_top);  // 새 대전·나가기·방으로(장 오른쪽 위)
+  // 대전이 끝나고 2초 뒤: 결과 + 리플레이 저장(이름) / 저장 안 함 → 방(온라인)·설정 화면으로(docs/server-design.md 6)
+  void draw_end_dialog();
+  void end_battle();  // 끝난 대전에서 나가기: 방장은 방으로, 게스트는 방 화면으로(접속 유지), 혼자 하기는 설정 화면으로
+  int end_state_ = 0;  // 0 대전 중·없음, 1 끝나고 기다림, 2 창을 띄움
+  double end_at_ = 0;
+  char end_name_[128] = "";
+  std::string end_error_;
   void draw_action_menu();
   void draw_ability_picker();
   void toggle_pick(uint32_t handle);

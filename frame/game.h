@@ -75,10 +75,15 @@ class Game {
   explicit Game(wxtest::CardDb& db) : db_(db) {}
 
   // ── 리플레이 ──
-  // 이 PC에서 돌린 대전(혼자·AI·방장)은 응답을 기록하고, 끝나거나 reset할 때 replays/에 한 번 저장한다(응답이 없으면 안 한다)
+  // 이 PC에서 돌린 대전(혼자·AI·방장)은 응답을 기록한다. 저장은 대전이 끝난 뒤 창에서 고른다(save_record).
+  // 온라인 게스트·관전자는 끝날 때 방장이 보낸 리플레이를 set_record로 받는다
   wxtest::Replay& record() { return rec_; }
   const wxtest::Replay& record() const { return rec_; }
-  void set_autosave(bool on) { autosave_ = on; }  // 끄면 파일로 저장하지 않는다(케이스)
+  bool has_record() const { return !rec_.steps.empty(); }
+  void set_record(const wxtest::Replay& r);
+  std::string default_replay_name() const;
+  // replays/<name>.json(같은 이름이 있으면 _2…). 저장한 경로는 path에
+  bool save_record(const std::string& name, std::string& path, std::string& err);
   // 리플레이를 연다: 같은 덱·시드로 대전을 만들고, 응답은 replay_step으로 하나씩 넣는다. 사람에게는 요청을 주지 않는다
   bool start_replay(const wxtest::Replay& r, std::string& err);
   bool replaying() const { return replaying_; }
@@ -192,10 +197,8 @@ class Game {
   std::map<std::string, int> zone_fixes_;
   bool ended_ = false, practice_ = false;
   int winner_ = -1;
-  void save_record();  // rec_을 replays/에(한 번만)
   wxtest::Replay rec_;
-  bool recording_ = false, autosave_ = true;
-  std::string saved_path_;
+  bool recording_ = false;
   wxtest::Replay replay_;
   bool replaying_ = false;
   size_t replay_pos_ = 0;

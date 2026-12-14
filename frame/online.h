@@ -45,6 +45,7 @@ enum Packet : uint8_t {
   kError = 0x85,
   kBackToRoom = 0x86,
   kChatOut = 0x87,
+  kReplay = 0x88,  // 대전이 끝나면 리플레이 파일 내용(본문 전체, 길이 제한 없음)
 };
 
 // 자리 하나(P1·P2). name이 비면 빈 자리. 방장 자리는 덱을 방장 화면에서만 본다(ready·problems 없음)
@@ -138,6 +139,7 @@ class OnlineHost {
   wxtest::DeckFile deck_[2];         // 게스트가 보낸 덱
   std::vector<uint8_t> pending_[3];  // 뷰마다 아직 안 보낸 메시지(0·1 대전자, 2 관전)
   std::vector<uint8_t> history_;     // 관전 뷰 전체(중간에 들어온 관전자에게)
+  bool replay_sent_ = false;         // 이번 대전의 리플레이를 보냈다
   std::vector<ChatLine> chat_;
   uint64_t chat_count_ = 0;
 };

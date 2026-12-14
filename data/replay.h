@@ -30,6 +30,9 @@ struct Replay {
 
 bool save_replay(const std::string& path, const Replay& r, std::string& error);
 bool load_replay(const std::string& path, Replay& r, std::string& error);
+// 파일 내용 그대로의 문자열(온라인에서 대전이 끝나면 방장이 모두에게 보낸다)
+std::string replay_to_text(const Replay& r);
+bool parse_replay(const std::string& text, Replay& r, std::string& error);
 // 데이터 폴더의 replays/(없으면 만든다)
 std::string replay_dir();
 

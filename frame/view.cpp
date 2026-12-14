@@ -681,6 +681,7 @@ void App::draw() {
     repos_.start(repo_cfgs_, i, fresh);
     repos_applied_ = false;
   }
+  draw_end_dialog();
   if (!game_.running()) draw_auth_popup();
   if (!game_.running()) {
     if (screen_ != Screen::DeckEdit) draw_menu_bg(size);  // 덱 에디터는 자기 배경(deck_bg)

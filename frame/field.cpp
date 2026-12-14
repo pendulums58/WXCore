@@ -186,6 +186,74 @@ void App::draw_field(ImVec2 pos, ImVec2 size) {
   draw_ability_picker();
 }
 
+void App::end_battle() {
+  if (host_ && host_->is_open()) {
+    host_->back_to_room();
+    screen_ = Screen::Host;
+  } else if (guest_ && (guest_->connected() || guest_->connecting())) {
+    if (game_.running()) game_.reset();  // 방장이 아직 방으로 안 돌아갔어도 나는 방 화면으로(접속은 그대로)
+    screen_ = Screen::Join;
+  } else if (game_.running()) {
+    const bool replay = game_.replaying();
+    game_.reset();
+    screen_ = replay ? Screen::Replay : Screen::Solo;
+    if (replay) reload_replay_list();
+  }
+  open_zone_ = -1;
+  open_host_ = 0;
+}
+
+// 화면과 상관없이 매 프레임 부른다(게스트는 방장이 먼저 방으로 돌아가 대전이 닫혀도 창이 남는다)
+void App::draw_end_dialog() {
+  const bool over = game_.running() && game_.ended() && !game_.replaying();
+  if (end_state_ == 0) {
+    if (!over) return;
+    end_state_ = 1;
+    end_at_ = ImGui::GetTime() + 2.0;
+    end_error_.clear();
+    return;
+  }
+  if (end_state_ == 1) {
+    if (ImGui::GetTime() < end_at_) return;
+    end_state_ = 2;
+    std::snprintf(end_name_, sizeof end_name_, "%s", game_.default_replay_name().c_str());
+    ImGui::OpenPopup("##end");
+  }
+  const ImVec2 size = ImGui::GetIO().DisplaySize;
+  ImGui::SetNextWindowPos(ImVec2(size.x / 2, size.y / 2), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  if (!ImGui::BeginPopupModal("##end", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) {
+    end_state_ = 0;  // 다른 창에 밀려 닫혔다
+    return;
+  }
+  ImGui::TextUnformatted(wxstr(1626));
+  const int w = game_.winner();
+  if (w == 0 || w == 1) {
+    const std::string name = game_.record().side[w].name.empty() ? "P" + std::to_string(w + 1) : game_.record().side[w].name;
+    ImGui::TextColored(ImVec4(1, 0.84f, 0.24f, 1), wxstr(1630), name.c_str());
+  }
+  ImGui::Separator();
+  const bool can_save = game_.has_record();
+  ImGui::BeginDisabled(!can_save);
+  ImGui::SetNextItemWidth(360);
+  ImGui::InputText(wxstr(1627), end_name_, sizeof end_name_);
+  bool close = false;
+  if (ImGui::Button(wxstr(1628), ImVec2(170, 0))) {
+    std::string path;
+    if (game_.save_record(end_name_, path, end_error_)) close = true;
+    else end_error_ = wxstr(1261) + end_error_;
+  }
+  ImGui::EndDisabled();
+  ImGui::SameLine();
+  if (ImGui::Button(wxstr(1629), ImVec2(170, 0))) close = true;
+  if (!end_error_.empty()) ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "%s", end_error_.c_str());
+  if (close) {
+    ImGui::CloseCurrentPopup();
+    end_state_ = 0;
+    end_battle();
+  }
+  ImGui::EndPopup();
+}
+
 // 대전을 끝내는 버튼은 장 오른쪽 위 끝에 따로 둔다(가운데 줄의 턴 종료와 헷갈리지 않게). right_top = 버튼의 오른쪽 위
 void App::draw_exit_button(ImVec2 right_top) {
   // 온라인: 방장은 방으로 돌아가고, 게스트는 나간다

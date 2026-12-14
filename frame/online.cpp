@@ -279,6 +279,12 @@ void OnlineHost::poll() {
     lan_.send_to(ip, port, w.b);
   }
   flush();
+  // 대전이 끝나면 리플레이를 모두에게(게스트·관전자도 저장할 수 있게. 끝난 뒤라 비공개 정보는 상관없다)
+  if (game_.running() && game_.ended() && !replay_sent_) {
+    replay_sent_ = true;
+    const std::string text = wxtest::replay_to_text(game_.record());
+    broadcast(kReplay, std::vector<uint8_t>(text.begin(), text.end()));
+  }
 }
 
 void OnlineHost::start_spectator(int peer) {
@@ -413,6 +419,7 @@ bool OnlineHost::start(const wxtest::DeckFile& mine, uint64_t seed, std::string&
   game_.set_watch(host_seat() < 0);  // 방장이 관전이면 화면은 관전 뷰만
   const wxtest::DeckFile& p1 = seat_[0] == kHostPeer ? mine : deck_[0];
   const wxtest::DeckFile& p2 = seat_[1] == kHostPeer ? mine : deck_[1];
+  replay_sent_ = false;
   const bool started = game_.start(p1, p2, seed, false, err);
   for (int i = 0; started && i < 2; ++i) game_.record().side[i].name = room_.seat[i].name;
   if (!started) {
@@ -544,6 +551,12 @@ void OnlineGuest::on_packet(const Net::Event& e) {
     case kMessages:
       if (game_.remote()) game_.feed(e.body.data(), e.body.size());
       break;
+    case kReplay: {
+      wxtest::Replay rec;
+      std::string err;
+      if (wxtest::parse_replay(std::string(e.body.begin(), e.body.end()), rec, err)) game_.set_record(rec);
+      break;
+    }
     case kBackToRoom:
       if (game_.running()) game_.reset();
       status = wxstr(1326);

@@ -44,7 +44,7 @@ std::string text_of(const Json* j) { return j && j->str() ? *j->str() : std::str
 
 }  // namespace
 
-bool save_replay(const std::string& path, const Replay& r, std::string& error) {
+std::string replay_to_text(const Replay& r) {
   std::string t = "{\n";
   t += "  \"replay\": " + std::to_string(r.version) + ",\n";
   t += "  \"app\": " + quote(r.app_version) + ",\n";
@@ -70,6 +70,11 @@ bool save_replay(const std::string& path, const Replay& r, std::string& error) {
     if (i + 1 < r.steps.size()) t += ",";
   }
   t += "\n  ]\n}\n";
+  return t;
+}
+
+bool save_replay(const std::string& path, const Replay& r, std::string& error) {
+  const std::string t = replay_to_text(r);
   std::error_code ec;
   if (const auto dir = std::filesystem::path(path).parent_path(); !dir.empty()) std::filesystem::create_directories(dir, ec);
   std::ofstream f(path, std::ios::binary);
@@ -89,14 +94,22 @@ bool load_replay(const std::string& path, Replay& r, std::string& error) {
   }
   std::stringstream ss;
   ss << f.rdbuf();
+  if (!parse_replay(ss.str(), r, error)) {
+    error = path + ": " + error;
+    return false;
+  }
+  return true;
+}
+
+bool parse_replay(const std::string& text, Replay& r, std::string& error) {
   Json j;
-  if (!parse_json(ss.str(), j) || !j.obj()) {
-    error = path + ": JSON 형식 오류";
+  if (!parse_json(text, j) || !j.obj()) {
+    error = "JSON 형식 오류";
     return false;
   }
   r = Replay{};
   if (const Json* v = j.get("replay"); !v || !v->num() || *v->num() != 1) {
-    error = path + ": 모르는 리플레이 판";
+    error = "모르는 리플레이 판";
     return false;
   }
   r.app_version = text_of(j.get("app"));
@@ -107,12 +120,12 @@ bool load_replay(const std::string& path, Replay& r, std::string& error) {
   try {
     r.seed = std::stoull(text_of(j.get("seed")));
   } catch (...) {
-    error = path + ": 시드가 없음";
+    error = "시드가 없음";
     return false;
   }
   const Json* ps = j.get("players");
   if (!ps || !ps->arr() || ps->arr()->size() != 2) {
-    error = path + ": players는 둘";
+    error = "players는 둘";
     return false;
   }
   for (int p = 0; p < 2; ++p) {
@@ -122,20 +135,20 @@ bool load_replay(const std::string& path, Replay& r, std::string& error) {
     s.deck = text_of(o.get("deck"));
     if (!read_list(o.get("main"), s.main) || !read_list(o.get("main_prints"), s.main_prints) ||
         !read_list(o.get("lrig"), s.lrig) || !read_list(o.get("lrig_prints"), s.lrig_prints)) {
-      error = path + ": 덱 형식 오류";
+      error = "덱 형식 오류";
       return false;
     }
   }
   const Json* st = j.get("steps");
   if (!st || !st->arr()) {
-    error = path + ": steps가 없음";
+    error = "steps가 없음";
     return false;
   }
   for (const Json& x : *st->arr()) {
     ReplayStep step;
     if (x.str() && *x.str() == "cancel") step.cancel = true;
     else if (!read_list(&x, step.picks)) {
-      error = path + ": 응답 형식 오류";
+      error = "응답 형식 오류";
       return false;
     }
     r.steps.push_back(std::move(step));
