@@ -148,6 +148,12 @@ def win_rate(out):
     return (int(m.group(1)), float(m.group(2)) / 100) if m else None
 
 
+def defense(out):
+    """러너 --ai의 방어 위기 줄 → 「끝/위기 (사용 남음 n, 그 턴 짐 n)」"""
+    m = re.search(r"방어 위기 (\d+)번.*?「끝」 (\d+)번: 쓸 수 있는 사용이 남음 (\d+)\(그 턴에 짐 (\d+)\)", out)
+    return f"{m.group(2)}/{m.group(1)} (남음 {m.group(3)}, 짐 {m.group(4)})" if m else ""
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", required=True)
@@ -257,6 +263,7 @@ def main():
                             "--threads", str(a.threads)])
             w = win_rate(ev)
             entry["eval"] = f"{w[0]}/{a.eval_games} ({w[1] * 100:.1f}%)" if w else ev.strip()[-200:]
+            entry["defense"] = defense(ev)
             wb = None
             if base:
                 # 채택본 상대: 양쪽 --policy base, AI 자리만 --policy-ab 지금 정책
@@ -275,10 +282,10 @@ def main():
         print(json.dumps(entry, ensure_ascii=False), flush=True)
         emit("metric", gen=g, kl=entry["kl_ref"], ent=entry["ent"], pl=entry["pl"], vl=entry["vl"])
         with open(os.path.join(a.run, "log.md"), "w", encoding="utf-8", newline="\n") as o:
-            o.write("# PPO 셀프 플레이(N3)\n\n| 세대 | 기록 초 | 학습 초 | 대 지금 AI(온도 1) | 손 규칙 AI 상대(온도 0) | 채택본 상대 | 정책 손실 | 가치 오차 | 엔트로피 | KL(증류) | 잘림 |\n"
-                    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
+            o.write("# PPO 셀프 플레이(N3)\n\n| 세대 | 기록 초 | 학습 초 | 대 지금 AI(온도 1) | 손 규칙 AI 상대(온도 0) | 채택본 상대 | 방어 위기 「끝」 | 정책 손실 | 가치 오차 | 엔트로피 | KL(증류) | 잘림 |\n"
+                    "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n")
             for e in state["log"]:
-                o.write(f"| {e['gen']} | {e['record_sec']} | {e['train_sec']} | {e.get('vs_rule_t1', '')} | {e.get('eval', '')} | {e.get('vs_base', '')} | "
+                o.write(f"| {e['gen']} | {e['record_sec']} | {e['train_sec']} | {e.get('vs_rule_t1', '')} | {e.get('eval', '')} | {e.get('vs_base', '')} | {e.get('defense', '')} | "
                         f"{e['pl']:.4f} | {e['vl']:.4f} | {e['ent']:.3f} | {e['kl_ref']:.4f} | {e['clip']:.3f} |\n")
     emit("end", gen=state["gen"])
 

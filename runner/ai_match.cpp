@@ -273,6 +273,57 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
   };
   std::vector<uint32_t> picks(4096);
   wxframe::FieldModel mirror[2];  // UPDATE를 만들 껍데기 쪽 장 모델(온라인 방장과 같은 길)
+  // 방어 위기 집계(Summary::Defense): 자리마다 이번 턴 사용 수, 「사용이 남았는데 끝」을 고른 턴
+  // 비교(--*-ab, executor AB)면 비교하는 자리(ai_seat)만 센다
+  const bool ab_mode = exec == Exec::AB || g_guard_ab || !g_weights_ab.empty() || !g_card_values_ab.empty() ||
+                       !g_action_model_ab.empty() || !g_policy_ab.empty();
+  int used_turn[2] = {};
+  uint32_t free_end_turn[2] = {~0u, ~0u};
+  auto note_defense = [&](uint8_t p, uint32_t chosen) {
+    const wxframe::FieldModel& f = mirror[p];
+    if (f.game().turn_player == p || !(f.game().phase & WX_PHASE_ATTACK)) return;
+    const size_t n = wxai_option_info(ai[p], 0, nullptr, nullptr);
+    std::vector<uint8_t> kinds(n);
+    for (size_t i = 0; i < n; ++i) wxai_option_info(ai[p], i, &kinds[i], nullptr);
+    const bool end = chosen < n && kinds[chosen] == WX_ACT_END;
+    if (chosen < n && kinds[chosen] == WX_ACT_USE) ++used_turn[p];
+    int threat = 0, life = 0;
+    for (const auto& z : f.zones()) {
+      const auto& cs = f.zone(z.id);
+      if (cs.empty()) continue;
+      const wx_card_info* c = f.card(cs.back());
+      const bool up = c && !(c->flags & 1);
+      if (z.owner == p && z.name == "life_cloth") life = static_cast<int>(cs.size());
+      if (z.owner != p && z.owner < 2 && up && z.name == "lrig_center") ++threat;
+      if (z.owner != p && z.owner < 2 && up && z.front != 0xFFFF && f.zone(z.front).empty()) ++threat;
+    }
+    if (threat <= life) return;
+    auto& d = sum.defense;
+    ++d.crisis;
+    if (!end) return;
+    ++d.end;
+    std::vector<wxai_token> toks(wxai_tokens(ai[p], nullptr, 0, nullptr, 0));
+    wxai_tokens(ai[p], nullptr, 0, toks.data(), toks.size());
+    bool any = false, open = false;
+    size_t i = 0;
+    for (const auto& t : toks) {
+      if (t.type != WXAI_TOKEN_OPTION) continue;
+      if (i < n && kinds[i] == WX_ACT_USE) {
+        any = true;
+        open = open || t.f[69] == 0;
+      }
+      ++i;
+    }
+    if (open) {
+      ++d.free;
+      free_end_turn[p] = turns;
+    } else if (any) {
+      ++d.blocked;
+    } else {
+      ++d.none;
+    }
+    if (used_turn[p] > 0) ++d.after_use;
+  };
   for (int step = 0; step < kMaxSteps; ++step) {
     const int r = wx_process(duel);
     for (uint8_t v = 0; v < 4; ++v) {
@@ -297,7 +348,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
           std::printf("  %s\n", line);
           std::fflush(stdout);
         }
-        if (type == WX_MSG_NEW_TURN) ++turns, turn_requests = 0;
+        if (type == WX_MSG_NEW_TURN) ++turns, turn_requests = 0, used_turn[0] = used_turn[1] = 0;
         if (type == WX_MSG_WIN) {
           won = true;
           winner = m[6];
@@ -345,8 +396,10 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
       }
       if (ai_vs_ai && exec != Exec::AB && !g_guard_ab && g_weights_ab.empty() && g_card_values_ab.empty() && g_action_model_ab.empty() && g_policy_ab.empty() && !seat_weights ? winner == 0 : winner == ai_seat) ++sum.ai_wins;
       sum.turns += turns;
-      for (int p = 0; p < 2; ++p)
+      for (int p = 0; p < 2; ++p) {
         if (judged[p]) sum.rejections += wxai_rejections(ai[p]);
+        if (winner != p && free_end_turn[p] == turns) ++sum.defense.lost;
+      }
       return true;
     }
     if (r != WX_NEED_RESPONSE) continue;
@@ -488,6 +541,7 @@ bool play(uint64_t seed, const std::string& deck0, const std::string& deck1, boo
           done = true;
           note_answer(picks.data(), n);
           if (on_answer && judged[p]) (*on_answer)(p, ai[p]);
+          if (judged[p] && (!ab_mode || p == ai_seat) && req_type == WX_REQ_SELECT_ACTION && n > 0) note_defense(p, picks[0]);
         }
         else if (s != WX_ERR_INVALID) {
           why = "wx_set_response 오류 " + std::to_string(s);
@@ -646,6 +700,11 @@ Summary run(const Options& opt) {
         sum.turns += s.turns;
         sum.requests += s.requests;
         sum.rejections += s.rejections;
+        for (auto [to, from] : {std::pair{&sum.defense.crisis, s.defense.crisis}, {&sum.defense.end, s.defense.end},
+                                {&sum.defense.free, s.defense.free}, {&sum.defense.blocked, s.defense.blocked},
+                                {&sum.defense.none, s.defense.none}, {&sum.defense.after_use, s.defense.after_use},
+                                {&sum.defense.lost, s.defense.lost}})
+          *to += from;
         sum.total_ms += s.total_ms;
         sum.max_ms = std::max(sum.max_ms, s.max_ms);
         if (res[j].ok) {

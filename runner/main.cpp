@@ -389,6 +389,10 @@ int main(int argc, char** argv) {
                 ok ? 100.0 * s.ai_wins / ok : 0.0, ok ? double(s.turns) / ok : 0.0,
                 s.requests ? s.total_ms / s.requests : 0.0, s.max_ms, static_cast<unsigned long long>(s.requests),
                 static_cast<unsigned long long>(s.rejections));
+    const auto& d = s.defense;
+    if (d.crisis)
+      std::printf("방어 위기 %d번(상대 어택 페이즈, 칠 수 있는 수 > 내 라이프) 중 「끝」 %d번: 쓸 수 있는 사용이 남음 %d(그 턴에 짐 %d)·모두 가려짐 %d·사용 없음 %d, 이미 한 번 이상 쓰고 끝 %d\n",
+                  d.crisis, d.end, d.free, d.lost, d.blocked, d.none, d.after_use);
     return s.failed == 0 ? 0 : 1;
   }
   const char* filter = argc > 1 ? argv[1] : nullptr;

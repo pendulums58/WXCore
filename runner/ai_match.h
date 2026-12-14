@@ -42,6 +42,12 @@ struct Summary {
   int skipped_decks = 0;                  // 덱 풀에서 못 읽은 덱
   // 덱별(ai_wins를 세는 자리의 덱) 끝난 판 수·승수. 평균만 보면 몇 덱의 쏠림을 놓친다(ai-phase-b 0-1)
   std::map<std::string, std::pair<int, int>> by_deck;
+  // 방어 위기(판단 자리): 상대 어택 페이즈의 행동 선택에서 상대가 칠 수 있는 수(업 상태로 정면이 빈 시그니 + 업 센터 루리그)가 내 라이프보다 많다.
+  // end는 그중 「끝」을 고른 수: free = 가리지 않은 사용(아츠·스펠·피스)이 남았다, blocked = 사용이 있지만 모두 가렸다(반복 막기·가드), none = 사용 없음.
+  // after_use = 이번 턴에 이미 사용을 한 번 이상 하고 끝, lost = free 중 그 턴에 진 수
+  struct Defense {
+    int crisis = 0, end = 0, free = 0, blocked = 0, none = 0, after_use = 0, lost = 0;
+  } defense;
 };
 
 // 갈라 보기(설계 3-4b, A5g). 코어·AI가 결정론이라 같은 시드로 다시 두면 같은 판이 된다.
