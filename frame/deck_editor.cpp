@@ -394,6 +394,19 @@ void App::ed_toolbar() {
     ed_.results_dirty = true;
     ed_validate();
   }
+  // 繭の部屋 목록(덱 검사·배지·필터가 따른다)
+  ImGui::SameLine();
+  {
+    const wxtest::MayuList* cur_list = ed_mayu();
+    ImGui::SetNextItemWidth(170);
+    if (ImGui::BeginCombo("##mayu", cur_list ? cur_list->name.c_str() : wxstr(1617))) {
+      if (ImGui::Selectable(wxstr(1617), !cur_list)) ed_.mayu_id.clear(), ed_validate(), ed_.results_dirty = true;
+      for (const auto& l : wxtest::mayu_lists())
+        if (ImGui::Selectable(l.name.c_str(), cur_list == &l)) ed_.mayu_id = l.id, ed_validate(), ed_.results_dirty = true;
+      ImGui::EndCombo();
+    }
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", wxstr(1616));
+  }
   ImGui::SameLine();
   if (ImGui::Button(wxstr(1060))) ed_sort();
   ImGui::SameLine();
@@ -494,6 +507,7 @@ void App::ed_card_grid(const char* id, std::vector<wx::Cid>& cards, bool lrig, i
     ImGui::SetCursorScreenPos(a);
     ImGui::PushID(static_cast<int>(i));
     ImGui::InvisibleButton("c", ImVec2(w, h), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight | ImGuiButtonFlags_MouseButtonMiddle);
+    ed_badge(dl, a, h, cid);
     if (ImGui::IsItemHovered()) {
       preview_cid_ = preview_idx_cid_ = cid;
       preview_idx_ = print;
@@ -622,6 +636,12 @@ void App::ed_refresh_results() {
     if ((ed_.life_burst == 1 && !e.life_burst) || (ed_.life_burst == 2 && e.life_burst)) continue;
     if (ed_.guard && !e.guard) continue;
     if (ed_.timing && !(e.timing & ed_.timing)) continue;
+    if (ed_.mayu_filter) {
+      const EditorMayuMark* m = ed_mark(e.cid);
+      if (!m || (ed_.mayu_filter == 2 && !m->banned) || (ed_.mayu_filter == 3 && !m->limit) ||
+          (ed_.mayu_filter == 4 && m->partners.empty()))
+        continue;
+    }
     if (ed_.dissona && (!ed_.dissona_set ||
                         std::find(e.setcodes.begin(), e.setcodes.end(), ed_.dissona_set) == e.setcodes.end()))
       continue;
@@ -790,7 +810,7 @@ void App::ed_search_panel() {
   // 켜진 조건 수(상세 필터 안 / 전체)
   const int detail = (ed_.level_min >= 0 || ed_.level_max >= 0) + (ed_.power_min >= 0 || ed_.power_max >= 0) +
                      (ed_.cost_min >= 0 || ed_.cost_max >= 0) + !ed_.signi_class.empty() + (ed_.lrig_type != 0) +
-                     (ed_.limit >= 0) + (ed_.life_burst != 0) + ed_.guard + (ed_.timing != 0) + ed_.dissona;
+                     (ed_.limit >= 0) + (ed_.life_burst != 0) + ed_.guard + (ed_.timing != 0) + ed_.dissona + (ed_.mayu_filter != 0);
   const int active = detail + (ed_.type != 0) + (ed_.colors != 0);
   // 포맷: 그 포맷에서 쓸 수 있는 카드만(유프로의 금지 목록 필터처럼). 덱 포맷과 따로 바꿀 수 있다
   {
@@ -818,6 +838,7 @@ void App::ed_search_panel() {
       ed_.limit = -1;
       ed_.guard = ed_.dissona = false;
       ed_.timing = 0;
+      ed_.mayu_filter = 0;
       dirty = true;
     }
     ImGui::EndDisabled();
@@ -827,7 +848,7 @@ void App::ed_search_panel() {
                                   : std::string(wxstr(1051)) + "###detail";
   if (ImGui::CollapsingHeader(head.c_str())) {
     // 이름표 칸 폭: 가장 긴 이름표에 맞춘다
-    const char* names[] = {wxstr(1050), wxstr(1049), wxstr(1048), wxstr(1046), wxstr(1045), wxstr(1044), wxstr(1040), wxstr(1035), wxstr(1589)};
+    const char* names[] = {wxstr(1050), wxstr(1049), wxstr(1048), wxstr(1046), wxstr(1045), wxstr(1044), wxstr(1040), wxstr(1035), wxstr(1589), wxstr(1616)};
     float col_w = 0;
     for (const char* n : names) col_w = std::max(col_w, theme::tag_width(n, ImGui::GetFontSize() + 2 * u));
     col_w += 8 * u;
@@ -899,6 +920,11 @@ void App::ed_search_panel() {
       ed_.dissona = !ed_.dissona;
       dirty = true;
     }
+    // 繭の部屋(툴바에서 고른 목록, 덱 포맷 칸)
+    filter_label(wxstr(1616), col_w);
+    ImGui::SetNextItemWidth(-1);
+    const char* mf[] = {wxstr(1043), wxstr(1623), wxstr(1620), wxstr(1624), wxstr(1625)};
+    if (ImGui::Combo("##mayu_filter", &ed_.mayu_filter, mf, 5)) dirty = true;
   }
   if (ed_.results_dirty) ed_refresh_results();
   ImGui::TextDisabled("%s", wxstr(1591));
@@ -934,6 +960,7 @@ void App::ed_search_panel() {
       const Texture& t = tex_.card(cid);
       if (t.id) card_image(dl, t, ImVec2(a.x + 2, a.y + 1), ImVec2(a.x + 2 + tw, a.y + 1 + th));
       else dl->AddRectFilled(ImVec2(a.x + 2, a.y + 1), ImVec2(a.x + 2 + tw, a.y + 1 + th), IM_COL32(60, 66, 84, 255));
+      ed_badge(dl, ImVec2(a.x + 2, a.y + 1), th, cid);
       const float tx = a.x + tw + 10;
       dl->AddText(ImVec2(tx, a.y + 4), IM_COL32_WHITE, e->name.c_str());
       std::string line = type_label(e->type) + "  " + color_label(e->color);
@@ -995,9 +1022,80 @@ void App::ed_print_picker() {
   ImGui::EndPopup();
 }
 
+const wxtest::MayuList* App::ed_mayu() {
+  if (!ed_.mayu_set) {
+    ed_.mayu_set = true;
+    if (const wxtest::MayuList* m = wxtest::default_mayu_list()) ed_.mayu_id = m->id;
+  }
+  for (const auto& l : wxtest::mayu_lists())
+    if (l.id == ed_.mayu_id) return &l;
+  return nullptr;
+}
+
+// 덱 포맷 기준(유프로처럼 고른 목록의 그 포맷 칸). 목록·포맷이 바뀌면 다시 만든다
+const EditorMayuMark* App::ed_mark(wx::Cid cid) {
+  const std::string key = ed_.mayu_id + "|" + ed_.deck.format;
+  if (key != ed_.mayu_marks_key) {
+    ed_.mayu_marks_key = key;
+    ed_.mayu_marks.clear();
+    auto name_key = [&](wx::Cid c) {
+      const wxtest::CardEntry* e = db_.entry(c);
+      return e ? e->name_key() : c;
+    };
+    if (const wxtest::MayuList* m = ed_mayu())
+      for (const auto& [name, f] : m->formats) {
+        if (name != ed_.deck.format) continue;
+        for (wx::Cid c : f.banned) ed_.mayu_marks[name_key(c)].banned = true;
+        for (const auto& [c, n] : f.limit) ed_.mayu_marks[name_key(c)].limit = n;
+        for (const auto& [x, y] : f.exclusive) {
+          ed_.mayu_marks[name_key(x)].partners.push_back(name_key(y));
+          ed_.mayu_marks[name_key(y)].partners.push_back(name_key(x));
+        }
+      }
+  }
+  const wxtest::CardEntry* e = db_.entry(cid);
+  auto it = ed_.mayu_marks.find(e ? e->name_key() : cid);
+  return it == ed_.mayu_marks.end() ? nullptr : &it->second;
+}
+
+// 카드 그림 왼쪽 위에 「禁」「N」「同」. 그림에 마우스가 있으면 내용을 툴팁으로
+void App::ed_badge(ImDrawList* dl, ImVec2 a, float h, wx::Cid cid) {
+  const EditorMayuMark* m = ed_mark(cid);
+  if (!m) return;
+  const float s = std::max(14.0f, h * 0.16f), fs = s * 0.8f;
+  float x = a.x;
+  auto badge = [&](const std::string& text, ImU32 col) {
+    dl->AddRectFilled(ImVec2(x, a.y), ImVec2(x + s, a.y + s), col, 3.0f);
+    const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, text.c_str());
+    dl->AddText(ImGui::GetFont(), fs, ImVec2(x + (s - ts.x) / 2, a.y + (s - ts.y) / 2), IM_COL32_WHITE, text.c_str());
+    x += s + 2;
+  };
+  if (m->banned) badge("禁", IM_COL32(200, 40, 40, 235));
+  if (m->limit) badge(std::to_string(m->limit), IM_COL32(230, 140, 20, 235));
+  if (!m->partners.empty()) badge("同", IM_COL32(140, 70, 200, 235));
+  if (!ImGui::IsItemHovered()) return;
+  std::string tip;
+  char buf[256];
+  if (m->banned) tip += wxstr(1620);
+  if (m->limit) {
+    std::snprintf(buf, sizeof buf, wxstr(1621), m->limit);
+    tip += (tip.empty() ? "" : "\n") + std::string(buf);
+  }
+  if (!m->partners.empty()) {
+    std::string names;
+    for (wx::Cid p : m->partners) {
+      const wxtest::CardEntry* e = db_.entry(p);
+      names += (names.empty() ? "" : ", ") + (e ? e->name : std::to_string(p));
+    }
+    std::snprintf(buf, sizeof buf, wxstr(1622), names.c_str());
+    tip += (tip.empty() ? "" : "\n") + std::string(buf);
+  }
+  ImGui::SetTooltip("%s", tip.c_str());
+}
+
 // 덱 검사: formats/<포맷>.lua
 void App::ed_validate() {
-  const wxtest::DeckCheck r = wxtest::check_deck(db_, ed_.deck, wxtest::default_mayu_list());
+  const wxtest::DeckCheck r = wxtest::check_deck(db_, ed_.deck, ed_mayu());
   ed_.problems = r.problems;
   if (!r.error.empty()) ed_.problems.insert(ed_.problems.begin(), wxstr(1025) + r.error);
 }

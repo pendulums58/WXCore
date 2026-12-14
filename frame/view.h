@@ -24,6 +24,13 @@ struct wxai;
 
 namespace wxframe {
 
+// 덱 에디터의 繭の部屋 표시 한 장(같은 이름 키마다)
+struct EditorMayuMark {
+  bool banned = false;
+  int limit = 0;                  // 0 = 제한 없음
+  std::vector<wx::Cid> partners;  // 同時使用 짝(같은 이름 키)
+};
+
 class App {
  public:
   explicit App(Textures& tex);
@@ -109,6 +116,10 @@ class App {
   void ed_print_strip();  // 카드 정보 패널: 고른 덱 카드의 판본 썸네일 줄(누르면 그 장의 판본이 바뀐다)
   void ed_fix_idx();      // 판본 목록 길이를 덱에 맞춘다
   void ed_validate();
+  // 繭の部屋: 에디터에서 고른 목록(없으면 nullptr), 카드의 금제 표시(없으면 nullptr), 카드 그림 왼쪽 위 배지
+  const wxtest::MayuList* ed_mayu();
+  const struct EditorMayuMark* ed_mark(wx::Cid cid);
+  void ed_badge(ImDrawList* dl, ImVec2 a, float h, wx::Cid cid);
   void draw_pass(ImVec2 size);
   // AI와 대전(혼자 하기에서 P2를 AI가 맡는다, 설계 docs/ai-design.md 4절)
   bool ai_active() const { return (ai_[0].ai || ai_[1].ai) && !online(); }
@@ -431,6 +442,13 @@ class App {
     int sel = -1;             // 판본을 고를 덱 카드(자리). -1 = 없음
     bool sel_lrig = false;    // sel이 루리그 덱 자리인가
     wx::Cid pick_cid = 0;     // 판본 목록 팝업을 띄운 검색 결과 카드
+    // 繭の部屋: 고른 목록 id(빈 = 없음, 처음엔 공식 최신), 검색 필터(0 전부, 1 금제 카드 전부, 2 사용 금지, 3 장수 제한, 4 同時使用),
+    // 같은 이름 키 → 표시(목록·덱 포맷이 바뀌면 다시 만든다)
+    std::string mayu_id;
+    bool mayu_set = false;
+    int mayu_filter = 0;
+    std::map<wx::Cid, EditorMayuMark> mayu_marks;
+    std::string mayu_marks_key = "*";  // 처음엔 어떤 목록|포맷과도 다르게
   } ed_;
 };
 
