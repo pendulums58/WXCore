@@ -300,3 +300,34 @@ TEST_CASE("online: 방 규칙(포맷·繭の部屋)으로 방장이 게스트 �
   CHECK(pump_until(pump, [&] { return seat().deck_ok; }));
   host.close();
 }
+
+TEST_CASE("online: 게스트가 항복하면 방장 코어에서 게스트가 지고, 대전 중에 끊기면 끊긴 쪽이 진다", "docs/server-design.md 5") {
+  std::string err;
+  wxtest::DeckFile host_deck;
+  CHECK(wxtest::load_deck(wxtest::data_dir() + "/decks/WXDi-D01_ancient_surprise.json", db(), host_deck, err));
+  for (int disconnect = 0; disconnect < 2; ++disconnect) {
+    wxframe::Game hg(db()), gg(db());
+    wxframe::OnlineHost host(db(), hg);
+    wxframe::OnlineGuest guest(db(), gg);
+    const uint16_t port = static_cast<uint16_t>(27970 + disconnect);
+    CHECK(host.open(port, "방장", "방", "", err, true, static_cast<uint16_t>(28970 + disconnect)));
+    CHECK(guest.connect("127.0.0.1", port, "게스트", "", false, err));
+    guest.send_deck(deck_text("WDK09_blue_umr"));
+    auto pump = [&] {
+      host.poll();
+      guest.poll();
+    };
+    CHECK(pump_until(pump, [&] { return host.room().seat[1].deck_ok; }));
+    guest.set_ready(true);
+    CHECK(pump_until(pump, [&] { return host.can_start(); }));
+    CHECK(host.start(host_deck, 7, err));
+    CHECK(pump_until(pump, [&] { return gg.running() && (gg.request() || hg.request()); }));
+    if (disconnect) guest.close();
+    else guest.surrender();
+    CHECK(pump_until(pump, [&] { return hg.ended(); }));
+    CHECK(hg.winner() == 0 && hg.win_reason() == (disconnect ? WX_WIN_DISCONNECT : WX_WIN_SURRENDER));
+    if (!disconnect) CHECK(pump_until(pump, [&] { return gg.ended() && gg.winner() == 0 && gg.has_record(); }));
+    host.close();
+    guest.close();
+  }
+}

@@ -132,7 +132,17 @@ Task<> Duel::game(bool do_setup, uint32_t from_phase) {
   } catch (const GameEnd& g) {
     winner_ = g.winner;
   }
-  msg_player(WX_MSG_WIN, winner_);
+  msg_win();
+}
+
+bool Duel::surrender(PlayerId p, uint8_t reason) {
+  if (ended_ || !started_ || p > 1) return false;
+  winner_ = opponent(p);
+  win_reason_ = reason;
+  pending_req_.reset();
+  ended_ = true;  // 코루틴은 멈춘 그대로 둔다(대전을 지울 때 같이 사라진다)
+  msg_win();
+  return true;
 }
 
 // faq.txt 「ゲーム開始時」 1~5

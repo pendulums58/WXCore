@@ -183,9 +183,8 @@ void OnlineHost::drop(int peer, const std::string& why) {
   std::erase(spectators_, peer);
   if (const int seat = seat_of(peer); seat >= 0) {
     take_seat(seat, 0);
-    if (game_.running()) {  // 대전자가 나가면 대전은 끝
-      back_to_room();
-    }
+    // 대전 중에 대전자가 나가면 그 사람이 진다(끊김). 남은 사람은 결과 창·리플레이를 받는다. 재접속은 아직 없다
+    if (game_.running() && !game_.ended()) game_.surrender(seat, WX_WIN_DISCONNECT);
   }
   if (!name.empty()) status = name + wxstr(1338) + (why.empty() ? wxstr(1345) : wxstr(1344) + why + ")");
   send_room();
@@ -381,6 +380,9 @@ void OnlineHost::on_packet(const Net::Event& e) {
       break;
     }
     case kChat: add_chat(m->name, r.str()); break;
+    case kSurrender:
+      if (seat >= 0 && game_.running() && !game_.ended()) game_.surrender(seat, WX_WIN_SURRENDER);
+      break;
     case kToSpectator:
       if (seat < 0 || game_.running()) return;
       take_seat(seat, 0);
@@ -487,6 +489,10 @@ void OnlineGuest::set_ready(bool on) {
 
 void OnlineGuest::chat(const std::string& text) {
   if (connected_ && !text.empty()) net_.send(peer_, kChat, PacketWriter().str(text).b);
+}
+
+void OnlineGuest::surrender() {
+  if (connected_ && game_.remote() && game_.seat() < 2 && !game_.ended()) net_.send(peer_, kSurrender, {});
 }
 
 void OnlineGuest::to_spectator() {

@@ -9,6 +9,8 @@ namespace wxtest {
 struct ReplayStep {
   bool cancel = false;           // 확정 전 취소(wx_cancel)
   std::vector<uint32_t> picks;   // 응답(wx_set_response)
+  int surrender = -1;            // 0·1이면 그 플레이어의 항복·시간 초과·끊김(wx_surrender), reason은 WX_WIN_*
+  uint32_t reason = 0;
 };
 
 struct Replay {

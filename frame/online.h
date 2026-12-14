@@ -38,6 +38,7 @@ enum Packet : uint8_t {
   kChat = 6,
   kToSpectator = 7,
   kToDuelist = 8,
+  kSurrender = 9,  // 대전자가 항복
   kWelcome = 0x81,
   kRoom = 0x82,
   kStart = 0x83,
@@ -155,6 +156,7 @@ class OnlineGuest {
   void set_ready(bool on);
   void chat(const std::string& text);
   void to_spectator();
+  void surrender();  // 대전 중인 대전자만
   void to_duelist();
 
   bool connected() const { return peer_ != 0 && connected_; }

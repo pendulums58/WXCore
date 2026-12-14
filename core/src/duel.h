@@ -168,6 +168,8 @@ class Duel {
   bool ended() const { return ended_; }
   bool started() const { return started_; }
   PlayerId winner() const { return winner_; }
+  // 항복·시간 초과·연결 끊김(WX_WIN_*): p가 지고 바로 끝난다. 이미 끝났으면 false
+  bool surrender(PlayerId p, uint8_t reason);
 
   // ── 효과 등록 ──
   void register_effect(EffectId id, CardIdx handler);
@@ -687,6 +689,7 @@ class Duel {
   void msg_attack(CardIdx c);
   void msg_battle(CardIdx a, CardIdx d, int32_t ap, int32_t dp);
   void msg_player(uint16_t type, PlayerId p);
+  void msg_win();  // MSG_WIN: winner_, win_reason_
   void msg_trigger(const Pending& t);
   void msg_request();
   void msg_choice(const Choice& c);
@@ -737,6 +740,7 @@ class Duel {
   Task<> root_;
   bool started_ = false, ended_ = false;
   PlayerId winner_ = kNoPlayer;
+  uint8_t win_reason_ = 0;  // WX_WIN_*(0 룰)
   std::optional<Request> pending_req_;
   std::coroutine_handle<> resume_at_;
   Response response_;

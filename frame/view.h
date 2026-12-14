@@ -187,6 +187,8 @@ class App {
   void draw_exit_button(ImVec2 right_top);  // 새 대전·나가기·방으로(장 오른쪽 위)
   // 대전이 끝나고 2초 뒤: 결과 + 리플레이 저장(이름) / 저장 안 함 → 방(온라인)·설정 화면으로(docs/server-design.md 6)
   void draw_end_dialog();
+  int my_seat() const;  // 항복할 수 있는 내 자리(대전자가 아니면 -1)
+  void surrender_now();  // 내 자리 항복(게스트는 방장에게 보낸다)
   void end_battle();  // 끝난 대전에서 나가기: 방장은 방으로, 게스트는 방 화면으로(접속 유지), 혼자 하기는 설정 화면으로
   int end_state_ = 0;  // 0 대전 중·없음, 1 끝나고 기다림, 2 창을 띄움
   double end_at_ = 0;

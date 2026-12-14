@@ -114,6 +114,9 @@ class Game {
   void advance();
   bool respond(const std::vector<uint32_t>& picks);
   bool cancel();
+  // 이 PC의 코어에서 player가 진다(항복·시간 초과·끊김, WX_WIN_*). 리플레이에도 남는다
+  bool surrender(int player, uint8_t reason);
+  int win_reason() const { return win_reason_; }
   bool undo();
 
   wx_duel* duel() const { return duel_; }
@@ -197,6 +200,7 @@ class Game {
   std::map<std::string, int> zone_fixes_;
   bool ended_ = false, practice_ = false;
   int winner_ = -1;
+  int win_reason_ = 0;
   wxtest::Replay rec_;
   bool recording_ = false;
   wxtest::Replay replay_;

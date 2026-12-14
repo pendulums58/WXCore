@@ -56,3 +56,33 @@ TEST_CASE("replay: 무작위 판을 기록해 다시 돌리면 같은 판(되돌
   }
   std::filesystem::remove(path);
 }
+
+TEST_CASE("replay: 항복으로 끝난 판도 기록되고, 다시 돌리면 같은 곳에서 같은 결과", "docs/server-design.md 5(wx_surrender)") {
+  wxtest::CardDb db;
+  CHECK(db.open(wxtest::data_dir() + "/wixoss.db"));
+  wxtest::DeckFile d1, d2;
+  std::string err;
+  CHECK(wxtest::load_deck(wxtest::data_dir() + "/decks/WD23_aya.json", db, d1, err));
+  CHECK(wxtest::load_deck(wxtest::data_dir() + "/decks/WXDi-D01_ancient_surprise.json", db, d2, err));
+  wxframe::Game g(db);
+  CHECK(g.start(d1, d2, 5, false, err));
+  // 처음 요청 몇 개에 첫 선택지로 답하고 P1이 항복
+  for (int i = 0; i < 5 && g.request(); ++i) {
+    const wxframe::Request r = *g.request();
+    std::vector<uint32_t> picks;
+    for (uint32_t k = 0; k < std::max<uint32_t>(r.min, r.type == WX_REQ_YES_NO ? 1 : 0) && k < r.options.size(); ++k) picks.push_back(r.options[k].value);
+    if (r.type == WX_REQ_YES_NO) picks = {0};
+    g.respond(picks);
+  }
+  CHECK(g.surrender(0, WX_WIN_SURRENDER));
+  CHECK(g.ended() && g.winner() == 1 && g.win_reason() == WX_WIN_SURRENDER);
+  CHECK(!g.surrender(1, WX_WIN_SURRENDER));  // 이미 끝났다
+  CHECK(!g.record().steps.empty() && g.record().steps.back().surrender == 0);
+  wxtest::Replay back;
+  CHECK(wxtest::parse_replay(wxtest::replay_to_text(g.record()), back, err));
+  CHECK(back.steps.back().surrender == 0 && back.steps.back().reason == WX_WIN_SURRENDER);
+  wxframe::Game h(db);
+  CHECK(h.start_replay(back, err));
+  while (h.replay_step()) {}
+  CHECK(h.replay_pos() == back.steps.size() && h.ended() && h.winner() == 1 && h.win_reason() == WX_WIN_SURRENDER);
+}

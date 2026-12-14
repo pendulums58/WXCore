@@ -230,6 +230,11 @@ void App::draw_end_dialog() {
   if (w == 0 || w == 1) {
     const std::string name = game_.record().side[w].name.empty() ? "P" + std::to_string(w + 1) : game_.record().side[w].name;
     ImGui::TextColored(ImVec4(1, 0.84f, 0.24f, 1), wxstr(1630), name.c_str());
+    const int why = game_.win_reason();
+    if (why == WX_WIN_SURRENDER || why == WX_WIN_TIMEOUT || why == WX_WIN_DISCONNECT) {
+      ImGui::SameLine();
+      ImGui::TextDisabled("(%s)", wxstr(why == WX_WIN_SURRENDER ? 1631 : why == WX_WIN_TIMEOUT ? 1633 : 1634));
+    }
   }
   ImGui::Separator();
   const bool can_save = game_.has_record();
@@ -255,12 +260,53 @@ void App::draw_end_dialog() {
 }
 
 // 대전을 끝내는 버튼은 장 오른쪽 위 끝에 따로 둔다(가운데 줄의 턴 종료와 헷갈리지 않게). right_top = 버튼의 오른쪽 위
+int App::my_seat() const {
+  if (!game_.running() || game_.ended() || game_.replaying()) return -1;
+  if (game_.remote()) return game_.seat() < 2 ? game_.seat() : -1;
+  if (host_ && host_->is_open()) return host_->host_seat();
+  if (ai_spectating()) return -1;
+  if (ai_opponent_) return 1 - kAiSeat;
+  return viewer_;  // 핫시트: 지금 보는 쪽
+}
+
+void App::surrender_now() {
+  const int seat = my_seat();
+  if (seat < 0) return;
+  if (game_.remote()) {
+    if (guest_) guest_->surrender();
+    return;
+  }
+  if (ai_active()) ai_stop();
+  game_.surrender(seat, WX_WIN_SURRENDER);
+}
+
 void App::draw_exit_button(ImVec2 right_top) {
   // 온라인: 방장은 방으로 돌아가고, 게스트는 나간다
   const bool hosting = host_ && host_->is_open();
   const char* label = hosting ? wxstr(1172) : game_.remote() ? wxstr(1171) : game_.replaying() ? wxstr(1170) : wxstr(1169);
-  ImGui::SetCursorScreenPos(ImVec2(right_top.x - ImGui::CalcTextSize(label).x - ImGui::GetStyle().FramePadding.x * 2, right_top.y));
-  if (!ImGui::SmallButton(label)) return;
+  const float pad = ImGui::GetStyle().FramePadding.x * 2;
+  const float exit_x = right_top.x - ImGui::CalcTextSize(label).x - pad;
+  // 항복: 대전 중인 내 자리가 있을 때만. 묻고 나서
+  const bool can_surrender = my_seat() >= 0;
+  if (can_surrender) {
+    ImGui::SetCursorScreenPos(ImVec2(exit_x - ImGui::CalcTextSize(wxstr(1631)).x - pad - 8, right_top.y));
+    if (ImGui::SmallButton(wxstr(1631))) ImGui::OpenPopup("##surrender");
+  }
+  ImGui::SetCursorScreenPos(ImVec2(exit_x, right_top.y));
+  const bool exit = ImGui::SmallButton(label);
+  // 온라인 대전 중에 나가기·방으로는 항복으로(docs/server-design.md 6)
+  if (exit && can_surrender && online()) ImGui::OpenPopup("##surrender");
+  if (ImGui::BeginPopupModal("##surrender", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) {
+    ImGui::TextUnformatted(wxstr(1632));
+    if (ImGui::Button(wxstr(1631), ImVec2(120, 0))) {
+      surrender_now();
+      ImGui::CloseCurrentPopup();
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(wxstr(1077), ImVec2(120, 0))) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+  }
+  if (!exit || (can_surrender && online())) return;
   if (hosting) {
     host_->back_to_room();
     screen_ = Screen::Host;

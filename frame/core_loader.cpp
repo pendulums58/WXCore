@@ -44,7 +44,7 @@ const char* kDll = "libwxcore.so";
 // 함수 목록(wx_api.h의 WX_API 함수 전부)
 #define WX_CORE_FUNCS(X)                                                                                           \
   X(wx_api_version) X(wx_schema_version) X(wx_create_duel) X(wx_destroy_duel) X(wx_add_deck) X(wx_add_deck_prints) X(wx_start)           \
-  X(wx_process) X(wx_get_messages) X(wx_set_response) X(wx_cancel) X(wx_query_card) X(wx_query_granted) X(wx_query_card_state) X(wx_query_zone)               \
+  X(wx_process) X(wx_get_messages) X(wx_set_response) X(wx_cancel) X(wx_surrender) X(wx_query_card) X(wx_query_granted) X(wx_query_card_state) X(wx_query_zone)               \
   X(wx_query_under) X(wx_query_attached) X(wx_query_set) X(wx_query_seed) X(wx_query_magicbox) X(wx_query_layers) X(wx_query_player) X(wx_query_game) X(wx_zone_count) X(wx_query_zone_info) X(wx_dump_message) \
   X(wx_test_add_card) X(wx_test_begin) X(wx_test_move_card) X(wx_test_set_power) X(wx_test_undo)
 
@@ -176,6 +176,7 @@ int wx_process(wx_duel* duel) { return g_t.wx_process(duel); }
 size_t wx_get_messages(wx_duel* duel, uint8_t view, uint8_t* buf, size_t cap) { return g_t.wx_get_messages(duel, view, buf, cap); }
 int wx_set_response(wx_duel* duel, const uint32_t* picks, size_t n) { return g_t.wx_set_response(duel, picks, n); }
 int wx_cancel(wx_duel* duel) { return g_t.wx_cancel(duel); }
+int wx_surrender(wx_duel* duel, uint8_t player, uint8_t reason) { return g_t.wx_surrender(duel, player, reason); }
 int wx_query_card(wx_duel* duel, uint8_t view, uint32_t handle, wx_card_info* out) {
   return g_t.wx_query_card(duel, view, handle, out);
 }

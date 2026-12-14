@@ -66,7 +66,10 @@ std::string replay_to_text(const Replay& r) {
   t += "  \"steps\": [";
   for (size_t i = 0; i < r.steps.size(); ++i) {
     t += i % 20 == 0 ? "\n    " : " ";
-    t += r.steps[i].cancel ? std::string("\"cancel\"") : list(r.steps[i].picks);
+    const ReplayStep& st = r.steps[i];
+    t += st.surrender >= 0 ? "{\"surrender\": " + std::to_string(st.surrender) + ", \"reason\": " + std::to_string(st.reason) + "}"
+         : st.cancel     ? std::string("\"cancel\"")
+                         : list(st.picks);
     if (i + 1 < r.steps.size()) t += ",";
   }
   t += "\n  ]\n}\n";
@@ -147,6 +150,10 @@ bool parse_replay(const std::string& text, Replay& r, std::string& error) {
   for (const Json& x : *st->arr()) {
     ReplayStep step;
     if (x.str() && *x.str() == "cancel") step.cancel = true;
+    else if (const Json* sv = x.get("surrender"); sv && sv->num()) {
+      step.surrender = static_cast<int>(*sv->num());
+      if (const Json* rv = x.get("reason"); rv && rv->num()) step.reason = static_cast<uint32_t>(*rv->num());
+    }
     else if (!read_list(&x, step.picks)) {
       error = "응답 형식 오류";
       return false;

@@ -225,6 +225,14 @@ void Duel::msg_player(uint16_t type, PlayerId p) {
   emit(type, [&](Writer& w, int) { w.u8(p); });
 }
 
+// 이유는 끝에 붙인다(3.42. 예전 프레임은 winner만 읽는다)
+void Duel::msg_win() {
+  emit(WX_MSG_WIN, [&](Writer& w, int) {
+    w.u8(winner_);
+    w.u8(win_reason_);
+  });
+}
+
 void Duel::msg_trigger(const Pending& t) {
   emit(WX_MSG_TRIGGER, [&](Writer& w, int v) {
     w.u8(t.player);

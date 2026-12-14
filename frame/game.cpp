@@ -72,6 +72,7 @@ void Game::start_remote(int seat, SendFn send) {
   zone_fixes_.clear();
   ended_ = false;
   winner_ = -1;
+  win_reason_ = 0;
   practice_ = false;
   rec_ = wxtest::Replay{};  // 끝나면 방장이 보낸 리플레이로 채운다(kReplay)
   remote_ = true;
@@ -107,6 +108,7 @@ bool Game::start(const wxtest::DeckFile& p1, const wxtest::DeckFile& p2, uint64_
   std::fill(std::begin(guard_open_), std::end(guard_open_), false);
   ended_ = false;
   winner_ = -1;
+  win_reason_ = 0;
   practice_ = practice;
 
   wx_duel_options o{};
@@ -223,7 +225,9 @@ bool Game::start_replay(const wxtest::Replay& r, std::string& err) {
 bool Game::replay_step() {
   if (!replaying_ || !duel_ || replay_pos_ >= replay_.steps.size()) return false;
   const wxtest::ReplayStep& s = replay_.steps[replay_pos_];
-  const int r = s.cancel ? wx_cancel(duel_) : wx_set_response(duel_, s.picks.data(), s.picks.size());
+  const int r = s.surrender >= 0 ? wx_surrender(duel_, static_cast<uint8_t>(s.surrender), static_cast<uint8_t>(s.reason))
+                : s.cancel        ? wx_cancel(duel_)
+                                  : wx_set_response(duel_, s.picks.data(), s.picks.size());
   if (r != WX_OK) {
     pull();
     log_[WX_VIEW_ALL].push_back(LogLine{LogLine::Error, -1, wxstr(1260) + std::to_string(replay_pos_ + 1) + wxstr(1259)});
@@ -317,6 +321,20 @@ bool Game::respond(const std::vector<uint32_t>& picks) {
   return false;
 }
 
+bool Game::surrender(int player, uint8_t reason) {
+  if (!duel_ || ended_ || replaying_ || player < 0 || player > 1) return false;
+  if (wx_surrender(duel_, static_cast<uint8_t>(player), reason) != WX_OK) return false;
+  if (recording_) {
+    wxtest::ReplayStep s;
+    s.surrender = player;
+    s.reason = reason;
+    rec_.steps.push_back(std::move(s));
+  }
+  req_.reset();
+  advance();
+  return true;
+}
+
 bool Game::cancel() {
   if (remote_) {
     if (!req_ || awaiting_ || !send_) return false;
@@ -402,7 +420,9 @@ void Game::handle(int v, const uint8_t* m, size_t len) {
     retry_[v] = wxretry(code, static_cast<int32_t>(r.get(4)));  // 문장은 strings.conf의 !retry
   } else if (type == WX_MSG_WIN) {
     ended_ = true;
-    winner_ = static_cast<int>(Reader{m, len, 6}.get(1));
+    Reader wr{m, len, 6};
+    winner_ = static_cast<int>(wr.get(1));
+    win_reason_ = len > 7 ? static_cast<int>(wr.get(1)) : 0;  // 3.42부터 이유
     if (remote_) req_.reset();
   }
   if (type == WX_MSG_REQUEST || type == WX_MSG_WAITING || type == WX_MSG_RETRY) return;

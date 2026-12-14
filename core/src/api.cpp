@@ -209,6 +209,14 @@ int wx_set_response(wx_duel* duel, const uint32_t* picks, size_t n) try {
   return WX_ERR_STATE;
 }
 
+int wx_surrender(wx_duel* duel, uint8_t player, uint8_t reason) try {
+  if (!duel || player > 1) return WX_ERR_ARGS;
+  // 세션 명령으로 기록한다(테스트 모드 되돌리기가 기록을 다시 돌릴 때도 같다)
+  return duel->s->command([player, reason](Duel& d) { return d.surrender(player, reason); }) ? WX_OK : WX_ERR_STATE;
+} catch (...) {  // 예외가 C 경계를 넘지 않게
+  return WX_ERR_STATE;
+}
+
 int wx_cancel(wx_duel* duel) try {
   if (!duel || !duel->d().request()) return WX_ERR_STATE;
   Response r;
@@ -635,7 +643,11 @@ size_t wx_dump_message(const uint8_t* msg, size_t len, char* out, size_t cap) tr
       s += retry_text(Retry{static_cast<uint16_t>(code), arg});
       break;
     }
-    case WX_MSG_WIN: add("WIN p%u", u8()); break;
+    case WX_MSG_WIN: {
+      const uint32_t w = u8(), why = u8();  // 예전 코어의 메시지면 이유가 없어 0
+      add("WIN p%u reason %u", w, why);
+      break;
+    }
     case WX_MSG_RESET: s += "RESET"; break;
     case WX_MSG_COIN: {
       const uint32_t pl = u8();
