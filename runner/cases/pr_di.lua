@@ -292,3 +292,40 @@ case("エルドラ×マークⅣ　ＨＹＰＥＲ: 【起】로 상대 라이�
   t:expect(mode, "얻은 라이프 버스트도 발동했다")
   t:expect(t:count(0, "hand") >= hand0 + 2, "원래 것(1~2장)과 얻은 것(1장)으로 뽑았다: " .. t:count(0, "hand") - hand0)
 end)
+
+case("救済の信徒 ハイティ: 【起】 루리그 덱의 아츠를 루리그 트래시에 두고 상대 라이프 클로스 1장을 트래시에", "PR-Di094 카드 텍스트", function(t)
+  base(t)
+  local h = t:put(t:no("PR-Di094"), 0, "lrig_center")
+  local arts = t:put(t:no("PR-Di033"), 0, "lrig_deck")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, h, 0)))
+  t:expect(settle(t))
+  t:expect(t:is_in(arts, 0, "lrig_trash") and t:count(1, "life_cloth") == 4 and t:count(1, "trash") == 1)
+  t:expect(t:action(ACT_ABILITY, h, 0) == nil, "《ゲーム１回》")
+end)
+
+case("別離の離別 ふたせ＝サード: 【起】 5장 뽑고, 어택 페이즈 개시 시 버린 3장당 시그니 1체가 【アサシン】", "PR-Di098 카드 텍스트", function(t)
+  base(t)
+  local f = t:put(t:no("PR-Di098"), 0, "lrig_center")
+  local a = t:put(WS, 0, "signi_left")
+  local b = t:put(WS, 0, "signi_center")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, f, 0)))
+  t:expect(settle(t))
+  t:expect(t:count(0, "hand") == 5)
+  t:expect(t:answer(t:action(ACT_END)))
+  local discarded = false
+  for _ = 1, 40 do
+    t:step()
+    local r = t:request()
+    if not r or (r.player == 0 and (r.hint == HINT_ATTACK_SIGNI or r.hint == HINT_PRE_ATTACK)) then break end
+    if r.player == 0 and not discarded and r.min == 0 and r.max >= 5 then
+      discarded = true
+      t:expect(t:answer(table.unpack(r.options, 1, 5)))  -- 5장 → 1체
+    else
+      t:expect(t:answer(table.unpack(r.options, 1, math.max(r.min, 1))))
+    end
+  end
+  t:expect(discarded and t:count(0, "hand") == 0)
+  t:expect((t:keyword(a, EFFECT_ASSASSIN) and 1 or 0) + (t:keyword(b, EFFECT_ASSASSIN) and 1 or 0) == 1)
+end)

@@ -808,6 +808,18 @@
    "const": "BUKUBUTAMA",
    "ja": "ぶくぶタマ",
    "ko": "부쿠부타마"
+  },
+  {
+   "id": 86,
+   "const": "HAITI",
+   "ja": "ハイティ",
+   "ko": "하이티"
+  },
+  {
+   "id": 87,
+   "const": "FUTASE",
+   "ja": "ふたせ",
+   "ko": "후타세"
   }
  ],
  "alias": {

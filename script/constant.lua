@@ -523,6 +523,8 @@ LRIG_HOSHU = 82  -- 補習授業部
 LRIG_FUUKI = 83  -- 風紀委員会
 LRIG_CANDC = 84  -- C＆C
 LRIG_BUKUBUTAMA = 85  -- ぶくぶタマ
+LRIG_HAITI = 86  -- ハイティ
+LRIG_FUTASE = 87  -- ふたせ
 
 -- 카드군(「カード名に《X》を含む」, c:IsSetCard)
 SET_KAEDE = 0x1  -- 楓
