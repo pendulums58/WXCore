@@ -1020,6 +1020,42 @@ case("UseFree: 왼쪽 위 코스트는 내지 않고 늘어난 코스트만 낸�
   t:expect(t:global("CAST") == true and t:count(0, "ena") == 0, "《無》 1장만 냈다")
 end)
 
+-- 선언(모드 고르기) 때 늘어난 코스트도 낸다. 낼 수 없으면 쓰지 못하고 멈추지 않는다
+-- (WX19-002 FAQ: アイスフレイム・シュート를 ４つ 골라 코스트 없이 쓰면 《無》×４는 낸다. 셀프 플레이에서 ホーリー・グランドスラム으로 쓰다 낼 에나가 없어 멈췄다)
+case("UseFree: 선언 때 늘어난 코스트를 낼 수 없으면 쓰지 않는다", "WX19-002 FAQ 1, WXDi-P10-007 FAQ", function(t)
+  base(t)
+  local USER, SPELL2 = 909830, 909831
+  t:card{cid = USER, power = 1000, level = 1, color = COLOR_WHITE}
+  t:script(USER, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_IGNITION)
+  e1:SetRange(LOCATION_SZONE)
+  e1:SetOperation(function(e,tp)
+    local sp=Duel.GetMatchingGroup(function(x) return x:IsType(TYPE_SPELL) end,tp,LOCATION_HAND,0,nil):GetFirst()
+    FREE=Duel.UseFree(sp,tp)
+  end)
+  c:RegisterEffect(e1)
+end]])
+  t:card{cid = SPELL2, type = TYPE_SPELL, color = COLOR_WHITE, cost = "{W}"}
+  t:script(SPELL2, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_ACTIVATE)
+  e1:SetDeclare(function(e,tp) Duel.SetUseCost(Duel.GetUseCost().."{C}{C}") end)
+  e1:SetOperation(function() CAST=true end)
+  c:RegisterEffect(e1)
+end]])
+  local p = t:put(USER, 0, "signi_left")
+  t:put(SPELL2, 0, "hand")
+  t:put(WS, 0, "ena")
+  main(t)
+  t:expect(t:answer(t:action(ACT_ABILITY, p, 0)) and until_hint(t, HINT_MAIN), "지불 요청에 갇히지 않는다")
+  t:expect(t:global("CAST") == nil and t:global("FREE") == false and t:count(0, "hand") == 1 and t:count(0, "ena") == 1)
+end)
+
 -- 루리그: エクシード２ 【起】(EX에 적는다)
 local EXLRIG = 909822
 case("Duel.UseExceedFree: エクシード 능력을 엑시드·코스트 없이 쓴다", "WX21-Re04 FAQ 1", function(t)

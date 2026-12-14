@@ -2476,6 +2476,8 @@ Task<bool> Duel::use(Action a) {
     chain.back().base_cost = cost;
     if (ue.declare_ref) co_await run_lua(ue.declare_ref, t, false);
     if (chain.back().use_cost) cost = *chain.back().use_cost;
+    // 선언(모드 고르기)으로 늘어난 코스트도 낼 수 없으면 쓰지 못한다(WX19-002 FAQ 1). 코스트 없이 쓰는 지불은 취소할 수 없어 멈춘다
+    if (free_card && !cost.empty() && !can_pay(p, cost, eid)) throw Canceled{};
     // 에나로 내는 앙코르도 카드 코스트와 같이 낸다(WD14-010 FAQ 1)
     if (is_card && !ue.encore_cost.empty() && !player_affected(p, EFFECT_NO_ENCORE_BET) && can_pay(p, cost + ue.encore_cost, eid)) {
       Request r = yesno_req(p, HINT_ENCORE);
