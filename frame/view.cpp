@@ -497,6 +497,9 @@ void App::start_repos() {
   std::vector<PicSource> pics;
   err.clear();
   load_pic_sources(config, pics, err);
+  const std::string user_config = wxtest::data_dir() + "/config/user_configs.json";
+  std::error_code ec;
+  if (std::filesystem::exists(user_config, ec)) load_pic_sources(user_config, pics, err);
   if (!err.empty() && repo_notice_.empty()) repo_notice_ = err;
   for (const auto& p : pics)
     if (std::string t; token_get(p.key, t)) tokens[p.key] = t;

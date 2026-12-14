@@ -124,6 +124,24 @@ TEST_CASE("repos: repositories/ 밖을 가리키는 repo_path와 https가 아닌
   fs::remove(file);
 }
 
+TEST_CASE("repos: user_configs.json의 저장소를 뒤에 붙인다. 코어·update_url·같은 폴더는 무시", "사용자 결정 2026-12-14(EDOPro user_configs)") {
+  const fs::path dir = fs::temp_directory_path() / "wx_user_configs";
+  std::error_code ec;
+  fs::remove_all(dir, ec);
+  fs::create_directories(dir, ec);
+  std::ofstream(dir / "configs.json", std::ios::binary)
+      << R"({"update_url":"https://u/main","repos":[{"url":"https://a/core","repo_path":"repositories/core","has_core":true}]})";
+  std::ofstream(dir / "user_configs.json", std::ios::binary) << R"({"update_url":"https://u/user","repos":[
+    {"url":"https://a/orica","repo_path":"repositories/orica","has_core":true},
+    {"url":"https://a/other","repo_path":"repositories/core"}]})";
+  std::vector<wxframe::RepoConfig> repos;
+  std::string url, err;
+  CHECK(wxframe::load_repo_config((dir / "configs.json").string(), repos, url, err));
+  CHECK(repos.size() == 2 && repos[0].has_core && repos[1].path == "repositories/orica" && !repos[1].has_core);
+  CHECK(url == "https://u/main");
+  fs::remove_all(dir, ec);
+}
+
 TEST_CASE("repos: 코어 DLL은 has_core 저장소에서만, configs.json 순서로", "지시 2026-11-23 #2") {
   const fs::path root = fs::temp_directory_path() / "wx_core_paths";
   std::error_code ec;

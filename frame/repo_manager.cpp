@@ -3,6 +3,7 @@
 #include "strings.h"
 #include <git2.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -71,7 +72,9 @@ bool safe_repo_path(const std::string& path) {
   return it != p.end() && !it->empty() && *it != "." && *it != "..";
 }
 
-bool load_repo_config(const std::string& path, std::vector<RepoConfig>& repos, std::string& update_url, std::string& err) {
+namespace {
+// user: config/user_configs.json(사용자가 손으로 고친다, 릴리즈에 없어서 업데이트가 덮지 않는다). 코어 DLL·update_url은 읽지 않는다
+bool read_repo_file(const std::string& path, std::vector<RepoConfig>& repos, std::string& update_url, std::string& err, bool user) {
   std::ifstream f(path, std::ios::binary);
   if (!f) {
     err = path + wxstr(1353);
@@ -84,7 +87,7 @@ bool load_repo_config(const std::string& path, std::vector<RepoConfig>& repos, s
     err = path + wxstr(1352);
     return false;
   }
-  if (auto* u = j.get("update_url"); u && u->str()) update_url = *u->str();
+  if (auto* u = j.get("update_url"); !user && u && u->str()) update_url = *u->str();
   if (auto* list = j.get("repos"); list && list->arr())
     for (const auto& r : *list->arr()) {
       RepoConfig c;
@@ -99,7 +102,7 @@ bool load_repo_config(const std::string& path, std::vector<RepoConfig>& repos, s
       c.url = str("url");
       c.name = str("repo_name");
       c.path = str("repo_path");
-      c.has_core = flag("has_core", false);
+      c.has_core = !user && flag("has_core", false);
       c.should_update = flag("should_update", true);
       if (c.name.empty()) c.name = c.url;
       if (c.url.empty() || c.path.empty()) continue;
@@ -107,8 +110,19 @@ bool load_repo_config(const std::string& path, std::vector<RepoConfig>& repos, s
         err = path + ": " + c.name + wxstr(1383);
         continue;
       }
+      // 같은 폴더를 두 저장소가 받으면 서로 덮는다: 먼저 적힌 것(기본 설정)만
+      if (std::any_of(repos.begin(), repos.end(), [&](const RepoConfig& o) { return o.path == c.path; })) continue;
       repos.push_back(std::move(c));
     }
+  return true;
+}
+}  // namespace
+
+bool load_repo_config(const std::string& path, std::vector<RepoConfig>& repos, std::string& update_url, std::string& err) {
+  if (!read_repo_file(path, repos, update_url, err, false)) return false;
+  const std::string user = (fs::path(path).parent_path() / "user_configs.json").string();
+  std::error_code ec;
+  if (fs::exists(user, ec)) read_repo_file(user, repos, update_url, err, true);
   return true;
 }
 

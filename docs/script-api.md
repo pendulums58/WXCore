@@ -143,6 +143,8 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.SendToDeckPosition(c, n)` | 덱 위에서 n번째(1 = 맨 위). 덱이 n-1장보다 적으면 맨 아래 |
 | `Duel.SendToDeckShuffle(g, p)` | 「デッキに加えてシャッフルする」. 옮긴 카드가 없어도 p의 덱을 섞는다 |
 | `Duel.MoveSigni(c, zone)` | 같은 주인의 빈 시그니 존으로(같은 객체). 치어 존의 시그니도 시그니 존으로 옮길 수 있다 |
+| `Duel.ChangeControl(c, zone)` | 컨트롤 변경(오리카용): 상대의 빈 시그니 존으로(같은 객체). 컨트롤러는 존의 주인, 장을 떠나면 주인의 존으로 |
+| `Duel.AddPlayerCounter(p, kind, n)` `Duel.GetPlayerCounter(p, kind)` | 오리카용 플레이어 카운터. kind는 팩이 정하는 번호(`<팩>_constant.lua`), 0 아래로 내려가지 않는다. 아직 화면에 안 보인다 |
 | `e:SetFlipTo(cid)` | 레조나 출현 조건(`EFFECT_RESONA`): 이 조건으로 내면 다른 면 cid로 장에 나온다(양면 레조나의 B면 조건을 A면에) |
 | `Duel.CenterGrewThisTurn(p)` | 이 턴에 p의 센터 루리그가 그로우했는가(그로우 페이즈·효과 모두. 「このターンにセンタールリグをグロウしていない場合」) |
 | `Duel.BecomeCopy(c, cid, reset)` | 「…と同じカードになる」·「《サーバント　ＺＥＲＯ》にする」: c가 cid의 카드가 된다(이름·색·레벨·파워·클래스·인쇄된 능력). 걸려 있던 수정·얻은 능력은 이어받지 않는다. 원래 정보는 `c:GetOriginalCode()`. `aux.SERVANT_ZERO` = 5409 |

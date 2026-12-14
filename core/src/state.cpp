@@ -136,6 +136,8 @@ void State::move(CardIdx c, ZoneId to, Pos pos) {
     card.flags = 0;
     // 장에서는 그 존의 플레이어가 컨트롤한다(상대의 카드를 내 장에 내면 傀儡状態. WDK17-012)
     card.controller = zones.has_group(to, ZG_FIELD) ? z.owner : card.owner;
+  } else if (zones.has_group(to, ZG_FIELD)) {
+    card.controller = z.owner;  // 같은 객체로 상대 장에(Duel.ChangeControl)
   }
   card.known_by |= viewers(c);
   finish_record(rec);

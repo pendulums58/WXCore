@@ -25,6 +25,7 @@ repositories/
 # 토큰 창의 「다시 묻지 않기」 목록(사람마다 다르다)
 config/auth_skip.json
 config/settings.json
+config/user_configs.json
 
 # 대전 리플레이(프레임이 대전 끝에 저장한다. 사람마다 다르다)
 replays/
@@ -62,3 +63,6 @@ __pycache__/
 /sd/
 assets/avatars/
 assets/sd/
+
+# 개인 작업물·오리카 팩(커밋·릴리즈에 넣지 않는다)
+expansions/

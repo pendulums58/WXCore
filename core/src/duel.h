@@ -51,6 +51,7 @@ struct PlayerState {
   uint32_t coins = 0;  // 용어집: コイン. 시작 0장, 상한 5장
   bool coin_gained_game = false;  // 이 게임에 《コインアイコン》을 얻은 적이 있다(「このゲームの間に…得ていない場合」, WXDi-P07-006)
   uint32_t subscribers = 0;  // 용어집: 登録者数. 만 명 단위, 상한 없음
+  std::map<uint32_t, int32_t> counters;  // 오리카용 플레이어 카운터(Duel.AddPlayerCounter). shortcut: 화면 표시·메시지 없음, 오리카가 쓰면 MSG를 붙인다
   uint32_t barriers[3] = {0, 0, 0};  // 【シグニバリア】·【ルリグバリア】 개수(WXDi-P12-001. 게임 끝까지, 능력이 아니다), 2 = 「コラボライバー」(ライバートークン, WXDi-CP01-005 FAQ 1)
   bool limit_upper = false;  // 【リミットアッパー】: 루리그 존에 1개까지, 게임 끝까지(WX24-P1-031 FAQ 1)
   std::vector<Cid> bonds;    // 絆を獲得したカード名(용어집: 絆. 공개, 게임 끝까지 잃지 않는다)

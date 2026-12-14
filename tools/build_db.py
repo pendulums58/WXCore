@@ -407,7 +407,8 @@ def main():
         tk = Counter(text_key(c) for c in texted if era(c) == newest)
         sk = Counter(stat_key(c) for c in cs)
         best_t = tk.most_common(1)[0][0]
-        best_s = sk.most_common(1)[0][0]
+        # 수치가 동률인 묶음은 그림으로 확인한 인쇄본을 대표로(幻竜 ＃プロケラ# 파워 2000, 사용자 확인 2026-12-14)
+        best_s = next((stat_key(c) for c in cs if c["card_no"] in ("WX21-065",)), sk.most_common(1)[0][0])
         if len(tk) > 1:
             report["같은 이름, 텍스트 다름 (최빈 텍스트로 통일)"].append(
                 f"{name}: " + ", ".join(c["card_no"] for c in cs if text_key(c) != best_t))

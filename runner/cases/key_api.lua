@@ -157,6 +157,33 @@ R3 = Duel.MoveSigni(c,zo[1])
   t:expect(t:global("R3") == false, "상대 존")
 end)
 
+case("control: Duel.ChangeControl은 상대의 빈 시그니 존으로. 컨트롤러만 바뀌고, 떠나면 주인의 트래시로", "core-design: 컨트롤 변경(오리카용)", function(t)
+  base(t)
+  arts(t, 60, [[
+local c=Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SZONE,0,nil):GetFirst()
+local z=Duel.GetSigniZones(tp)
+local zo=Duel.GetSigniZones(1-tp)
+R1 = Duel.ChangeControl(c,z[2])
+R2 = Duel.ChangeControl(c,zo[1])
+R3 = c:GetControler()==1-tp and c:GetOwner()==tp
+Duel.SendToTrash(c)
+Duel.AddPlayerCounter(tp,7,3)
+Duel.AddPlayerCounter(tp,7,-5)
+Duel.AddPlayerCounter(tp,8,2)
+R4 = Duel.GetPlayerCounter(tp,7)==0 and Duel.GetPlayerCounter(tp,8)==2 and Duel.GetPlayerCounter(1-tp,8)==0
+]])
+  local a = t:put(60, 0, "lrig_deck")
+  t:fill(100, 0, "main_deck", 5)
+  t:fill(100, 1, "main_deck", 5)
+  local s = t:put(100, 0, "signi_left")
+  use(t, a)
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:global("R1") == false, "자기 존")
+  t:expect(t:global("R2") == true and t:global("R3") == true)
+  t:expect(t:is_in(s, 0, "trash"), "주인의 트래시")
+  t:expect(t:global("R4") == true, "플레이어 카운터는 0 아래로 내려가지 않는다")
+end)
+
 -- ── 덱 이동 이벤트·집계 ──
 
 local WATCH = [[
