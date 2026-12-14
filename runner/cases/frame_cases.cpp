@@ -11,7 +11,7 @@ TEST_CASE("frame: 【トラップ】이 코어와 같고 상대는 모른다", "
   CHECK(db.open(wxtest::data_dir() + "/wixoss.db"));
   wxtest::DeckFile d;
   std::string err;
-  CHECK(wxtest::load_deck(wxtest::data_dir() + "/decks/WD23_aya.json", db, d, err));
+  CHECK(wxtest::load_deck(std::string(WX_CASES_DIR) + "/decks/WD23_aya.json", db, d, err));
   int traps = 0, hidden = 0;
   bool ok = true;
   for (uint64_t seed = 1; seed <= 6; ++seed) {
@@ -215,7 +215,7 @@ TEST_CASE("frame: 화면 재생 줄을 다 꺼내면 장 모델이 코어와 같
   CHECK(db.open(wxtest::data_dir() + "/wixoss.db"));
   wxtest::DeckFile d;
   std::string err;
-  CHECK(wxtest::load_deck(wxtest::data_dir() + "/decks/WD23_aya.json", db, d, err));
+  CHECK(wxtest::load_deck(std::string(WX_CASES_DIR) + "/decks/WD23_aya.json", db, d, err));
   wxframe::Game g(db);
   g.set_animate(true);
   CHECK(g.start(d, d, 3, true, err));

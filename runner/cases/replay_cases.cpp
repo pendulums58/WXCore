@@ -12,7 +12,7 @@ TEST_CASE("replay: 무작위 판을 기록해 다시 돌리면 같은 판(되돌
   CHECK(db.open(wxtest::data_dir() + "/wixoss.db"));
   wxtest::DeckFile d1, d2;
   std::string err;
-  CHECK(wxtest::load_deck(wxtest::data_dir() + "/decks/WD23_aya.json", db, d1, err));
+  CHECK(wxtest::load_deck(std::string(WX_CASES_DIR) + "/decks/WD23_aya.json", db, d1, err));
   CHECK(wxtest::load_deck(wxtest::data_dir() + "/decks/WXDi-D01_ancient_surprise.json", db, d2, err));
   const std::string path = (std::filesystem::temp_directory_path() / "wxcore_replay_case.json").string();
   for (uint64_t seed = 11; seed <= 13; ++seed) {
@@ -62,7 +62,7 @@ TEST_CASE("replay: 항복으로 끝난 판도 기록되고, 다시 돌리면 같
   CHECK(db.open(wxtest::data_dir() + "/wixoss.db"));
   wxtest::DeckFile d1, d2;
   std::string err;
-  CHECK(wxtest::load_deck(wxtest::data_dir() + "/decks/WD23_aya.json", db, d1, err));
+  CHECK(wxtest::load_deck(std::string(WX_CASES_DIR) + "/decks/WD23_aya.json", db, d1, err));
   CHECK(wxtest::load_deck(wxtest::data_dir() + "/decks/WXDi-D01_ancient_surprise.json", db, d2, err));
   wxframe::Game g(db);
   CHECK(g.start(d1, d2, 5, false, err));
