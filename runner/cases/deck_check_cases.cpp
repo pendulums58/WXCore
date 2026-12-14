@@ -53,6 +53,7 @@ TEST_CASE("deck check: 테스트 덱은 자기 포맷에서 통과", "설계: �
     if (f.path().extension() != ".json") continue;
     const std::string stem = f.path().stem().string();
     const char* name = stem.c_str();
+    // 繭の部屋는 걸지 않는다: 구축덱은 발매 당시 그대로(WD06 幻水 シィラ 등), AI 덱은 금제를 무시한다(사용자 결정 2026-12-14)
     const auto r = wxtest::check_deck(db(), load(name));
     for (const auto& p : r.problems) std::printf("    %s: %s\n", name, p.c_str());
     if (!r.error.empty()) std::printf("    %s: %s\n", name, r.error.c_str());
@@ -230,4 +231,73 @@ TEST_CASE("deck check: 夢限 -Ｐ-를 넣으면 루리그 덱의 아츠는 3장
   CHECK(!has(wxtest::check_deck(db(), d), "아츠는 3장까지"));  // フラクタル・ケージ + 2 = 3장
   d.lrig.push_back(15);
   CHECK(has(wxtest::check_deck(db(), d), "아츠는 3장까지"));
+}
+
+// ── 繭の部屋(docs/mayu-room.md) ──
+
+TEST_CASE("mayu: 기본 목록은 공식 최신(lflist/2025-09-16_official.json)", "공식 繭の部屋 2025-09-16") {
+  const wxtest::MayuList* m = wxtest::default_mayu_list();
+  CHECK(m && m->id == "official-2025-09-16" && m->official());
+}
+
+TEST_CASE("mayu: 사용 금지 카드는 거부, 목록 없음이면 통과", "공식 繭の部屋 オールスター 使用禁止(150821)") {
+  auto d = load("AI_Aiyai");
+  d.main[0] = 1846;  // 修復
+  CHECK(has(wxtest::check_deck(db(), d, wxtest::default_mayu_list()), "사용 금지"));
+  CHECK(!has(wxtest::check_deck(db(), d), "繭の部屋"));
+  d.format = "key";  // 키 셀렉션에는 금지 카드가 없다
+  CHECK(!has(wxtest::check_deck(db(), d, wxtest::default_mayu_list()), "사용 금지"));
+}
+
+TEST_CASE("mayu: 2장 제한은 같은 이름 인쇄본을 합쳐 센다", "공식 繭の部屋 ２枚制限(rule_250905) WX24-P2-052") {
+  auto d = load("WX24-D2_hanayo");
+  put(d.main, 3466, 2);  // 参ノ遊姫 ボールペンマワシ
+  CHECK(!has(wxtest::check_deck(db(), d, wxtest::default_mayu_list()), "2장까지"));
+  put(d.main, 3466, 3);
+  CHECK(has(wxtest::check_deck(db(), d, wxtest::default_mayu_list()), "2장까지"));
+  // 다른 cid를 같은 이름(alias)으로 묶으면 합쳐서 센다
+  put(d.main, 3466, 2);
+  const wx::Cid other = d.main[0];
+  d.main[1] = other;
+  const std::string path = patched_db("wx_mayu_alias.db", "UPDATE cards SET alias=3466 WHERE cid=" + std::to_string(other));
+  {
+    wxtest::CardDb adb;
+    CHECK(adb.open(path));
+    CHECK(has(wxtest::check_deck(adb, d, wxtest::default_mayu_list()), "2장까지"));
+  }
+  std::error_code ec;
+  std::filesystem::remove(path, ec);
+}
+
+TEST_CASE("mayu: 同時使用 쌍은 루리그 덱과 메인 덱을 합쳐서 본다", "공식 繭の部屋 オールスター 同時使用(《烈情の割裂》·《ロック・ユー》)") {
+  auto d = load("AI_Aiyai");
+  d.main[0] = 35;      // 烈情の割裂(스펠, 메인 덱)
+  d.lrig.push_back(52);  // ロック・ユー(아츠, 루리그 덱)
+  CHECK(has(wxtest::check_deck(db(), d, wxtest::default_mayu_list()), "같이 쓸 수 없다"));
+  d.main[0] = d.main[1];
+  CHECK(!has(wxtest::check_deck(db(), d, wxtest::default_mayu_list()), "같이 쓸 수 없다"));
+}
+
+TEST_CASE("mayu: base 상속(금지·쌍은 합집합, 장수는 위가 이긴다), 같은 id는 뒤가 덮고 경고, 순환은 경고", "docs/mayu-room.md 2") {
+  auto parse = [](const char* text, const char* file) {
+    wxtest::MayuList l;
+    std::string err;
+    CHECK(wxtest::parse_mayu_list(text, l, err));
+    l.file = file;
+    return l;
+  };
+  std::vector<wxtest::MayuList> raw{
+      parse(R"({"id":"off","date":"2025-01-01","formats":{"diva":{"banned":[1],"limit":[{"cid":2,"count":2}],"exclusive":[[3,4]]}}})", "2025-01-01_official.json"),
+      parse(R"({"id":"pack","date":"2026-01-01","base":"off","formats":{"diva":{"banned":[{"cid":5,"name":"x"}],"limit":[{"cid":2,"count":1}]}}})", "2026-01-01_pack.json"),
+      parse(R"({"id":"off","date":"2025-02-01","formats":{"diva":{"banned":[1]}}})", "2025-02-01_official.json"),
+      parse(R"({"id":"a","base":"b"})", "a.json"),
+      parse(R"({"id":"b","base":"a"})", "b.json"),
+  };
+  std::vector<std::string> warns;
+  const auto lists = wxtest::resolve_mayu_lists(raw, warns);
+  CHECK(lists.size() == 2 && lists[0].id == "pack" && lists[1].id == "off" && lists[1].date == "2025-02-01");
+  const auto& f = lists[0].formats[0].second;
+  CHECK(f.banned.size() == 2 && f.limit.size() == 1 && f.limit[0].second == 1 && f.exclusive.empty());  // 덮인 off에는 쌍이 없다
+  CHECK(warns.size() == 3);  // 덮음 1, 순환 2
+  CHECK(!lists[0].official() && lists[1].official());
 }

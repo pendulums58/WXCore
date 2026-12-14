@@ -997,7 +997,7 @@ void App::ed_print_picker() {
 
 // 덱 검사: formats/<포맷>.lua
 void App::ed_validate() {
-  const wxtest::DeckCheck r = wxtest::check_deck(db_, ed_.deck);
+  const wxtest::DeckCheck r = wxtest::check_deck(db_, ed_.deck, wxtest::default_mayu_list());
   ed_.problems = r.problems;
   if (!r.error.empty()) ed_.problems.insert(ed_.problems.begin(), wxstr(1025) + r.error);
 }

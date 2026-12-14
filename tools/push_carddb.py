@@ -60,6 +60,7 @@ def main():
         shutil.copyfile(db_path, work / "wixoss.db")
         shutil.copytree(ROOT / "script", work / "script")
         shutil.copytree(ROOT / "formats", work / "formats")
+        shutil.copytree(ROOT / "lflist", work / "lflist")  # 繭の部屋 목록
         lang_blocks.copy("클래스", work)  # 클래스 이름만(화면 문구는 클라이언트 zip에)
         # 언어별 DB(YGOPro식): 일본어판은 lang/ja/wixoss.db(검색용 일본어 이름, 나중의 일본어 화면)
         shutil.copyfile(ROOT / "lang" / "ja" / "wixoss.db", work / "lang" / "ja" / "wixoss.db")

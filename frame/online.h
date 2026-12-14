@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "card_db.h"
+#include "deck_check.h"
 #include "game.h"
 #include "net.h"
 
@@ -62,7 +63,12 @@ struct RoomState {
   std::vector<std::string> spectators;  // 방장은 빠진다(host_watching)
   bool host_watching = false;
   bool in_duel = false, check_decks = true, locked = false;
+  // 방 규칙(만들 때 정한다): format 비면 덱의 포맷대로, mayu_id 비면 繭の部屋 없음. mayu_name은 표시용
+  std::string format, mayu_id, mayu_name;
 };
+
+// 포맷 이름(diva·key·allstar) → 화면 이름. 빈 이름은 「자유」
+const char* format_label(const std::string& format);
 
 struct ChatLine {
   std::string name, text;
@@ -82,7 +88,10 @@ class OnlineHost {
   void set_avatar(const std::string& a) { room_.host_avatar = a; }
   int host_seat() const;  // 방장이 앉은 자리(0·1), 관전이면 -1
   bool can_start() const;
-  void set_check_decks(bool on);
+  // 방 규칙. 방을 연 직후(아무도 들어오기 전)에 한 번
+  void set_rules(const std::string& format, const std::string& mayu_id, bool check_decks);
+  // 방 규칙으로 덱 검사(방장 덱·게스트 덱 둘 다)
+  wxtest::DeckCheck check(const wxtest::DeckFile& deck) const;
   void host_to_spectator();  // 대전 밖에서만
   void host_to_duelist();    // 빈 자리(앞쪽부터)에 앉는다
   void kick_seat(int seat);

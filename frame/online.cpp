@@ -41,6 +41,7 @@ std::vector<uint8_t> encode_room(const RoomState& r) {
   for (const auto& s : r.spectators) w.str(s);
   w.u8(r.host_watching).u8(r.in_duel).u8(r.check_decks).u8(r.locked);
   for (const auto& s : r.seat) w.str(s.avatar);  // 끝에 덧붙임(예전 클라이언트는 무시)
+  w.str(r.format).str(r.mayu_id).str(r.mayu_name);
   return w.b;
 }
 
@@ -62,6 +63,9 @@ RoomState decode_room(PacketReader& r) {
   s.check_decks = r.u8() != 0;
   s.locked = r.u8() != 0;
   for (auto& seat : s.seat) seat.avatar = r.str();  // 예전 방장이면 없다(빈 이름)
+  s.format = r.str();
+  s.mayu_id = r.str();
+  s.mayu_name = r.str();
   return s;
 }
 
@@ -211,9 +215,35 @@ void OnlineHost::kick_spectator(size_t index) {
   if (index < spectators_.size()) drop(spectators_[index], wxstr(1341));
 }
 
-void OnlineHost::set_check_decks(bool on) {
-  room_.check_decks = on;
+const char* format_label(const std::string& format) {
+  if (format == "diva") return wxstr(1115);
+  if (format == "key") return wxstr(1114);
+  if (format == "allstar") return wxstr(1113);
+  return wxstr(1615);
+}
+
+void OnlineHost::set_rules(const std::string& format, const std::string& mayu_id, bool check_decks) {
+  room_.format = format;
+  room_.mayu_id = mayu_id;
+  room_.mayu_name.clear();
+  for (const auto& l : wxtest::mayu_lists())
+    if (l.id == mayu_id) room_.mayu_name = l.name;
+  room_.check_decks = check_decks;
   send_room();
+}
+
+wxtest::DeckCheck OnlineHost::check(const wxtest::DeckFile& deck) const {
+  const wxtest::MayuList* mayu = nullptr;
+  for (const auto& l : wxtest::mayu_lists())
+    if (l.id == room_.mayu_id) mayu = &l;
+  wxtest::DeckCheck c = wxtest::check_deck(db_, deck, mayu);
+  if (!room_.format.empty() && deck.format != room_.format) {
+    char buf[256];
+    std::snprintf(buf, sizeof buf, wxstr(1618), format_label(room_.format));
+    c.problems.insert(c.problems.begin(), buf);
+    c.ok = false;
+  }
+  return c;
 }
 
 bool OnlineHost::can_start() const {
@@ -314,7 +344,7 @@ void OnlineHost::on_packet(const Net::Event& e) {
         s.problems.push_back(err);
       } else {
         deck_[seat] = std::move(d);
-        const wxtest::DeckCheck c = wxtest::check_deck(db_, deck_[seat]);
+        const wxtest::DeckCheck c = check(deck_[seat]);
         s.problems = c.problems;
         if (!c.error.empty()) s.problems.push_back(wxstr(1286) + c.error);
       }

@@ -192,12 +192,40 @@ void App::draw_host(ImVec2 size) {
   ImGui::InputTextWithHint(wxstr(1292), wxstr(1303), password_, sizeof password_);
   ImGui::SetNextItemWidth(220);
   ImGui::InputInt(wxstr(1293), &port_);
+  // 방 규칙: 만들 때 정하고 방 안에서는 바꾸지 않는다(사용자 결정 2026-12-14)
+  static const char* const kRoomFormats[] = {"", "diva", "key", "allstar"};
+  ImGui::SetNextItemWidth(220);
+  if (ImGui::BeginCombo(wxstr(1614), format_label(kRoomFormats[room_format_]))) {
+    for (int i = 0; i < 4; ++i)
+      if (ImGui::Selectable(format_label(kRoomFormats[i]), room_format_ == i)) room_format_ = i;
+    ImGui::EndCombo();
+  }
+  if (!room_mayu_set_) {
+    room_mayu_set_ = true;
+    if (const wxtest::MayuList* m = wxtest::default_mayu_list()) room_mayu_ = m->id;
+  }
+  const auto& lists = wxtest::mayu_lists();
+  std::string mayu_label = wxstr(1617);
+  for (const auto& l : lists)
+    if (l.id == room_mayu_) mayu_label = l.name;
+  ImGui::SetNextItemWidth(220);
+  if (ImGui::BeginCombo(wxstr(1616), mayu_label.c_str())) {
+    if (ImGui::Selectable(wxstr(1617), room_mayu_.empty())) room_mayu_.clear();
+    for (const auto& l : lists)
+      if (ImGui::Selectable(l.name.c_str(), l.id == room_mayu_)) room_mayu_ = l.id;
+    ImGui::EndCombo();
+  }
+  ImGui::Checkbox(wxstr(1274), &room_check_);
   if (ImGui::Button(wxstr(1302), ImVec2(140, 0))) {
     host_ = std::make_unique<OnlineHost>(db_, game_);
     online_error_.clear();
     my_deck_cached_ = -1;
-    if (!host_->open(static_cast<uint16_t>(port_), nick_, room_name_, password_, online_error_)) host_.reset();
-    else host_->set_avatar(avatar_);  // open이 방 상태를 새로 만들므로 그 뒤에
+    if (!host_->open(static_cast<uint16_t>(port_), nick_, room_name_, password_, online_error_)) {
+      host_.reset();
+    } else {
+      host_->set_avatar(avatar_);  // open이 방 상태를 새로 만들므로 그 뒤에
+      host_->set_rules(kRoomFormats[room_format_], room_mayu_, room_check_);
+    }
   }
   ImGui::SameLine();
   if (ImGui::Button(wxstr(1086), ImVec2(140, 0))) screen_ = Screen::Menu;
@@ -306,7 +334,7 @@ void App::draw_room(ImVec2 size) {
     my_deck_loaded_ = online_deck_ < static_cast<int>(decks_.size()) &&
                       wxtest::load_deck(wxtest::data_dir() + "/decks/" + decks_[online_deck_] + ".json", db_, my_deck_, err);
     if (my_deck_loaded_) {
-      const wxtest::DeckCheck c = wxtest::check_deck(db_, my_deck_);
+      const wxtest::DeckCheck c = host_->check(my_deck_);
       my_deck_problems_ = c.problems;
       if (!c.error.empty()) my_deck_problems_.push_back(wxstr(1286) + c.error);
     } else {
@@ -384,12 +412,8 @@ void App::draw_room(ImVec2 size) {
   }
   // 방 설정
   ImGui::SeparatorText(wxstr(1275));
-  if (hosting) {
-    bool check = room.check_decks;
-    if (ImGui::Checkbox(wxstr(1274), &check)) host_->set_check_decks(check);
-  } else {
-    ImGui::TextDisabled(wxstr(1273), room.check_decks ? wxstr(1272) : wxstr(1271));
-  }
+  ImGui::TextDisabled(wxstr(1619), format_label(room.format), room.mayu_id.empty() ? wxstr(1617) : room.mayu_name.c_str());
+  ImGui::TextDisabled(wxstr(1273), room.check_decks ? wxstr(1272) : wxstr(1271));
   ImGui::EndChild();
 
   ImGui::SameLine();

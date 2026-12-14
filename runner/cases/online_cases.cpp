@@ -264,3 +264,35 @@ TEST_CASE("online: 프사는 파일 이름만 방 상태로 오간다(관전자�
   CHECK(pump_until(pump, [&] { return b.joined() && b.room().seat[1].avatar == "a.jpg"; }));
   host.close();
 }
+
+TEST_CASE("online: 방 규칙(포맷·繭の部屋)으로 방장이 게스트 덱을 검사하고, 규칙은 게스트에게도 보인다", "사용자 결정 2026-12-14(방 만들 때 규칙), docs/mayu-room.md") {
+  std::string err;
+  wxframe::Game hg(db()), g1(db());
+  wxframe::OnlineHost host(db(), hg);
+  wxframe::OnlineGuest a(db(), g1);
+  auto pump = [&] {
+    host.poll();
+    a.poll();
+  };
+  CHECK(host.open(27960, "방장", "규칙방", "", err, true, 28960));
+  host.set_rules("allstar", "official-2025-09-16", true);
+  CHECK(a.connect("127.0.0.1", 27960, "에이", "", false, err));
+  CHECK(pump_until(pump, [&] { return a.joined() && a.room().format == "allstar"; }));
+  CHECK(a.room().mayu_id == "official-2025-09-16" && !a.room().mayu_name.empty());
+  auto seat = [&]() -> const wxframe::SeatState& { return host.room().seat[1]; };
+  // 포맷이 다른 덱
+  a.send_deck(deck_text("WDK09_blue_umr"));
+  CHECK(pump_until(pump, [&] { return !seat().problems.empty(); }));
+  CHECK(!seat().deck_ok);
+  // 올스타 금지 카드(幻水 シィラ)가 든 구축덱
+  a.send_deck(deck_text("WD06_eldora"));
+  CHECK(pump_until(pump, [&] {
+    return std::any_of(seat().problems.begin(), seat().problems.end(), [](const std::string& p) { return p.find("繭の部屋") != std::string::npos; });
+  }));
+  CHECK(seat().problems.size() == 1 && !seat().deck_ok);
+  // 繭の部屋 없음
+  host.set_rules("allstar", "", true);
+  a.send_deck(deck_text("WD06_eldora"));
+  CHECK(pump_until(pump, [&] { return seat().deck_ok; }));
+  host.close();
+}

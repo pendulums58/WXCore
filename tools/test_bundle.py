@@ -40,6 +40,7 @@ def main():
     shutil.copyfile(db_path, OUT / "wixoss.db")
     shutil.copytree(ROOT / "script", OUT / "script")
     shutil.copytree(ROOT / "formats", OUT / "formats")
+    shutil.copytree(ROOT / "lflist", OUT / "lflist")
     lang_blocks.copy("클래스", OUT)  # 클래스 이름만(화면 문구는 클라이언트 zip에)
     shutil.copyfile(ROOT / "lang" / "ja" / "wixoss.db", OUT / "lang" / "ja" / "wixoss.db")  # 언어별 DB의 일본어판
     if (ROOT / "icons" / "icons.json").exists():

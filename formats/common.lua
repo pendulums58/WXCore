@@ -100,6 +100,22 @@ function Common.check(deck)
       add(p, "시작 어시스트 루리그가 루리그 덱에 없다: %s", c.label or c.cid)
     end
   end
+
+  -- 繭の部屋(docs/mayu-room.md): 루리그 덱과 메인 덱을 합쳐서 본다(同時使用 쌍이 두 덱에 걸친다: 烈情の割裂(스펠) + ロック・ユー(아츠))
+  local m = deck.mayu
+  if m then
+    local all = {}
+    for _, c in ipairs(deck.lrig) do all[#all + 1] = c end
+    for _, c in ipairs(deck.main) do all[#all + 1] = c end
+    n, label, order = count_names(all)
+    for _, k in ipairs(order) do
+      if m.banned[k] then add(p, "繭の部屋(%s): %s는 사용 금지", m.name, label[k]) end
+      if m.limit[k] and n[k] > m.limit[k] then add(p, "繭の部屋(%s): %s는 %d장까지(지금 %d장)", m.name, label[k], m.limit[k], n[k]) end
+    end
+    for _, pair in ipairs(m.exclusive) do
+      if n[pair[1]] and n[pair[2]] then add(p, "繭の部屋(%s): %s와 %s는 같이 쓸 수 없다", m.name, label[pair[1]], label[pair[2]]) end
+    end
+  end
   return p
 end
 

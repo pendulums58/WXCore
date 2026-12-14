@@ -38,10 +38,11 @@ New-Item -ItemType Directory -Force $dist | Out-Null
 
 # ── 클라이언트 ──
 $client = "$dist\BatoruPath"
-New-Item -ItemType Directory -Force "$client\config", "$client\formats" | Out-Null
+New-Item -ItemType Directory -Force "$client\config", "$client\formats", "$client\lflist" | Out-Null
 Copy-Item "$bin\batoru_path.exe", "$bin\*.dll" $client
 # 예전 이름 wx_frame.exe(0.13.22까지)는 0.15.5부터 넣지 않는다(사용자 결정 2026-12-12)
 Copy-Item "$root\formats\*.lua" "$client\formats"
+Copy-Item "$root\lflist\*.json" "$client\lflist"
 # 화면 문구(lang/<언어>/strings.conf의 프레임 블록만. 클래스 이름은 카드 DB 저장소에)
 & python "$root\tools\lang_blocks.py" "프레임" $client
 if ($LASTEXITCODE -ne 0) { throw "lang_blocks.py 프레임 실패" }
@@ -100,10 +101,11 @@ Copy-Item "$bin\wxcore.dll" "$dist\repo_core\bin"
 
 # ── 카드 DB 저장소 ──
 $db = "$dist\repo_carddb"
-New-Item -ItemType Directory -Force "$db\script", "$db\formats" | Out-Null
+New-Item -ItemType Directory -Force "$db\script", "$db\formats", "$db\lflist" | Out-Null
 Copy-Item "$root\wixoss.db" $db
 Copy-Item "$root\script\*.lua" "$db\script"
 Copy-Item "$root\formats\*.lua" "$db\formats"
+Copy-Item "$root\lflist\*.json" "$db\lflist"
 # 클래스·루리그 타입·카드군 이름(lang/<언어>/strings.conf의 클래스 블록만)
 & python "$root\tools\lang_blocks.py" "클래스" $db
 if ($LASTEXITCODE -ne 0) { throw "lang_blocks.py 클래스 실패" }

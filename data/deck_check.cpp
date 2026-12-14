@@ -10,6 +10,7 @@
 #include <fstream>
 #include <sstream>
 
+#include "json.h"
 #include "lua_sandbox.h"
 
 namespace wxtest {
@@ -101,7 +102,136 @@ void push_cards(lua_State* L, CardDb& db, const std::vector<wx::Cid>& cids) {
 
 }  // namespace
 
-DeckCheck check_deck(CardDb& db, const DeckFile& deck) {
+bool MayuList::official() const { return file.size() > 14 && file.compare(file.size() - 14, 14, "_official.json") == 0; }
+
+bool parse_mayu_list(const std::string& text, MayuList& out, std::string& err) {
+  Json j;
+  if (!parse_json(text, j) || !j.obj()) {
+    err = "JSON 형식 오류";
+    return false;
+  }
+  auto str = [](const Json* v) { return v && v->str() ? *v->str() : std::string(); };
+  out.id = str(j.get("id"));
+  out.name = str(j.get("name"));
+  out.date = str(j.get("date"));
+  out.base = str(j.get("base"));
+  if (out.id.empty()) {
+    err = "id가 없음";
+    return false;
+  }
+  if (out.name.empty()) out.name = out.id;
+  // 카드: 숫자 또는 {"cid": N, "name": "..."}(이름은 사람이 읽는 주석)
+  auto cid = [](const Json& v) -> wx::Cid {
+    const Json* n = v.num() ? &v : v.get("cid");
+    return n && n->num() ? static_cast<wx::Cid>(*n->num()) : 0;
+  };
+  if (const Json* fs = j.get("formats"); fs && fs->obj())
+    for (const auto& [name, f] : *fs->obj()) {
+      MayuFormat m;
+      if (const Json* a = f.get("banned"); a && a->arr())
+        for (const auto& v : *a->arr())
+          if (cid(v)) m.banned.push_back(cid(v));
+      if (const Json* a = f.get("limit"); a && a->arr())
+        for (const auto& v : *a->arr())
+          if (const Json* n = v.get("count"); cid(v) && n && n->num()) m.limit.emplace_back(cid(v), static_cast<int>(*n->num()));
+      if (const Json* a = f.get("exclusive"); a && a->arr())
+        for (const auto& v : *a->arr())
+          if (v.arr() && v.arr()->size() == 2 && cid((*v.arr())[0]) && cid((*v.arr())[1]))
+            m.exclusive.emplace_back(cid((*v.arr())[0]), cid((*v.arr())[1]));
+      out.formats.emplace_back(name, std::move(m));
+    }
+  return true;
+}
+
+std::vector<MayuList> resolve_mayu_lists(std::vector<MayuList> raw, std::vector<std::string>& warnings) {
+  // 같은 id는 뒤가 이긴다(DB와 같은 규칙)
+  std::vector<MayuList> lists;
+  for (auto& l : raw) {
+    auto same = std::find_if(lists.begin(), lists.end(), [&](const MayuList& o) { return o.id == l.id; });
+    if (same == lists.end()) {
+      lists.push_back(std::move(l));
+    } else {
+      warnings.push_back("繭の部屋 목록 id " + l.id + ": " + l.file + "가 " + same->file + "를 덮음");
+      *same = std::move(l);
+    }
+  }
+  auto find = [&](const std::string& id) -> const MayuList* {
+    for (const auto& l : lists)
+      if (l.id == id) return &l;
+    return nullptr;
+  };
+  std::vector<MayuList> out;
+  for (const auto& l : lists) {
+    // base 사슬을 맨 아래부터 깐다: banned·exclusive는 합집합, limit은 위가 이긴다
+    std::vector<const MayuList*> chain{&l};
+    bool bad = false;
+    while (!chain.back()->base.empty()) {
+      const MayuList* b = find(chain.back()->base);
+      if (!b || std::find(chain.begin(), chain.end(), b) != chain.end()) {
+        warnings.push_back("繭の部屋 목록 " + l.id + ": base " + chain.back()->base + (b ? "가 순환" : "가 없음"));
+        bad = true;
+        break;
+      }
+      chain.push_back(b);
+    }
+    if (bad) continue;
+    MayuList r = l;
+    r.formats.clear();
+    for (auto it = chain.rbegin(); it != chain.rend(); ++it)
+      for (const auto& [name, f] : (*it)->formats) {
+        auto slot = std::find_if(r.formats.begin(), r.formats.end(), [&](const auto& x) { return x.first == name; });
+        if (slot == r.formats.end()) {
+          r.formats.emplace_back(name, MayuFormat{});
+          slot = r.formats.end() - 1;
+        }
+        MayuFormat& m = slot->second;
+        m.banned.insert(m.banned.end(), f.banned.begin(), f.banned.end());
+        m.exclusive.insert(m.exclusive.end(), f.exclusive.begin(), f.exclusive.end());
+        for (const auto& [c, n] : f.limit) {
+          std::erase_if(m.limit, [&](const auto& x) { return x.first == c; });
+          m.limit.emplace_back(c, n);
+        }
+      }
+    out.push_back(std::move(r));
+  }
+  std::stable_sort(out.begin(), out.end(), [](const MayuList& a, const MayuList& b) { return a.date > b.date; });
+  return out;
+}
+
+const std::vector<MayuList>& mayu_lists(std::vector<std::string>* warnings) {
+  static std::vector<std::string> warns;
+  static const std::vector<MayuList> lists = [] {
+    std::vector<MayuList> raw;
+    for (const auto& dir : data_dirs()) {
+      std::vector<std::filesystem::path> files;
+      std::error_code ec;
+      for (const auto& e : std::filesystem::directory_iterator(dir + "/lflist", ec))
+        if (e.path().extension() == ".json") files.push_back(e.path());
+      std::sort(files.begin(), files.end());
+      for (const auto& f : files) {
+        MayuList l;
+        std::string err;
+        if (!parse_mayu_list(read_file(f), l, err)) {
+          warns.push_back(f.string() + ": " + err);
+          continue;
+        }
+        l.file = f.filename().string();
+        raw.push_back(std::move(l));
+      }
+    }
+    return resolve_mayu_lists(std::move(raw), warns);
+  }();
+  if (warnings) *warnings = warns;
+  return lists;
+}
+
+const MayuList* default_mayu_list() {
+  for (const auto& l : mayu_lists())
+    if (l.official()) return &l;
+  return nullptr;
+}
+
+DeckCheck check_deck(CardDb& db, const DeckFile& deck, const MayuList* mayu) {
   DeckCheck out;
   // 저장소·개인 작업물의 formats/가 먼저, 없으면 최상위 formats/(동봉 기본값, data_dirs의 맨 앞)
   auto locate = [](const std::string& name) {
@@ -165,6 +295,43 @@ DeckCheck check_deck(CardDb& db, const DeckFile& deck) {
     push_cards(L, db, deck.start_assists);
     lua_setfield(L, -2, "assist");
     lua_setfield(L, -2, "start");
+    // deck.mayu = {name, banned = {[name_key] = true}, limit = {[name_key] = 장수}, exclusive = {{name_key, name_key}, ...}}
+    const MayuFormat* mf = nullptr;
+    if (mayu)
+      for (const auto& [name, f] : mayu->formats)
+        if (name == deck.format) mf = &f;
+    if (mf) {
+      auto key = [&](wx::Cid c) -> lua_Integer {
+        const CardEntry* e = db.entry(c);
+        return e ? e->name_key() : c;
+      };
+      lua_newtable(L);
+      lua_pushstring(L, mayu->name.c_str());
+      lua_setfield(L, -2, "name");
+      lua_newtable(L);
+      for (wx::Cid c : mf->banned) {
+        lua_pushboolean(L, 1);
+        lua_rawseti(L, -2, key(c));
+      }
+      lua_setfield(L, -2, "banned");
+      lua_newtable(L);
+      for (const auto& [c, n] : mf->limit) {
+        lua_pushinteger(L, n);
+        lua_rawseti(L, -2, key(c));
+      }
+      lua_setfield(L, -2, "limit");
+      lua_newtable(L);
+      for (size_t i = 0; i < mf->exclusive.size(); ++i) {
+        lua_newtable(L);
+        lua_pushinteger(L, key(mf->exclusive[i].first));
+        lua_rawseti(L, -2, 1);
+        lua_pushinteger(L, key(mf->exclusive[i].second));
+        lua_rawseti(L, -2, 2);
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+      }
+      lua_setfield(L, -2, "exclusive");
+      lua_setfield(L, -2, "mayu");
+    }
     if (lua_pcall(L, 1, 1, 0)) {
       out.error = lua_tostring(L, -1) ? lua_tostring(L, -1) : "Lua 오류";
     } else if (lua_istable(L, -1)) {
