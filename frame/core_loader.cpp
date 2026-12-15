@@ -37,7 +37,12 @@ using Lib = void*;
 Lib open_lib(const std::string& path) { return dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL); }
 void* symbol(Lib l, const char* name) { return dlsym(l, name); }
 void close_lib(Lib l) { dlclose(l); }
+#ifdef __ANDROID__
+// 안드로이드: 코어는 APK의 lib/에 있고 이름만으로 불러온다(빈 폴더 → "libwxcore.so"). 저장소 코어는 쓰지 않는다(APK로만 바꾼다)
+std::string exe_dir() { return ""; }
+#else
 std::string exe_dir() { return fs::read_symlink("/proc/self/exe").parent_path().string(); }
+#endif
 const char* kDll = "libwxcore.so";
 #endif
 
@@ -99,7 +104,7 @@ std::string repo_copy(const std::string& path) {
   const fs::path src(path);
   if (!fs::is_regular_file(src, ec)) return "";
   const auto size = fs::file_size(src, ec);
-  const auto time = fs::last_write_time(src, ec).time_since_epoch().count();
+  const auto time = static_cast<long long>(fs::last_write_time(src, ec).time_since_epoch().count());  // libc++은 __int128
   if (ec) return "";
   const fs::path dir = fs::temp_directory_path(ec) / "WXCore";
   fs::create_directories(dir, ec);

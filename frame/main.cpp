@@ -47,6 +47,24 @@ void load_fonts(ImGuiIO& io, float size, const std::string& text) {
   builder.AddText(clean.c_str(), clean.c_str() + clean.size());
   builder.BuildRanges(&ranges);
 
+#ifdef __ANDROID__
+  // 안드로이드: Noto Sans CJK 한 파일에 일본어(0번)·한국어(1번) 글꼴이 같이 있고 서로의 글자도 다 담고 있다.
+  // 화면 언어의 글꼴 하나만 쓴다
+  ImFontConfig face;
+  face.FontNo = wxstr_language() == "ja" ? 0 : 1;
+  const char* cjk = "/system/fonts/NotoSansCJK-Regular.ttc";
+  ImFont* noto = std::filesystem::exists(cjk) ? io.Fonts->AddFontFromFileTTF(cjk, size, &face, ranges.Data) : nullptr;
+  if (!noto) {
+    io.Fonts->AddFontDefault();
+    return;
+  }
+  ImFontConfig more;
+  more.MergeMode = true;
+  if (const char* f = "/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf"; std::filesystem::exists(f))
+    io.Fonts->AddFontFromFileTTF(f, size, &more, ranges.Data);
+  for (ImWchar vs : {ImWchar(0xFE0E), ImWchar(0xFE0F)}) io.Fonts->AddCustomRectFontGlyph(noto, vs, 1, 1, 0);
+  return;
+#endif
   const char* ko[] = {"C:/Windows/Fonts/malgun.ttf", "C:/Windows/Fonts/gulim.ttc"};
   const char* jp[] = {"C:/Windows/Fonts/meiryo.ttc", "C:/Windows/Fonts/YuGothM.ttc", "C:/Windows/Fonts/msgothic.ttc"};
   // 일본어 화면이면 일본어 글꼴을 먼저(맑은 고딕의 가나는 폭이 넓어 글자 사이가 벌어져 보인다)
@@ -76,6 +94,12 @@ void load_fonts(ImGuiIO& io, float size, const std::string& text) {
 }  // namespace
 
 int main(int argc, char** argv) {
+#ifdef __ANDROID__
+  // OpenSSL(curl·libgit2)은 안드로이드의 인증서 저장소를 읽지 못한다. data.zip에 넣은 cacert.pem을 쓴다
+  setenv("SSL_CERT_FILE", (wxtest::data_dir() + "/cacert.pem").c_str(), 1);
+  // 초대 코드·토큰은 다른 앱이 못 읽는 내부 저장소에(auth.cpp)
+  setenv("WX_TOKEN_FILE", (std::string(SDL_GetAndroidInternalStoragePath()) + "/tokens").c_str(), 1);
+#endif
 #ifdef _WIN32
   // 예전 이름(wx_frame.exe)으로 켜졌으면 옆의 batoru_path.exe를 띄우고 끝낸다. 예전 클라이언트는 업데이트 뒤
   // 자기 이름으로 다시 켠다. 0.15.5부터 배포 zip에는 wx_frame.exe를 넣지 않는다(이미 받아 둔 파일이 있으면 이 길로 넘어간다)
@@ -109,6 +133,11 @@ int main(int argc, char** argv) {
     return 1;
   }
   SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#ifdef __ANDROID__
+  flags |= SDL_WINDOW_FULLSCREEN;  // 상태 표시줄을 가린다
+  // 가로 고정. 크기를 바꿀 수 있는 창이면 SDL이 매니페스트의 방향을 「아무 방향」으로 덮어쓴다
+  SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
   int win_w = 1600, win_h = 960;
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
@@ -136,7 +165,15 @@ int main(int argc, char** argv) {
   ImGui::CreateContext();
   ImGuiIO& io = ImGui::GetIO();
   io.IniFilename = nullptr;
-  const float scale = SDL_GetWindowDisplayScale(window);
+  float scale = SDL_GetWindowDisplayScale(window);
+#ifdef __ANDROID__
+  {
+    // 폰은 밀도대로 키우면 화면이 최소 크기(1024x640)보다 좁아진다. 그만큼이 들어가게 배율을 낮춘다
+    int pw = 0, ph = 0;
+    SDL_GetWindowSizeInPixels(window, &pw, &ph);
+    scale = std::min({scale, std::max(pw, ph) / 1024.0f, std::min(pw, ph) / 640.0f});
+  }
+#endif
   const float font_size = 17.0f * (scale > 0 ? scale : 1.0f);  // 글꼴은 App이 카드 DB를 연 뒤에 만든다(DB에 쓰인 글자를 담는다)
   ImGui::StyleColorsDark();
   wxframe::theme::init_style();  // 유리판 + 회로 테마(theme.h). 프리셋은 설정을 읽을 때 다시 칠한다

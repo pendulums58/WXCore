@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 안드로이드 판(tools/android_build.ps1이 묶는다). 버전은 빌드할 때 CMakeLists.txt에서 넣는다 -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="io.github.pendulums58.batorupath">
+
+    <uses-feature android:glEsVersion="0x00020000" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <!-- 카드 DB·그림 받기, 온라인 대전 -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:label="バトルパス"
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="true"
+        android:hardwareAccelerated="true"
+        android:extractNativeLibs="true"
+        android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+        <!-- 가로 고정(세로는 실기기에서 본 뒤에 판단, docs/progress.md) -->
+        <activity
+            android:name=".BatoruActivity"
+            android:exported="true"
+            android:launchMode="singleInstance"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="layoutDirection|locale|fontScale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

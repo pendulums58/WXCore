@@ -17,6 +17,7 @@
 #include <wincred.h>
 #pragma comment(lib, "advapi32.lib")
 #else
+#include <cstdlib>
 #include <map>
 #include <mutex>
 #endif
@@ -60,6 +61,23 @@ std::wstring target(const std::string& key) {
 #else
 std::mutex g_mu;
 std::map<std::string, std::string> g_tokens;  // Windows 밖에서는 실행 동안만
+// 안드로이드: WX_TOKEN_FILE(앱 전용 내부 저장소, 다른 앱이 못 읽는다. frame/main.cpp)에 「키\t토큰」 줄로 남긴다.
+// g_mu를 잡고 부른다
+void tokens_load() {
+  static bool done = false;
+  const char* path = std::getenv("WX_TOKEN_FILE");
+  if (done || !path) return;
+  done = true;
+  std::ifstream f(path);
+  for (std::string line; std::getline(f, line);)
+    if (const size_t tab = line.find('\t'); tab != std::string::npos) g_tokens[line.substr(0, tab)] = line.substr(tab + 1);
+}
+void tokens_save() {
+  const char* path = std::getenv("WX_TOKEN_FILE");
+  if (!path) return;
+  std::ofstream f(path, std::ios::trunc);
+  for (const auto& [k, v] : g_tokens) f << k << '\t' << v << '\n';
+}
 #endif
 
 }  // namespace
@@ -122,6 +140,7 @@ bool token_get(const std::string& key, std::string& out) {
   CredFree(cred);
 #else
   std::lock_guard<std::mutex> lock(g_mu);
+  tokens_load();
   auto it = g_tokens.find(key);
   if (it == g_tokens.end()) return false;
   out = it->second;
@@ -144,7 +163,9 @@ bool token_set(const std::string& key, const std::string& token) {
   return CredWriteW(&c, 0) != FALSE;
 #else
   std::lock_guard<std::mutex> lock(g_mu);
+  tokens_load();
   g_tokens[key] = token;
+  tokens_save();
   return true;
 #endif
 }
@@ -154,7 +175,9 @@ void token_erase(const std::string& key) {
   CredDeleteW(target(key).c_str(), CRED_TYPE_GENERIC, 0);
 #else
   std::lock_guard<std::mutex> lock(g_mu);
+  tokens_load();
   g_tokens.erase(key);
+  tokens_save();
 #endif
 }
 

@@ -17,6 +17,9 @@
 #define NOMINMAX
 #include <windows.h>
 #endif
+#ifdef __ANDROID__
+#include <unistd.h>
+#endif
 #include <sstream>
 #include <variant>
 
@@ -749,6 +752,16 @@ std::string data_dir() {
   // 배포판: exe 옆에 config/가 있으면 그 폴더. 개발: 빌드할 때의 소스 폴더
   static const std::string dir = [] {
     std::error_code ec;
+#ifdef __ANDROID__
+    // 안드로이드: 앱 전용 외부 저장소(Android/data/<패키지>/files. BatoruActivity.java가 data.zip을 푸는 곳).
+    // 정적 초기화에서도 불리므로 JNI 없이 구한다: 프로세스 이름이 패키지 이름이고 uid/100000이 사용자 번호다
+    {
+      std::ifstream f("/proc/self/cmdline");
+      std::string pkg;
+      std::getline(f, pkg, '\0');
+      return "/storage/emulated/" + std::to_string(getuid() / 100000) + "/Android/data/" + pkg + "/files";
+    }
+#endif
 #ifdef _WIN32
     wchar_t buf[MAX_PATH];
     GetModuleFileNameW(nullptr, buf, MAX_PATH);

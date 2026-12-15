@@ -306,6 +306,9 @@ std::string Updater::message() const {
 
 void Updater::check(const std::string& url, const std::string& current) {
   if (url.empty() || state_ == Checking || state_ == Downloading) return;
+#ifdef __ANDROID__
+  return;  // 안드로이드는 APK를 다시 설치해서 올린다(update.json의 zip은 Windows용)
+#endif
   join();
   set(Checking, wxstr(1423));
   worker_ = std::thread([this, url, current] {
