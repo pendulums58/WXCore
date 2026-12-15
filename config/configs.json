@@ -9,7 +9,7 @@
       "should_update": true
     },
     {
-      "url": "https://github.com/pendulums58/WXCore_CardDB",
+      "url": "https://wxcore-relay.batorupath.workers.dev/WXCore_CardDB.git",
       "repo_name": "공식 카드 DB",
       "repo_path": "./repositories/WXCore_CardDB",
       "should_update": true
@@ -17,7 +17,7 @@
   ],
   "urls": [
     {
-      "url": "https://raw.githubusercontent.com/pendulums58/WXCore_Pics/main/pics/{cid}.jpg",
+      "url": "https://wxcore-relay.batorupath.workers.dev/pics/{cid}.jpg",
       "type": "pic",
       "name": "공식 카드 그림"
     }
