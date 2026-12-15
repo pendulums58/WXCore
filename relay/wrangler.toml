@@ -1,0 +1,5 @@
+# 배포: npx wrangler deploy (relay/에서). 비밀값은 npx wrangler secret put GITHUB_TOKEN / INVITE_CODES
+# 로컬 시험: relay/.dev.vars(git 무시)에 같은 이름으로 적고 npx wrangler dev
+name = "wxcore-relay"
+main = "worker.js"
+compatibility_date = "2026-10-01"

@@ -182,7 +182,13 @@ RepoStatus RepoManager::update_one(const RepoConfig& cfg, const std::atomic<bool
     fo.callbacks.payload = &pr;
     fo.callbacks.credentials = on_credentials;
     fo.depth = fetch_depth(cfg.url);
-    if (git_remote_lookup(&remote, repo, "origin") != 0 || git_remote_fetch(remote, nullptr, &fo, nullptr) != 0) {
+    // 설정의 주소가 바뀌었으면(GitHub → 중계 서버 등) 받은 저장소의 원격 주소도 바꾼다
+    if (git_remote_lookup(&remote, repo, "origin") == 0 && cfg.url != git_remote_url(remote)) {
+      git_remote_free(remote);
+      remote = nullptr;
+      git_remote_set_url(repo, "origin", cfg.url.c_str());
+    }
+    if ((!remote && git_remote_lookup(&remote, repo, "origin") != 0) || git_remote_fetch(remote, nullptr, &fo, nullptr) != 0) {
       st.state = RepoStatus::Failed;
       st.message = git_message(wxstr(1379));
       auth_failed(st, pr, cfg.url);

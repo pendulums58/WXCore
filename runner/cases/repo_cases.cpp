@@ -86,6 +86,19 @@ TEST_CASE("repos: 저장소를 처음엔 받고, 원본이 바뀌면 갱신하�
   CHECK(r.state == wxframe::RepoStatus::Done && r.message == "최신");
   CHECK(read_all(dst / "cards.txt") == "v2");
 
+  // 설정의 주소가 바뀌면(GitHub → 중계 서버) 그 주소에서 받는다(사용자 결정 2026-12-15: 비공개 저장소는 중계 서버로)
+  const fs::path moved = root / "moved";
+  git_repository* repo2 = nullptr;
+  CHECK(git_repository_init(&repo2, moved.string().c_str(), 0) == 0);
+  CHECK(commit_file(repo2, moved, "cards.txt", "relay"));
+  git_repository_free(repo2);
+  wxframe::RepoConfig relay = cfg;
+  relay.url = moved.string();
+  r = wxframe::RepoManager::update_one(relay);
+  if (r.state != wxframe::RepoStatus::Done) std::printf("    %s\n", r.message.c_str());
+  CHECK(r.state == wxframe::RepoStatus::Done && r.changed);
+  CHECK(read_all(dst / "cards.txt") == "relay");
+
   // 없는 저장소는 실패로 알린다
   wxframe::RepoConfig bad = cfg;
   bad.url = (root / "none").string();
