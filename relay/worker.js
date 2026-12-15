@@ -10,8 +10,8 @@ export default {
     if (!invitee(req, env))
       return new Response("invite code required\n", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="WXCore"' } });
 
-    // 그림: /pics/<cid>.jpg → WXCore_Pics의 raw
-    let m = url.pathname.match(/^\/pics\/(\d+\.jpg)$/);
+    // 그림: /pics/<cid>.jpg, 판본 n은 <cid>_<n>.jpg(frame/textures.cpp) → WXCore_Pics의 raw
+    let m = url.pathname.match(/^\/pics\/(\d+(?:_\d+)?\.jpg)$/);
     if (m && req.method === "GET") {
       const up = await fetch(`https://raw.githubusercontent.com/${OWNER}/WXCore_Pics/main/pics/${m[1]}`, {
         headers: { Authorization: "token " + env.GITHUB_TOKEN, "User-Agent": "wxcore-relay" },
