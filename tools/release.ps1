@@ -40,6 +40,11 @@ New-Item -ItemType Directory -Force $dist | Out-Null
 $client = "$dist\BatoruPath"
 New-Item -ItemType Directory -Force "$client\config", "$client\formats", "$client\lflist" | Out-Null
 Copy-Item "$bin\batoru_path.exe", "$bin\*.dll" $client
+# VC++ 런타임을 같이 넣는다(재배포 패키지를 안 깐 PC에서 「VCRUNTIME140.dll이 없다」며 안 켜진다).
+# exe·DLL이 쓰는 건 이 셋뿐(dumpbin /dependents). UCRT(api-ms-win-crt-*)는 Windows 10부터 기본
+$vsdir = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+$crt = (Get-ChildItem "$vsdir\VC\Redist\MSVC\*\x64\Microsoft.VC14*.CRT" | Sort-Object FullName | Select-Object -Last 1).FullName
+foreach ($f in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') { Copy-Item "$crt\$f" $client }
 # 예전 이름 wx_frame.exe(0.13.22까지)는 0.15.5부터 넣지 않는다(사용자 결정 2026-12-12)
 Copy-Item "$root\formats\*.lua" "$client\formats"
 Copy-Item "$root\lflist\*.json" "$client\lflist"
