@@ -27,7 +27,7 @@ function s.initial_effect(c)
     else
       local tc=Duel.GetFirstTarget()
       if tc and tc:IsRelateToEffect(e) and Duel.Banish(tc)>0 then
-        aux.SearchDeck(tp,aux.ClassFilter(0,RACE_JOUKI),1)
+        aux.SearchToHand(tp,aux.ClassFilter(0,RACE_JOUKI),1)
       end
     end
   end)

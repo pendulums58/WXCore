@@ -3,6 +3,8 @@
 #include <lua.h>
 #include <lualib.h>
 
+#include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <map>
 #include <set>
@@ -86,4 +88,66 @@ TEST_CASE("Duel.LoadScript: script/의 공용 파일을 대전마다 한 번 읽
   lua_getglobal(L, "EFFECT_TYPE_SINGLE");
   CHECK(lua_isinteger(L, -1));
   lua_pop(L, 3);
+}
+
+// 실행해 봐야 드러나는 오타(없는 aux 함수·상수는 nil이 되어 효과 처리 중에 멈춘다)를 글자만 보고 찾는다
+TEST_CASE("카드 스크립트: 없는 aux 함수·상수를 쓰지 않는다", "사용자 제보 2026-12-16: WXEX1-63의 aux.SearchDeck") {
+  std::string constants, utility;
+  CHECK(wxtest::read_script_file("constant.lua", constants) && wxtest::read_script_file("utility.lua", utility));
+  auto word = [](char c) { return c == '_' || std::isalnum(static_cast<unsigned char>(c)); };
+  // 주석과 문자열을 뺀 낱말마다 f(낱말, 앞의 수식, 뒤에 =가 오는가). 수식은 「aux.」처럼 점·콜론까지
+  auto scan = [&](const std::string& s, auto&& f) {
+    std::string prefix;
+    for (size_t i = 0; i < s.size();) {
+      if (s.compare(i, 4, "--[[") == 0) {
+        i = std::min(s.find("]]", i), s.size() - 2) + 2;
+      } else if (s.compare(i, 2, "--") == 0) {
+        i = std::min(s.find('\n', i), s.size());
+      } else if (s[i] == '"' || s[i] == '\'') {
+        const char q = s[i++];
+        while (i < s.size() && s[i] != q) i += s[i] == '\\' ? 2 : 1;
+        ++i;
+        prefix.clear();
+      } else if (word(s[i])) {
+        const size_t b = i;
+        while (i < s.size() && word(s[i])) ++i;
+        const std::string w = s.substr(b, i - b);
+        size_t n = i;
+        while (n < s.size() && s[n] == ' ') ++n;
+        f(w, prefix, n + 1 < s.size() && s[n] == '=' && s[n + 1] != '=');
+        prefix = i < s.size() && (s[i] == '.' || s[i] == ':') ? w + s[i++] : std::string();
+      } else {
+        prefix = (s[i] == '.' || s[i] == ':') ? std::string(1, s[i]) : std::string();
+        ++i;
+      }
+    }
+  };
+  auto upper = [](const std::string& w) {  // EVENT_ATTACK 꼴
+    return std::isupper(static_cast<unsigned char>(w[0])) && w.find('_') != std::string::npos &&
+           std::none_of(w.begin(), w.end(), [](unsigned char c) { return std::islower(c); });
+  };
+  std::set<std::string> known, aux;
+  for (const auto& [name, value] : load_constants(constants)) known.insert(name);
+  std::string last;
+  scan(utility, [&](const std::string& w, const std::string& pre, bool assign) {
+    if (pre == "aux." && (assign || last == "aux")) aux.insert(w);
+    last = w == "function" ? "fn" : (last == "fn" && w == "aux") ? "aux" : std::string();
+  });
+  CHECK(aux.size() > 50 && known.size() > 300);
+  int files = 0;
+  for (const wx::Cid cid : wxtest::Fixture::db().all_cids()) {
+    std::string code;
+    if (!wxtest::Fixture::db().read_script("c" + std::to_string(cid) + ".lua", code)) continue;
+    ++files;
+    std::set<std::string> own;
+    scan(code, [&](const std::string& w, const std::string&, bool assign) {
+      if (assign) own.insert(w);
+    });
+    scan(code, [&](const std::string& w, const std::string& pre, bool) {
+      const bool bad = pre == "aux." ? !aux.count(w) && !own.count(w) : pre.empty() && upper(w) && !known.count(w) && !own.count(w);
+      if (bad) std::printf("    c%u.lua: 없는 이름 %s%s\n", static_cast<unsigned>(cid), pre.c_str(), w.c_str());
+      CHECK(!bad);
+    });
+  }
+  CHECK(files > 6000);
 }

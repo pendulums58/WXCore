@@ -39,9 +39,15 @@ function s.initial_effect(c)
   e3:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
     if tc and tc:IsRelateToEffect(e) then
+      -- [の間] チェックゾーンから別の領域に移動される代わりにゲームから除外
+      local ex=Effect.CreateEffect(e:GetHandler())
+      ex:SetType(EFFECT_TYPE_FIELD)
+      ex:SetCode(EFFECT_MOVE_REDIRECT)
+      ex:SetTargetRange(1,1)
+      ex:SetValue(function(e2,y,from) if y==tc and from==LOCATION_CHECK then return LOCATION_EXCLUDE end end)
+      ex:SetReset(RESET_PHASE+PHASE_END)
+      Duel.RegisterEffect(ex,tp)
       Duel.UseFree(tc,tp)
-      -- チェックゾーンから別の領域に移動される代わりにゲームから除外
-      if not tc:IsLocation(LOCATION_EXCLUDED) then Duel.Exclude(tc) end
     end
   end)
   c:RegisterEffect(e3)

@@ -20,8 +20,7 @@ function s.initial_effect(c)
       -- [まで] ターン終了時まで能力を失う
       local e0=Effect.CreateEffect(e:GetHandler())
       e0:SetType(EFFECT_TYPE_SINGLE)
-      e0:SetCode(EFFECT_DISABLE_ABILITY)
-      e0:SetValue(ABILITY_ALL)
+      e0:SetCode(EFFECT_LOSE_ABILITY)
       e0:SetReset(RESET_PHASE+PHASE_END)
       tc:RegisterEffect(e0)
     end

@@ -203,3 +203,40 @@ case("天界の花嫁 アルフォウ 미러: 서로 ＜アルフォウ＞만(�
   alfou(t, 6136)
   t:expect(t:global("N_MINE") == 1 and t:global("N_OPP") == 1, "둘 다 타입 1개")
 end)
+
+case("レイラ＝オーバードライブ: 【起】 모든 ＜乗機＞에 타고 【ダブルクラッシュ】, 탄 채로 어택하고 가드할 수 없다", "WXEX2-11, 용어집: ドライブ状態, 사용자 제보(전체 라이드)", function(t)
+  for _, ridden in ipairs{false, true} do  -- 메인 페이즈에 【ライド】를 먼저 썼는가
+    t:start{db = true, seed = 1}
+    t:card{cid = 300301, power = 5000, level = 1, classes = {"精武：乗機"}, color = COLOR_RED}
+    t:signi(300302, 1000, COLOR_RED, 1)
+    for p = 0, 1 do
+      t:fill(300302, p, "main_deck", 15)
+      t:fill(300302, p, "life_cloth", 7)
+    end
+    t:put(t:no("WXEX2-11"), 1, "lrig_center")
+    t:put(t:no("WX01-099"), 1, "hand")
+    local l = t:put(t:no("WXEX2-11"), 0, "lrig_center")
+    local a, b, x = t:put(300301, 0, "signi_left"), t:put(300301, 0, "signi_center"), t:put(300302, 0, "signi_right")
+    t:add_coin(0, 1)
+    if ridden then
+      t:begin(0, PHASE_MAIN)
+      t:expect(t:wait(HINT_MAIN) and t:answer(t:action(ACT_ABILITY, l, 0)))
+      t:expect(t:wait(HINT_TARGET) and t:answer(a))
+      t:expect(t:wait(HINT_MAIN) and t:drive(a) and not t:drive(b))
+      t:expect(t:answer(t:action(ACT_END)))
+    else
+      t:begin(0, PHASE_ATTACK)
+    end
+    t:expect(t:wait(HINT_PRE_ATTACK) and t:answer(t:action(ACT_ABILITY, l, 0)), "어택 페이즈에 쓸 수 있다")
+    t:expect(t:wait(HINT_PRE_ATTACK))
+    t:expect(t:coins(0) == 0)
+    t:expect(t:drive(l) and t:drive(a) and t:drive(b) and not t:drive(x), "모든 ＜乗機＞에 탄다")
+    t:expect(t:keyword(a, EFFECT_DOUBLE_CRUSH) and t:keyword(b, EFFECT_DOUBLE_CRUSH) and not t:keyword(x, EFFECT_DOUBLE_CRUSH))
+    t:expect(t:wait(HINT_ATTACK_SIGNI) and t:answer(a))
+    t:expect(t:wait(HINT_ATTACK_SIGNI) and t:count(1, "life_cloth") == 5, "더블 크러시")
+    t:expect(t:answer())
+    t:expect(t:wait(HINT_ATTACK_LRIG) and t:answer(l), "탄 채로 어택")
+    t:wait(HINT_MAIN)
+    t:expect(not t:saw(HINT_GUARD) and t:count(1, "life_cloth") == 4, "가드할 수 없다")
+  end
+end)

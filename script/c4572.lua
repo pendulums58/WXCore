@@ -21,7 +21,7 @@ function s.initial_effect(c)
     if c1 then
       sg:AddCard(c1)
       local c2=Duel.SelectCards(tp,g:Filter(function(x)
-        return x~=c1 and x:IsSigni() and not x:IsColor(COLOR_COLORLESS) and share_class(c1,x)
+        return x~=c1 and x:IsSigni() and x:GetColor()~=0 and share_class(c1,x)
       end,nil),0,1):GetFirst()
       if c2 then sg:AddCard(c2) end
     end

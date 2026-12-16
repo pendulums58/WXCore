@@ -341,3 +341,25 @@ case("CP02-055: 이 턴에 패에서 <ブルアカ> 카드를 버렸으면 猫�
   t:expect(t:count(1, "hand") == 0, "어택 시 GetDiscardedThisTurn으로 상대 패 0장")
 end)
 
+
+case("CP02-025: 阿慈谷ヒフミ 【出】 첫 시그니와 클래스가 같은 무색이 아닌 시그니를 하나 더", "WXDi-CP02-025", function(t)
+  cp02(t)
+  t:card{cid = 110, power = 1000, level = 1, color = COLOR_RED, classes = {"精武：アーム"}}
+  t:card{cid = 111, power = 1000, level = 1, color = 0, classes = {"精武：アーム"}}
+  t:put(t:no("WXDi-D01-004"), 0, "lrig_center")
+  t:put(N["023"], 0, "lrig_assist_left")
+  local h = t:put(N["025"], 0, "lrig_deck")
+  t:fill(FILL, 0, "ena", 4)
+  local none, b, a = t:put(111, 0, "main_deck"), t:put(110, 0, "main_deck"), t:put(110, 0, "main_deck")
+  t:begin(0, PHASE_MAIN)
+  t:expect(t:wait(HINT_MAIN))
+  local g = t:action(ACT_GROW, h, "lrig_assist_left")
+  t:expect(g, "그로우할 수 있다")
+  t:expect(t:answer(g))
+  if t:wait(HINT_SELECT) then t:expect(t:answer(a)) end
+  t:expect(t:wait(HINT_SELECT))
+  t:expect(#t:request().options == 1 and t:request().options[1] == b, "클래스가 같고 무색이 아닌 것만")
+  t:expect(t:answer(b))
+  t:expect(drive(t, HINT_MAIN, 0))
+  t:expect(t:is_in(a, 0, "hand") and t:is_in(b, 0, "hand") and t:is_in(none, 0, "main_deck"))
+end)

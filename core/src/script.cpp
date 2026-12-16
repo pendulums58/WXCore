@@ -511,7 +511,20 @@ int move_signi(lua_State* L, bool other_side) {
   const bool ok = (d.location_of(c) & LOCATION_SZONE) && zone.kind == ZoneKind::Signi && !zone.absent &&
                   zone.cards.empty() && (zone.owner != d.state.zones.get(card.zone).owner) == other_side &&
                   !d.zone_locked(c, z, zone.owner);
-  lua_pushboolean(L, ok && d.move_card(c, z, REASON_EFFECT, reason_player(d), Pos::Top, reason_effect(d)));
+  const bool from_signi = (d.location_of(c) & LOCATION_SIGNI) != 0;
+  const bool moved = ok && d.move_card(c, z, REASON_EFFECT, reason_player(d), Pos::Top, reason_effect(d));
+  // 「効果によって他のシグニゾーンに移動したとき」(WX20-054 FAQ). 치어 존에서 온 것은 시그니 존 사이의 이동이 아니다
+  if (moved && from_signi) {
+    Event ev;
+    ev.code = EVENT_SIGNI_MOVED;
+    ev.cards = {c};
+    ev.player = d.state.cards.get(c).controller;
+    ev.reason = REASON_EFFECT;
+    ev.reason_player = reason_player(d);
+    ev.reason_effect = reason_effect(d);
+    d.raise(ev);
+  }
+  lua_pushboolean(L, moved);
   return 1;
 }
 int d_MoveSigni(lua_State* L) { return move_signi(L, false); }
