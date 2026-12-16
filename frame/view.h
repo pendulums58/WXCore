@@ -223,6 +223,10 @@ class App {
   std::string end_error_;
   void draw_action_menu();
   void draw_ability_picker();
+  // 이 카드를 눌러 발동할 수 있는 【起】: 자기 것 + 이 카드가 다른 카드에게 준 것(키가 센터 루리그에게 준 능력 등)
+  std::vector<ReqOption> ability_options(uint32_t handle);
+  bool text_button(const char* id, const std::string& text, float width);  // 문장 전체가 버튼(아이콘, 줄바꿈)
+  void draw_drag();  // 끌어서 내는 중인 시그니
   void toggle_pick(uint32_t handle);
   void click_pick(uint32_t handle);  // 후보 카드를 눌렀다(더블클릭이면 확정)
   // 지금 행동 요청에서 이 카드로 할 수 있는 행동
@@ -339,7 +343,9 @@ class App {
   uint32_t menu_handle_ = 0;     // 행동 메뉴를 띄운 카드
   uint32_t ability_handle_ = 0;  // 【起】 능력 고르기 창을 띄운 카드
   static constexpr uint32_t kPlayerAbility = 0xFFFFFFFFu;  // 카드가 아닌 플레이어가 얻은 【起】(행동의 handle 0, 플레이어 칸에서 누른다)
-  uint32_t place_handle_ = 0;    // 「배치」를 고른 시그니. 존을 누르면 낸다
+  uint32_t place_handle_ = 0;    // 내려고 누른 시그니. 빛나는 존을 누르면 낸다
+  uint32_t drag_handle_ = 0;     // 끌고 있는 시그니(place_handle_과 같다). 존에 놓으면 낸다
+  int prompt_frame_ = 0;         // 선택 창의 요청이 바뀐 프레임(창 자리를 다시 잡는다)
   ImVec2 menu_pos_;
   int menu_frame_ = 0;
   ImVec2 field_center_;  // 가운데 팝업을 처음 띄울 자리

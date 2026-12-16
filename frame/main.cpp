@@ -229,8 +229,8 @@ int main(int argc, char** argv) {
     // --shot <파일.bmp>: 몇 프레임 그린 뒤 화면을 저장하고 끝낸다(화면 확인용)
     std::string shot;
     int shot_frames = 0;
-    // --click "x,y;rx,y": 화면 좌표를 차례로 누른다(10프레임마다 하나, r을 붙이면 우클릭). 조작 확인용, --shot과 같이 쓴다
-    std::vector<ImVec2> clicks;
+    // --click "x,y;rx,y": 화면 좌표를 차례로 누른다(10프레임마다 하나, r을 붙이면 우클릭, "x,y>x2,y2"는 끌어다 놓기). 조작 확인용, --shot과 같이 쓴다
+    std::vector<ImVec2> clicks, drops;  // drops: 놓는 자리(끌지 않으면 같은 자리)
     int shot_at = 0;  // --shot-at N: N프레임째에 저장(기본은 클릭이 끝나고 10프레임 뒤)
     std::vector<int> buttons;
     // 저장소 받기: 화면 확인용 실행(--shot)이나 --no-update면 건너뛴다. --update면 그래도 받는다(확인용)
@@ -269,10 +269,11 @@ int main(int argc, char** argv) {
         std::stringstream ss(argv[++i]);
         std::string item;
         while (std::getline(ss, item, ';')) {
-          float x = 0, y = 0;
+          float x = 0, y = 0, x2 = 0, y2 = 0;
           const bool right = !item.empty() && item[0] == 'r';
-          if (std::sscanf(item.c_str() + (right ? 1 : 0), "%f,%f", &x, &y) == 2) {
+          if (const int got = std::sscanf(item.c_str() + (right ? 1 : 0), "%f,%f>%f,%f", &x, &y, &x2, &y2); got == 2 || got == 4) {
             clicks.push_back(ImVec2(x, y));
+            drops.push_back(got == 4 ? ImVec2(x2, y2) : ImVec2(x, y));
             buttons.push_back(right ? 1 : 0);
           }
         }
@@ -337,7 +338,9 @@ int main(int argc, char** argv) {
         if (k < static_cast<int>(clicks.size())) {
           if (t == 0) io.AddMousePosEvent(clicks[k].x, clicks[k].y);
           if (t == 2) io.AddMouseButtonEvent(buttons[k], true);
-          if (t == 3) io.AddMouseButtonEvent(buttons[k], false);
+          const bool drag = drops[k].x != clicks[k].x || drops[k].y != clicks[k].y;
+          if (drag && t == 4) io.AddMousePosEvent(drops[k].x, drops[k].y);
+          if (t == (drag ? 7 : 3)) io.AddMouseButtonEvent(buttons[k], false);
         }
       }
       ImGui::NewFrame();

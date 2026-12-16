@@ -750,6 +750,7 @@ void App::draw() {
   if (game_.replaying()) draw_replay_controls(ImVec2(left_w + (size.x - left_w) * 0.5f, 4));
   }
 
+  draw_drag();
   // 배치 중: 그 카드를 더 낼 수 없게 됐으면 그만둔다
   if (place_handle_) {
     const auto acts = card_actions(place_handle_);
@@ -761,6 +762,8 @@ void App::draw() {
   if (ImGui::IsMouseClicked(ImGuiMouseButton_Right) ||
       ((ImGui::IsKeyPressed(ImGuiKey_Escape) || ImGui::IsKeyPressed(ImGuiKey_AppBack)) && !ImGui::GetIO().WantTextInput))
     back_out();
+  // 스페이스: 고른 카드로 확정(아무것도 안 골랐을 때의 「고르지 않고 진행」은 버튼으로만)
+  if (!picks_.empty() && ImGui::IsKeyPressed(ImGuiKey_Space, false) && !ImGui::GetIO().WantTextInput) confirm_requested_ = true;
   if (confirm_requested_) {
     confirm_requested_ = false;
     if (picks_ok()) confirm_picks();
@@ -1073,6 +1076,7 @@ void App::draw_prompt() {
   if (!req || !mine(*req)) return;
   if (prompt_serial_ != game_.request_serial()) {
     prompt_serial_ = game_.request_serial();
+    prompt_frame_ = ImGui::GetFrameCount();
     prompt_collapsed_ = false;
   }
   const Request r = *req;  // 응답하면 요청이 바뀌므로 복사해 둔다
@@ -1080,16 +1084,29 @@ void App::draw_prompt() {
   if (r.type == WX_REQ_SELECT_CARDS)
     for (const auto& o : r.options)
       if (!shown_on_field(o.handle)) hidden.push_back(o.handle);
+  // 카드를 고르는 창은 패 자리를 덮으므로, 패에도 후보가 있으면 같이 늘어놓는다
+  if (!hidden.empty())
+    for (const auto& o : r.options)
+      if (static_cast<int>(game_.card(viewer_, o.handle).zone) == game_.zone(static_cast<uint8_t>(viewer_), "hand") && shown_on_field(o.handle))
+        hidden.push_back(o.handle);
   // 존 고르기는 장의 칸을 누르면 되지만, 장에 없는 존(덱 등)도 있을 수 있어 같이 띄운다
   const bool need = r.type == WX_REQ_YES_NO || r.type == WX_REQ_SELECT_OPTION || !hidden.empty();
   if (!need) return;
   prompt_needed_ = true;
   if (ImGui::IsKeyPressed(ImGuiKey_Tab, false) && !ImGui::GetIO().WantTextInput) prompt_collapsed_ = !prompt_collapsed_;
 
-  // 처음에는 가운데 줄 바로 위(상대 쪽)에 띄운다. 옮기면 그 자리를 기억한다
-  ImGui::SetNextWindowPos(ImVec2(field_center_.x, field_center_.y - 30), portrait() ? ImGuiCond_Always : ImGuiCond_FirstUseEver,
-                          ImVec2(0.5f, 1.0f));
-  const std::string title = std::string(hint_name(r.hint)) + "###prompt";
+  const bool choose_cards = r.type == WX_REQ_SELECT_CARDS;
+  if (choose_cards) {
+    if (ImGui::GetIO().KeyShift && !ImGui::GetIO().WantTextInput) return;  // Shift를 누르고 있는 동안 숨긴다(장을 보려고)
+    // 장을 가리지 않게 맨 아래(패와 그 밑의 채팅 자리)에 띄운다. 요청마다 자리를 다시 잡고(창 크기가 정해지는 두 프레임 동안), 그 뒤에는 옮길 수 있다
+    ImGui::SetNextWindowPos(ImVec2(field_center_.x, (portrait() ? field_max_.y : ImGui::GetIO().DisplaySize.y) - 4),
+                            ImGui::GetFrameCount() - prompt_frame_ < 3 ? ImGuiCond_Always : ImGuiCond_Appearing, ImVec2(0.5f, 1.0f));
+  } else {
+    // 처음에는 가운데 줄 바로 위(상대 쪽)에 띄운다. 옮기면 그 자리를 기억한다
+    ImGui::SetNextWindowPos(ImVec2(field_center_.x, field_center_.y - 30), portrait() ? ImGuiCond_Always : ImGuiCond_FirstUseEver,
+                            ImVec2(0.5f, 1.0f));
+  }
+  const std::string title = std::string(hint_name(r.hint)) + (choose_cards ? "###prompt_cards" : "###prompt");
   ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(24, 28, 40, 255));
   // 접으면 제목 줄만 남는다(제목 줄의 화살표·더블클릭, Tab, 가운데 줄의 버튼)
   ImGui::SetNextWindowCollapsed(prompt_collapsed_, ImGuiCond_Always);
@@ -1220,22 +1237,14 @@ void App::draw_prompt() {
           label = std::to_string(o.value + 1) + wxstr(1482);
         // 긴 문장(모드 설명)은 버튼 안에서 줄바꿈한다
         const float wrap = px(400.0f), pad = ImGui::GetStyle().FramePadding.x;
-        const std::string shown = label.substr(0, label.find("##"));
-        const ImVec2 ts = rich_text_at(nullptr, ImVec2(0, 0), shown, wrap - pad * 2, 0, false);
+        const std::string shown_text = label.substr(0, label.find("##"));
+        const ImVec2 ts = rich_text_at(nullptr, ImVec2(0, 0), shown_text, wrap - pad * 2, 0, false);
         const bool wide = ts.x > px(290) - pad * 2 || ts.y > ImGui::GetFontSize() * 1.5f;
         ImGui::PushID(static_cast<int>(o.value));
-        bool pressed;
         const auto chosen = std::find(picks_.begin(), picks_.end(), o.value);
         const bool on = r.max > 1 && chosen != picks_.end();
         if (on) ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(190, 110, 30, 255));
-        if (wide) {
-          const ImVec2 at = ImGui::GetCursorScreenPos();
-          pressed = ImGui::Button("##o", ImVec2(wrap, ts.y + ImGui::GetStyle().FramePadding.y * 2));
-          rich_text_at(ImGui::GetWindowDrawList(), ImVec2(at.x + pad, at.y + ImGui::GetStyle().FramePadding.y), shown,
-                       wrap - pad * 2, ImGui::GetColorU32(ImGuiCol_Text));
-        } else {
-          pressed = ImGui::Button(label.c_str(), ImVec2(px(290), 0));
-        }
+        const bool pressed = wide ? text_button("##o", shown_text, wrap) : ImGui::Button(label.c_str(), ImVec2(px(290), 0));
         if (on) ImGui::PopStyleColor();
         ImGui::PopID();
         if (pressed && r.max > 1) {  // 여러 개: 눌러서 켜고 끈다
@@ -1261,17 +1270,38 @@ void App::draw_prompt() {
         ImGui::Text(wxstr(1481), r.min, picks_.size(), r.max);
       else
         ImGui::Text(wxstr(1480), r.min, r.max, picks_.size());
-      // 후보 그림: 한 줄에 6장까지, 넘치면 스크롤
-      const float w = px(90.0f), pad = 8.0f;
-      const int per_row = std::min<int>(portrait() ? 5 : 6, static_cast<int>(hidden.size()));
-      const int rows = (static_cast<int>(hidden.size()) + per_row - 1) / per_row;
+      // 후보 그림: 있는 존별로 묶는다. 두 줄을 넘으면 스크롤
+      std::vector<std::pair<std::string, std::vector<uint32_t>>> groups;
+      for (uint32_t h : hidden) {
+        const wx_card_info c = game_.card(viewer_, h);
+        std::string where;
+        if (!c.host && c.zone < game_.zones().size()) {
+          const ZoneMeta& z = game_.zones()[c.zone];
+          where = std::string(static_cast<int>(z.owner) == viewer_ ? wxstr(1120) : wxstr(1119)) + " · " + zone_label(z.name);
+        }
+        auto g = std::find_if(groups.begin(), groups.end(), [&](const auto& x) { return x.first == where; });
+        if (g == groups.end()) g = groups.insert(groups.end(), {where, {}});
+        g->second.push_back(h);
+      }
+      const float pad = 8.0f, room = (field_max_.x - field_min_.x) * 0.9f;
+      const float w = portrait() ? room / 5 - pad : 100.0f, row_h = w * 88.0f / 63.0f + pad, line = ImGui::GetTextLineHeightWithSpacing();
+      const int max_row = std::clamp(static_cast<int>(room / (w + pad)), 3, 10);
+      int per_row = 1;
+      for (const auto& g : groups) per_row = std::max(per_row, std::min(max_row, static_cast<int>(g.second.size())));
+      float total = 0;
+      for (const auto& g : groups)
+        total += (g.first.empty() ? 0 : line) + ImGui::GetStyle().ItemSpacing.y +
+                 static_cast<float>((static_cast<int>(g.second.size()) + per_row - 1) / per_row) * row_h;
       const ImVec2 wp = ImGui::GetStyle().WindowPadding;
-      const float ch = std::min(rows, 2) * (w * 88.0f / 63.0f + pad) + wp.y * 2;
-      const float cw = per_row * (w + pad) + wp.x * 2 + (rows > 2 ? ImGui::GetStyle().ScrollbarSize : 0);
-      ImGui::BeginChild("cands", ImVec2(cw, ch), ImGuiChildFlags_Borders);
-      draw_thumbs(hidden, w);
+      const float limit = 2 * row_h + 2 * line;
+      const float cw = static_cast<float>(per_row) * (w + pad) + wp.x * 2 + (total > limit ? ImGui::GetStyle().ScrollbarSize : 0);
+      ImGui::BeginChild("cands", ImVec2(cw, std::min(total, limit) + wp.y * 2), ImGuiChildFlags_Borders);
+      for (const auto& g : groups) {
+        if (!g.first.empty()) ImGui::TextDisabled("%s", g.first.c_str());
+        draw_thumbs(g.second, w);
+      }
       ImGui::EndChild();
-      ImGui::TextDisabled(wxstr(1479));
+      if (!portrait()) ImGui::TextDisabled(wxstr(1479));
       ImGui::BeginDisabled(!picks_ok());
       if (ImGui::Button(picks_.empty() && r.min == 0 ? wxstr(1157) : wxstr(1156), ImVec2(px(160), big))) confirm_picks();
       ImGui::EndDisabled();

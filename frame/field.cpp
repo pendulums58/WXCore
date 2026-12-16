@@ -138,6 +138,23 @@ std::vector<ReqOption> App::card_actions(uint32_t handle) const {
   return out;
 }
 
+std::vector<ReqOption> App::ability_options(uint32_t handle) {
+  std::vector<ReqOption> out;
+  for (const auto& o : card_actions(handle))
+    if (o.kind == WX_ACT_ABILITY) out.push_back(o);
+  const auto& r = game_.request();
+  if (handle == kPlayerAbility || !r || !mine(*r) || r->type != WX_REQ_SELECT_ACTION || !shown_on_field(handle)) return out;
+  const wx_card_info me = game_.card(viewer_, handle);
+  const std::string& zone = game_.zones()[me.zone].name;
+  if (!me.known || me.controller != viewer_ || zone == "hand" || zone == "life_cloth" || zone == "check") return out;
+  // 설명 번호 = 문장이 적힌 카드의 cid * 32 + 줄
+  for (const auto& o : r->options)
+    if (o.kind == WX_ACT_ABILITY && o.handle && o.handle != handle && o.desc / 32 == me.cid &&
+        game_.card(viewer_, o.handle).cid != me.cid)
+      out.push_back(o);
+  return out;
+}
+
 int App::zone_choice(int zone) const {
   const auto& r = game_.request();
   if (!r || !mine(*r) || r->type != WX_REQ_SELECT_OPTION || r->hint != WX_HINT_ZONE) return -1;
@@ -150,7 +167,8 @@ bool App::shown_on_field(uint32_t handle) {
   const wx_card_info c = game_.card(viewer_, handle);
   if (c.host || c.zone >= game_.zones().size()) return false;  // 아래 카드는 장에서 안 보인다
   const std::string& n = game_.zones()[c.zone].name;
-  return n == "hand" || n == "ena" || n == "life_cloth" || n == "check" || n == "key" || n.rfind("signi", 0) == 0 || n == "cheer" ||
+  // 에나는 빼 둔다: 많아지면 겹쳐서 고르기 어려워 늘 선택 창에 늘어놓는다(사용자 결정 2026-12-16)
+  return n == "hand" || n == "life_cloth" || n == "check" || n == "key" || n.rfind("signi", 0) == 0 || n == "cheer" ||
          n == "lrig_center" || n.rfind("lrig_assist", 0) == 0;
 }
 
@@ -777,6 +795,10 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw, ImVec2 cell) {
     chosen = ImGui::InvisibleButton("zone", cell);
     ImGui::PopID();
   }
+  // 끌어다 놓기
+  if (choice >= 0 && drag_handle_ && ImGui::IsMouseReleased(0) &&
+      ImGui::IsMouseHoveringRect(ImVec2(c.x - bx, c.y - by), ImVec2(c.x + bx, c.y + by)))
+    chosen = true;
   CardOpt opt;
   opt.stats = std::string(name).rfind("signi", 0) == 0 || std::string(name).rfind("lrig_", 0) == 0;
   // 【トラップ】: 칸 왼쪽 아래, 【シード】: 오른쪽 아래에 작게. 겹치면 이쪽이 눌리게 먼저 넣고, 시그니 위에 다시 그린다
@@ -977,7 +999,8 @@ void App::card_widget(uint32_t handle, ImVec2 c, float w, const CardOpt& opt) {
   }
 
   const bool can = selectable(handle);
-  const bool act = !card_actions(handle).empty();
+  const auto acts = card_actions(handle);
+  const bool act = !acts.empty() || !ability_options(handle).empty();
   const auto it = std::find(picks_.begin(), picks_.end(), handle);
   const bool picked = it != picks_.end();
   if (picked || can || act) {
@@ -1021,13 +1044,30 @@ void App::card_widget(uint32_t handle, ImVec2 c, float w, const CardOpt& opt) {
     if (can) {
       click_pick(handle);
     } else if (act) {
-      place_handle_ = 0;
-      menu_handle_ = handle;
-      menu_pos_ = ImGui::GetIO().MousePos;
-      menu_frame_ = ImGui::GetFrameCount();
+      // 할 일이 하나뿐이면 메뉴를 거치지 않는다: 시그니 내기는 바로 존을 밝히고(다시 누르면 취소), 【起】는 바로 전문 창을.
+      // 누르는 즉시 진행되는 행동(사용 등)은 메뉴에 남긴다
+      const bool again = place_handle_ == handle && ImGui::GetIO().MouseClickedLastCount[0] < 2;
+      const bool ability = !ability_options(handle).empty();
+      bool play = false, other = false;
+      for (const auto& o : acts) (o.kind == WX_ACT_PLAY_SIGNI ? play : other) |= o.kind != WX_ACT_ABILITY;
+      place_handle_ = play && !again ? handle : 0;
+      if (other || (play && ability)) {
+        menu_handle_ = handle;
+        menu_pos_ = ImGui::GetIO().MousePos;
+        menu_frame_ = ImGui::GetFrameCount();
+      } else if (!play) {
+        ability_handle_ = handle;
+      }
     } else if (stacked) {
       open_host();
     }
+  }
+  // 시그니를 끌기 시작했다(목록을 손가락으로 미는 중이면 빼고)
+  if (const float far = ImGui::GetFontSize() * 0.6f; !can && !drag_handle_ && !drag_window_ && ImGui::IsItemActive() &&
+                                                     ImGui::GetIO().MouseDragMaxDistanceSqr[0] > far * far &&
+                                                     std::any_of(acts.begin(), acts.end(), [](const ReqOption& o) { return o.kind == WX_ACT_PLAY_SIGNI; })) {
+    place_handle_ = drag_handle_ = handle;
+    menu_handle_ = 0;
   }
   if (item_hovered() && info.known) {
     preview_cid_ = preview_idx_cid_ = info.cid;
@@ -1320,45 +1360,59 @@ void App::source_label(uint32_t handle) {
   }
 }
 
-// 【起】 능력 고르기: 트리거 순서 창처럼 능력마다 전문 + 「발동」. 하나뿐이어도 띄운다(전문 확인)
+bool App::text_button(const char* id, const std::string& text, float width) {
+  const ImVec2 pad = ImGui::GetStyle().FramePadding;
+  const ImVec2 at = ImGui::GetCursorScreenPos(), ts = rich_text_at(nullptr, ImVec2(0, 0), text, width - pad.x * 2, 0, false);
+  const bool pressed = ImGui::Button(id, ImVec2(width, ts.y + pad.y * 2));
+  rich_text_at(ImGui::GetWindowDrawList(), ImVec2(at.x + pad.x, at.y + pad.y), text, width - pad.x * 2, ImGui::GetColorU32(ImGuiCol_Text));
+  return pressed;
+}
+
+// 【起】 능력 고르기: 누른 카드 옆에 능력 전문을 늘어놓고, 문장을 누르면 발동한다. 하나뿐이어도 띄운다(전문 확인)
 void App::draw_ability_picker() {
   if (!ability_handle_) return;
-  std::vector<ReqOption> abilities;
-  for (const auto& o : card_actions(ability_handle_))
-    if (o.kind == WX_ACT_ABILITY) abilities.push_back(o);
+  const auto abilities = ability_options(ability_handle_);
   if (abilities.empty()) {  // 요청이 바뀌어 더 발동할 수 없다
     ability_handle_ = 0;
     return;
   }
-  ImGui::SetNextWindowPos(ImVec2(field_center_.x, field_center_.y - 30), ImGuiCond_Appearing, ImVec2(0.5f, 1.0f));
+  const ImVec2 ds = ImGui::GetIO().DisplaySize;
+  ImVec2 at(field_center_.x, field_center_.y - 30), pivot(0.5f, 1.0f);
+  if (const auto s = card_spot_.find(ability_handle_); s != card_spot_.end()) {
+    const ImVec2 c = s->second.c;
+    const float half = s->second.w * kRatio / 2 + 8;
+    if (portrait()) {  // 위나 아래(넓은 쪽)
+      const bool up = c.y > ds.y / 2;
+      at = ImVec2(ds.x / 2, c.y + (up ? -half : half));
+      pivot = ImVec2(0.5f, up ? 1.0f : 0.0f);
+    } else {  // 옆. 높이 비율로 맞추면 위아래로 넘치지 않는다
+      const bool left = c.x > ds.x * 0.6f;
+      at = ImVec2(c.x + (left ? -half : half), c.y);
+      pivot = ImVec2(left ? 1.0f : 0.0f, c.y / ds.y);
+    }
+  }
+  ImGui::SetNextWindowPos(at, ImGuiCond_Always, pivot);
   ImGui::SetNextWindowFocus();
   ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(24, 28, 40, 255));
-  const bool shown = ImGui::Begin(wxstr(1135), nullptr,
-                                  ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
+  ImGui::Begin(wxstr(1135), nullptr,
+               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove);
   ImGui::PopStyleColor();
-  if (!shown) {
-    ImGui::End();
-    return;
-  }
-  if (ability_handle_ == kPlayerAbility) {
-    ImGui::TextColored(ImVec4(0.95f, 0.8f, 0.45f, 1), wxstr(1134));
-    ImGui::TextDisabled(wxstr(1133));
-  } else {
-    option_card(ability_handle_, px(48.0f));
-    ImGui::SameLine();
-    ImGui::BeginGroup();
-    source_label(ability_handle_);
-    ImGui::TextDisabled(wxstr(1133));
-    ImGui::EndGroup();
-  }
-  ImGui::Separator();
+  if (ability_handle_ == kPlayerAbility) ImGui::TextColored(ImVec4(0.95f, 0.8f, 0.45f, 1), "%s", wxstr(1134));
+  else source_label(ability_handle_);
+  ImGui::TextDisabled("%s", wxstr(1133));
   for (size_t i = 0; i < abilities.size(); ++i) {
     const ReqOption& o = abilities[i];
     ImGui::PushID(static_cast<int>(i));
-    if (i) ImGui::Separator();
-    if (o.desc && !game_.db().desc_text(o.desc).empty()) desc_text(o.desc, px(420.0f));
-    else ImGui::Text("【起】 %zu", i + 1);
-    const bool pressed = ImGui::Button(wxstr(1132), ImVec2(px(140), 0));
+    ImGui::Separator();
+    // 문장이 적힌 카드와 발동하는 카드가 다르면(키가 준 능력, 같은 카드가 된 시그니) 어느 쪽인지 적는다
+    const uint32_t from = o.desc / 32;
+    if (o.handle && o.handle != ability_handle_)
+      ImGui::TextDisabled(wxstr(1654), game_.card_label(viewer_, o.handle).c_str());
+    else if (o.handle && from && from != game_.card(viewer_, o.handle).cid)
+      ImGui::TextDisabled(wxstr(1653), game_.db().text_of(from).name.c_str());
+    std::string text = o.desc ? game_.db().desc_text(o.desc) : std::string();
+    if (text.empty()) text = "【起】 " + std::to_string(i + 1);
+    const bool pressed = text_button("##ability", text, px(440.0f));
     ImGui::PopID();
     if (pressed) {
       ability_handle_ = 0;
@@ -1369,7 +1423,20 @@ void App::draw_ability_picker() {
   }
   ImGui::Separator();
   if (ImGui::Button(wxstr(1077), ImVec2(px(140), 0))) ability_handle_ = 0;
+  const bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
   ImGui::End();
+  if (!hovered && ImGui::IsMouseClicked(0)) ability_handle_ = 0;  // 바깥을 누르면 닫는다(여는 클릭은 뗄 때라 걸리지 않는다)
+}
+
+void App::draw_drag() {
+  if (!drag_handle_) return;
+  if (!ImGui::IsMouseDown(0) || place_handle_ != drag_handle_) {  // 놓았다. 존이 아닌 데 놓으면 존은 계속 빛난다(눌러서 낼 수 있다)
+    drag_handle_ = 0;
+    return;
+  }
+  const auto s = card_spot_.find(drag_handle_);
+  const float w = s != card_spot_.end() ? std::min(s->second.w, px(110.0f)) : px(90.0f);
+  draw_card_face(ImGui::GetForegroundDrawList(), game_.card(viewer_, drag_handle_), ImGui::GetIO().MousePos, w, 0.06f, false);
 }
 
 // 카드를 눌렀을 때 뜨는 행동 메뉴
@@ -1390,19 +1457,12 @@ void App::draw_action_menu() {
                    ImGuiWindowFlags_NoSavedSettings);
   ImGui::TextDisabled("%s", game_.card_label(viewer_, menu_handle_).c_str());
   ImGui::Separator();
-  // 시그니 내기는 존마다 행동이 따로 오지만 「배치」 하나로 묶고, 존은 장에서 누른다
-  bool placed_item = false, ability_item = false;
+  bool ability_item = false;
   for (const auto& o : acts) {
     std::string label;
     switch (o.kind) {
       case WX_ACT_PLAY_SIGNI:
-        if (placed_item) continue;
-        placed_item = true;
-        if (ImGui::Selectable(wxstr(1131))) {
-          place_handle_ = menu_handle_;
-          menu_handle_ = 0;
-        }
-        continue;
+        continue;  // 카드를 누를 때 이미 낼 수 있는 존이 빛난다
       case WX_ACT_USE: label = wxstr(1130); break;
       case WX_ACT_ABILITY:
         // 【起】 능력은 하나여도 고르기 창에서 전문을 보고 발동한다
