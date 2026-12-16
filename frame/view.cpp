@@ -357,10 +357,12 @@ bool App::draw_player_settings() {
     ImGui::AlignTextToFramePadding();
     ImGui::TextUnformatted(label);
     if (tip && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tip);
+#ifndef __ANDROID__  // 폴더를 열어 줄 탐색기가 없다
     ImGui::SameLine();
     ImGui::PushID(folder);
     if (small_button(wxstr(1575))) open_folder(folder);
     ImGui::PopID();
+#endif
   };
   heading(wxstr(1576), "avatars", nullptr);
   changed |= pick_picture("avatar", "avatars", avatar_, false);
@@ -408,6 +410,7 @@ bool App::draw_sound_settings() {
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 10);
   changed |= ImGui::SliderInt(wxstr(1543), &sounds_.bgm_volume, 0, 100);
   changed |= ImGui::Checkbox("BGM", &sounds_.bgm_on);
+#ifndef __ANDROID__  // 폴더를 열어 줄 탐색기가 없다
   ImGui::SameLine();
   if (small_button(wxstr(1593))) {
     std::error_code ec;
@@ -415,6 +418,7 @@ bool App::draw_sound_settings() {
       std::filesystem::create_directories(std::filesystem::path(wxtest::data_dir()) / "sounds" / "bgm" / k, ec);
     open_folder("sounds/bgm");
   }
+#endif
   bool picked = false;
   static const int kLabel[] = {1594, 1595, 1596, 1597, 1598}, kTip[] = {0, 0, 0, 1607, 1608};
   float label_w = 0;
@@ -1103,8 +1107,11 @@ void App::draw_prompt() {
                             ImGui::GetFrameCount() - prompt_frame_ < 3 ? ImGuiCond_Always : ImGuiCond_Appearing, ImVec2(0.5f, 1.0f));
   } else {
     // 처음에는 가운데 줄 바로 위(상대 쪽)에 띄운다. 옮기면 그 자리를 기억한다
-    ImGui::SetNextWindowPos(ImVec2(field_center_.x, field_center_.y - 30), portrait() ? ImGuiCond_Always : ImGuiCond_FirstUseEver,
+    // 폰은 맨 아래에: 상대 장을 덜 가리고, 모드 설명이 길어도 선택지가 잘리지 않는다
+    const bool tall = portrait();
+    ImGui::SetNextWindowPos(ImVec2(field_center_.x, tall ? field_max_.y - 4 : field_center_.y - 30), tall ? ImGuiCond_Always : ImGuiCond_FirstUseEver,
                             ImVec2(0.5f, 1.0f));
+    if (tall) ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, field_max_.y - field_min_.y));
   }
   const std::string title = std::string(hint_name(r.hint)) + (choose_cards ? "###prompt_cards" : "###prompt");
   ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(24, 28, 40, 255));
@@ -1129,7 +1136,7 @@ void App::draw_prompt() {
     ImGui::BeginGroup();
     source_label(r.source);
     if (r.source_desc && !game_.db().desc_text(r.source_desc).empty())
-      desc_text(r.source_desc, px(360.0f));
+      desc_text(r.source_desc, portrait() ? px(310.0f) : 360.0f);
     else
       ImGui::TextDisabled(wxstr(1496));
     ImGui::EndGroup();
@@ -1310,8 +1317,9 @@ void App::draw_prompt() {
       break;
     }
   }
+  const bool below = portrait() && r.type == WX_REQ_SELECT_OPTION;  // 선택지가 폭을 다 쓴다: 취소·접기는 아랫줄에
   if (r.cancelable) {
-    ImGui::SameLine();
+    if (!below) ImGui::SameLine();
     if (ImGui::Button(wxstr(1077), ImVec2(px(portrait() ? 70 : 80), big))) {
       picks_.clear();
       game_.cancel();
@@ -1418,7 +1426,7 @@ void App::draw_info_panel(ImVec2 pos, ImVec2 size) {
   // 카드 그림: 패널 폭에 맞추되 높이는 패널의 절반까지
   const float avail = ImGui::GetContentRegionAvail().x;
   const int idx = preview_idx_cid_ == preview_cid_ ? preview_idx_ : 1;
-  const Texture& t = preview_cid_ ? tex_.card(preview_cid_, idx) : Texture{};
+  const Texture& t = preview_cid_ ? tex_.card_full(preview_cid_, idx) : Texture{};
   const float ratio = t.id ? static_cast<float>(t.h) / t.w : 88.0f / 63.0f;
   // 덱 에디터에서 판본 줄을 띄울 때는 그림을 조금 줄인다
   const bool strip = !game_.running() && screen_ == Screen::DeckEdit && ed_.sel >= 0;
@@ -1786,7 +1794,7 @@ void App::draw_settings() {
   ImGui::Combo(wxstr(1439), &fx_mode_, wxstr(1437));
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 8);
   ImGui::Combo(wxstr(1438), &choice_mode_, wxstr(1437));
-  ImGui::TextDisabled(wxstr(1436));
+  if (!portrait()) ImGui::TextDisabled(wxstr(1436));  // 우클릭·Esc·더블클릭
   if (!online()) ImGui::Checkbox(wxstr(1435), &pass_screen_);
   ImGui::SeparatorText(wxstr(1434));
   draw_display_settings();

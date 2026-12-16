@@ -403,6 +403,8 @@ class App {
   int hover_frame_ = -1;                           // 카드 위에 있었던 마지막 프레임(길게 누르기)
   ImGuiID drag_window_ = 0;                        // 손가락으로 끄는 창
   bool dragging_ = false, drag_x_ = false;
+  bool fling_ = false, fling_caught_ = false;      // 손을 뗀 뒤 미끄러지는 중, 그걸 눌러서 세웠다
+  float fling_v_ = 0;                              // 초당 픽셀
   int skin_pick_ = -1;                           // 설정 「화면」: 그림을 고르는 창의 자리(kSkins 번호)
   ImVec2 sd_lo_, sd_hi_;  // 이번 프레임 SD 캐릭터 칸(내 쪽 draw_side가 채운다)
   float sd_align_ = 0.0f;  // 칸 안 가로 위치(바깥쪽)

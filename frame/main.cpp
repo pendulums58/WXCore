@@ -247,6 +247,7 @@ int main(int argc, char** argv) {
 
   {  // 텍스처는 렌더러보다 먼저 지운다
     wxframe::Textures textures(renderer);
+    if (phone) textures.set_async();
     wxframe::App app(textures);
     load_fonts(io, font_size, font_em, app.font_text());
 #ifdef __ANDROID__

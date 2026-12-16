@@ -333,17 +333,47 @@ void App::portrait_hand(int p, ImVec2 a, ImVec2 b) {
 }
 
 // 손가락으로 끌어서 스크롤(ImGui는 휠·스크롤 막대뿐이다). 누른 곳의 스크롤되는 창이 끄는 방향으로 따라오고,
-// 끌기 시작하면 눌렀던 항목은 놓는다(목록을 밀었는데 눌리지 않게)
+// 끌기 시작하면 눌렀던 항목은 놓는다(목록을 밀었는데 눌리지 않게).
+// 손을 떼면 밀던 힘으로 미끄러지다 멈추고, 미끄러지는 중에 누르면 서기만 한다(그 자리의 항목은 안 눌린다)
 void App::touch_scroll() {
   ImGuiContext& g = *ImGui::GetCurrentContext();
   const ImGuiIO& io = ImGui::GetIO();
   auto scrolls = [](const ImGuiWindow* w) { return w->ScrollMax.x > 0 || w->ScrollMax.y > 0; };
+  // 옮긴 만큼 스크롤한다. 끝에 닿았으면 false
+  auto move = [&](ImGuiWindow* w, float d) {
+    const float at = drag_x_ ? w->Scroll.x : w->Scroll.y, max = drag_x_ ? w->ScrollMax.x : w->ScrollMax.y, to = std::clamp(at - d, 0.0f, max);
+    if (drag_x_) ImGui::SetScrollX(w, to);
+    else ImGui::SetScrollY(w, to);
+    return to > 0 && to < max;
+  };
+  const float dt = std::max(io.DeltaTime, 1e-4f);
+  if (fling_caught_) {  // 세운 손가락이 누른 항목을 놓는다
+    ImGui::ClearActiveID();
+    fling_caught_ = ImGui::IsMouseDown(0);
+  }
+  if (fling_) {
+    ImGuiWindow* w = ImGui::FindWindowByID(drag_window_);
+    if (ImGui::IsMouseClicked(0)) {
+      fling_ = false;
+      fling_caught_ = true;
+    } else if (!w || !w->WasActive || !move(w, fling_v_ * dt) || std::abs(fling_v_) < 40) {
+      fling_ = false;
+    } else {
+      fling_v_ *= std::exp(-2.2f * dt);
+      return;
+    }
+  }
   if (ImGui::IsMouseClicked(0)) {
     ImGuiWindow* w = g.HoveredWindow;
     while (w && !scrolls(w) && (w->Flags & ImGuiWindowFlags_ChildWindow)) w = w->ParentWindow;
     const bool on_bar = w && (io.MousePos.x >= w->InnerRect.Max.x || io.MousePos.y >= w->InnerRect.Max.y);
     drag_window_ = w && scrolls(w) && !on_bar ? w->ID : 0;
     dragging_ = false;
+  }
+  if (ImGui::IsMouseReleased(0) && dragging_) {
+    dragging_ = false;
+    fling_ = std::abs(fling_v_) > 200;
+    return;
   }
   ImGuiWindow* w = ImGui::IsMouseDown(0) && drag_window_ ? ImGui::FindWindowByID(drag_window_) : nullptr;
   if (!w) return;
@@ -356,10 +386,13 @@ void App::touch_scroll() {
       return;
     }
     dragging_ = true;
+    fling_v_ = 0;
     ImGui::ClearActiveID();
   }
-  if (drag_x_) ImGui::SetScrollX(w, std::clamp(w->Scroll.x - io.MouseDelta.x, 0.0f, w->ScrollMax.x));
-  else ImGui::SetScrollY(w, std::clamp(w->Scroll.y - io.MouseDelta.y, 0.0f, w->ScrollMax.y));
+  const float d = drag_x_ ? io.MouseDelta.x : io.MouseDelta.y;
+  // 떼기 직전의 빠르기. 멈췄다 떼면 0에 가까워져 안 미끄러진다
+  fling_v_ = std::clamp(fling_v_ + (d / dt - fling_v_) * 0.35f, -12000.0f, 12000.0f);
+  move(w, d);
 }
 
 }  // namespace wxframe

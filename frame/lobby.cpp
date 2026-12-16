@@ -495,7 +495,9 @@ void App::draw_room(ImVec2 size) {
       asked = ImGui::GetTime();
     }
     for (const auto& ip : found) ips += (ips.empty() ? "" : ", ") + ip;
+    ImGui::PushTextWrapPos(0);
     ImGui::TextDisabled(wxstr(1287), ips.empty() ? "?" : ips.c_str(), port_);
+    ImGui::PopTextWrapPos();
   }
 
   ImGui::BeginChild("left", portrait() ? ImVec2(0, ImGui::GetContentRegionAvail().y * 0.62f)
@@ -593,12 +595,15 @@ void App::draw_room(ImVec2 size) {
   ImGui::EndChild();
 
   if (!portrait()) ImGui::SameLine();
-  ImGui::BeginChild("right", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() * 1.4f));
+  ImGui::BeginChild("right", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() * 1.4f - (portrait() ? ImGui::GetTextLineHeightWithSpacing() : 0)));
   ImGui::SeparatorText(wxstr(1270));
   draw_chat(ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() - 4);
   ImGui::EndChild();
 
-  // 아래 버튼
+  // 아래 버튼. 폰은 안내 문장을 버튼 위 줄에
+  const char* waiting = hosting ? (host_->can_start() ? "" : room.seat[0].name.empty() || room.seat[1].name.empty() ? wxstr(1268) : wxstr(1267))
+                                : room.in_duel ? wxstr(1265) : room.dedicated ? wxstr(1641) : wxstr(1264);
+  if (portrait()) ImGui::TextDisabled("%s", waiting);
   if (hosting) {
     const bool my_ok = my_seat < 0 || (my_deck_loaded_ && (!room.check_decks || my_deck_problems_.empty()));
     const bool ready = host_->can_start() && my_ok;
@@ -617,9 +622,9 @@ void App::draw_room(ImVec2 size) {
       }
     }
     ImGui::EndDisabled();
-    if (!host_->can_start()) {
+    if (*waiting && !portrait()) {
       ImGui::SameLine();
-      ImGui::TextDisabled(room.seat[0].name.empty() || room.seat[1].name.empty() ? wxstr(1268) : wxstr(1267));
+      ImGui::TextDisabled("%s", waiting);
     }
     ImGui::SameLine(ImGui::GetWindowWidth() - px(170));
     if (ImGui::Button(wxstr(1266), ImVec2(px(160), 0))) {
@@ -627,7 +632,8 @@ void App::draw_room(ImVec2 size) {
       screen_ = Screen::Join;
     }
   } else {
-    ImGui::TextDisabled(room.in_duel ? wxstr(1265) : room.dedicated ? wxstr(1641) : wxstr(1264));
+    if (!portrait()) ImGui::TextDisabled("%s", waiting);
+    else ImGui::Dummy(ImVec2(0, 0));
     ImGui::SameLine(ImGui::GetWindowWidth() - px(170));
     if (ImGui::Button(wxstr(1171), ImVec2(px(160), 0))) {
       const bool from_server = via_server_;

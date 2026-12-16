@@ -72,9 +72,11 @@ void App::replay_tick() {
 void App::draw_replay_controls(ImVec2 pos) {
   ImGui::SetNextWindowPos(pos, ImGuiCond_Always, ImVec2(0.5f, 0.0f));
   ImGui::Begin(wxstr(1363), nullptr,
-               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+               ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                   (portrait() ? ImGuiWindowFlags_NoTitleBar : 0));
   const wxtest::Replay& r = game_.replay();
-  ImGui::Text("%s  %s vs %s", r.date.c_str(), r.side[0].deck.c_str(), r.side[1].deck.c_str());
+  if (portrait()) ImGui::AlignTextToFramePadding();
+  else ImGui::Text("%s  %s vs %s", r.date.c_str(), r.side[0].deck.c_str(), r.side[1].deck.c_str());
   ImGui::Text("%zu / %zu", game_.replay_pos(), game_.replay_size());
   ImGui::SameLine();
   if (ImGui::Button(wxstr(1362))) {

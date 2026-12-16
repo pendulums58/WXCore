@@ -262,7 +262,7 @@ void App::draw_end_dialog() {
   const bool can_save = game_.has_record();
   ImGui::BeginDisabled(!can_save);
   ImGui::SetNextItemWidth(px(360));
-  ImGui::InputText(wxstr(1627), end_name_, sizeof end_name_);
+  ImGui::InputText(portrait() ? "##replay_name" : wxstr(1627), end_name_, sizeof end_name_);
   bool close = false;
   if (ImGui::Button(wxstr(1628), ImVec2(px(170), 0))) {
     std::string path;
@@ -1755,7 +1755,7 @@ void App::draw_fx() {
         dl->AddRect(ImVec2(a.x - g, a.y - g), ImVec2(b.x + g, b.y + g),
                     ImGui::GetColorU32(ImVec4(1.0f, 0.82f, 0.3f, alpha * pulse * 0.25f / i)), 10.0f + g, 0, 6.0f);
       }
-      if (const Texture& tx = tex_.card(flash_.cid, flash_.print); tx.id)
+      if (const Texture& tx = tex_.card_full(flash_.cid, flash_.print); tx.id)
         dl->AddImage(tx.id, a, b, ImVec2(0, 0), ImVec2(1, 1), IM_COL32(255, 255, 255, static_cast<int>(255 * alpha)));
       else
         dl->AddRectFilled(a, b, IM_COL32(60, 66, 84, static_cast<int>(255 * alpha)), 8.0f);

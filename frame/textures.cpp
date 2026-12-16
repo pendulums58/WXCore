@@ -15,12 +15,15 @@
 #define STBI_ONLY_PNG
 #include <stb_image.h>
 
+#include <memory>
+
 namespace wxframe {
 
 namespace fs = std::filesystem;
 
 namespace {
 constexpr size_t kMaxCards = 300;  // 이만큼 넘게 쌓이면 오래 안 쓴 것부터 지운다
+constexpr int kUploadsPerFrame = 4;  // 한 프레임에 올리는 그림 수(폰)
 }
 
 Textures::Textures(SDL_Renderer* r) : renderer_(r) { find_dirs(); }
@@ -34,6 +37,13 @@ void Textures::find_dirs() {
 }
 
 Textures::~Textures() {
+  {
+    std::lock_guard lock(mutex_);
+    stop_ = true;
+  }
+  wake_.notify_all();
+  for (auto& t : workers_) t.join();
+  for (auto& [key, p] : full_) destroy(p.tex);
   for (auto& [key, p] : cache_) destroy(p.tex);
   for (auto& [name, t] : files_) destroy(t);
 }
@@ -46,11 +56,21 @@ void Textures::begin_frame() {
   ++frame_;
   if (reload_) {
     reload_ = false;
-    for (auto& [key, p] : cache_) destroy(p.tex);
-    cache_.clear();
+    for (auto* m : {&cache_, &full_}) {
+      for (auto& [key, p] : *m) destroy(p.tex);
+      m->clear();
+    }
     find_dirs();
     return;
   }
+  take_loaded();
+  for (auto it = full_.begin(); it != full_.end();)  // 큰 그림은 화면에서 사라지면 바로 지운다
+    if (it->second.used + 1 < frame_) {
+      destroy(it->second.tex);
+      it = full_.erase(it);
+    } else {
+      ++it;
+    }
   // 새로 받은 그림: 「없음」으로 기억한 것을 지워 다시 찾게 한다
   if (downloader_)
     for (const auto& stem : downloader_->take_done()) {
@@ -76,29 +96,112 @@ void Textures::begin_frame() {
   }
 }
 
+std::string Textures::find_card(const Key& key) const {
+  // 판본 1 = <cid>, 판본 n = <cid>_<n>(설계: 이미지 파일)
+  const std::string stem = std::to_string(key.first) + (key.second > 1 ? "_" + std::to_string(key.second) : "");
+  for (const auto& d : dirs_)
+    for (const char* ext : {".jpg", ".png"})
+      if (const std::string path = d + "/" + stem + ext; fs::exists(path)) return path;
+  return {};
+}
+
 const Texture& Textures::card(uint32_t cid, int idx) {
   if (idx < 1) idx = 1;
-  auto it = cache_.find({cid, idx});
+  const Key key{cid, idx};
+  auto it = cache_.find(key);
   if (it != cache_.end()) {
     it->second.used = frame_;
-    if (!it->second.tex.id && idx > 1) return card(cid, 1);
+    if (!it->second.tex.id && !it->second.loading && idx > 1) return card(cid, 1);
     return it->second.tex;
   }
-  // 판본 1 = <cid>, 판본 n = <cid>_<n>(설계: 이미지 파일)
-  const std::string stem = std::to_string(cid) + (idx > 1 ? "_" + std::to_string(idx) : "");
-  Texture t;
-  for (const auto& d : dirs_) {
-    for (const char* ext : {".jpg", ".png"}) {
-      const std::string path = d + "/" + stem + ext;
-      if (fs::exists(path)) t = load(path);
-      if (t.id) break;
+  const std::string path = find_card(key);
+  CardPic pic;
+  pic.used = frame_;
+  if (!path.empty() && !workers_.empty()) {
+    pic.loading = true;
+    {
+      std::lock_guard lock(mutex_);
+      queue_.emplace_back(key, path);
     }
-    if (t.id) break;
+    wake_.notify_one();
+    return (cache_[key] = pic).tex;
   }
-  cache_[{cid, idx}] = {t, frame_};
-  if (!t.id && downloader_) downloader_->request(stem);
-  if (!t.id && idx > 1) return card(cid, 1);
-  return cache_[{cid, idx}].tex;
+  if (!path.empty()) pic.tex = load(path);
+  cache_[key] = pic;
+  if (!pic.tex.id && downloader_) downloader_->request(std::to_string(cid) + (idx > 1 ? "_" + std::to_string(idx) : ""));
+  if (!pic.tex.id && idx > 1) return card(cid, 1);
+  return cache_[key].tex;
+}
+
+const Texture& Textures::card_full(uint32_t cid, int idx) {
+  if (workers_.empty()) return card(cid, idx);
+  const Key key{cid, std::max(1, idx)};
+  auto it = full_.find(key);
+  if (it == full_.end()) {
+    const std::string path = find_card(key);
+    it = full_.emplace(key, CardPic{path.empty() ? Texture{} : load(path), frame_}).first;
+  }
+  it->second.used = frame_;
+  return it->second.tex.id ? it->second.tex : card(cid, idx);
+}
+
+void Textures::set_async() {
+  if (workers_.empty())
+    for (int i = 0; i < 2; ++i) workers_.emplace_back([this] { work(); });
+}
+
+void Textures::work() {
+  for (;;) {
+    std::pair<Key, std::string> job;
+    {
+      std::unique_lock lock(mutex_);
+      wake_.wait(lock, [&] { return stop_ || !queue_.empty(); });
+      if (stop_) return;
+      job = std::move(queue_.back());
+      queue_.pop_back();
+    }
+    Pixels out;
+    int w = 0, h = 0, n = 0;
+    if (const std::unique_ptr<stbi_uc, void (*)(void*)> px(stbi_load(job.second.c_str(), &w, &h, &n, 4), stbi_image_free); px && w > 1 && h > 1) {
+      // 가로세로 절반: 2x2 평균
+      out.w = w / 2;
+      out.h = h / 2;
+      out.rgba.resize(static_cast<size_t>(out.w) * out.h * 4);
+      const size_t row = static_cast<size_t>(w) * 4;
+      for (int y = 0; y < out.h; ++y) {
+        const stbi_uc* s = px.get() + row * (static_cast<size_t>(y) * 2);
+        unsigned char* d = out.rgba.data() + static_cast<size_t>(y) * out.w * 4;
+        for (int x = 0; x < out.w; ++x, s += 8, d += 4)
+          for (int c = 0; c < 4; ++c) d[c] = static_cast<unsigned char>((s[c] + s[c + 4] + s[row + c] + s[row + c + 4] + 2) / 4);
+      }
+    }
+    std::lock_guard lock(mutex_);
+    loaded_.emplace_back(job.first, std::move(out));
+  }
+}
+
+void Textures::take_loaded() {
+  if (workers_.empty()) return;
+  std::vector<std::pair<Key, Pixels>> done;
+  {
+    std::lock_guard lock(mutex_);
+    const size_t n = std::min<size_t>(loaded_.size(), kUploadsPerFrame);
+    done.assign(std::make_move_iterator(loaded_.begin()), std::make_move_iterator(loaded_.begin() + static_cast<std::ptrdiff_t>(n)));
+    loaded_.erase(loaded_.begin(), loaded_.begin() + static_cast<std::ptrdiff_t>(n));
+    // 빠르게 밀고 지나간 그림은 풀지 않는다. 다시 보이면 그때 부탁한다
+    std::erase_if(queue_, [&](const auto& q) {
+      const auto it = cache_.find(q.first);
+      if (it != cache_.end() && it->second.used + 2 >= frame_) return false;
+      if (it != cache_.end()) cache_.erase(it);
+      return true;
+    });
+  }
+  for (const auto& [key, px] : done) {
+    const auto it = cache_.find(key);
+    if (it == cache_.end() || !it->second.loading) continue;  // 그사이 지웠다(reload 등)
+    it->second.loading = false;
+    if (px.w) it->second.tex = upload(px.rgba.data(), px.w, px.h);
+  }
 }
 
 const Texture& Textures::file(const std::string& name) {
@@ -145,19 +248,23 @@ const Texture& Textures::path(const std::string& full) {
 }
 
 Texture Textures::load(const std::string& path) {
-  Texture t;
   int w = 0, h = 0, n = 0;
   stbi_uc* px = stbi_load(path.c_str(), &w, &h, &n, 4);
-  if (!px) return t;
-  SDL_Texture* tex = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h);
-  if (tex) {
-    SDL_UpdateTexture(tex, nullptr, px, w * 4);
-    SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_LINEAR);
-    t.id = reinterpret_cast<ImTextureID>(tex);
-    t.w = w;
-    t.h = h;
-  }
+  if (!px) return {};
+  const Texture t = upload(px, w, h);
   stbi_image_free(px);
+  return t;
+}
+
+Texture Textures::upload(const unsigned char* rgba, int w, int h) {
+  Texture t;
+  SDL_Texture* tex = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h);
+  if (!tex) return t;
+  SDL_UpdateTexture(tex, nullptr, rgba, w * 4);
+  SDL_SetTextureScaleMode(tex, SDL_SCALEMODE_LINEAR);
+  t.id = reinterpret_cast<ImTextureID>(tex);
+  t.w = w;
+  t.h = h;
   return t;
 }
 
