@@ -20,7 +20,7 @@ function s.initial_effect(c)
       tr:SetCode(EVENT_BANISHED)
       tr:SetRange(LOCATION_SZONE)
       tr:SetCondition(function(e2,tp2,eg,ep,ev,re,r)
-        return (r&REASON_BATTLE)~=0 and eg:Filter(function(x) return x:GetControler()==1-tp2 and x:GetReasonCard()==e2:GetHandler() end,nil):GetCount()>0
+        return ep~=tp2 and (r&REASON_BATTLE)~=0 and Duel.GetBanisher()==e2:GetHandler()
       end)
       tr:SetTarget(function(e2,tp2,eg,ep,ev,re,r,rp,chk)
         if chk==0 then return true end

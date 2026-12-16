@@ -35,7 +35,7 @@ function s.initial_effect(c)
       e1:SetReset(RESET_PHASE+PHASE_END)
       tc:GrantEffect(e1)
     end
-    Duel.SendToHand(x)
+    Duel.SendToHand(g)
   end)
   c:RegisterEffect(e2)
   local e9=Effect.CreateEffect(c)

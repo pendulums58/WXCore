@@ -11,13 +11,13 @@ function s.initial_effect(c)
     local dg=Duel.SelectCards(tp,hg,1,1)
     return dg:GetCount()>0 and Duel.SendToTrash(dg,REASON_DISCARD+REASON_COST)>0
   end)
-  e1:SetOperation(function(e)
+  e1:SetOperation(function(e,tp)
     local g=Duel.GetDecktopGroup(tp,5)
     if g:GetCount()==0 then return end
     local pick=Duel.SelectCards(tp,g,0,1):GetFirst()
     if pick then Duel.SendToHand(pick,tp,REASON_EFFECT) end
     local rest=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)
-    if rest:GetCount()>0 then Duel.SendToDeckBottom(rest) end
+    if rest:GetCount()>0 then Duel.SendToDeckBottom(Duel.SelectOrder(tp,rest),false) end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

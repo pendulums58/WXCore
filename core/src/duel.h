@@ -161,6 +161,7 @@ class Duel {
   void start();  // 게임 시작 절차부터
   // 테스트 모드: 지금 장 상태 그대로 그 턴의 그 페이즈부터 시작한다.
   bool test_begin(PlayerId tp, uint32_t from_phase, bool first_turn = false);
+  bool test_fire(EffectId id, PlayerId p);  // 조건과 상관없이 그 효과를 다음 처리 때 발동시킨다(스크립트 오류 찾기, 테스트 모드만)
   Result process();
   const Request* request() const { return pending_req_ ? &*pending_req_ : nullptr; }
   bool respond(Response r, Retry* why = nullptr);

@@ -16,7 +16,7 @@ function s.initial_effect(c)
   e1:SetOperation(function(e,tp)
     if e:GetLabel()==0 then
       -- [の間] 次にダメージを受ける場合、代わりにデッキの上から3枚トラッシュ（強制・1回 FAQ 2）
-      local e0=Effect.CreateEffect()
+      local e0=Effect.CreateEffect(e:GetHandler())
       e0:SetType(EFFECT_TYPE_FIELD)
       e0:SetCode(EFFECT_DAMAGE_SUBSTITUTE)
       e0:SetTargetRange(1,0)

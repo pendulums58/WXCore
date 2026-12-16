@@ -13,7 +13,7 @@ function s.initial_effect(c)
     local g=aux.RevealTop(tp,1)
     if g:GetCount()==0 then return end
     if g:Filter(function(x) return not x:IsSigni() end,nil):GetCount()>0 then return end
-    local h,lv=e:GetHandler(),x:GetLevel()
+    local h,lv=e:GetHandler(),g:GetFirst():GetLevel()
     if lv==1 and h:IsLocation(LOCATION_SZONE) then aux.AddPower(e,h,5000)
     elseif lv==2 then Duel.EnaCharge(tp,1)
     elseif lv==3 and h:IsLocation(LOCATION_SZONE) then aux.GrantKeyword(e,h,EFFECT_LANCER)

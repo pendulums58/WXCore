@@ -1,8 +1,11 @@
 package io.github.pendulums58.batorupath;
 
 import android.content.pm.PackageInfo;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.WindowInsets;
+import android.view.WindowManager;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -29,7 +32,18 @@ public class BatoruActivity extends SDLActivity {
             Log.e("BatoruPath", "데이터 준비 실패", e);
         }
         super.onCreate(state);
+        // 키보드 높이를 네이티브에 알린다: 입력 칸이 가려지면 프레임이 화면을 올려 그린다(frame/main.cpp의 lift).
+        // 안드로이드 10까지는 높이를 알 수 없어 시스템이 창을 밀게 둔다
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+            getWindow().getDecorView().setOnApplyWindowInsetsListener((v, insets) -> {
+                onKeyboard(insets.getInsets(WindowInsets.Type.ime()).bottom);
+                return v.onApplyWindowInsets(insets);
+            });
+        }
     }
+
+    private static native void onKeyboard(int height);
 
     private void prepare() throws Exception {
         // 데이터 폴더: 앱 전용 외부 저장소(Android/data/<패키지>/files. 파일 앱·USB로 덱·오리카를 넣을 수 있다).

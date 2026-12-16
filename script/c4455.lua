@@ -13,7 +13,7 @@ function s.initial_effect(c)
     e:SetLabel(n)
     return true
   end)
-  e1:SetOperation(function(e)
+  e1:SetOperation(function(e,tp)
     local n=e:GetLabel()
     if n>0 then Duel.Draw(tp,n) end
   end)

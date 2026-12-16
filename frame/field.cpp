@@ -163,6 +163,13 @@ int App::zone_choice(int zone) const {
   return -1;
 }
 
+// 더미에서 고른 카드로 행동하면 창은 할 일을 다 했다. 남아 있으면 다음에 고를 것(에나·대상·존)을 가린다
+void App::close_piles(uint32_t handle) {
+  const wx_card_info c = game_.card(viewer_, handle);
+  if (open_host_ && c.host == open_host_) open_host_ = 0;
+  if (!c.host && open_zone_ >= 0 && static_cast<int>(c.zone) == open_zone_) open_zone_ = -1;
+}
+
 bool App::shown_on_field(uint32_t handle) {
   const wx_card_info c = game_.card(viewer_, handle);
   if (c.host || c.zone >= game_.zones().size()) return false;  // 아래 카드는 장에서 안 보인다
@@ -1050,6 +1057,7 @@ void App::card_widget(uint32_t handle, ImVec2 c, float w, const CardOpt& opt) {
       bool play = false, other = false;
       for (const auto& o : acts) (o.kind == WX_ACT_PLAY_SIGNI ? play : other) |= o.kind != WX_ACT_ABILITY;
       place_handle_ = play && !again ? handle : 0;
+      if (place_handle_ && !other) close_piles(handle);
       if (other || (play && ability)) {
         menu_handle_ = handle;
         menu_pos_ = ImGui::GetIO().MousePos;
@@ -1067,6 +1075,7 @@ void App::card_widget(uint32_t handle, ImVec2 c, float w, const CardOpt& opt) {
                                                      std::any_of(acts.begin(), acts.end(), [](const ReqOption& o) { return o.kind == WX_ACT_PLAY_SIGNI; })) {
     place_handle_ = drag_handle_ = handle;
     menu_handle_ = 0;
+    close_piles(handle);
   }
   if (item_hovered() && info.known) {
     preview_cid_ = preview_idx_cid_ = info.cid;
@@ -1414,6 +1423,7 @@ void App::draw_ability_picker() {
     const bool pressed = text_button("##ability", text, px(440.0f));
     ImGui::PopID();
     if (pressed) {
+      close_piles(ability_handle_);
       ability_handle_ = 0;
       picks_.clear();
       game_.respond({o.value});
@@ -1451,6 +1461,7 @@ void App::draw_action_menu() {
   ImGui::SetNextWindowPos(menu_pos_, 0, tall ? ImVec2(menu_pos_.x > ds.x / 2 ? 1.0f : 0.0f, menu_pos_.y > ds.y / 2 ? 1.0f : 0.0f) : ImVec2(0, 0));
   if (tall) ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(8), px(18)));
   ImGui::SetNextWindowFocus();
+  ImGui::SetNextWindowBgAlpha(1);  // 카드 그림 위에 뜬다
   ImGui::Begin("##act", nullptr,
                ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove |
                    ImGuiWindowFlags_NoSavedSettings);
@@ -1479,6 +1490,7 @@ void App::draw_action_menu() {
     }
     label += "##" + std::to_string(o.value);
     if (menu_handle_ && ImGui::Selectable(label.c_str())) {
+      close_piles(menu_handle_);
       menu_handle_ = 0;
       picks_.clear();
       game_.respond({o.value});

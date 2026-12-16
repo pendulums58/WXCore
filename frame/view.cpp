@@ -800,6 +800,7 @@ void App::confirm_picks() {
   skip_confirm_ = false;
   const auto picks = picks_;
   picks_.clear();
+  for (uint32_t h : picks) close_piles(h);
   game_.respond(picks);
 }
 
@@ -1127,6 +1128,8 @@ void App::draw_prompt() {
   prompt_collapsed_ = ImGui::IsWindowCollapsed();
   // 큰 창이 위로 넘쳐 제목 줄(접기 화살표)이 화면 밖으로 나가지 않게
   if (const ImVec2 wp = ImGui::GetWindowPos(); wp.y < 0) ImGui::SetWindowPos(ImVec2(wp.x, 0));
+  prompt_top_ = ImGui::GetWindowPos().y;
+  prompt_top_frame_ = ImGui::GetFrameCount();
   if (!shown) {
     ImGui::End();
     return;
@@ -1167,7 +1170,7 @@ void App::draw_prompt() {
           ImGui::SameLine();
           ImGui::BeginGroup();
           if (o.handle) source_label(o.handle);
-          desc_text(o.desc, px(360.0f));
+          desc_text(o.desc, px(portrait() ? 285.0f : 360.0f));
           pressed |= ImGui::Button(wxstr(1492));
           ImGui::EndGroup();
           ImGui::PopID();

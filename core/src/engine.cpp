@@ -56,6 +56,21 @@ bool Duel::test_begin(PlayerId tp, uint32_t from_phase, bool first_turn) {
   return true;
 }
 
+bool Duel::test_fire(EffectId id, PlayerId p) {
+  const Effect* e = effects.get(id);
+  if (!cfg_.test_mode || !e || e->handler == kNoCard) return false;
+  Pending t;
+  t.effect = id;
+  t.handler = e->handler;
+  t.player = p;
+  t.event.cards = {e->handler};
+  t.event.player = p;
+  t.event.reason_player = p;
+  t.event.reason_effect = id;
+  pending_[p].push_back(std::move(t));
+  return true;
+}
+
 Duel::Result Duel::process() {
   if (ended_ || !started_) return Result::End;
   if (pending_req_) return Result::NeedResponse;

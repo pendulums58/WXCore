@@ -251,3 +251,64 @@ case("P2-095: 翠英 バベッジ → 코인 기동으로 숫자 선언 파워 �
   drive(t, HINT_MAIN, 0)
   t:expect(t:power(bab) == base_p + 3000, "파워 +3000 적용: got=" .. tostring(t:power(bab)))
 end)
+
+-- ── 스크립트 오류 제보·전수 검사(effect_smoke_cases.cpp)로 고친 것 ──
+
+case("P2-007: 巨砲連撃 2번째 능력, 상대 시그니 존 하나를 정하면 다음 상대 턴에 그 존에서 어택할 수 없다", "WX26-P2-007, 사용자 제보(SelectZone 오류)", function(t)
+  p2(t)
+  local arts = t:put(N["007"], 0, "lrig_deck")
+  t:card{cid = 110, type = TYPE_ARTS, color = COLOR_GREEN}
+  t:fill(110, 0, "lrig_trash", 4)
+  local center = t:center(0)
+  for _ = 1, 2 do t:put_under(t:put(t:no("WXDi-D01-004"), 0, "lrig_deck"), center) end
+  t:card{cid = 111, power = 1000, level = 1, color = 31}
+  t:fill(111, 0, "ena", 8)
+  local a, b = t:put(OPP5, 1, "signi_left"), t:put(OPP5, 1, "signi_center")
+  t:begin(0, PHASE_MAIN)
+  t:expect(drive(t, HINT_MAIN, 0))
+  local act = t:action(ACT_USE, arts, 0)
+  if not act then
+    t:expect(t:answer(t:action(ACT_END)))
+    t:expect(drive(t, HINT_PRE_ATTACK, 0))
+    act = t:action(ACT_USE, arts, 0)
+  end
+  t:expect(act, "아츠를 쓸 수 있다")
+  t:answer(act)
+  local r
+  for _ = 1, 20 do
+    t:step()
+    r = t:request()
+    if r.hint == HINT_MAIN or r.hint == HINT_PRE_ATTACK then break end
+    t:answer(table.unpack(r.options, 1, math.max(r.min, 1)))
+  end
+  local second = t:action(ACT_ABILITY, center, 1)
+  t:expect(second, "얻은 능력")
+  t:answer(second)
+  r = drive(t, HINT_ZONE, 0)
+  t:expect(r and #r.options == 3, "상대 시그니 존 셋")
+  t:answer(r.options[1])
+  for _ = 1, 60 do
+    t:step()
+    r = t:request()
+    if r.player == 1 and r.hint == HINT_ATTACK_SIGNI then break end
+    local pass = (r.hint == HINT_MAIN or r.hint == HINT_PRE_ATTACK or r.hint == HINT_DEFENSE) and t:action(ACT_END)
+    if pass then t:answer(pass) else t:answer(table.unpack(r.options, 1, r.min)) end
+  end
+  t:expect(r.hint == HINT_ATTACK_SIGNI and #r.options == 1, "한 존의 시그니는 어택할 수 없다: " .. #r.options)
+end)
+
+case("P2-075: 羅星 ケプラー 버린 장수만큼 뽑는다", "WX26-P2-075", function(t)
+  p2(t)
+  t:add_coin(0, 1)
+  local k = t:put(N["075"], 0, "signi_left")
+  t:fill(FILL, 0, "hand", 3)
+  t:begin(0, PHASE_MAIN)
+  t:expect(drive(t, HINT_MAIN, 0))
+  t:answer(t:action(ACT_ABILITY, k))
+  t:step()
+  local r = t:request()
+  local old = {table.unpack(r.options, 1, 3)}
+  t:expect(r.max == 3 and t:answer(table.unpack(old)))
+  t:expect(drive(t, HINT_MAIN, 0))
+  t:expect(t:count(0, "hand") == 3 and t:is_in(old[1], 0, "trash"), "3장 버리고 3장: " .. t:count(0, "hand"))
+end)

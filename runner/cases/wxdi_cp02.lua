@@ -363,3 +363,26 @@ case("CP02-025: 阿慈谷ヒフミ 【出】 첫 시그니와 클래스가 같�
   t:expect(drive(t, HINT_MAIN, 0))
   t:expect(t:is_in(a, 0, "hand") and t:is_in(b, 0, "hand") and t:is_in(none, 0, "main_deck"))
 end)
+
+case("CP02-079: 明星ヒマリ LB, 어택하면 상대가 패 3장을 버릴지 정하고, 안 버리면 무효", "WXDi-CP02-079 ライフバースト", function(t)
+  for _, yes in ipairs{0, 1} do
+    cp02(t, 4)
+    t:put(t:no("WXDi-D01-004"), 0, "lrig_center")
+    t:put(N["079"], 0, "life_cloth")
+    local a = t:put(OPP8, 1, "signi_left")
+    t:begin(1, PHASE_ATTACK)
+    -- 시그니가 어택해 LB가 터지고, 루리그를 대상으로 하면 그 루리그의 어택에 걸린다
+    t:expect(t:wait(HINT_ATTACK_SIGNI) and t:answer(a))
+    t:expect(t:wait(HINT_LIFEBURST) and t:answer(1))
+    t:expect(t:wait(HINT_TARGET) and t:answer(t:center(1)))
+    t:expect(t:wait(HINT_ATTACK_LRIG) and t:answer(t:center(1)))
+    t:expect(t:wait(HINT_SCRIPT) and t:request().player == 1, "어택한 쪽에게 묻는다")
+    t:expect(t:answer(yes))
+    if yes == 1 then
+      local r = drive(t, HINT_DISCARD, 1)
+      t:expect(r and r.min == 3 and t:answer(table.unpack(r.options, 1, 3)))
+    end
+    drive(t, HINT_MAIN, 0)
+    t:expect(t:count(0, "life_cloth") == (yes == 1 and 4 or 5), "라이프 " .. t:count(0, "life_cloth"))
+  end
+end)

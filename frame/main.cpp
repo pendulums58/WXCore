@@ -2,6 +2,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <imgui.h>
+#include <imgui_internal.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
 
@@ -140,6 +141,15 @@ void load_fonts(ImGuiIO& io, float size, float em, const std::string& text) {
 }
 
 }  // namespace
+
+#ifdef __ANDROID__
+#include <jni.h>
+
+#include <atomic>
+// 화면 키보드 높이(픽셀, 0 = 없음). BatoruActivity가 UI 스레드에서 알린다
+static std::atomic<int> g_keyboard{0};
+extern "C" JNIEXPORT void JNICALL Java_io_github_pendulums58_batorupath_BatoruActivity_onKeyboard(JNIEnv*, jclass, jint height) { g_keyboard = height; }
+#endif
 
 int main(int argc, char** argv) {
 #ifdef __ANDROID__
@@ -342,9 +352,11 @@ int main(int argc, char** argv) {
       if (a == "--preview" && i + 1 < argc) app.set_preview(static_cast<uint32_t>(std::stoul(argv[++i])));
     }
     bool done = font_checked;
+    float lift = 0;  // 화면 키보드가 입력 칸을 가리면 화면 전체를 이만큼 위로 그린다(터치 자리도 같이 옮긴다)
     while (!done) {
       SDL_Event e;
       while (SDL_PollEvent(&e)) {
+        if (e.type == SDL_EVENT_MOUSE_MOTION) e.motion.y += lift / io.DisplayFramebufferScale.y;
         ImGui_ImplSDL3_ProcessEvent(&e);
 #ifdef __ANDROID__
         // scrcpy·adb가 넣는 터치는 기기 번호가 -1이라 SDL이 -2로 바꾸는데, 그게 펜 번호(SDL_PEN_TOUCHID)와 겹쳐
@@ -352,7 +364,7 @@ int main(int argc, char** argv) {
         if ((e.type == SDL_EVENT_FINGER_DOWN || e.type == SDL_EVENT_FINGER_UP || e.type == SDL_EVENT_FINGER_MOTION) &&
             e.tfinger.touchID == SDL_PEN_TOUCHID) {
           io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
-          io.AddMousePosEvent(e.tfinger.x * io.DisplaySize.x, e.tfinger.y * io.DisplaySize.y);
+          io.AddMousePosEvent(e.tfinger.x * io.DisplaySize.x, e.tfinger.y * io.DisplaySize.y + lift);
           if (e.type != SDL_EVENT_FINGER_MOTION) io.AddMouseButtonEvent(0, e.type == SDL_EVENT_FINGER_DOWN);
         }
         // 손가락을 떼면 마우스를 화면 밖으로: 뗀 자리에 올려 둔 것처럼 툴팁·밝은 버튼이 남지 않게
@@ -397,6 +409,20 @@ int main(int argc, char** argv) {
       ImGui::NewFrame();
       app.draw();
       ImGui::Render();
+#ifdef __ANDROID__
+      // 시스템이 창을 밀어 주는 방식(adjustPan)은 기기·버전에 따라 안 되어서 직접 한다. 누르는 중에 옮기면 엉뚱한 곳이 눌리므로 뗀 뒤에
+      if (!io.MouseDown[0]) {
+        const ImGuiPlatformImeData& ime = ImGui::GetCurrentContext()->PlatformImeData;
+        const float keys = static_cast<float>(g_keyboard.load());
+        const float want = keys > 0 && ime.WantVisible ? ime.InputPos.y + ime.InputLineHeight * 2.5f - (io.DisplaySize.y - keys) : 0;
+        lift = std::max(0.0f, want);
+      }
+#endif
+      if (lift > 0)
+        for (ImDrawList* list : ImGui::GetDrawData()->CmdLists) {
+          for (ImDrawVert& v : list->VtxBuffer) v.pos.y -= lift;
+          for (ImDrawCmd& c : list->CmdBuffer) c.ClipRect.y -= lift, c.ClipRect.w -= lift;
+        }
       SDL_SetRenderScale(renderer, io.DisplayFramebufferScale.x, io.DisplayFramebufferScale.y);
       SDL_SetRenderDrawColor(renderer, 24, 26, 32, 255);
       SDL_RenderClear(renderer);

@@ -190,7 +190,7 @@ void App::portrait_side(int p, ImVec2 origin, const float (&rows)[4], float U) {
   ImGui::PopID();
 }
 
-// 고른 카드: 작은 그림·이름·수치와 전문 앞부분. 누르면 전문 창
+// 고른 카드: 작은 그림·이름·수치와 전문. 전문은 손가락으로 밀어 읽고, 누르면 전문 창
 void App::portrait_card_strip(ImVec2 a, ImVec2 b) {
   cell(a, b);
   ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -214,15 +214,33 @@ void App::portrait_card_strip(ImVec2 a, ImVec2 b) {
     }
   if (d.type & (wx::TYPE_SIGNI | wx::TYPE_RESONA)) head += "  LV " + std::to_string(level) + "  POW " + std::to_string(power);
   else if (d.type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG)) head += "  LV " + std::to_string(level);
-  const float x = a.x + pad * 2 + w, tw = b.x - x - fs * 1.4f;
-  dl->PushClipRect(a, ImVec2(b.x, b.y - pad), true);
+  const float x = a.x + pad * 2 + w, tw = b.x - x - fs * 1.4f, ty = a.y + pad + fs * 1.2f;
   const float hs = std::min(fs, fs * tw / std::max(1.0f, ImGui::CalcTextSize(head.c_str()).x));
   dl->AddText(ImGui::GetFont(), hs, ImVec2(x, a.y + pad), IM_COL32_WHITE, head.c_str());
-  rich_text_at(dl, ImVec2(x, a.y + pad + fs * 1.2f), t.ability, tw, kText);
-  dl->PopClipRect();
-  dl->AddText(ImVec2(b.x - fs * 1.2f, (a.y + b.y - fs) / 2), kFaint, "▶");
+  dl->AddText(ImVec2(b.x - fs * 1.2f, a.y + pad), kFaint, "▶");
   ImGui::SetCursorScreenPos(a);
-  if (ImGui::InvisibleButton("##strip", ImVec2(b.x - a.x, b.y - a.y))) open_sheet();
+  if (ImGui::InvisibleButton("##strip", ImVec2(b.x - a.x, ty - a.y))) open_sheet();
+  ImGui::SetCursorScreenPos(ImVec2(a.x, ty));
+  if (ImGui::InvisibleButton("##strip_pic", ImVec2(x - a.x, b.y - ty))) open_sheet();
+  // 전문(능력과 라이프 버스트)
+  std::string text = t.ability;
+  if (!t.life_burst.empty()) text += (text.empty() ? "" : "\n") + t.life_burst;
+  ImGui::SetCursorScreenPos(ImVec2(x, ty));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+  ImGui::BeginChild("strip_text", ImVec2(b.x - x - pad, b.y - pad - ty), 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoBackground);
+  ImGui::PopStyleVar();
+  if (strip_cid_ != preview_cid_) ImGui::SetScrollY(0);
+  strip_cid_ = preview_cid_;
+  const ImVec2 o = ImGui::GetCursorScreenPos();
+  const ImVec2 ts = rich_text_at(ImGui::GetWindowDrawList(), o, text, tw, kText);
+  if (ImGui::InvisibleButton("##text", ImVec2(tw, std::max(ts.y, ImGui::GetWindowHeight())))) open_sheet();
+  if (const float max = ImGui::GetScrollMaxY(); max > 0) {  // 아래에 더 있다는 표시
+    const ImVec2 p = ImGui::GetWindowPos();
+    const float H = ImGui::GetWindowHeight(), bar = H * H / (H + max), by = p.y + (H - bar) * ImGui::GetScrollY() / max;
+    const float bx = p.x + ImGui::GetWindowWidth() - fs * 0.45f;
+    ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(bx, by), ImVec2(bx + fs * 0.25f, by + bar), IM_COL32(130, 170, 230, 220), fs * 0.12f);
+  }
+  ImGui::EndChild();
 }
 
 void App::open_sheet() {
@@ -299,7 +317,9 @@ void App::draw_battle_portrait(ImVec2 size) {
   draw_middle_bar(ImVec2(x0, y_mid), ImVec2(x1, y_mid + kMid * U));
   portrait_side(viewer_, ImVec2(x0 - g, 0), rows_me, U);
   player_panel(viewer_, ImVec2(x0, y_me), ImVec2(x1, y_me + kMyBar * U), life(viewer_));
-  portrait_card_strip(ImVec2(x0, y_card), ImVec2(x1, y_card + kCard * U));
+  // 선택 창이 카드 줄을 덮으면 그 창 바로 위로 옮긴다(고르면서 효과를 읽게)
+  const bool covered = prompt_top_frame_ >= ImGui::GetFrameCount() - 1 && prompt_top_ < y_card + kCard * U;
+  if (!covered) portrait_card_strip(ImVec2(x0, y_card), ImVec2(x1, y_card + kCard * U));
   cell(ImVec2(x0, y_req), ImVec2(x1, y_req + kReq * U));
   draw_bar_request(ImVec2(x0 + g, y_req), ImVec2(x1 - g, y_req + kReq * U));
   portrait_hand(viewer_, ImVec2(x0, y_hand), ImVec2(x1, hi.y - g));
@@ -310,6 +330,21 @@ void App::draw_battle_portrait(ImVec2 size) {
   draw_action_menu();
   draw_ability_picker();
   draw_prompt();
+  // 선택 창에 이미 나와 있는 카드(요청한 카드)면 다시 보일 필요가 없다
+  const auto& req = game_.request();
+  const bool shown = req && req->source && game_.card(viewer_, req->source).cid == preview_cid_;
+  if (covered && preview_cid_ && !shown && !sheet_open_) {
+    const float h = 240 * U;
+    ImGui::SetNextWindowPos(ImVec2(x0, std::max(lo.y, prompt_top_ - h - g)));
+    ImGui::SetNextWindowSize(ImVec2(x1 - x0, h));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(24, 28, 40, 255));
+    ImGui::Begin("##strip_up", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing);
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
+    portrait_card_strip(ImGui::GetWindowPos(), ImVec2(ImGui::GetWindowPos().x + x1 - x0, ImGui::GetWindowPos().y + h));
+    ImGui::End();
+  }
   draw_skip_confirm();
   if (game_.replaying()) draw_replay_controls(ImVec2(size.x / 2, y_req));
   draw_sheet(lo, ImVec2(size.x, hi.y - lo.y));

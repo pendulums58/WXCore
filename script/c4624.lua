@@ -59,7 +59,7 @@ function s.initial_effect(c)
     d:SetCode(EVENT_ATTACK)
     d:SetReset(RESET_PHASE+PHASE_END)
     d:SetOperation(function(e2,tp2)
-      if Duel.GetMatchingGroup(nil,tp2,LOCATION_HAND,0,nil):GetCount()>=3 and Duel.SelectYesNo(tp2,aux.Stringid(id,0)) then
+      if Duel.GetMatchingGroup(nil,tp2,LOCATION_HAND,0,nil):GetCount()>=3 and Duel.SelectYesNo(tp2) then
         aux.Discard(tp2,3)
       else
         Duel.NegateAttack()

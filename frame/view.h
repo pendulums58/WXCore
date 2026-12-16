@@ -259,6 +259,7 @@ class App {
   int zone_choice(int zone) const;
   // 장 화면에서 바로 보이는 카드인가(아니면 요청 창에 그림으로 늘어놓는다)
   bool shown_on_field(uint32_t handle);
+  void close_piles(uint32_t handle);  // 이 카드가 펼친 더미·아래 카드 창의 것이면 그 창을 닫는다
   void draw_thumbs(const std::vector<uint32_t>& cards, float w);
   // 요청 창의 카드(선택지·요청의 출처): 그림만, 누르면 true. 마우스를 올리면 왼쪽에 전문
   bool option_card(uint32_t handle, float w);
@@ -363,6 +364,9 @@ class App {
   uint32_t open_host_ = 0;       // 붙은 카드·밑의 카드를 펼쳐 보는 카드
   bool host_focus_ = false;
   int open_zone_ = -1;           // 펼쳐 보는 더미(트래시 등)
+  float prompt_top_ = 0;         // 선택 창의 위 y와 그린 프레임(세로 화면: 가린 카드 줄을 그 위로 옮긴다)
+  int prompt_top_frame_ = -10;
+  uint32_t strip_cid_ = 0;       // 카드 줄에 보이는 카드(바뀌면 처음부터)
   bool zone_focus_ = false;      // 더미를 눌렀다: 그 창을 맨 앞으로
   uint32_t menu_handle_ = 0;     // 행동 메뉴를 띄운 카드
   uint32_t ability_handle_ = 0;  // 【起】 능력 고르기 창을 띄운 카드

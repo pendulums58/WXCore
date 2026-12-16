@@ -32,7 +32,7 @@ function s.initial_effect(c)
     local dg=Duel.SelectCards(tp,hg,0,math.min(3,hg:GetCount()))
     if dg:GetCount()>0 then
       local n=Duel.SendToTrash(dg,REASON_DISCARD+REASON_EFFECT)
-      if n>0 then Duel.Draw(tp) end
+      if n>0 then Duel.Draw(tp,n) end
     end
   end)
   c:RegisterEffect(e2)
