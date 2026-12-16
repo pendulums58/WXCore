@@ -49,20 +49,26 @@ void load_fonts(ImGuiIO& io, float size, const std::string& text) {
 
 #ifdef __ANDROID__
   // 안드로이드: Noto Sans CJK 한 파일에 일본어(0번)·한국어(1번) 글꼴이 같이 있고 서로의 글자도 다 담고 있다.
-  // 화면 언어의 글꼴 하나만 쓴다
-  ImFontConfig face;
-  face.FontNo = wxstr_language() == "ja" ? 0 : 1;
-  const char* cjk = "/system/fonts/NotoSansCJK-Regular.ttc";
-  ImFont* noto = std::filesystem::exists(cjk) ? io.Fonts->AddFontFromFileTTF(cjk, size, &face, ranges.Data) : nullptr;
-  if (!noto) {
-    io.Fonts->AddFontDefault();
-    return;
+  // 화면 언어의 글꼴 하나만 쓴다. 안드로이드 15쯤부터 Noto는 가변 글꼴(CFF2)이라 ImGui(stb_truetype)가 못 읽는다.
+  // 삼성 폰의 SECCJK(면 순서가 같다)를 먼저 보고, 만들어 봐서(Build) 되는 것을 쓴다.
+  // shortcut: 둘 다 못 읽는 폰(삼성이 아닌 안드로이드 15 이상)은 영문 기본 글꼴만 나온다, 그런 폰이 나오면 글꼴을 APK에 넣는다
+  for (const char* cjk : {"/system/fonts/SECCJK-Regular.ttc", "/system/fonts/NotoSansCJK-Regular.ttc"}) {
+    if (!std::filesystem::exists(cjk)) continue;
+    io.Fonts->Clear();
+    ImFontConfig face;
+    face.FontNo = wxstr_language() == "ja" ? 0 : 1;
+    ImFont* base = io.Fonts->AddFontFromFileTTF(cjk, size, &face, ranges.Data);
+    if (!base) continue;
+    ImFontConfig more;
+    more.MergeMode = true;
+    // 삼성의 SECCJK에는 한글이 없다(한글은 OneUISansKR에 있다)
+    for (const char* f : {"/system/fonts/OneUISansKR-VF.ttf", "/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf"})
+      if (std::filesystem::exists(f)) io.Fonts->AddFontFromFileTTF(f, size, &more, ranges.Data);
+    for (ImWchar vs : {ImWchar(0xFE0E), ImWchar(0xFE0F)}) io.Fonts->AddCustomRectFontGlyph(base, vs, 1, 1, 0);
+    if (io.Fonts->Build()) return;
   }
-  ImFontConfig more;
-  more.MergeMode = true;
-  if (const char* f = "/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf"; std::filesystem::exists(f))
-    io.Fonts->AddFontFromFileTTF(f, size, &more, ranges.Data);
-  for (ImWchar vs : {ImWchar(0xFE0E), ImWchar(0xFE0F)}) io.Fonts->AddCustomRectFontGlyph(noto, vs, 1, 1, 0);
+  io.Fonts->Clear();
+  io.Fonts->AddFontDefault();
   return;
 #endif
   const char* ko[] = {"C:/Windows/Fonts/malgun.ttf", "C:/Windows/Fonts/gulim.ttc"};
@@ -185,6 +191,12 @@ int main(int argc, char** argv) {
     wxframe::Textures textures(renderer);
     wxframe::App app(textures);
     load_fonts(io, font_size, app.font_text());
+#ifdef __ANDROID__
+    io.Fonts->Build();
+    SDL_Log("renderer %s max_texture %d atlas %dx%d font %.1f", SDL_GetRendererName(renderer),
+            (int)SDL_GetNumberProperty(SDL_GetRendererProperties(renderer), SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 0),
+            io.Fonts->TexWidth, io.Fonts->TexHeight, font_size);
+#endif
     // --font-check <파일>: 카드 DB에 쓰인 글자 중 글꼴에 없는 것(「?」로 나온다)을 파일에 적고 끝낸다(확인용)
     bool font_checked = false;
     for (int i = 1; i + 1 < argc; ++i)
