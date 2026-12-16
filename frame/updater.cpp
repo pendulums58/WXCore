@@ -9,6 +9,7 @@
 #include <fstream>
 #include <sstream>
 
+#include "card_db.h"
 #include "json.h"
 
 #ifdef _WIN32
@@ -238,6 +239,9 @@ bool Updater::download(const std::string& url, std::vector<uint8_t>& out, std::s
   }
   out.clear();
   curl_easy_setopt(c, CURLOPT_URL, url.c_str());
+#ifdef __ANDROID__
+  curl_easy_setopt(c, CURLOPT_CAINFO, (wxtest::data_dir() + "/cacert.pem").c_str());  // 위 repo_manager.cpp와 같은 이유
+#endif
   curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);  // GitHub 릴리즈는 다른 주소로 넘긴다
   curl_easy_setopt(c, CURLOPT_USERAGENT, "WXCore-updater");
   curl_easy_setopt(c, CURLOPT_FAILONERROR, 1L);

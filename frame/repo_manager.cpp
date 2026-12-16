@@ -144,6 +144,11 @@ RepoStatus RepoManager::update_one(const RepoConfig& cfg, const std::atomic<bool
   st.name = cfg.name;
   st.has_core = cfg.has_core;
   git_libgit2_init();
+#ifdef __ANDROID__
+  // OpenSSL은 안드로이드의 인증서 저장소를 못 읽는다. data.zip에 넣은 cacert.pem을 직접 알려 준다(환경 변수로는 실기기에서 안 먹었다)
+  if (git_libgit2_opts(GIT_OPT_SET_SSL_CERT_LOCATIONS, (wxtest::data_dir() + "/cacert.pem").c_str(), nullptr) != 0)
+    std::fprintf(stderr, "cacert: %s\n", git_error_last() ? git_error_last()->message : "?");
+#endif
   fs::path dir = cfg.path;
   if (dir.is_relative()) dir = fs::path(wxtest::data_dir()) / dir;
   Progress pr{stop, percent, &cfg.token};

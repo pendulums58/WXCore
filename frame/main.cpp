@@ -288,6 +288,16 @@ int main(int argc, char** argv) {
       SDL_Event e;
       while (SDL_PollEvent(&e)) {
         ImGui_ImplSDL3_ProcessEvent(&e);
+#ifdef __ANDROID__
+        // scrcpy·adb가 넣는 터치는 기기 번호가 -1이라 SDL이 -2로 바꾸는데, 그게 펜 번호(SDL_PEN_TOUCHID)와 겹쳐
+        // 마우스 이벤트로 안 바뀐다(손가락 터치는 된다). 그 터치만 직접 마우스로 넣는다
+        if ((e.type == SDL_EVENT_FINGER_DOWN || e.type == SDL_EVENT_FINGER_UP || e.type == SDL_EVENT_FINGER_MOTION) &&
+            e.tfinger.touchID == SDL_PEN_TOUCHID) {
+          io.AddMouseSourceEvent(ImGuiMouseSource_TouchScreen);
+          io.AddMousePosEvent(e.tfinger.x * io.DisplaySize.x, e.tfinger.y * io.DisplaySize.y);
+          if (e.type != SDL_EVENT_FINGER_MOTION) io.AddMouseButtonEvent(0, e.type == SDL_EVENT_FINGER_DOWN);
+        }
+#endif
         if (e.type == SDL_EVENT_QUIT) done = true;
         if (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(window)) done = true;
       }
