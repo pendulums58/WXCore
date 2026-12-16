@@ -240,3 +240,36 @@ case("レイラ＝オーバードライブ: 【起】 모든 ＜乗機＞에 타
     t:expect(not t:saw(HINT_GUARD) and t:count(1, "life_cloth") == 4, "가드할 수 없다")
   end
 end)
+
+case("悲劇の駄姫　グズ子: 【起】는 고르지 않으면 발동하지 않는다. ダイレクト를 쓴 턴만 대미지 때 20장", "WXEX2-27, FAQ 1, 사용자 제보(어택 페이즈 【起】가 저절로 켜진다)", function(t)
+  for _, direct in ipairs{false, true} do
+    t:start{db = true, seed = 1}
+    t:card{cid = 300301, power = 5000, level = 1, classes = {"精武：遊具"}, color = COLOR_BLACK}
+    t:signi(300302, 1000, COLOR_BLACK, 1)
+    for p = 0, 1 do
+      t:fill(300302, p, "main_deck", 30)
+      t:fill(300302, p, "life_cloth", 7)
+      t:fill(300302, p, "ena", 2)
+    end
+    t:put(t:no("WXEX2-27"), 1, "lrig_center")
+    local l = t:put(t:no("WXEX2-27"), 0, "lrig_center")
+    local a = t:put(300301, 0, "signi_left")
+    local o = t:put(300302, 1, "signi_left")  -- a의 정면이 아니다
+    t:add_coin(0, 1)
+    t:begin(0, PHASE_MAIN)
+    t:expect(t:wait(HINT_MAIN))
+    if direct then
+      t:expect(t:answer(t:action(ACT_ABILITY, l, 0)) and t:wait(HINT_MAIN))
+    end
+    t:expect(t:answer(t:action(ACT_END)))
+    t:expect(t:wait(HINT_PRE_ATTACK) and t:action(ACT_ABILITY, l, 0), "내 어택 페이즈에 쓸 수 있다")
+    t:expect(t:answer(t:action(ACT_END)))
+    t:expect(t:wait(HINT_DEFENSE) and t:request().player == 1 and t:answer(t:action(ACT_END)), "상대도 물어본다")
+    t:expect(t:wait(HINT_ATTACK_SIGNI))
+    t:expect(t:is_in(a, 0, "signi_left") and t:is_in(o, 1, "signi_left") and t:count(0, "ena") == 2, "쓰지 않으면 아무 일도 없다")
+    t:expect(t:answer(a))
+    t:wait(HINT_ATTACK_LRIG)
+    t:expect(t:count(1, "life_cloth") == 6)
+    t:expect(t:count(1, "trash") == (direct and 20 or 0), "트래시 " .. t:count(1, "trash"))
+  end
+end)

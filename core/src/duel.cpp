@@ -1099,6 +1099,7 @@ void Duel::note_maker(Effect& e) {
   if (chain.empty()) return;
   e.made_by = chain.back().effect;
   e.made_turn = turn_count;
+  e.made_desc = desc_of(e.made_by);
 }
 
 void Duel::grant_effect(EffectId id, CardIdx handler) {

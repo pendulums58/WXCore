@@ -3005,7 +3005,7 @@ uint32_t Duel::desc_of(EffectId id) {
   if (!e) return 0;
   if (e->desc) return e->desc;
   if ((e->type & EFFECT_TYPE_LIFEBURST) && e->handler != kNoCard) return lb_desc(e->handler);
-  return 0;
+  return e->made_desc;
 }
 
 // 「対戦相手のシグニの【自】【出】【起】能力が発動する場合、このシグニの下からカード２枚をトラッシュに置いてもよい。そうした場合、代わりに発動したその能力は何もしない」(WXDi-P08-044).

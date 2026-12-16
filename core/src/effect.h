@@ -361,6 +361,7 @@ struct Effect {
   uint64_t timestamp = 0;        // 생성 효과의 등록 시각
   EffectId made_by = kNoEffect;  // 생성: 등록할 때 처리 중이던 능력(「…コイン技を無効にする」가 그 능력이 만든 효과를 묶는다)
   uint32_t made_turn = 0;        // 그때의 턴
+  uint32_t made_desc = 0;        // 그 능력의 설명 번호. 자기 설명(desc)이 없을 때 로그·요청에 대신 쓴다
 
   uint32_t range = 0;  // 핸들러가 있어야 하는 LOCATION. 0 = 어디서나
   uint32_t target_self = 0, target_opp = 0;  // FIELD 대상 범위
