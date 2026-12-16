@@ -1,0 +1,334 @@
+// 세로 화면(폰)의 대전 화면. 칸·카드·요청 처리는 field.cpp·view.cpp의 것을 그대로 쓰고 배치만 다르다.
+// 시안 1080×2190을 기준으로 길이를 정하고(u_), 화면에 맞춰 같은 비율로 줄인다.
+//
+//   상대 정보·패 / 에나 / 라이프·루리그 덱·루리그 트래시·제외 / 루리그 줄 / 시그니 줄
+//   턴·페이즈
+//   시그니 줄 / 루리그 줄 / 라이프… / 에나 / 내 정보
+//   고른 카드(누르면 전문) / 요청(안내·버튼) / 패
+//
+// 장 다섯 칸(내 쪽 왼쪽부터): 키(치어 존을 쓴 뒤에는 치어 존) | 시그니 셋 | 덱,  체크 | 루리그 셋 | 트래시.
+// 상대 쪽은 좌우도 뒤집는다(정면이 맞게)
+#include <imgui.h>
+#include <imgui_internal.h>
+
+#include <algorithm>
+#include <cfloat>
+#include <string>
+
+#include "theme.h"
+#include "view.h"
+
+namespace wxframe {
+
+namespace {
+
+constexpr float kRatio = 88.0f / 63.0f;
+constexpr float kGap = 8, kSideW = 150, kSlotW = 240;
+constexpr float kOppBar = 84, kRow = 96, kMid = 64, kMyBar = 64, kCard = 120, kReq = 112, kHand = 300;
+constexpr float kTotalW = 1080;
+constexpr float kTotalH = kOppBar + kMid + kMyBar + kCard + kReq + kHand + 4 * kRow + 4 * kSlotW + 15 * kGap;
+
+const ImU32 kFill = IM_COL32(28, 32, 44, 220), kLine = IM_COL32(90, 100, 130, 170);
+const ImU32 kText = IM_COL32(220, 224, 235, 255), kFaint = IM_COL32(120, 128, 150, 255);
+
+ImVec2 center(ImVec2 a, ImVec2 b) { return ImVec2((a.x + b.x) / 2, (a.y + b.y) / 2); }
+
+void cell(ImVec2 a, ImVec2 b) {
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  dl->AddRectFilled(a, b, kFill, 6.0f);
+  dl->AddRect(a, b, kLine, 6.0f, 0, 1.5f);
+}
+
+}  // namespace
+
+bool App::portrait() const {
+  const ImVec2 d = ImGui::GetIO().DisplaySize;
+  return d.y > d.x;
+}
+
+bool App::item_hovered() const {
+  // 터치는 뗀 뒤에도 마지막 자리가 남는다. 창이 닫히면 그 밑의 카드로 미리보기가 바뀌므로, 누르는 동안과 떼는 순간만 친다
+  return ImGui::IsItemHovered() && (!portrait() || ImGui::IsMouseDown(0) || ImGui::IsMouseReleased(0));
+}
+
+float App::px(float v) const { return portrait() ? v * theme::unit() : v; }
+
+// 루리그 덱·루리그 트래시·제외 같은 낮은 칸: 맨 위 카드를 작게, 옆에 이름과 장 수. 칸 전체를 눌러 펼친다
+void App::portrait_pile(int p, const char* name, ImVec2 a, ImVec2 b, bool lrig_back) {
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  const int z = game_.zone(static_cast<uint8_t>(p), name);
+  const auto cards = game_.zone_cards(viewer_, z);
+  cell(a, b);
+  const float h = (b.y - a.y) * 0.88f, w = h / kRatio, pad = (b.y - a.y - h) / 2;
+  const ImVec2 c(a.x + pad + w / 2, (a.y + b.y) / 2);
+  note_zone(z, c, w, false);
+  auto top = cards.rbegin();
+  while (top != cards.rend() && in_flight(*top)) ++top;
+  float x = a.x + pad * 2;
+  if (top != cards.rend()) {
+    wx_card_info info = game_.card(viewer_, *top);
+    if (lrig_back) info.known = 0;
+    draw_card_face(info, c, w, false, lrig_back);
+    x = c.x + w / 2 + pad;
+  }
+  const std::string label = zone_label(name) + "\n" + std::to_string(cards.size());
+  const float fs = ImGui::GetFontSize() * 0.72f;
+  const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, b.x - x - 2, label.c_str());
+  dl->AddText(ImGui::GetFont(), fs, ImVec2(x + 2, (a.y + b.y - ts.y) / 2), cards.empty() ? kFaint : kText, label.c_str(), nullptr,
+              b.x - x - 2);
+  bool can = false, act = false, known = false;
+  for (uint32_t hd : cards) {
+    can |= selectable(hd);
+    act |= !card_actions(hd).empty();
+    known |= game_.card(viewer_, hd).known != 0;
+  }
+  if (can || act) glow_rect(a, b, can);
+  ImGui::SetCursorScreenPos(a);
+  ImGui::PushID(name);
+  if (ImGui::InvisibleButton("pile", ImVec2(b.x - a.x, b.y - a.y)) && (known || can || act)) {
+    open_zone_ = z;
+    zone_focus_ = true;
+  }
+  ImGui::PopID();
+}
+
+// 한쪽의 장. rows: 시그니·루리그·라이프·에나 줄의 위 y. U: 시안 1 = 화면 몇 픽셀
+void App::portrait_side(int p, ImVec2 origin, const float (&rows)[4], float U) {
+  ImGui::PushID(p);
+  const bool me = p == viewer_;
+  const float S = kSlotW * U, side = kSideW * U, g = kGap * U, row = kRow * U, W = kTotalW * U;
+  const float total = 2 * side + 3 * S + 4 * g, x0 = origin.x + (W - total) / 2;
+  // 열 0~4의 왼쪽 끝(내 쪽 기준, 상대는 거울)
+  auto col = [&](int i) {
+    const int k = me ? i : 4 - i;
+    return k == 0 ? x0 : k == 4 ? x0 + total - side : x0 + side + g + (k - 1) * (S + g);
+  };
+  const FieldModel& m = game_.model(viewer_);
+  const float y_signi = rows[0], y_lrig = rows[1], y_life = rows[2], y_ena = rows[3], cw = S / 1.4f;
+  auto slot = [&](const char* name, int c, float y) { field_slot(p, name, ImVec2(col(c) + S / 2, y + S / 2), cw); };
+  const ImVec2 tall(side, S), half(side, (S - g) / 2);
+
+  // 치어 존은 그 플레이어가 처음 쓴 뒤부터. 키는 체크 칸을 나눠 쓴다
+  const float xl = col(0) + side / 2;
+  const float near_y = y_lrig + half.y / 2, far_y = y_lrig + S - half.y / 2;  // 화면 위·아래 반 칸
+  if (m.used(p, FieldModel::kUsedCheer)) {
+    field_slot(p, "cheer", ImVec2(xl, y_signi + S / 2), side * 0.94f, tall);
+    field_slot(p, "key", ImVec2(xl, me ? near_y : far_y), half.y * 0.96f / kRatio, half);
+    pile(p, "check", ImVec2(xl, me ? far_y : near_y), half.y * 0.96f / kRatio, false);
+  } else {
+    field_slot(p, "key", ImVec2(xl, y_signi + S / 2), side * 0.94f, tall);
+    pile(p, "check", ImVec2(xl, y_lrig + S / 2), side * 0.94f, false);
+  }
+  slot("signi_left", 1, y_signi);
+  slot("signi_center", 2, y_signi);
+  slot("signi_right", 3, y_signi);
+  slot("lrig_assist_left", 1, y_lrig);
+  slot("lrig_center", 2, y_lrig);
+  slot("lrig_assist_right", 3, y_lrig);
+  const float xr = col(4) + side / 2;
+  pile(p, "main_deck", ImVec2(xr, y_signi + S / 2), side * 0.94f, false);
+  pile(p, "trash", ImVec2(xr, y_lrig + S / 2), side * 0.94f, false);
+
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  const float fs = ImGui::GetFontSize() * 0.72f, card_w = row * 0.86f, label_w = fs * 3.2f;
+  auto label = [&](float y, const std::string& s) {
+    const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, s.c_str());
+    dl->AddText(ImGui::GetFont(), fs, ImVec2(x0 + g, y + (row - ts.y) / 2), kFaint, s.c_str());
+  };
+  // 가로로 눕힌 카드 줄. 왼쪽부터 놓고 넘치면 겹친다
+  auto lying = [&](const char* name, float y, float right, const char* text) {
+    const int z = game_.zone(static_cast<uint8_t>(p), name);
+    const auto cards = game_.zone_cards(viewer_, z);
+    cell(ImVec2(x0, y), ImVec2(right, y + row));
+    label(y, std::string(text) + "\n" + std::to_string(cards.size()));
+    const float l = x0 + label_w, span = right - g - l;
+    const ImVec2 c(l + span / 2, y + row / 2);
+    CardOpt o;
+    o.rot = true;
+    o.from_start = true;
+    note_zone(z, c, card_w, true);
+    card_row(cards, c, span, card_w, o);
+  };
+  lying("ena", y_ena, x0 + total, wxstr(1152));
+  const float life_r = x0 + total * 0.42f;
+  lying("life_cloth", y_life, life_r, wxstr(1150));
+  // 나머지 더미. 【ビート】·루리그 존의 뒷면 카드는 처음 쓴 뒤부터
+  std::vector<const char*> small{"lrig_deck", "lrig_trash", "exclude"};
+  if (m.used(p, FieldModel::kUsedBeat)) small.push_back("beat");
+  if (m.used(p, FieldModel::kUsedLrigFaceDown)) small.push_back("lrig_facedown");
+  const float n = static_cast<float>(small.size()), sw = (x0 + total - life_r - g * n) / n;
+  for (size_t i = 0; i < small.size(); ++i) {
+    const float x = life_r + g + static_cast<float>(i) * (sw + g);
+    portrait_pile(p, small[i], ImVec2(x, y_life), ImVec2(x + sw, y_life + row), std::string(small[i]) == "lrig_deck");
+  }
+  ImGui::PopID();
+}
+
+// 고른 카드: 작은 그림·이름·수치와 전문 앞부분. 누르면 전문 창
+void App::portrait_card_strip(ImVec2 a, ImVec2 b) {
+  cell(a, b);
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  const float fs = ImGui::GetFontSize(), pad = fs * 0.2f, h = b.y - a.y - pad * 2, w = h / kRatio;
+  if (!preview_cid_) {
+    dl->AddText(ImVec2(a.x + fs * 0.6f, (a.y + b.y - fs) / 2), kFaint, wxstr(1652));
+    return;
+  }
+  if (const Texture& t = tex_.card(preview_cid_, preview_idx_cid_ == preview_cid_ ? preview_idx_ : 1); t.id)
+    dl->AddImage(t.id, ImVec2(a.x + pad, a.y + pad), ImVec2(a.x + pad + w, a.y + pad + h));
+  const auto t = game_.db().text_of(preview_cid_);
+  wx::CardData d;
+  game_.db().read(preview_cid_, d);
+  std::string head = t.name;
+  // 장에 있는 카드면 지금 값
+  int level = static_cast<int>(d.level), power = static_cast<int>(d.power);
+  if (preview_handle_)
+    if (const wx_card_info now = game_.card(viewer_, preview_handle_); now.known && now.cid == preview_cid_) {
+      level = static_cast<int>(now.level);
+      power = static_cast<int>(now.power);
+    }
+  if (d.type & (wx::TYPE_SIGNI | wx::TYPE_RESONA)) head += "  LV " + std::to_string(level) + "  POW " + std::to_string(power);
+  else if (d.type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG)) head += "  LV " + std::to_string(level);
+  const float x = a.x + pad * 2 + w, tw = b.x - x - fs * 1.4f;
+  dl->PushClipRect(a, ImVec2(b.x, b.y - pad), true);
+  const float hs = std::min(fs, fs * tw / std::max(1.0f, ImGui::CalcTextSize(head.c_str()).x));
+  dl->AddText(ImGui::GetFont(), hs, ImVec2(x, a.y + pad), IM_COL32_WHITE, head.c_str());
+  rich_text_at(dl, ImVec2(x, a.y + pad + fs * 1.2f), t.ability, tw, kText);
+  dl->PopClipRect();
+  dl->AddText(ImVec2(b.x - fs * 1.2f, (a.y + b.y - fs) / 2), kFaint, "▶");
+  ImGui::SetCursorScreenPos(a);
+  if (ImGui::InvisibleButton("##strip", ImVec2(b.x - a.x, b.y - a.y))) open_sheet();
+}
+
+void App::open_sheet() {
+  sheet_open_ = true;
+  sheet_focus_ = true;
+}
+
+// 전문·로그·설정 창(왼쪽 정보 패널을 화면에 크게) + 채팅 + 닫기·항복·새 대전
+void App::draw_sheet(ImVec2 pos, ImVec2 size) {
+  if (!sheet_open_) return;
+  const float bar = ImGui::GetFrameHeight() + ImGui::GetFontSize();
+  const float chat = online() || !chat_view_.empty() ? size.y * 0.2f : 0;
+  const float info = size.y - bar - chat;
+  const bool focus = sheet_focus_;
+  sheet_focus_ = false;
+  ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32(18, 21, 30, 255));  // 뒤의 장이 비치지 않게
+  if (focus) ImGui::SetNextWindowFocus();
+  draw_info_panel(pos, ImVec2(size.x, info));
+  if (chat > 0) {
+    if (focus) ImGui::SetNextWindowFocus();
+    draw_chat_bar(ImVec2(pos.x, pos.y + info), ImVec2(size.x, chat));
+  }
+  ImGui::SetNextWindowPos(ImVec2(pos.x, pos.y + info + chat));
+  ImGui::SetNextWindowSize(ImVec2(size.x, bar));
+  if (focus) ImGui::SetNextWindowFocus();
+  ImGui::Begin("##sheet_bar", nullptr,
+               ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
+  const ImVec2 o = ImGui::GetCursorScreenPos();
+  if (ImGui::Button(wxstr(1388), ImVec2(size.x * 0.4f, 0))) sheet_open_ = false;
+  draw_exit_button(ImVec2(pos.x + size.x - ImGui::GetStyle().WindowPadding.x, o.y));
+  ImGui::End();
+  ImGui::PopStyleColor();
+}
+
+void App::draw_battle_portrait(ImVec2 size) {
+  const ImVec2 lo(0, safe_top_), hi(size.x, size.y - safe_bottom_);
+  const float U = std::min((hi.x - lo.x) / kTotalW, (hi.y - lo.y) / kTotalH);
+  const float g = kGap * U, x0 = (size.x - kTotalW * U) / 2 + g, x1 = size.x - x0;
+  field_bg_ = draw_skin_bg("bg", ImVec2(0, 0), size, 195);
+  ImGui::SetNextWindowPos(ImVec2(0, 0));
+  ImGui::SetNextWindowSize(size);
+  ImGui::PushStyleColor(ImGuiCol_WindowBg, field_bg_ ? IM_COL32(0, 0, 0, 0) : IM_COL32(16, 19, 28, 255));
+  ImGui::Begin("##battle", nullptr,
+               ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollWithMouse |
+                   ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoSavedSettings);
+  ImGui::PopStyleColor();
+  const int opp = 1 - viewer_;
+  auto life = [&](int p) {
+    return static_cast<int>(game_.zone_cards(viewer_, game_.zone(static_cast<uint8_t>(p), "life_cloth")).size());
+  };
+  float y = lo.y + g;
+  auto next = [&](float h) {
+    const float at = y;
+    y += h * U + g;
+    return at;
+  };
+  // 자리를 먼저 다 정한다
+  const float y_opp = next(kOppBar);
+  float rows_opp[4], rows_me[4];
+  for (int i = 3; i >= 0; --i) rows_opp[i] = next(i >= 2 ? kRow : kSlotW);
+  const float y_mid = next(kMid);
+  for (int i = 0; i < 4; ++i) rows_me[i] = next(i >= 2 ? kRow : kSlotW);
+  const float y_me = next(kMyBar), y_card = next(kCard), y_req = next(kReq), y_hand = y;
+
+  field_center_ = ImVec2(size.x / 2, y_mid + kMid * U / 2);
+  field_min_ = lo;
+  field_max_ = hi;
+  sd_lo_ = sd_hi_ = ImVec2(0, 0);  // SD 캐릭터를 세울 자리가 없다
+
+  const float bar_split = x0 + (x1 - x0) * 0.66f;
+  player_panel(opp, ImVec2(x0, y_opp), ImVec2(bar_split - g, y_opp + kOppBar * U), life(opp));
+  portrait_hand(opp, ImVec2(bar_split, y_opp), ImVec2(x1, y_opp + kOppBar * U));
+  portrait_side(opp, ImVec2(x0 - g, 0), rows_opp, U);
+  draw_middle_bar(ImVec2(x0, y_mid), ImVec2(x1, y_mid + kMid * U));
+  portrait_side(viewer_, ImVec2(x0 - g, 0), rows_me, U);
+  player_panel(viewer_, ImVec2(x0, y_me), ImVec2(x1, y_me + kMyBar * U), life(viewer_));
+  portrait_card_strip(ImVec2(x0, y_card), ImVec2(x1, y_card + kCard * U));
+  cell(ImVec2(x0, y_req), ImVec2(x1, y_req + kReq * U));
+  draw_bar_request(ImVec2(x0 + g, y_req), ImVec2(x1 - g, y_req + kReq * U));
+  portrait_hand(viewer_, ImVec2(x0, y_hand), ImVec2(x1, hi.y - g));
+  ImGui::End();
+
+  draw_zone_window();
+  draw_host_window();
+  draw_action_menu();
+  draw_ability_picker();
+  draw_prompt();
+  draw_skip_confirm();
+  if (game_.replaying()) draw_replay_controls(ImVec2(size.x / 2, y_req));
+  draw_sheet(lo, ImVec2(size.x, hi.y - lo.y));
+  draw_moves();
+  draw_fx();
+
+  // 카드를 길게 누르면 전문. 창이 위에 떠서, 손을 떼도 그 카드가 눌리지 않는다
+  const ImGuiIO& io = ImGui::GetIO();
+  const float slop = ImGui::GetFontSize();
+  if (!sheet_open_ && hover_frame_ == ImGui::GetFrameCount() && io.MouseDownDuration[0] > 0.45f &&
+      io.MouseDragMaxDistanceSqr[0] < slop * slop)
+    open_sheet();
+}
+
+void App::portrait_hand(int p, ImVec2 a, ImVec2 b) {
+  const int z = game_.zone(static_cast<uint8_t>(p), "hand");
+  const float w = std::min((b.y - a.y) / kRatio, (b.x - a.x) * 0.3f);
+  const ImVec2 c = center(a, b);
+  note_zone(z, c, w, false);
+  card_row(game_.zone_cards(viewer_, z), c, b.x - a.x, w, CardOpt{});
+}
+
+// 손가락으로 끌어서 스크롤(ImGui는 휠·스크롤 막대뿐이다). 누른 곳의 스크롤되는 창을 세로로 끄는 동안 그 창이 따라오고,
+// 끌기 시작하면 눌렀던 항목은 놓는다(목록을 밀었는데 눌리지 않게)
+void App::touch_scroll() {
+  ImGuiContext& g = *ImGui::GetCurrentContext();
+  const ImGuiIO& io = ImGui::GetIO();
+  if (ImGui::IsMouseClicked(0)) {
+    drag_window_ = 0;
+    ImGuiWindow* w = g.HoveredWindow;
+    while (w && w->ScrollMax.y <= 0 && (w->Flags & ImGuiWindowFlags_ChildWindow)) w = w->ParentWindow;
+    const bool on_bar = w && io.MousePos.x >= w->InnerRect.Max.x;
+    if (w && w->ScrollMax.y > 0 && !on_bar) drag_window_ = w->ID;
+    dragging_ = false;
+  }
+  if (!ImGui::IsMouseDown(0) || !drag_window_) return;
+  const ImVec2 d = ImGui::GetMouseDragDelta(0, 0);
+  if (!dragging_) {
+    if (std::abs(d.x) > ImGui::GetFontSize()) drag_window_ = 0;  // 가로로 끌었다(슬라이더 등)
+    if (std::abs(d.y) < ImGui::GetFontSize() * 0.6f) return;
+    dragging_ = drag_window_ != 0;
+    if (dragging_) ImGui::ClearActiveID();
+  }
+  if (ImGuiWindow* w = dragging_ ? ImGui::FindWindowByID(drag_window_) : nullptr)
+    ImGui::SetScrollY(w, std::clamp(w->Scroll.y - io.MouseDelta.y, 0.0f, w->ScrollMax.y));
+}
+
+}  // namespace wxframe

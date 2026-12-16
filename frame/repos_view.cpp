@@ -1,6 +1,8 @@
 // 메뉴의 저장소 칸(받기 상태·토큰·다시 받기)과 비공개 저장소 토큰 입력 창
 #include <imgui.h>
 
+#include <algorithm>
+
 #include "auth.h"
 #include "view.h"
 
@@ -118,8 +120,12 @@ void App::draw_auth_popup() {
   ImGui::Text("%s", auth_.name.c_str());
   ImGui::TextDisabled("%s", auth_.key.c_str());
   if (!auth_.message.empty()) ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), "%s", auth_.message.c_str());
+  ImGui::PushTextWrapPos(std::min(ImGui::GetFontSize() * 60, ImGui::GetIO().DisplaySize.x * 0.94f));  // 세로 화면에서 잘리지 않게
   ImGui::TextUnformatted(wxstr(1394));
-  ImGui::TextDisabled(wxstr(1393));
+#ifdef _WIN32
+  ImGui::TextDisabled(wxstr(1393));  // Windows 자격 증명 관리자
+#endif
+  ImGui::PopTextWrapPos();
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 28);
   if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
   const bool enter = ImGui::InputText("##token", auth_.token, sizeof auth_.token,

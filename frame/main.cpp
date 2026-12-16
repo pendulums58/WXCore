@@ -141,8 +141,8 @@ int main(int argc, char** argv) {
   SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #ifdef __ANDROID__
   flags |= SDL_WINDOW_FULLSCREEN;  // 상태 표시줄을 가린다
-  // 가로 고정. 크기를 바꿀 수 있는 창이면 SDL이 매니페스트의 방향을 「아무 방향」으로 덮어쓴다
-  SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+  // 세로 고정(덱 편집만 가로, 아래 루프). 크기를 바꿀 수 있는 창이면 SDL이 매니페스트의 방향을 「아무 방향」으로 덮어쓴다
+  SDL_SetHint(SDL_HINT_ORIENTATIONS, "Portrait");
 #endif
   int win_w = 1600, win_h = 960;
   for (int i = 1; i < argc; ++i) {
@@ -157,7 +157,7 @@ int main(int argc, char** argv) {
     return 1;
   }
   SDL_SetRenderVSync(renderer, 1);
-  SDL_SetWindowMinimumSize(window, 1024, 640);  // 이보다 작으면 장 글자가 겹친다
+  if (win_w >= win_h) SDL_SetWindowMinimumSize(window, 1024, 640);  // 이보다 작으면 장 글자가 겹친다
 
   // 코어 DLL: 저장소 코어가 버전이 맞으면 그것, 아니면 동봉 코어
   wxframe::CoreInfo core;
@@ -180,6 +180,8 @@ int main(int argc, char** argv) {
     scale = std::min({scale, std::max(pw, ph) / 1024.0f, std::min(pw, ph) / 640.0f});
   }
 #endif
+  for (int i = 1; i + 1 < argc; ++i)  // --scale: 폰 배율로 그려 본다(--size 1080x2340 --scale 1.6875, 화면 확인용)
+    if (std::string(argv[i]) == "--scale") scale = std::stof(argv[i + 1]);
   const float font_size = 17.0f * (scale > 0 ? scale : 1.0f);  // 글꼴은 App이 카드 DB를 연 뒤에 만든다(DB에 쓰인 글자를 담는다)
   ImGui::StyleColorsDark();
   wxframe::theme::init_style();  // 유리판 + 회로 테마(theme.h). 프리셋은 설정을 읽을 때 다시 칠한다
@@ -284,6 +286,9 @@ int main(int argc, char** argv) {
       if (a == "--preview" && i + 1 < argc) app.set_preview(static_cast<uint32_t>(std::stoul(argv[++i])));
     }
     bool done = font_checked;
+#ifdef __ANDROID__
+    bool landscape = false;
+#endif
     while (!done) {
       SDL_Event e;
       while (SDL_PollEvent(&e)) {
@@ -302,6 +307,19 @@ int main(int argc, char** argv) {
         if (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(window)) done = true;
       }
       if (app.quit_requested()) done = true;
+#ifdef __ANDROID__
+      // 대전 중의 뒤로 버튼은 앱을 나가지 않고 창을 닫는다(back_out)
+      SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, app.in_battle() ? "1" : "0");
+      if (app.wants_landscape() != landscape) {
+        landscape = !landscape;
+        SDL_SetHint(SDL_HINT_ORIENTATIONS, landscape ? "LandscapeLeft LandscapeRight" : "Portrait");
+        // SDL은 크기 조절 여부가 바뀔 때 방향 힌트를 다시 읽는다
+        SDL_SetWindowResizable(window, false);
+        SDL_SetWindowResizable(window, true);
+      }
+      if (SDL_Rect r; SDL_GetWindowSafeArea(window, &r))
+        app.set_safe_area(static_cast<float>(r.y), io.DisplaySize.y - static_cast<float>(r.y + r.h));
+#endif
       if (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) {
         SDL_Delay(10);
         continue;

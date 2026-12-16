@@ -92,6 +92,10 @@ void slot_rect(ImDrawList* dl, ImVec2 c, ImVec2 size, ImU32 fill) {
 
 }  // namespace
 
+void App::glow_rect(ImVec2 a, ImVec2 b, bool select) {
+  ImGui::GetWindowDrawList()->AddRect(a, b, glow(select ? kSelectGlow : kActGlow), 6.0f, 0, 3.0f);
+}
+
 void App::toggle_pick(uint32_t handle) {
   auto it = std::find(picks_.begin(), picks_.end(), handle);
   if (it != picks_.end()) {
@@ -239,17 +243,17 @@ void App::draw_end_dialog() {
   ImGui::Separator();
   const bool can_save = game_.has_record();
   ImGui::BeginDisabled(!can_save);
-  ImGui::SetNextItemWidth(360);
+  ImGui::SetNextItemWidth(px(360));
   ImGui::InputText(wxstr(1627), end_name_, sizeof end_name_);
   bool close = false;
-  if (ImGui::Button(wxstr(1628), ImVec2(170, 0))) {
+  if (ImGui::Button(wxstr(1628), ImVec2(px(170), 0))) {
     std::string path;
     if (game_.save_record(end_name_, path, end_error_)) close = true;
     else end_error_ = wxstr(1261) + end_error_;
   }
   ImGui::EndDisabled();
   ImGui::SameLine();
-  if (ImGui::Button(wxstr(1629), ImVec2(170, 0))) close = true;
+  if (ImGui::Button(wxstr(1629), ImVec2(px(170), 0))) close = true;
   if (!end_error_.empty()) ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "%s", end_error_.c_str());
   if (close) {
     ImGui::CloseCurrentPopup();
@@ -290,20 +294,20 @@ void App::draw_exit_button(ImVec2 right_top) {
   const bool can_surrender = my_seat() >= 0;
   if (can_surrender) {
     ImGui::SetCursorScreenPos(ImVec2(exit_x - ImGui::CalcTextSize(wxstr(1631)).x - pad - 8, right_top.y));
-    if (ImGui::SmallButton(wxstr(1631))) ImGui::OpenPopup("##surrender");
+    if (portrait() ? ImGui::Button(wxstr(1631)) : ImGui::SmallButton(wxstr(1631))) ImGui::OpenPopup("##surrender");
   }
   ImGui::SetCursorScreenPos(ImVec2(exit_x, right_top.y));
-  const bool exit = ImGui::SmallButton(label);
+  const bool exit = portrait() ? ImGui::Button(label) : ImGui::SmallButton(label);
   // 온라인 대전 중에 나가기·방으로는 항복으로(docs/server-design.md 6)
   if (exit && can_surrender && online()) ImGui::OpenPopup("##surrender");
   if (ImGui::BeginPopupModal("##surrender", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoTitleBar)) {
     ImGui::TextUnformatted(wxstr(1632));
-    if (ImGui::Button(wxstr(1631), ImVec2(120, 0))) {
+    if (ImGui::Button(wxstr(1631), ImVec2(px(120), 0))) {
       surrender_now();
       ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    if (ImGui::Button(wxstr(1077), ImVec2(120, 0))) ImGui::CloseCurrentPopup();
+    if (ImGui::Button(wxstr(1077), ImVec2(px(120), 0))) ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
   }
   if (!exit || (can_surrender && online())) return;
@@ -337,7 +341,10 @@ void App::draw_middle_bar(ImVec2 a, ImVec2 b) {
       {WX_PHASE_UP, wxstr(1167)},     {WX_PHASE_DRAW, wxstr(1166)},   {WX_PHASE_ENA, wxstr(1152)}, {WX_PHASE_GROW, wxstr(1128)},
       {WX_PHASE_MAIN, wxstr(1034)}, {WX_PHASE_ATTACK, wxstr(1033)}, {WX_PHASE_END, wxstr(1165)}};
   float px = a.x + 12 + ImGui::CalcTextSize(buf).x + 20;
-  const bool compact = b.x - a.x < 1000;  // 좁으면 지금 페이즈만
+  const ClockState* clock = host_ && host_->is_open() ? &host_->clock() : guest_ ? &guest_->clock() : nullptr;
+  const bool tall = portrait();
+  // 좁으면 지금 페이즈만(세로 화면은 가운데에 시계·승자가 겹칠 때만)
+  const bool compact = tall ? game_.ended() || (clock && clock->on) : b.x - a.x < 1000;
   for (const auto& [bit, name] : kPhases) {
     const bool now = g.phase == bit;
     if (compact && !now) continue;
@@ -349,13 +356,13 @@ void App::draw_middle_bar(ImVec2 a, ImVec2 b) {
   if (game_.ended()) {
     std::snprintf(buf, sizeof buf, wxstr(1164), game_.winner() + 1);
     text_center(dl, fs * 1.2f, ImVec2((a.x + b.x) / 2, (a.y + b.y) / 2), IM_COL32(255, 215, 60, 255), buf);
-  } else if (const ClockState* c = host_ && host_->is_open() ? &host_->clock() : guest_ ? &guest_->clock() : nullptr; c && c->on) {
+  } else if (const ClockState* c = clock; c && c->on) {
     // 시간 제한: 가운데에 「P1 2:41  P2 3:00」. 고르는 사람은 밝게, 30초 아래는 빨갛게
     for (int p = 0; p < 2; ++p) {
       const int s = (std::max(0, c->left_ms[p]) + 999) / 1000;
       std::snprintf(buf, sizeof buf, "P%d %d:%02d", p + 1, s / 60, s % 60);
       const ImU32 col = s <= 30 && c->player == p ? IM_COL32(255, 90, 90, 255) : c->player == p ? kText : kFaint;
-      text_center(dl, fs * 1.1f, ImVec2((a.x + b.x) / 2 + (p ? 70.0f : -70.0f), (a.y + b.y) / 2), col, buf);
+      text_center(dl, fs * 1.1f, ImVec2((a.x + b.x) / 2 + (p ? this->px(70.0f) : -this->px(70.0f)), (a.y + b.y) / 2), col, buf);
     }
   }
   // 오른쪽 버튼
@@ -368,11 +375,13 @@ void App::draw_middle_bar(ImVec2 a, ImVec2 b) {
     x -= 6;
     return ImGui::Button(label, ImVec2(w, bh));
   };
+  if (tall && button("  ≡  ")) open_sheet();  // 로그·설정·항복
   if (game_.practice() && !game_.replaying() && button(wxstr(1163))) {
     if (ai_active()) ai_undo();
     else game_.undo();
     picks_.clear();
   }
+  if (tall) return;  // 지금 할 일은 패 위의 줄에(portrait.cpp)
   // 페이즈 줄과 오른쪽 버튼 사이: 지금 할 일
   draw_bar_request(ImVec2(px + 16, a.y), ImVec2(x - 16, b.y));
 }
@@ -382,8 +391,11 @@ void App::draw_bar_request(ImVec2 a, ImVec2 b) {
   const auto& req = game_.request();
   if (!req || b.x <= a.x) return;
   const Request r = *req;  // 응답하면 요청이 바뀌므로 복사해 둔다
-  const float bh = b.y - a.y - 8;
-  ImGui::SetCursorScreenPos(ImVec2(a.x, a.y + 4));
+  const bool tall = portrait();
+  const float line2 = a.y + ImGui::GetFrameHeight();  // 세로 화면은 두 줄: 안내, 그 아래 버튼
+  const float bh = tall ? b.y - line2 - 6 : b.y - a.y - 8;
+  bool first = true;
+  ImGui::SetCursorScreenPos(ImVec2(a.x, tall ? a.y : a.y + 4));
   ImGui::PushClipRect(a, b, true);
   ImGui::AlignTextToFramePadding();
   if (!mine(r)) {
@@ -392,9 +404,12 @@ void App::draw_bar_request(ImVec2 a, ImVec2 b) {
     return;
   }
   auto button = [&](const char* label, bool enabled = true) {
-    ImGui::SameLine();
+    if (tall && first) ImGui::SetCursorScreenPos(ImVec2(a.x, line2));
+    else ImGui::SameLine();
+    first = false;
     ImGui::BeginDisabled(!enabled);
-    const bool pressed = ImGui::Button(label, ImVec2(0, bh));
+    const bool pressed =
+        ImGui::Button(label, ImVec2(tall ? std::max(px(100), ImGui::CalcTextSize(label, nullptr, true).x + px(24)) : 0, bh));
     ImGui::EndDisabled();
     return pressed;
   };
@@ -621,6 +636,7 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   const FieldModel& m = game_.model(viewer_);
   const wx_player_info& info = m.player(p);
   const float fs = ImGui::GetFontSize(), pad = fs * 0.5f;
+  const bool strip = hi.y - lo.y < fs * 3.2f;  // 낮은 칸(세로 화면): 프사·이름·코인·수치·배지를 한 줄에
   // 프사(있을 때): 칸이 넓으면 신분증처럼 왼쪽에 정사각형, 정보는 오른쪽(정보 칸은 글자 8자 남짓).
   // 좁으면(창이 좁아 장 바깥 자리가 없다) 위에 정사각형, 정보는 그 아래
   const std::string avatar = player_avatar(p);
@@ -630,22 +646,28 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   if (!avatar.empty()) {
     av = std::min(hi.y - lo.y - pad, hi.x - lo.x - pad * 1.5f - info_w);
     side = av >= fs * 3;
+    if (strip) av = hi.y - lo.y - pad, side = true;
     if (!side) av = std::max(0.0f, std::min(hi.x - lo.x - pad, (hi.y - lo.y) * 0.5f));
   }
   if (av > 0) draw_avatar(dl, avatar, ImVec2(lo.x + pad / 2, lo.y + pad / 2), ImVec2(lo.x + pad / 2 + av, lo.y + pad / 2 + av));
-  const float x0 = side ? lo.x + av + pad * 1.5f : lo.x + pad;  // 정보 칸 왼쪽
+  float x0 = side ? lo.x + av + pad * 1.5f : lo.x + pad;  // 정보 칸 왼쪽
   const float w = hi.x - x0 + pad;                              // 정보 칸 너비(양쪽 여백 포함)
   float y = lo.y + (av > 0 && !side ? av + pad : pad);
   auto line = [&](float size, ImU32 col, const std::string& s) {
-    dl->AddText(nullptr, fit_size(size, s, w - 2 * pad), ImVec2(x0, y), col, s.c_str());
-    y += size * 1.35f;
+    const float room = strip ? std::max(1.0f, std::min(fs * 8, hi.x - pad - x0)) : w - 2 * pad;
+    size = fit_size(size, s, room);
+    if (strip) y = (lo.y + hi.y - size) / 2;
+    dl->AddText(nullptr, size, ImVec2(x0, y), col, s.c_str());
+    if (strip) x0 += ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0, s.c_str()).x + pad;
+    else y += size * 1.35f;
   };
   std::string name = player_name(p);
   if (name.empty()) name = "P" + std::to_string(p + 1);
   line(fs, p == viewer_ ? IM_COL32(120, 200, 255, 255) : IM_COL32(255, 140, 120, 255), name);
 
   // 코인: 상한 5개 자리, 가진 만큼 밝게
-  const float icon = std::min(fs * 1.3f, (w - 2 * pad) / 5.4f);
+  const float icon = std::min(fs * (strip ? 1.0f : 1.3f), (w - 2 * pad) / 5.4f);
+  if (strip) y = (lo.y + hi.y - icon) / 2;
   std::string coin_path;
   for (const auto& seg : icons_.split("《コインアイコン》"))
     if (!seg.image.empty()) coin_path = seg.image;
@@ -659,6 +681,7 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
       dl->AddCircleFilled(ImVec2((c0.x + c1.x) / 2, (c0.y + c1.y) / 2), icon * 0.42f,
                           have ? IM_COL32(230, 190, 70, 255) : IM_COL32(80, 80, 90, 120));
   }
+  if (strip) x0 += icon * 5.4f + pad;
   y += icon * 1.25f;
 
   line(fs * 0.85f, kFaint, wxstr(1150) + std::to_string(life) + wxstr(1149) + std::to_string(info.hand_limit));
@@ -684,8 +707,9 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   if (!badges.empty()) {
     const float bs = std::min(fs * 1.5f, (w - 2 * pad) / 5.6f), gap = bs * 0.22f;
     float x = x0;
+    if (strip) y = (lo.y + hi.y - bs) / 2;
     for (const Badge& bd : badges) {
-      if (x + bs > hi.x - pad) {  // 줄이 차면 다음 줄
+      if (!strip && x + bs > hi.x - pad) {  // 줄이 차면 다음 줄
         x = x0;
         y += bs + gap;
       }
@@ -700,6 +724,7 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
         ImGui::SetTooltip("%s", bd.tip.c_str());
       x += bs + gap;
     }
+    if (strip) x0 = x + pad;
     y += bs + gap;
   }
   // 플레이어가 얻은 【起】(「このゲームの間、あなたは以下の能力を得る」): 쓸 수 있으면 칸을 밝히고 누르면 고르기 창
@@ -716,13 +741,16 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
 }
 
 // 시그니·루리그·키 칸: 맨 위 카드 한 장
-void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
+void App::field_slot(int p, const char* name, ImVec2 c, float cw, ImVec2 cell) {
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const int z = game_.zone(static_cast<uint8_t>(p), name);
   const bool gate = z >= 0 && game_.model(viewer_).gate(static_cast<uint16_t>(z));
-  const float S = kSlot * cw;
-  slot_rect(dl, c, ImVec2(S, S), gate ? kGateFill : kSlotFill);
+  if (cell.x <= 0) cell = ImVec2(kSlot * cw, kSlot * cw);
+  const float S = std::min(cell.x, cell.y), bx = cell.x / 2, by = cell.y / 2;
+  slot_rect(dl, c, cell, gate ? kGateFill : kSlotFill);
   const auto cards = game_.zone_cards(viewer_, z);
+  // 다운한 카드가 좁은 칸을 넘지 않게
+  if (!cards.empty() && (game_.card(viewer_, cards.back()).flags & 1)) cw = std::min(cw, cell.x / kRatio);
   note_zone(z, c, cw, false);
   const float fs = ImGui::GetFontSize() * 0.8f;
   // 효과로 지워진 존: 칸에 X
@@ -744,9 +772,9 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
       if (o.kind == WX_ACT_PLAY_SIGNI && o.zone == z) choice = static_cast<int>(o.value);
   bool chosen = false;
   if (choice >= 0) {
-    ImGui::SetCursorScreenPos(ImVec2(c.x - S / 2, c.y - S / 2));
+    ImGui::SetCursorScreenPos(ImVec2(c.x - bx, c.y - by));
     ImGui::PushID(name);
-    chosen = ImGui::InvisibleButton("zone", ImVec2(S, S));
+    chosen = ImGui::InvisibleButton("zone", cell);
     ImGui::PopID();
   }
   CardOpt opt;
@@ -754,9 +782,9 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
   // 【トラップ】: 칸 왼쪽 아래, 【シード】: 오른쪽 아래에 작게. 겹치면 이쪽이 눌리게 먼저 넣고, 시그니 위에 다시 그린다
   const uint32_t trap = z >= 0 ? game_.model(viewer_).trap(static_cast<uint16_t>(z)) : 0;
   const float tw = cw * 0.34f;
-  const ImVec2 tc(c.x - S / 2 + tw * 0.55f, c.y + S / 2 - tw * kRatio * 0.55f);
+  const ImVec2 tc(c.x - bx + tw * 0.55f, c.y + by - tw * kRatio * 0.55f);
   const uint32_t seed = z >= 0 ? game_.model(viewer_).seed(static_cast<uint16_t>(z)) : 0;
-  const ImVec2 sc(c.x + S / 2 - tw * 0.55f, tc.y);
+  const ImVec2 sc(c.x + bx - tw * 0.55f, tc.y);
   // 【マジックボックス】: 가운데 아래
   const uint32_t box = z >= 0 ? game_.model(viewer_).magicbox(static_cast<uint16_t>(z)) : 0;
   const ImVec2 bxc(c.x, tc.y);
@@ -766,14 +794,14 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
   // 그 밖의 뒷면 층(효과로 뒷면이 된 카드·오리카 층): 칸 위쪽에 가로로
   const auto others = z >= 0 ? game_.model(viewer_).layers(static_cast<uint16_t>(z)) : std::vector<std::pair<uint32_t, uint32_t>>{};
   auto other_at = [&](size_t i) {
-    return ImVec2(c.x + (static_cast<float>(i) - (others.size() - 1) / 2.0f) * tw * 1.1f, c.y - S / 2 + tw * kRatio * 0.55f);
+    return ImVec2(c.x + (static_cast<float>(i) - (others.size() - 1) / 2.0f) * tw * 1.1f, c.y - by + tw * kRatio * 0.55f);
   };
   for (size_t i = 0; i < others.size(); ++i) card_widget(others[i].second, other_at(i), tw, CardOpt{});
   if (!cards.empty()) card_widget(cards.back(), c, cw, opt);
   // 키를 여러 장 낼 수 있을 때(夢限 -Ｐ-): 맨 위 키만 그리고 장 수 배지를 누르면 모두 펼쳐 본다
   if (cards.size() > 1) {
     const std::string label = zone_label(name) + " " + std::to_string(cards.size()) + wxstr(1140);
-    const ImVec2 bc(c.x, c.y + S / 2 - fs * 0.7f);
+    const ImVec2 bc(c.x, c.y + by - fs * 0.7f);
     badge(dl, fs, bc, IM_COL32(0, 0, 0, 200), label);
     const float bw = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, label.c_str()).x + fs;
     ImGui::SetCursorScreenPos(ImVec2(bc.x - bw / 2, bc.y - fs * 0.7f));
@@ -794,17 +822,17 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw) {
   set_layer(seed, sc, IM_COL32(90, 210, 110, 255));
   set_layer(box, bxc, IM_COL32(200, 90, 200, 255));
   for (size_t i = 0; i < others.size(); ++i) set_layer(others[i].second, other_at(i), IM_COL32(120, 170, 230, 255));
-  if (gate) badge(dl, fs, ImVec2(c.x, c.y - S / 2 + fs * 0.6f), IM_COL32(120, 60, 170, 230), "ゲート");
+  if (gate) badge(dl, fs, ImVec2(c.x, c.y - by + fs * 0.6f), IM_COL32(120, 60, 170, 230), "ゲート");
   // 【ウィルス】: 칸 위쪽 배지(【ゲート】가 있으면 그 아래). 아래쪽은 파워 표시 자리라 피한다
   if (z >= 0 && game_.model(viewer_).virus(static_cast<uint16_t>(z)))
-    badge(dl, fs, ImVec2(c.x, c.y - S / 2 + fs * (gate ? 2.0f : 0.6f)), IM_COL32(40, 140, 60, 230), "ウィルス");
+    badge(dl, fs, ImVec2(c.x, c.y - by + fs * (gate ? 2.0f : 0.6f)), IM_COL32(40, 140, 60, 230), "ウィルス");
   // 【ハスターリク】: 아래쪽은 파워 자리라 위쪽 배지 줄에 이어서
   if (z >= 0 && game_.model(viewer_).hastur(static_cast<uint16_t>(z))) {
     const bool virus = game_.model(viewer_).virus(static_cast<uint16_t>(z));
-    badge(dl, fs, ImVec2(c.x, c.y - S / 2 + fs * (0.6f + 1.4f * ((gate ? 1 : 0) + (virus ? 1 : 0)))), IM_COL32(150, 40, 60, 230), "ハスターリク");
+    badge(dl, fs, ImVec2(c.x, c.y - by + fs * (0.6f + 1.4f * ((gate ? 1 : 0) + (virus ? 1 : 0)))), IM_COL32(150, 40, 60, 230), "ハスターリク");
   }
   if (choice >= 0)
-    dl->AddRect(ImVec2(c.x - S / 2, c.y - S / 2), ImVec2(c.x + S / 2, c.y + S / 2), glow(kZoneGlow), 6.0f, 0, 3.0f);
+    dl->AddRect(ImVec2(c.x - bx, c.y - by), ImVec2(c.x + bx, c.y + by), glow(kZoneGlow), 6.0f, 0, 3.0f);
   if (chosen) {
     place_handle_ = 0;
     game_.respond({static_cast<uint32_t>(choice)});
@@ -850,7 +878,8 @@ void App::pile(int p, const char* name, ImVec2 c, float cw, bool lrig_back) {
     open_zone_ = z;
     zone_focus_ = true;
   }
-  if (ImGui::IsItemHovered() && top.known) {
+  if (item_hovered() && top.known) {
+    hover_frame_ = ImGui::GetFrameCount();
     preview_cid_ = preview_idx_cid_ = top.cid;
     preview_idx_ = top.print;
     preview_handle_ = top.handle;
@@ -1000,10 +1029,11 @@ void App::card_widget(uint32_t handle, ImVec2 c, float w, const CardOpt& opt) {
       open_host();
     }
   }
-  if (ImGui::IsItemHovered() && info.known) {
+  if (item_hovered() && info.known) {
     preview_cid_ = preview_idx_cid_ = info.cid;
     preview_idx_ = info.print;
     preview_handle_ = handle;
+    hover_frame_ = ImGui::GetFrameCount();
   }
   ImGui::PopID();
 }
@@ -1048,14 +1078,14 @@ void App::draw_zone_window() {
   const ZoneMeta& zm = game_.zones()[open_zone_];
   bool open = true;
   const ImVec2 ds = ImGui::GetIO().DisplaySize;
-  ImGui::SetNextWindowSize(ImVec2(ds.x * 0.45f, ds.y * 0.45f), ImGuiCond_Appearing);
+  ImGui::SetNextWindowSize(ImVec2(ds.x * (portrait() ? 0.96f : 0.45f), ds.y * 0.45f), ImGuiCond_Appearing);
   ImGui::SetNextWindowPos(ImVec2(ds.x * 0.5f, ds.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
   if (zone_focus_) ImGui::SetNextWindowFocus();  // 이미 열려 있어도 다시 누르면 맨 앞으로
   zone_focus_ = false;
   const std::string title = "P" + std::to_string(zm.owner + 1) + " " + zone_label(zm.name) + "###zone";
   if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
     const auto all = game_.zone_cards(viewer_, open_zone_);
-    draw_thumbs(std::vector<uint32_t>(all.rbegin(), all.rend()), 90.0f);  // 위(마지막) 카드부터
+    draw_thumbs(std::vector<uint32_t>(all.rbegin(), all.rend()), px(90.0f));  // 위(마지막) 카드부터
     if (all.empty()) ImGui::TextDisabled(wxstr(1138));
   }
   ImGui::End();
@@ -1072,7 +1102,7 @@ void App::draw_host_window() {
   }
   bool open = true;
   const ImVec2 ds = ImGui::GetIO().DisplaySize;
-  ImGui::SetNextWindowSize(ImVec2(ds.x * 0.35f, ds.y * 0.4f), ImGuiCond_Appearing);
+  ImGui::SetNextWindowSize(ImVec2(ds.x * (portrait() ? 0.96f : 0.35f), ds.y * 0.4f), ImGuiCond_Appearing);
   ImGui::SetNextWindowPos(ImVec2(ds.x * 0.5f, ds.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
   if (host_focus_) ImGui::SetNextWindowFocus();
   host_focus_ = false;
@@ -1080,12 +1110,12 @@ void App::draw_host_window() {
   if (ImGui::Begin(title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
     if (!attached.empty()) {
       ImGui::Text(wxstr(1137), static_cast<int>(attached.size()));
-      draw_thumbs(attached, 90.0f);
+      draw_thumbs(attached, px(90.0f));
     }
     if (!under.empty()) {
       ImGui::Text(wxstr(1136), static_cast<int>(under.size()));
       std::reverse(under.begin(), under.end());  // 위 카드부터
-      draw_thumbs(under, 90.0f);
+      draw_thumbs(under, px(90.0f));
     }
   }
   ImGui::End();
@@ -1112,7 +1142,7 @@ bool App::option_card(uint32_t handle, float w) {
   const ImVec2 o = ImGui::GetCursorScreenPos();
   ImGui::PushID(static_cast<int>(handle));
   const bool pressed = ImGui::InvisibleButton("opt", ImVec2(w, h));
-  const bool hovered = ImGui::IsItemHovered();
+  const bool hovered = item_hovered();
   ImGui::PopID();
   const ImVec2 c(o.x + w / 2, o.y + h / 2);
   draw_card_face(info, c, w, false, false);
@@ -1122,6 +1152,7 @@ bool App::option_card(uint32_t handle, float w) {
       preview_cid_ = preview_idx_cid_ = info.cid;
       preview_idx_ = info.print;
       preview_handle_ = handle;
+      hover_frame_ = ImGui::GetFrameCount();
     }
   }
   return pressed;
@@ -1282,7 +1313,7 @@ void App::rich_text(const std::string& text, float width, ImU32 col) {
 void App::source_label(uint32_t handle) {
   const wx_card_info info = game_.card(viewer_, handle);
   ImGui::TextColored(ImVec4(0.95f, 0.8f, 0.45f, 1), "「%s」", game_.card_label(viewer_, handle).c_str());
-  if (ImGui::IsItemHovered() && info.known) {
+  if (item_hovered() && info.known) {
     preview_cid_ = preview_idx_cid_ = info.cid;
     preview_idx_ = info.print;
     preview_handle_ = handle;
@@ -1313,7 +1344,7 @@ void App::draw_ability_picker() {
     ImGui::TextColored(ImVec4(0.95f, 0.8f, 0.45f, 1), wxstr(1134));
     ImGui::TextDisabled(wxstr(1133));
   } else {
-    option_card(ability_handle_, 48.0f);
+    option_card(ability_handle_, px(48.0f));
     ImGui::SameLine();
     ImGui::BeginGroup();
     source_label(ability_handle_);
@@ -1325,9 +1356,9 @@ void App::draw_ability_picker() {
     const ReqOption& o = abilities[i];
     ImGui::PushID(static_cast<int>(i));
     if (i) ImGui::Separator();
-    if (o.desc && !game_.db().desc_text(o.desc).empty()) desc_text(o.desc, 420.0f);
+    if (o.desc && !game_.db().desc_text(o.desc).empty()) desc_text(o.desc, px(420.0f));
     else ImGui::Text("【起】 %zu", i + 1);
-    const bool pressed = ImGui::Button(wxstr(1132), ImVec2(140, 0));
+    const bool pressed = ImGui::Button(wxstr(1132), ImVec2(px(140), 0));
     ImGui::PopID();
     if (pressed) {
       ability_handle_ = 0;
@@ -1337,7 +1368,7 @@ void App::draw_ability_picker() {
     }
   }
   ImGui::Separator();
-  if (ImGui::Button(wxstr(1077), ImVec2(140, 0))) ability_handle_ = 0;
+  if (ImGui::Button(wxstr(1077), ImVec2(px(140), 0))) ability_handle_ = 0;
   ImGui::End();
 }
 
@@ -1349,7 +1380,10 @@ void App::draw_action_menu() {
     menu_handle_ = 0;
     return;
   }
-  ImGui::SetNextWindowPos(menu_pos_);
+  const ImVec2 ds = ImGui::GetIO().DisplaySize;
+  const bool tall = portrait();
+  ImGui::SetNextWindowPos(menu_pos_, 0, tall ? ImVec2(menu_pos_.x > ds.x / 2 ? 1.0f : 0.0f, menu_pos_.y > ds.y / 2 ? 1.0f : 0.0f) : ImVec2(0, 0));
+  if (tall) ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(8), px(20)));
   ImGui::SetNextWindowFocus();
   ImGui::Begin("##act", nullptr,
                ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove |
@@ -1396,6 +1430,7 @@ void App::draw_action_menu() {
   const bool hovered =
       ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
   ImGui::End();
+  if (tall) ImGui::PopStyleVar();
   // 바깥을 누르면 닫는다(메뉴를 연 클릭은 빼고)
   if (menu_handle_ && !hovered && ImGui::IsMouseClicked(0) && ImGui::GetFrameCount() != menu_frame_) menu_handle_ = 0;
 }
@@ -1538,7 +1573,7 @@ void App::update_fx() {
       // 대상: 장의 그 카드에 깜빡이는 테두리. 모드·선언: 알아서 사라지는 알림
       for (uint32_t h : f.targets) target_until_[h] = now + 1.8;
       // SD 캐릭터를 골랐으면 양쪽의 대상·모드·선언을 모두 그 말풍선에(알림 창 설정과 상관없이)
-      if (!sd_.empty()) {
+      if (!sd_.empty() && !portrait()) {
         Toast t{f.who, f.cid, {}, now};
         std::string targets, modes;
         for (uint32_t c : f.target_cids) targets += (targets.empty() ? "" : ", ") + card_name(c);
@@ -1574,7 +1609,7 @@ void App::update_fx() {
     }
     if (f.handle) glow_until_[f.handle] = now + 1.4;
     // 발동 대사는 대사 파일에 activate_me·activate_opp가 있을 때만
-    if (!sd_.empty())
+    if (!sd_.empty() && !portrait())
       if (std::string s = dialogue(f.who == viewer_ ? "activate_me" : "activate_opp", {{"card", card_name(f.cid)}}); !s.empty()) {
         speech_.push_back(Toast{f.who, f.cid, std::move(s), now, true});
         if (speech_.size() > 4) speech_.erase(speech_.begin());
@@ -1626,7 +1661,7 @@ void App::draw_fx() {
   {
     constexpr float kFadeIn = 0.15f, kHold = 2.6f, kEnd = 3.0f;
     std::erase_if(toasts_, [&](const Toast& t) { return now - t.t0 > kEnd; });
-    const float width = std::min(fw * 0.55f, ImGui::GetFontSize() * 28), pad = 8;
+    const float width = std::min(fw * (portrait() ? 0.9f : 0.55f), ImGui::GetFontSize() * 28), pad = 8;
     float y = field_min_.y + fh * 0.04f;
     for (const Toast& t : toasts_) {
       const float e = static_cast<float>(now - t.t0);

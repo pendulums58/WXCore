@@ -15,12 +15,12 @@
         android:hardwareAccelerated="true"
         android:extractNativeLibs="true"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
-        <!-- 가로 고정(세로는 실기기에서 본 뒤에 판단, docs/progress.md) -->
+        <!-- 세로 고정(사용자 결정 2026-12-16). 덱 편집만 가로로 돌린다(frame/main.cpp) -->
         <activity
             android:name=".BatoruActivity"
             android:exported="true"
             android:launchMode="singleInstance"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="portrait"
             android:configChanges="layoutDirection|locale|fontScale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

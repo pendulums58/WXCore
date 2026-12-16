@@ -58,6 +58,9 @@ class App {
   void dev_join(const std::string& ip, int port);
   // 저장소 받기를 시작한다(config/configs.json). 화면 확인용 실행에서는 부르지 않는다
   void start_repos();
+  bool in_battle() const { return game_.running(); }
+  bool wants_landscape() const { return !game_.running() && screen_ == Screen::DeckEdit; }  // 폰: 덱 편집은 아직 가로 배치뿐
+  void set_safe_area(float top, float bottom) { safe_top_ = top, safe_bottom_ = bottom; }  // 펀치홀·내비게이션 바
   bool quit_requested() const { return quit_; }  // 업데이트 뒤 다시 시작
   // 화면 글꼴에 담을 글자(카드 DB의 이름·문장). 카드 DB를 다시 읽었으면 take_font_rebuild가 한 번 true
   std::string font_text() { return db_.all_text() + wxstr_all_text(); }
@@ -172,6 +175,19 @@ class App {
   };
   void draw_field(ImVec2 pos, ImVec2 size);
   void draw_middle_bar(ImVec2 a, ImVec2 b);
+  // 세로 화면(portrait.cpp, 폰). 창이 세로로 길면 이 배치를 쓴다
+  bool portrait() const;
+  float px(float v) const;  // 픽셀로 적은 크기: 세로 화면에서는 글꼴 배율만큼 키운다
+  void draw_battle_portrait(ImVec2 size);
+  void portrait_side(int p, ImVec2 origin, const float (&rows)[4], float U);
+  void portrait_pile(int p, const char* name, ImVec2 a, ImVec2 b, bool lrig_back);
+  void portrait_hand(int p, ImVec2 a, ImVec2 b);
+  void portrait_card_strip(ImVec2 a, ImVec2 b);
+  void open_sheet();
+  bool item_hovered() const;  // 손가락을 뗀 자리는 올려 둔 것으로 치지 않는 IsItemHovered
+  void draw_sheet(ImVec2 pos, ImVec2 size);
+  void touch_scroll();
+  void glow_rect(ImVec2 a, ImVec2 b, bool select);  // 고를 수 있음(select)·행동할 수 있음 테두리
   void draw_side(int p, ImVec2 mid, float s, float cw);
   void player_panel(int p, ImVec2 lo, ImVec2 hi, int life);
   void cost_icons(const char* label, const std::string& cost, uint8_t card_color);
@@ -185,7 +201,7 @@ class App {
   // 어시스턴트 대사: sd/dialogue/<그림 이름>.txt의 「key = 문장」에서 {이름}·{이름|조사}를 채운 것. 그 key가 없으면 빈 문자열
   std::string dialogue(const std::string& key, const std::vector<std::pair<std::string, std::string>>& args);
   bool pick_picture(const char* id, const char* folder, std::string& cur, bool sd);  // 설정의 그림 고르기 칸. 바뀌면 true
-  void field_slot(int p, const char* name, ImVec2 c, float cw);
+  void field_slot(int p, const char* name, ImVec2 c, float cw, ImVec2 cell = {});  // cell: 칸 크기(없으면 정사각형)
   void pile(int p, const char* name, ImVec2 c, float cw, bool lrig_back);
   void card_row(const std::vector<uint32_t>& cards, ImVec2 c, float span, float w, const CardOpt& opt);
   void zone_button(int p, const char* name, ImVec2 c);
@@ -354,6 +370,11 @@ class App {
   std::vector<Toast> speech_;
   std::map<std::string, std::string> dialogue_;  // 지금 어시스턴트의 대사(key → 문장)
   std::string dialogue_for_ = "-";               // dialogue_를 읽은 sd_
+  float safe_top_ = 0, safe_bottom_ = 0;
+  bool sheet_open_ = false, sheet_focus_ = false;  // 세로 화면의 전문·로그·설정 창
+  int hover_frame_ = -1;                           // 카드 위에 있었던 마지막 프레임(길게 누르기)
+  ImGuiID drag_window_ = 0;                        // 손가락으로 끄는 창
+  bool dragging_ = false;
   int skin_pick_ = -1;                           // 설정 「화면」: 그림을 고르는 창의 자리(kSkins 번호)
   ImVec2 sd_lo_, sd_hi_;  // 이번 프레임 SD 캐릭터 칸(내 쪽 draw_side가 채운다)
   float sd_align_ = 0.0f;  // 칸 안 가로 위치(바깥쪽)

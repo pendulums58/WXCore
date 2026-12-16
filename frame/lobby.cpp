@@ -151,7 +151,7 @@ void App::draw_chat_bar(ImVec2 pos, ImVec2 size) {
   ImGui::PushStyleColor(ImGuiCol_WindowBg, field_bg_ ? IM_COL32(8, 10, 16, 140) : IM_COL32(12, 14, 22, 255));
   ImGui::Begin(wxstr(1307), nullptr,
                ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
-                   ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoBringToFrontOnFocus);
+                   ImGuiWindowFlags_NoTitleBar | (portrait() ? 0 : ImGuiWindowFlags_NoBringToFrontOnFocus));
   ImGui::PopStyleColor();
   ImGui::BeginChild("chat_lines", ImVec2(0, ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing()));
   for (const auto& c : chat_view_) {
