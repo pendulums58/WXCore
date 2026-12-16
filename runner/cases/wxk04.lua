@@ -72,3 +72,18 @@ case("カーニバル　－Ｋ－: 덱에서 「レベル４として扱って�
   local o = t:request().options
   t:expect(#o == 1 and o[1] == any, "≡コニプラ≡만")
 end)
+
+case("カーニバル　－Ｋ－: 센터 루리그가 얻은 엑시드 1로 내 시그니가 트래시의 시그니와 같은 카드가 된다", "WXK04-005 FAQ 4", function(t)
+  local center = base(t)
+  local k = t:put(t:no("WXK04-005"), 0, "key")
+  local u = t:put(LV0, 0, "lrig_trash")
+  t:put_under(u, center)
+  local mine = t:put(WS, 0, "signi_center")
+  local src = t:put(MID, 0, "trash")
+  t:begin(0, PHASE_ATTACK)
+  t:expect(t:wait(HINT_PRE_ATTACK))
+  t:expect(t:answer(t:action(ACT_ABILITY, center)), "엑시드 능력을 쓴다")
+  t:expect(until_hint(t, HINT_PRE_ATTACK, HINT_ATTACK_SIGNI))
+  t:expect(t:power(mine) == 9000 and t:level(mine) == 3, "같은 카드 " .. t:power(mine) .. " " .. t:level(mine))
+  t:expect(t:is_in(u, 0, "lrig_trash"))
+end)
