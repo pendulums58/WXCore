@@ -600,6 +600,7 @@ Copilot 점검 보고서를 검증해 맞는 것만 고쳤다. 틀려서 안 한
 | 2026-12-14 | 미결 룰 두 건 확정: WX24-P2-014 るう子 「夢限の理」의 「このターン、対戦相手はダメージを受けない」는 조건과 따로 늘 붙는다(지금 그대로). `EFFECT_NO_OPP_POWER`는 시그니 자신에게 인쇄된 수정도 그 시그니 컨트롤러의 효과라 막는다(calc.cpp의 own 예외 없앰, 상대 緑子//フェゾーネ의 ＋4000도 ハナレ가 막는다). 케이스 2개 | 사용자 |
 | 2026-12-15 | 안드로이드 판 시작(사용자 결정): 플랫폼은 안드로이드만(iOS 나중), 지금 프레임(SDL3 + ImGui)을 그대로 빌드해 실기기에서 본 뒤 화면 방식(전부 재사용 / 불편한 화면만 모바일용 / 전용 프레임)을 정한다. 가로 먼저, 세로는 그 뒤. `tools/android_build.ps1`(Gradle 없이 vcpkg `arm64-android` + javac·d8·aapt2·apksigner, 풀버전 zip에서 exe·dll을 뺀 것 + `cacert.pem`을 `assets/data.zip`으로) → `dist/BatoruPath-<버전>.apk`. 패키지 `io.github.pendulums58.batorupath`, minSdk 28(vcpkg triplet), 데이터 폴더 = `Android/data/<패키지>/files`(자바가 APK를 깔 때마다 data.zip을 풀고, 네이티브는 `/proc/self/cmdline`·uid로 같은 경로를 구한다. 문구를 정적 초기화에서 읽어서 `main`보다 먼저여야 한다), 코어는 동봉 `libwxcore.so`만(저장소 코어 안 씀), 클라이언트 자동 업데이트 끔(APK 재설치), 토큰은 내부 저장소 파일, 글꼴은 시스템 Noto Sans CJK, 배율은 1024x640이 들어가게 낮춤. 에뮬레이터(안드로이드 14, arm64 번역)에서 메뉴·코어 로드·코어 저장소 받기(HTTPS)·화면 키보드까지 확인 | 사용자 |
 | 2026-12-16 | 폰 대전 화면은 **세로**(듀얼링크스식, 사용자 결정). 코어·PC 화면은 그대로 두고 `frame/portrait.cpp`가 배치만 따로 한다. 창이 세로로 길면 이 배치를 쓴다(PC에서 확인: `--size 1080x2340 --scale 1.6875`). 치어 존을 쓰면 키 칸이 치어 존이 되고 키는 체크 칸을 나눠 쓴다. 덱 편집은 세로 배치를 만들 때까지 가로로 돌린다 |
+| 2026-12-16 | 모바일 판 표시 이름은 **BattlePathM**, 패키지 이름은 `io.github.pendulums58.batorupath` 그대로(사용자 결정). 레포는 나누지 않는다: 폰 전용은 `frame/portrait.cpp`·`android/`뿐이고 나머지는 PC와 같은 코드 |
 
 ## 아직 안 한 것
 
