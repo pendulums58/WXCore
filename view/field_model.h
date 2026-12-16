@@ -38,6 +38,7 @@ class FieldModel {
   const std::vector<uint32_t>& zone(uint16_t z) const;
   // host의 붙은 카드(attached) 또는 아래 카드(놓인 순서대로)
   static constexpr uint32_t kAttachedFlag = 256, kSetFlag = 512, kSeedFlag = 1024, kMagicBoxFlag = 2048, kLayerFlag = 8192;
+  static constexpr uint32_t kDerivedFlags = 8 | 16;  // 크로스·ドライブ状態: 코어가 물을 때 계산해서 넣는 비트(MSG_FLAGS에는 없다)
   uint32_t trap(uint16_t z) const;  // 【トラップ】 handle. 없으면 0
   uint32_t seed(uint16_t z) const;  // 【シード】 handle. 없으면 0
   uint32_t magicbox(uint16_t z) const;  // 【マジックボックス】 handle. 없으면 0

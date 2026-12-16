@@ -169,6 +169,7 @@ class Game {
   // 메시지 하나를 로그 줄로. 로그에 남기지 않는 메시지면 text가 빈 줄
   LogLine describe(int view, const uint8_t* m, size_t len);
   void add_log(int view, LogLine line);
+  void log_states(int view, const std::map<uint32_t, uint32_t>& before);  // 동결·ドライブ状態가 바뀐 카드를 로그에
   // MSG_CHOICE를 그 효과의 발동 줄에 붙인다. 발동 줄이 아직 없으면(아츠는 확정 → 대상 → 발동 순) 모아 뒀다가 붙인다
   void attach_choice(int view, int who, uint32_t desc, const LogLine& add);
   // 메시지에 붙는 효과음 자리(없으면 nullptr)

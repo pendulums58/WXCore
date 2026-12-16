@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <tuple>
 
 #include "view.h"
 
@@ -980,8 +981,13 @@ void App::card_widget(uint32_t handle, ImVec2 c, float w, const CardOpt& opt) {
     badge(dl, fs, ImVec2(c.x + box.x / 2 - fs, c.y - box.y / 2 + fs * 0.8f), IM_COL32(60, 60, 80, 230),
           "+" + std::to_string(info.n_under));
 
-  if (info.flags & 16)  // ドライブ状態
-    badge(dl, fs, ImVec2(c.x, c.y - box.y / 2 + fs * 0.8f), IM_COL32(170, 60, 40, 230), "ドライブ");
+  // 상태: ドライブ状態, 동결(얼음색 테두리는 draw_card_face)
+  float state_y = c.y - box.y / 2 + fs * 0.9f;
+  for (const auto& [bit, label, col] : {std::tuple(16u, wxstr(1673), IM_COL32(190, 60, 40, 240)), std::tuple(2u, wxstr(1674), IM_COL32(30, 110, 200, 240))})
+    if (info.flags & bit) {
+      badge(dl, fit_size(fs * 1.2f, label, box.x * 0.8f), ImVec2(c.x, state_y), col, label);
+      state_y += fs * 1.6f;
+    }
   if (info.n_attached)  // 붙은 카드(【アクセ】)
     badge(dl, fs, ImVec2(c.x - box.x / 2 + fs, c.y - box.y / 2 + fs * 0.8f), IM_COL32(40, 110, 60, 230),
           "@" + std::to_string(info.n_attached));
@@ -1116,8 +1122,11 @@ void App::draw_card_face(ImDrawList* dl, const wx_card_info& c, ImVec2 ctr, floa
     dl->AddPolyline(in, 4, lrig_back ? IM_COL32(200, 140, 220, 160) : IM_COL32(130, 160, 230, 160), ImDrawFlags_Closed, 1.5f);
     dl->AddCircle(ctr, w * 0.22f, lrig_back ? IM_COL32(200, 140, 220, 200) : IM_COL32(130, 160, 230, 200), 0, 2.0f);
   }
-  if (c.flags & 2) dl->AddQuadFilled(q[0], q[1], q[2], q[3], IM_COL32(80, 170, 255, 90));  // 동결
   dl->AddPolyline(q, 4, IM_COL32(0, 0, 0, 200), ImDrawFlags_Closed, 1.0f);
+  if (c.flags & 2) {  // 동결
+    dl->AddQuadFilled(q[0], q[1], q[2], q[3], IM_COL32(80, 170, 255, 90));
+    dl->AddPolyline(q, 4, IM_COL32(150, 230, 255, 255), ImDrawFlags_Closed, std::max(3.0f, w * 0.05f));
+  }
 }
 
 // 더미를 펼쳐 보는 창

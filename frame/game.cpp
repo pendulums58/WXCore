@@ -511,7 +511,16 @@ void Game::show(int v, const uint8_t* m, size_t len) {
     const uint32_t signi = r.get(1), lrig = r.get(1);
     if (signi < shown_[v].barrier(p, 0) || lrig < shown_[v].barrier(p, 1)) count_sound = "barrier_guard";
   }
+  // 동결·드라이브는 알리는 메시지가 따로 없다: 장의 카드 상태를 전후로 비교한다
+  std::map<uint32_t, uint32_t> states;
+  const bool watch = v < 3 && (type == WX_MSG_FLAGS || type == kMsgUpdate);
+  if (watch)
+    for (const ZoneMeta& z : zones_)
+      if (starts_with(z.name, "signi") || starts_with(z.name, "lrig_center") || starts_with(z.name, "lrig_assist"))
+        for (uint32_t h : shown_[v].zone(z.id))
+          if (const wx_card_info* c = shown_[v].card(h)) states[h] = c->flags;
   if (v < 3) shown_[v].apply(m, len);  // 로그를 만들기 전에 장 모델부터
+  if (watch) log_states(v, states);
   if (type == WX_MSG_RESET) {
     fx_[v].clear();
     fx_mute_ = true;
@@ -635,6 +644,21 @@ void Game::attach_choice(int view, int who, uint32_t desc, const LogLine& add) {
   w.desc = desc;
   w.who = who;
   merge(w);
+}
+
+void Game::log_states(int view, const std::map<uint32_t, uint32_t>& before) {
+  for (const auto& [h, was] : before) {
+    const wx_card_info* c = shown_[view].card(h);
+    if (!c) continue;
+    LogLine l;
+    l.who = c->controller;
+    l.cid = c->cid;
+    const uint32_t on = c->flags & ~was, off = was & ~c->flags;
+    if (on & 16) l.text = wxstr(1670);
+    else if (on & 2) l.text = wxstr(1671);
+    else if ((off & 2) && (c->flags & 1) && shown_[view].game().phase == WX_PHASE_UP) l.text = wxstr(1672);
+    add_log(view, std::move(l));  // 글이 없으면 넣지 않는다
+  }
 }
 
 void Game::add_log(int view, LogLine line) {

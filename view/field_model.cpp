@@ -266,7 +266,8 @@ void FieldModel::apply(const uint8_t* m, size_t len) {
     }
     case WX_MSG_FLAGS: {
       const uint32_t h = r.get(4);
-      if (auto it = cards_.find(h); it != cards_.end()) it->second.flags = r.get(4);
+      // 크로스·ドライブ状態는 이 메시지에 없다(코어가 물을 때 계산한다): 지우지 않고 두면 바뀌었을 때 UPDATE가 고친다
+      if (auto it = cards_.find(h); it != cards_.end()) it->second.flags = (it->second.flags & kDerivedFlags) | r.get(4);
       break;
     }
     case WX_MSG_REVEAL: {
