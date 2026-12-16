@@ -73,6 +73,8 @@ void App::draw_deck_editor(ImVec2 size) {
 }
 
 void App::ed_new() {
+  ed_.recent.clear();
+  ed_.touched.clear();
   ed_.file = -1;
   ed_.deck = wxtest::DeckFile{};
   ed_.deck.format = "diva";
@@ -94,6 +96,8 @@ void App::ed_load(int file) {
     ed_.message = wxstr(1097) + err;
     return;
   }
+  ed_.recent.clear();
+  ed_.touched.clear();
   ed_.file = file;
   ed_.deck = std::move(d);
   ed_.pool = pool_of(ed_.deck.format);
@@ -534,6 +538,8 @@ void App::ed_refresh_results() {
   auto in = [](int v, int lo, int hi) { return (lo < 0 || v >= lo) && (hi < 0 || v <= hi); };
   const bool leveled = ed_.level_min >= 0 || ed_.level_max >= 0;
   const bool powered = ed_.power_min >= 0 || ed_.power_max >= 0;
+  ed_.fit_types = portrait() && ed_.fit && ed_.limit < 0 ? ed_lrig_types() : std::vector<uint32_t>{};
+  ed_.fit_hidden = 0;
   for (const auto& e : db_.all_cards()) {
     if (tbits && !(e.type & tbits)) continue;
     if (!color_match(e.color, ed_.colors)) continue;
@@ -575,7 +581,13 @@ void App::ed_refresh_results() {
         ok = false;
         break;
       }
-    if (ok) ed_.results.push_back(e.cid);
+    if (!ok) continue;
+    if (!ed_.fit_types.empty() && !e.limit_cond.empty() &&
+        std::find_first_of(e.limit_cond.begin(), e.limit_cond.end(), ed_.fit_types.begin(), ed_.fit_types.end()) == e.limit_cond.end()) {
+      ++ed_.fit_hidden;
+      continue;
+    }
+    ed_.results.push_back(e.cid);
   }
   if (ed_.sort) {
     auto key = [&](wx::Cid c) {

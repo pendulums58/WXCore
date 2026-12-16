@@ -124,11 +124,14 @@ class App {
   void ed_start_items(wx::Cid c);
   // 세로 화면(deck_portrait.cpp)
   void draw_deck_editor_portrait(ImVec2 size);
-  void ed_tiles(bool lrig, int per_row);   // 덱: 같은 카드를 한 장으로 묶은 그림
-  void ed_search_sheet(float w, float h);  // 아래에서 끌어 올리는 검색 판
+  void ed_tiles(bool lrig, int per_row);  // 덱: 같은 카드를 한 장으로 묶은 그림
+  void ed_find_tab(float w, float h);     // 「카드 찾기」
+  void ed_deck_tab(float w, float h);     // 「덱」
+  std::vector<uint32_t> ed_lrig_types();  // 덱의 루리그 타입(한정 조건 맞추기)
+  void ed_remove_one(wx::Cid cid);        // 그 카드의 마지막 한 장을 뺀다
   void ed_card_sheet(ImVec2 size);         // 누른 카드: 전문, 장수, 판본, 시작 루리그
   // 카드 그림 한 칸(장수 배지·금제 표시). 누르면 카드 창을 연다
-  void ed_tile(wx::Cid cid, int print, int count, ImVec2 a, float w, bool plus);
+  void ed_tile(wx::Cid cid, int print, int count, ImVec2 a, float w, bool stepper);
   // 아이콘 토글(검색 필터): 아이콘 토큰들을 깎은 판 안에 나란히. 켜면 강조색 테두리, 끄면 흐리게. 눌렸으면 true
   bool icon_toggle(const char* id, std::initializer_list<const char*> tokens, bool on, const char* tip, const char* fallback);
   void ed_load(int file);
@@ -504,11 +507,16 @@ class App {
     bool lists_ready = false;
     bool results_dirty = true;
     const char* ask = nullptr;  // 다음에 띄울 창("save_as"·"delete")
-    // 세로 화면: 카드 창의 카드·판본, 검색 판의 자리(0 화면 가득, 1 보통, 2 접음)와 지금 위 y
+    // 세로 화면: 카드 창의 카드·판본, 보고 있는 화면(0 카드 찾기, 1 덱), 최근 넣은 카드(요약 줄),
+    // 장수를 건드린 카드(0장이 돼도 -·+를 남긴다: 잘못 빼도 바로 되돌리게)
     wx::Cid card = 0;
     int card_print = 1;
-    int sheet_stop = 1;
-    float sheet_y = -1;
+    int tab = 0;
+    std::vector<wx::Cid> recent;
+    std::set<wx::Cid> touched;
+    bool fit = true;                  // 덱의 루리그와 한정 조건이 안 맞는 카드를 검색에서 뺀다(세로 화면만)
+    int fit_hidden = 0;               // 그래서 빠진 장수
+    std::vector<uint32_t> fit_types;  // 결과를 만들 때의 루리그 타입
     int pending_file = -2;  // 저장 안 한 변경이 있을 때 넘어가려는 덱(-2 = 없음)
     uint32_t start_menu = 0;  // 시작 루리그 메뉴를 띄운 카드
     int sel = -1;             // 판본을 고를 덱 카드(자리). -1 = 없음
