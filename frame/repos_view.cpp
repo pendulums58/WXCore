@@ -124,6 +124,14 @@ void App::draw_auth_popup() {
   if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
   const bool enter = ImGui::InputText("##token", auth_.token, sizeof auth_.token,
                                       ImGuiInputTextFlags_Password | ImGuiInputTextFlags_EnterReturnsTrue);
+  // 폰에는 Ctrl+V가 없다. 클립보드의 앞뒤 공백·줄바꿈은 뗀다
+  ImGui::SameLine();
+  if (ImGui::Button(wxstr(1651))) {
+    std::string clip = ImGui::GetClipboardText() ? ImGui::GetClipboardText() : "";
+    const size_t from = clip.find_first_not_of(" \t\r\n"), to = clip.find_last_not_of(" \t\r\n");
+    clip = from == std::string::npos ? "" : clip.substr(from, to - from + 1);
+    std::snprintf(auth_.token, sizeof auth_.token, "%s", clip.c_str());
+  }
   const std::string token = auth_.token;
   const std::string owner = auth_owner(auth_.key);
   if (!owner.empty()) {
