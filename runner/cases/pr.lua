@@ -120,6 +120,31 @@ case("五体合体　グレートタマヨリオー: 레벨 0에서 ＜タマ＞
 end)
 
 
+case("五体合体　グレートタマヨリオー: ビカム・ユー①·クロス・テンスグロウ！로도 레벨 0(흰·검은 タマ)에서 그로우", "PR-469, WXK02-029, PR-476 FAQ 1, 테스터 보고 2026-12-16", function(t)
+  for _, v in ipairs{{5, "WXK02-029", 5}, {837, "WXK02-029", 5}, {837, "WXK02-029", 4}, {837, "PR-476", 5}} do
+    local center, arts, n = v[1], t:no(v[2]), v[3]
+    local tag = center .. " " .. v[2] .. " ×" .. n
+    base(t, {center = center})
+    local g = t:put(t:no("PR-469"), 0, "lrig_deck")
+    for _ = 1, n do t:put(LV4, 0, "lrig_deck") end
+    local a = t:put(arts, 0, "lrig_deck")
+    local stop = v[2] == "PR-476" and HINT_PRE_ATTACK or HINT_MAIN
+    t:begin(0, v[2] == "PR-476" and PHASE_ATTACK or PHASE_MAIN)
+    t:expect(t:wait(stop), tag)
+    use(t, a)
+    t:step()
+    for _ = 1, 10 do
+      local r = t:request()
+      if not r or r.hint == stop then break end
+      if r.hint == HINT_SCRIPT then t:answer(v[2] == "PR-476" and 1 or 0)  -- 그로우한다(예) / 모드 ①
+      else t:answer(table.unpack(r.options, 1, math.max(r.min, 1))) end
+      t:step()
+    end
+    t:expect(t:is_in(g, 0, "lrig_center") == (n == 5), tag .. " 그로우")
+    t:expect(t:count(0, "exclude") == (n == 5 and 5 or 0), tag .. " 제외 " .. t:count(0, "exclude"))
+  end
+end)
+
 case("起源の創鍵 ウィクロス: 대미지를 받는 대신 키를 루리그 트래시에 둘 수 있다", "PR-K085", function(t)
   for _, yes in ipairs{1, 0} do
     base(t)

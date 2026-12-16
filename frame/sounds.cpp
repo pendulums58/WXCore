@@ -141,6 +141,7 @@ void Sounds::put(SDL_AudioStream* s, const Clip& c, float gain) {
   SDL_SetAudioStreamFormat(s, &spec, nullptr);
   SDL_SetAudioStreamGain(s, gain);
   SDL_PutAudioStreamData(s, c.pcm.data(), static_cast<int>(c.pcm.size()));
+  SDL_FlushAudioStream(s);  // 안 부르면 리샘플할 때 끝이 큐에 남아 곡이 끝난 걸 모른다(되풀이·다음 곡이 안 나온다)
 }
 
 void Sounds::play(const std::string& slot) {
