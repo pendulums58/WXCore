@@ -701,8 +701,11 @@ Task<bool> Duel::grow(PlayerId p, ZoneId z, CardIdx next, bool cancelable) {
   }
   // 겹친다: 이전 루리그와 그 아래 카드가 새 루리그 아래로
   const CardIdx base = occupant(z);
+  // 다운 상태에서 그로우하면 다운 상태로(SP32-011 FAQ 1: 동결로 업하지 않은 루리그도)
+  const uint32_t down = state.cards.get(base).flags & CF_DOWN;
   move_card(next, z, REASON_RULE, p);
   state.stack_on(base, next);
+  if (down) set_flags(next, state.cards.get(next).flags | CF_DOWN);
   // 센터로 장에 나오면 코인 아이콘만큼(PR-322 FAQ)
   if (state.zones.get(z).kind == ZoneKind::LrigCenter) {
     gain_coin(p, data(text_of(next)).coin);

@@ -959,3 +959,26 @@ case("FISHING: 추가로 버리면 둘 다. 버린 카드도 ①로 되돌릴 �
     t:expect(t:is_in(l, 0, "hand") and t:is_in(x, 0, "hand"))
   end
 end)
+
+case("スパム: 동결된 센터 루리그는 업하지 않고, 그 뒤에 그로우해도 다운 그대로", "WXEX2-66, 용어집: 凍結, SP32-011 FAQ 1(グロウ後のルリグはダウン状態のまま)", function(t)
+  for _, grow in ipairs{false, true} do
+    wd(t, A)
+    set(t, t:no("WXEX2-66"), "signi_left")
+    t:lrig(105000, 4, 11, {"タマ"})
+    t:card{cid = 106000, type = TYPE_LRIG, level = 5, limit = 11, lrig_types = {"タマ"}}
+    t:move(t:center(1), 1, "lrig_trash")
+    local lrig, nxt = t:put(105000, 1, "lrig_center"), t:put(106000, 1, "lrig_deck")
+    attacked(t)
+    pick(t, HINT_TRAP, 1)
+    if t:wait(HINT_TARGET) then t:expect(t:answer(lrig)) end
+    pick(t, HINT_ATTACK_LRIG, lrig)
+    t:expect(t:wait(HINT_MAIN) and t:request().player == 0)
+    t:expect(t:flags(lrig) == CF_DOWN | CF_FROZEN, "어택해서 다운, 동결")
+    t:expect(t:answer(t:action(ACT_END)))
+    t:expect(t:wait(HINT_GROW) and t:request().player == 1)
+    t:expect(t:flags(lrig) == CF_DOWN, "업 페이즈에 업하지 않고 동결이 풀린다")
+    if grow then t:expect(t:answer(nxt)) else t:expect(t:answer()) end
+    t:expect(t:wait(HINT_MAIN) and t:center(1) == (grow and nxt or lrig))
+    t:expect(t:flags(t:center(1)) == CF_DOWN, grow and "그로우해도 다운 그대로" or "다운 그대로")
+  end
+end)
