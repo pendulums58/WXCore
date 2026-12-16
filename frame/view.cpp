@@ -576,7 +576,12 @@ void App::draw_menu(ImVec2 size) {
       case Updater::Available:
         ImGui::TextColored(ImVec4(0.55f, 0.8f, 1.0f, 1), "%s", updater_.message().c_str());
         ImGui::SameLine();
+#ifdef __ANDROID__
+        // 앱은 자기를 바꿔 쓸 수 없다: 브라우저로 APK를 받아 설치한다(같은 서명이라 덮어 설치되고 덱·설정은 남는다)
+        if (small_button(wxstr(1669))) SDL_OpenURL(updater_.info().apk.c_str());
+#else
         if (small_button(wxstr(1532))) updater_.apply(wxtest::data_dir());
+#endif
         break;
       case Updater::Downloading:
         ImGui::TextDisabled("%s %d%%", updater_.message().c_str(), updater_.percent());

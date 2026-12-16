@@ -118,6 +118,7 @@ bool Updater::parse_info(const std::string& json, UpdateInfo& out, std::string& 
       if (auto* x = f.get("md5"); x && x->str()) u.md5 = *x->str();
       if (!u.name.empty() && !u.url.empty()) out.files.push_back(std::move(u));
     }
+  if (auto* a = j.get("apk"); a && a->str() && a->str()->rfind("https://", 0) == 0) out.apk = *a->str();
   if (out.version.empty()) {
     err = wxstr(1432);
     return false;
@@ -310,9 +311,6 @@ std::string Updater::message() const {
 
 void Updater::check(const std::string& url, const std::string& current) {
   if (url.empty() || state_ == Checking || state_ == Downloading) return;
-#ifdef __ANDROID__
-  return;  // 안드로이드는 APK를 다시 설치해서 올린다(update.json의 zip은 Windows용)
-#endif
   join();
   set(Checking, wxstr(1423));
   worker_ = std::thread([this, url, current] {
@@ -327,7 +325,11 @@ void Updater::check(const std::string& url, const std::string& current) {
       std::lock_guard<std::mutex> lock(mu_);
       info_ = info;
     }
-    if (compare_versions(current, info.version) < 0) set(Available, wxstr(1422) + info.version);
+    bool newer = compare_versions(current, info.version) < 0;
+#ifdef __ANDROID__
+    newer = newer && !info.apk.empty();  // PC판만 나온 버전은 알리지 않는다
+#endif
+    if (newer) set(Available, wxstr(1422) + info.version);
     else set(UpToDate, wxstr(1421));
   });
 }

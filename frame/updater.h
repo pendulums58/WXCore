@@ -19,6 +19,7 @@ struct UpdateFile {
 struct UpdateInfo {
   std::string version;
   std::vector<UpdateFile> files;
+  std::string apk;  // 안드로이드 판 APK 주소(https). 없으면 이번 버전은 PC판만
 };
 
 class Updater {

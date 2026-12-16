@@ -40,6 +40,10 @@ TEST_CASE("updater: update.json을 읽는다", "결정 2026-11-22: 클라이언�
   CHECK(wxframe::Updater::parse_info(R"({"version":"0.2.0","files":[{"name":"WXCore-0.2.0.zip","url":"https://example.com/a.zip","md5":"abc"}]})",
                                      info, err));
   CHECK(info.version == "0.2.0" && info.files.size() == 1 && info.files[0].md5 == "abc");
+  CHECK(info.apk.empty());
+  // 안드로이드 판 주소: https만 받는다
+  CHECK(wxframe::Updater::parse_info(R"({"version":"0.2.0","files":[],"apk":"https://example.com/a.apk"})", info, err) && info.apk == "https://example.com/a.apk");
+  CHECK(wxframe::Updater::parse_info(R"({"version":"0.2.0","files":[],"apk":"intent://x"})", info, err) && info.apk.empty());
   CHECK(!wxframe::Updater::parse_info(R"({"files":[]})", info, err));
 }
 

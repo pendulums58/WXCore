@@ -61,6 +61,18 @@ New-Item -ItemType Directory -Force "$apk\data", "$apk\assets", "$apk\classes", 
 Remove-Item "$apk\data\*.exe", "$apk\data\*.dll"
 if (-not (Test-Path "$Work\dl\cacert.pem")) { Run curl.exe -sSfL -o "$Work\dl\cacert.pem" https://curl.se/ca/cacert.pem }
 Copy-Item "$Work\dl\cacert.pem" "$apk\data"
+# 글꼴: Noto Sans KR·JP(SIL OFL 1.1, 라이선스 문서를 같이 넣는다). 기기 글꼴은 믿을 수 없다(frame/main.cpp load_fonts)
+New-Item -ItemType Directory -Force "$apk\data\fonts" | Out-Null
+$noto = 'https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004'
+foreach ($f in @(
+    @('NotoSansKR-Regular.otf', "$noto/Sans/SubsetOTF/KR/NotoSansKR-Regular.otf", '69975A0AC8472717870AEFEAB0A4D52739308D90856B9955313B2AD5E0148D68'),
+    @('NotoSansJP-Regular.otf', "$noto/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf", 'DFF723BA59D57D136764A04B9B2D03205544F7CD785A711442D6D2D085AC5073'),
+    @('NotoSans-LICENSE.txt', "$noto/LICENSE", ''))) {
+  $to = "$Work\dl\" + $f[0]
+  if (-not (Test-Path $to)) { Run curl.exe -sSfL -o $to $f[1] }
+  if ($f[2] -and (Get-FileHash $to).Hash -ne $f[2]) { throw "글꼴이 다르다(받다가 깨졌나?): $to" }
+  Copy-Item $to "$apk\data\fonts"
+}
 [IO.Compression.ZipFile]::CreateFromDirectory("$apk\data", "$apk\assets\data.zip")
 
 # 아이콘(assets/icon.png → 192px)
@@ -105,4 +117,13 @@ $env:JAVA_HOME = $jdk
 Run "$bt\apksigner.bat" sign --ks $KeyStore --ks-pass pass:android --key-pass pass:android --out $out "$apk\aligned.apk"
 Remove-Item "$out.idsig" -ErrorAction SilentlyContinue
 Write-Host "완료: $out ($([math]::Round((Get-Item $out).Length / 1MB, 1)) MB)"
+# 폰의 새 버전 알림: update.json에 APK 주소를 적는다(없으면 폰은 알리지 않는다). 릴리즈에 APK도 같이 올려야 한다
+$uj = "$root\dist\update.json"
+if (Test-Path $uj) {
+  $u = Get-Content $uj -Raw -Encoding UTF8 | ConvertFrom-Json
+  if ($u.version -eq $ver) {
+    $u | Add-Member -Force apk "https://github.com/pendulums58/WXCore/releases/download/v$ver/BatoruPath-$ver.apk"
+    [IO.File]::WriteAllText($uj, ($u | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding $false))
+  }
+}
 Write-Host "설치: $Sdk\platform-tools\adb.exe install -r `"$out`""

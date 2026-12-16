@@ -88,25 +88,23 @@ void load_fonts(ImGuiIO& io, float size, float em, const std::string& text) {
   builder.BuildRanges(&ranges);
 
 #ifdef __ANDROID__
-  // 안드로이드: Noto Sans CJK 한 파일에 일본어(0번)·한국어(1번) 글꼴이 같이 있고 서로의 글자도 다 담고 있다.
-  // 화면 언어의 글꼴 하나만 쓴다. 안드로이드 15쯤부터 Noto는 가변 글꼴(CFF2)이라 ImGui(stb_truetype)가 못 읽는다.
-  // 삼성 폰의 SECCJK(면 순서가 같다)를 먼저 보고, 만들어 봐서(Build) 되는 것을 쓴다.
-  // shortcut: 둘 다 못 읽는 폰(삼성이 아닌 안드로이드 15 이상)은 영문 기본 글꼴만 나온다, 그런 폰이 나오면 글꼴을 APK에 넣는다
-  for (const char* cjk : {"/system/fonts/SECCJK-Regular.ttc", "/system/fonts/NotoSansCJK-Regular.ttc"}) {
-    if (!std::filesystem::exists(cjk)) continue;
-    io.Fonts->Clear();
-    ImFontConfig face;
-    face.FontNo = wxstr_language() == "ja" ? 0 : 1;
-    ImFont* base = add(cjk, face, ranges.Data);
-    if (!base) continue;
-    ImFontConfig more;
-    more.MergeMode = true;
-    // 삼성의 SECCJK에는 한글이 없다(한글은 OneUISansKR에 있다)
-    for (const char* f : {"/system/fonts/OneUISansKR-VF.ttf", "/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf"})
-      if (std::filesystem::exists(f)) add(f, more, ranges.Data);
-    for (ImWchar vs : {ImWchar(0xFE0E), ImWchar(0xFE0F)}) io.Fonts->AddCustomRectFontGlyph(base, vs, 1, 1, 0);
+  // 안드로이드: APK에 넣은 Noto Sans(tools/android_build.ps1)를 쓴다. 기기 글꼴은 쓰지 않는다: 안드로이드 15쯤부터 가변 글꼴(CFF2)이라
+  // ImGui(stb_truetype)가 못 읽고, 제조사마다 이름과 담긴 글자가 다르다. ❤처럼 Noto에 없는 기호만 기기에서 채운다
+  const std::string dir = wxtest::data_dir() + "/fonts/";
+  std::vector<std::string> files = {dir + "NotoSansKR-Regular.otf", dir + "NotoSansJP-Regular.otf"};
+  if (wxstr_language() == "ja") std::swap(files[0], files[1]);
+  files.push_back("/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf");
+  ImFont* noto = nullptr;
+  for (const std::string& f : files) {
+    if (!std::filesystem::exists(f)) continue;
+    ImFontConfig cfg;
+    cfg.MergeMode = noto != nullptr;
+    if (ImFont* got = add(f.c_str(), cfg, ranges.Data); !noto) noto = got;
+  }
+  if (noto) {
+    for (ImWchar vs : {ImWchar(0xFE0E), ImWchar(0xFE0F)}) io.Fonts->AddCustomRectFontGlyph(noto, vs, 1, 1, 0);
     if (io.Fonts->Build()) {
-      base->FontSize = size;  // 줄 높이
+      noto->FontSize = size;  // 줄 높이
       return;
     }
   }
