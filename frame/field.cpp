@@ -361,8 +361,7 @@ void App::draw_middle_bar(ImVec2 a, ImVec2 b) {
   float px = a.x + 12 + ImGui::CalcTextSize(buf).x + 20;
   const ClockState* clock = host_ && host_->is_open() ? &host_->clock() : guest_ ? &guest_->clock() : nullptr;
   const bool tall = portrait();
-  // 좁으면 지금 페이즈만(세로 화면은 가운데에 시계·승자가 겹칠 때만)
-  const bool compact = tall ? game_.ended() || (clock && clock->on) : b.x - a.x < 1000;
+  const bool compact = tall || b.x - a.x < 1000;  // 좁으면 지금 페이즈만
   for (const auto& [bit, name] : kPhases) {
     const bool now = g.phase == bit;
     if (compact && !now) continue;
@@ -410,12 +409,12 @@ void App::draw_bar_request(ImVec2 a, ImVec2 b) {
   if (!req || b.x <= a.x) return;
   const Request r = *req;  // 응답하면 요청이 바뀌므로 복사해 둔다
   const bool tall = portrait();
-  const float line2 = a.y + ImGui::GetFrameHeight();  // 세로 화면은 두 줄: 안내, 그 아래 버튼
+  const float line2 = a.y + ImGui::GetFontSize() * 1.35f;  // 세로 화면은 두 줄: 안내, 그 아래 버튼
   const float bh = tall ? b.y - line2 - 6 : b.y - a.y - 8;
   bool first = true;
-  ImGui::SetCursorScreenPos(ImVec2(a.x, tall ? a.y : a.y + 4));
+  ImGui::SetCursorScreenPos(ImVec2(a.x, a.y + 4));
   ImGui::PushClipRect(a, b, true);
-  ImGui::AlignTextToFramePadding();
+  if (!tall) ImGui::AlignTextToFramePadding();
   if (!mine(r)) {
     ImGui::TextColored(ImVec4(1.0f, 0.6f, 0.5f, 1), wxstr(1162), r.player + 1, hint_name(r.hint));
     ImGui::PopClipRect();
@@ -472,7 +471,7 @@ void App::draw_bar_request(ImVec2 a, ImVec2 b) {
     picks_.clear();
     game_.cancel();
   }
-  if (prompt_needed_ && button(prompt_collapsed_ ? wxstr(1155) : wxstr(1154))) prompt_collapsed_ = !prompt_collapsed_;
+  if (prompt_needed_ && button(prompt_collapsed_ ? wxstr(1155) : tall ? wxstr(1478) : wxstr(1154))) prompt_collapsed_ = !prompt_collapsed_;
   const std::string& retry = game_.retry(viewer_);
   if (!retry.empty()) {
     ImGui::SameLine();
@@ -1450,7 +1449,7 @@ void App::draw_action_menu() {
   const ImVec2 ds = ImGui::GetIO().DisplaySize;
   const bool tall = portrait();
   ImGui::SetNextWindowPos(menu_pos_, 0, tall ? ImVec2(menu_pos_.x > ds.x / 2 ? 1.0f : 0.0f, menu_pos_.y > ds.y / 2 ? 1.0f : 0.0f) : ImVec2(0, 0));
-  if (tall) ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(8), px(20)));
+  if (tall) ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(px(8), px(18)));
   ImGui::SetNextWindowFocus();
   ImGui::Begin("##act", nullptr,
                ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove |

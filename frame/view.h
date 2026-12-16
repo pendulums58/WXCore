@@ -191,7 +191,12 @@ class App {
   void draw_middle_bar(ImVec2 a, ImVec2 b);
   // 세로 화면(portrait.cpp, 폰). 창이 세로로 길면 이 배치를 쓴다
   bool portrait() const;
-  float px(float v) const;  // 픽셀로 적은 크기: 세로 화면에서는 글꼴 배율만큼 키운다
+  float px(float v) const;  // 픽셀로 적은 크기: 세로 화면에서는 글꼴 배율만큼 키운다(화면 폭의 90%까지)
+  // 세로 화면에서 손가락에 맞춘 것들. PC에서는 ImGui의 것과 같다
+  bool row(const char* label, bool selected = false, int flags = 0);                        // Selectable, 줄을 높게
+  bool combo(const char* label, int* current, const char* const items[], int count);         // Combo, 줄을 높게
+  bool small_button(const char* label);                                                     // SmallButton, 세로 화면은 보통 버튼
+  void flow(const char* next);  // SameLine. 다음 버튼·체크 칸(next 글자)이 화면을 넘으면 줄을 바꾼다
   void draw_battle_portrait(ImVec2 size);
   void portrait_side(int p, ImVec2 origin, const float (&rows)[4], float U);
   void portrait_pile(int p, const char* name, ImVec2 a, ImVec2 b, bool lrig_back);

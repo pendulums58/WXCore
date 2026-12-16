@@ -36,6 +36,7 @@ void App::draw_repo_section() {
   for (const auto& s : status) needs_auth |= s.state == RepoStatus::NeedsAuth;
   if (!ImGui::CollapsingHeader(wxstr(1406), repos_.running() || needs_auth ? ImGuiTreeNodeFlags_DefaultOpen : 0)) return;
   const bool busy = repos_.running() || !repo_queue_.empty();
+  if (portrait()) ImGui::PushTextWrapPos(ImGui::GetIO().DisplaySize.x * 0.86f);
   for (size_t i = 0; i < status.size(); ++i) {
     const auto& s = status[i];
     ImGui::PushID(static_cast<int>(i));
@@ -49,13 +50,13 @@ void App::draw_repo_section() {
       ImGui::TextColored(col, "%s: %s", s.name.c_str(), s.message.c_str());
     if (i < repo_cfgs_.size()) {
       const std::string key = auth_key(repo_cfgs_[i].url);
-      ImGui::SameLine();
-      if (ImGui::SmallButton(wxstr(1401))) open_auth(key, s.name, s.message, true);
+      flow(wxstr(1401));
+      if (small_button(wxstr(1401))) open_auth(key, s.name, s.message, true);
       ImGui::BeginDisabled(busy);
-      ImGui::SameLine();
-      if (ImGui::SmallButton(wxstr(1405))) repo_queue_.push_back({static_cast<int>(i), false});
-      ImGui::SameLine();
-      if (ImGui::SmallButton(wxstr(1399))) fresh_confirm_ = static_cast<int>(i);
+      flow(wxstr(1405));
+      if (small_button(wxstr(1405))) repo_queue_.push_back({static_cast<int>(i), false});
+      flow(wxstr(1399));
+      if (small_button(wxstr(1399))) fresh_confirm_ = static_cast<int>(i);
       ImGui::EndDisabled();
     }
     ImGui::PopID();
@@ -69,16 +70,17 @@ void App::draw_repo_section() {
     const ImVec4 col = p.needs_auth ? ImVec4(1, 0.8f, 0.3f, 1) : ImVec4(0.8f, 0.8f, 0.8f, 1);
     ImGui::TextColored(col, wxstr(1403), p.name.c_str(), p.saved, p.missing, p.skipped ? wxstr(1402) : "",
                        p.message.empty() ? "" : " - ", p.message.c_str());
-    ImGui::SameLine();
-    if (ImGui::SmallButton(wxstr(1401))) open_auth(p.key, p.name, p.message, true);
-    ImGui::SameLine();
-    if (ImGui::SmallButton(wxstr(1400))) {
+    flow(wxstr(1401));
+    if (small_button(wxstr(1401))) open_auth(p.key, p.name, p.message, true);
+    flow(wxstr(1400));
+    if (small_button(wxstr(1400))) {
       auth_dismissed_.erase(p.key);
       pics_.retry();
       tex_.reload();
     }
     ImGui::PopID();
   }
+  if (portrait()) ImGui::PopTextWrapPos();
   if (fresh_confirm_ >= 0) ImGui::OpenPopup(wxstr(1399));
   if (ImGui::BeginPopupModal(wxstr(1399), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
     const int i = fresh_confirm_;
@@ -111,6 +113,8 @@ void App::draw_auth_popup() {
     if (!auth_.open) return;
   }
   if (!ImGui::IsPopupOpen(wxstr(1395))) ImGui::OpenPopup(wxstr(1395));
+  if (portrait())  // 화면 키보드에 버튼이 가리지 않게 위쪽에
+    ImGui::SetNextWindowPos(ImVec2(ImGui::GetIO().DisplaySize.x / 2, safe_top_ + px(10)), ImGuiCond_Always, ImVec2(0.5f, 0));
   if (!ImGui::BeginPopupModal(wxstr(1395), nullptr, ImGuiWindowFlags_AlwaysAutoResize)) return;
   auto close = [&] {
     auth_.open = false;
@@ -126,7 +130,7 @@ void App::draw_auth_popup() {
   ImGui::TextDisabled(wxstr(1393));  // Windows 자격 증명 관리자
 #endif
   ImGui::PopTextWrapPos();
-  ImGui::SetNextItemWidth(ImGui::GetFontSize() * 28);
+  ImGui::SetNextItemWidth(portrait() ? px(250) : ImGui::GetFontSize() * 28);
   if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
   const bool enter = ImGui::InputText("##token", auth_.token, sizeof auth_.token,
                                       ImGuiInputTextFlags_Password | ImGuiInputTextFlags_EnterReturnsTrue);
@@ -179,7 +183,7 @@ void App::draw_auth_popup() {
     }
   }
   ImGui::EndDisabled();
-  ImGui::SameLine();
+  flow(auth_.manual ? wxstr(1388) : wxstr(1387));
   if (ImGui::Button(auth_.manual ? wxstr(1388) : wxstr(1387))) {
     if (!auth_.manual) {
       auth_dismissed_.insert(auth_.key);
@@ -188,7 +192,7 @@ void App::draw_auth_popup() {
     close();
   }
   if (!auth_.manual) {
-    ImGui::SameLine();
+    flow(wxstr(1386));
     if (ImGui::Button(wxstr(1386))) {
       auth_skip_.insert(auth_.key);
       save_auth_skip(auth_skip_path(), auth_skip_);

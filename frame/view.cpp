@@ -184,7 +184,7 @@ void App::draw_display_settings() {
       ImGui::SetNextItemWidth(160 * theme::unit());
       if (ImGui::BeginCombo(wxstr(1609), wxstr(kLangName[cur]))) {
         for (int i = 0; i < 2; ++i)
-          if (ImGui::Selectable(wxstr(kLangName[i]), i == cur) && i != cur) {
+          if (row(wxstr(kLangName[i]), i == cur) && i != cur) {
             lang_ = kLang[i];
             changed = true;
           }
@@ -234,7 +234,7 @@ void App::draw_display_settings() {
     const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
     for (size_t si = 0; si < std::size(kSkins); ++si) {
       const auto& k = kSkins[si];
-      const ImVec2 ts = k.card ? ImVec2(56, 56 * 88.0f / 63.0f) : ImVec2(124, 78);
+      const ImVec2 ts = k.card ? ImVec2(px(56), px(56) * 88.0f / 63.0f) : ImVec2(px(124), px(78));
       const float w = std::max(ts.x, ImGui::CalcTextSize(k.label).x);
       if (si > 0 && ImGui::GetItemRectMax().x + spacing + w <= right) ImGui::SameLine();
       ImGui::BeginGroup();
@@ -260,11 +260,11 @@ void App::draw_display_settings() {
         const auto& k = kSkins[skin_pick_];
         ImGui::SeparatorText(k.label);
         ImGui::TextDisabled(wxstr(1551), k.slot, k.size);
-        const ImVec2 ts = k.card ? ImVec2(72, 72 * 88.0f / 63.0f) : ImVec2(160, 90);
+        const ImVec2 ts = k.card ? ImVec2(px(72), px(72) * 88.0f / 63.0f) : ImVec2(px(160), px(90));
         const std::string cur = tex_.skin_choice(k.slot);
         std::vector<std::string> files = Textures::skin_files(k.slot);
         files.insert(files.begin(), "");  // 기본
-        const int per_row = k.card ? 6 : 4;
+        const int per_row = portrait() ? (k.card ? 4 : 2) : k.card ? 6 : 4;
         ImDrawList* pdl = ImGui::GetWindowDrawList();
         for (size_t i = 0; i < files.size(); ++i) {
           const std::string& file = files[i];
@@ -348,7 +348,7 @@ bool App::draw_player_settings() {
   ImGui::AlignTextToFramePadding();
   ImGui::TextUnformatted(wxstr(1577));
   ImGui::SameLine();
-  ImGui::SetNextItemWidth(260);
+  ImGui::SetNextItemWidth(px(260));
   ImGui::InputTextWithHint("##nick", wxstr(1300), nick_, sizeof nick_);
   changed |= ImGui::IsItemDeactivatedAfterEdit();
   // 그림 칸 제목 + 「폴더 열기」(없으면 만든다)
@@ -359,7 +359,7 @@ bool App::draw_player_settings() {
     if (tip && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tip);
     ImGui::SameLine();
     ImGui::PushID(folder);
-    if (ImGui::SmallButton(wxstr(1575))) open_folder(folder);
+    if (small_button(wxstr(1575))) open_folder(folder);
     ImGui::PopID();
   };
   heading(wxstr(1576), "avatars", nullptr);
@@ -373,7 +373,7 @@ bool App::pick_picture(const char* id, const char* folder, std::string& cur, boo
   bool changed = false;
   std::vector<std::string> files = picture_files(folder);
   files.insert(files.begin(), "");  // 없음
-  const float ts = 72, spacing = ImGui::GetStyle().ItemSpacing.x;
+  const float ts = px(72), spacing = ImGui::GetStyle().ItemSpacing.x;
   const float right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
   ImDrawList* dl = ImGui::GetWindowDrawList();
   ImGui::PushID(id);
@@ -409,7 +409,7 @@ bool App::draw_sound_settings() {
   changed |= ImGui::SliderInt(wxstr(1543), &sounds_.bgm_volume, 0, 100);
   changed |= ImGui::Checkbox("BGM", &sounds_.bgm_on);
   ImGui::SameLine();
-  if (ImGui::SmallButton(wxstr(1593))) {
+  if (small_button(wxstr(1593))) {
     std::error_code ec;
     for (const char* k : Sounds::kBgmFolders)  // 상황 폴더를 만들어 둔다
       std::filesystem::create_directories(std::filesystem::path(wxtest::data_dir()) / "sounds" / "bgm" / k, ec);
@@ -432,12 +432,12 @@ bool App::draw_sound_settings() {
     ImGui::SameLine(label_w + ImGui::GetStyle().ItemSpacing.x * 2);
     ImGui::SetNextItemWidth(ImGui::GetFontSize() * 13);
     if (ImGui::BeginCombo("##pick", cur.empty() ? shuffle : cur.c_str())) {
-      if (ImGui::Selectable(shuffle, cur.empty()) && !cur.empty()) {
+      if (row(shuffle, cur.empty()) && !cur.empty()) {
         cur.clear();
         picked = true;
       }
       for (const std::string& f : files)
-        if (ImGui::Selectable(f.c_str(), f == cur) && f != cur) {
+        if (row(f.c_str(), f == cur) && f != cur) {
           cur = f;
           picked = true;
         }
@@ -559,7 +559,7 @@ void App::draw_menu(ImVec2 size) {
     dl->PopClipRect();
   }
   ImGui::Dummy(ImVec2(0, head_h));
-  const ImVec2 b(portrait() ? size.x * 0.8f : 300 * u, ImGui::GetFrameHeight() * (portrait() ? 2.6f : 1.7f));
+  const ImVec2 b(portrait() ? size.x * 0.8f : 300 * u, ImGui::GetFrameHeight() * (portrait() ? 1.5f : 1.7f));
   if (!db_.is_open()) {
     ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), wxstr(1518), db_.error().c_str());
     ImGui::TextUnformatted(wxstr(1517));
@@ -572,7 +572,7 @@ void App::draw_menu(ImVec2 size) {
       case Updater::Available:
         ImGui::TextColored(ImVec4(0.55f, 0.8f, 1.0f, 1), "%s", updater_.message().c_str());
         ImGui::SameLine();
-        if (ImGui::SmallButton(wxstr(1532))) updater_.apply(wxtest::data_dir());
+        if (small_button(wxstr(1532))) updater_.apply(wxtest::data_dir());
         break;
       case Updater::Downloading:
         ImGui::TextDisabled("%s %d%%", updater_.message().c_str(), updater_.percent());
@@ -580,7 +580,7 @@ void App::draw_menu(ImVec2 size) {
       case Updater::Ready:
         ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.5f, 1), "%s", updater_.message().c_str());
         ImGui::SameLine();
-        if (ImGui::SmallButton(wxstr(1531)) && Updater::restart_self()) quit_ = true;
+        if (small_button(wxstr(1531)) && Updater::restart_self()) quit_ = true;
         break;
       case Updater::Failed: ImGui::TextColored(ImVec4(1, 0.5f, 0.4f, 1), wxstr(1530), updater_.message().c_str()); break;
       default: break;
@@ -619,7 +619,7 @@ void App::draw_menu(ImVec2 size) {
   if (settings_open_) {
     ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     // 폭은 고정(미리보기 타일이 이 폭에서 줄을 바꾼다), 높이는 내용에 맞춘다
-    const float w = std::min(640.0f, size.x - 40);
+    const float w = portrait() ? size.x * 0.97f : std::min(640.0f, size.x - 40);
     ImGui::SetNextWindowSizeConstraints(ImVec2(w, 0), ImVec2(w, size.y - 40));
     if (ImGui::Begin(wxstr(1471), &settings_open_, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoCollapse))
       draw_display_settings();
@@ -825,14 +825,14 @@ void App::draw_skip_confirm() {
   if (!skip_confirm_) {
     ImGui::CloseCurrentPopup();
   } else {
-    const float big = ImGui::GetFrameHeight() * 1.5f;
+    const float big = ImGui::GetFrameHeight() * (portrait() ? 1.15f : 1.5f);
     ImGui::TextUnformatted(wxstr(1522));
-    if (ImGui::Button(wxstr(1521), ImVec2(px(160), big))) {
+    if (ImGui::Button(wxstr(1521), ImVec2(px(portrait() ? 130 : 160), big))) {
       skip_confirm_ = false;
       ImGui::CloseCurrentPopup();
     }
     ImGui::SameLine();
-    if (ImGui::Button(wxstr(1520), ImVec2(px(220), big))) {
+    if (ImGui::Button(wxstr(1520), ImVec2(px(portrait() ? 190 : 220), big))) {
       ImGui::CloseCurrentPopup();
       confirm_picks();  // skip_confirm_이 켜져 있으므로 다시 묻지 않는다
     }
@@ -854,7 +854,7 @@ void App::draw_setup(ImVec2 size) {
     const char* label = p == 0 ? (ai_spectate_ ? wxstr(1516) : wxstr(1515)) : ai_opponent_ ? wxstr(1514) : wxstr(1513);
     if (ImGui::BeginCombo(label, cur)) {
       for (int i = 0; i < static_cast<int>(decks_.size()); ++i)
-        if (ImGui::Selectable(decks_[i].c_str(), i == deck_[p])) deck_[p] = i;
+        if (row(decks_[i].c_str(), i == deck_[p])) deck_[p] = i;
       ImGui::EndCombo();
     }
     ImGui::PopID();
@@ -878,7 +878,7 @@ void App::draw_setup(ImVec2 size) {
   } else {
     ImGui::Checkbox(wxstr(1435), &pass_screen_);
   }
-  if (ImGui::Button(wxstr(1507))) quick_start();
+  if (ImGui::Button(wxstr(1507), ImVec2(portrait() ? px(170) : 0, 0))) quick_start();
   ImGui::SameLine();
   if (ImGui::Button(wxstr(1086))) screen_ = Screen::Menu;
   if (!error_.empty()) ImGui::TextColored(ImVec4(1, 0.4f, 0.4f, 1), "%s", error_.c_str());
@@ -1119,7 +1119,7 @@ void App::draw_prompt() {
     ImGui::End();
     return;
   }
-  const float big = ImGui::GetFrameHeight() * 1.5f;
+  const float big = ImGui::GetFrameHeight() * (portrait() ? 1.15f : 1.5f);
   const std::string& retry = game_.retry(viewer_);
   if (!retry.empty()) ImGui::TextColored(ImVec4(1, 0.5f, 0.4f, 1), wxstr(1153), retry.c_str());
   // 무엇에 대한 요청인가: 작은 그림 + 이름
@@ -1185,7 +1185,7 @@ void App::draw_prompt() {
         ImGui::BeginChild("names", ImVec2(px(420), px(260)));
         for (uint32_t cid : cids) {
           ImGui::PushID(static_cast<int>(cid));
-          const bool pressed = ImGui::Selectable(game_.db().text_of(cid).name.c_str());
+          const bool pressed = row(game_.db().text_of(cid).name.c_str());
           if (ImGui::IsItemHovered()) {
             preview_cid_ = preview_idx_cid_ = cid;
             preview_idx_ = 1;
@@ -1208,7 +1208,7 @@ void App::draw_prompt() {
           const std::string name = game_.db().class_name(o.value);
           if (announce_[0] && name.find(announce_) == std::string::npos) continue;
           ImGui::PushID(static_cast<int>(o.value));
-          const bool pressed = ImGui::Selectable(name.c_str());
+          const bool pressed = row(name.c_str());
           ImGui::PopID();
           if (pressed) {
             announce_[0] = 0;
@@ -1303,22 +1303,22 @@ void App::draw_prompt() {
       ImGui::EndChild();
       if (!portrait()) ImGui::TextDisabled(wxstr(1479));
       ImGui::BeginDisabled(!picks_ok());
-      if (ImGui::Button(picks_.empty() && r.min == 0 ? wxstr(1157) : wxstr(1156), ImVec2(px(160), big))) confirm_picks();
+      if (ImGui::Button(picks_.empty() && r.min == 0 ? wxstr(1157) : wxstr(1156), ImVec2(px(portrait() ? 130 : 160), big))) confirm_picks();
       ImGui::EndDisabled();
       ImGui::SameLine();
-      if (ImGui::Button(wxstr(1080), ImVec2(px(80), big))) picks_.clear();
+      if (ImGui::Button(wxstr(1080), ImVec2(px(portrait() ? 70 : 80), big))) picks_.clear();
       break;
     }
   }
   if (r.cancelable) {
     ImGui::SameLine();
-    if (ImGui::Button(wxstr(1077), ImVec2(px(80), big))) {
+    if (ImGui::Button(wxstr(1077), ImVec2(px(portrait() ? 70 : 80), big))) {
       picks_.clear();
       game_.cancel();
     }
   }
   if (r.type == WX_REQ_YES_NO || r.type == WX_REQ_SELECT_CARDS || r.cancelable) ImGui::SameLine();
-  if (ImGui::Button(wxstr(1478), ImVec2(px(80), big))) prompt_collapsed_ = true;
+  if (ImGui::Button(wxstr(1478), ImVec2(px(portrait() ? 70 : 80), big))) prompt_collapsed_ = true;
   if (ImGui::IsItemHovered()) ImGui::SetTooltip(wxstr(1477));
   ImGui::End();
 }
@@ -1613,7 +1613,7 @@ void App::draw_card_info() {
     // 양면 카드: 다른 면으로 바꿔 본다(뒷면은 덱 목록에 없으므로 여기서만 본다)
     if (flip) {
       ImGui::SetCursorScreenPos(ImVec2(ix - 6 * u - btn_w, line_mid - ImGui::GetFrameHeight() * 0.4f));
-      if (ImGui::SmallButton(flip)) preview_cid_ = back ? back : front;
+      if (small_button(flip)) preview_cid_ = back ? back : front;
     }
     ImGui::SetCursorScreenPos(start);
     ImGui::Dummy(ImVec2(avail, b.y - start.y + 4 * u));

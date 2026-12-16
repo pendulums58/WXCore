@@ -21,13 +21,15 @@ void App::reload_replay_list() {
 
 void App::draw_replay_list(ImVec2 size) {
   ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-  ImGui::SetNextWindowSize(ImVec2(std::min(760.0f, size.x - 40), std::min(560.0f, size.y - 40)), ImGuiCond_Always);
+  ImGui::SetNextWindowSize(portrait() ? ImVec2(size.x * 0.97f, size.y * 0.8f) : ImVec2(std::min(760.0f, size.x - 40), std::min(560.0f, size.y - 40)), ImGuiCond_Always);
   ImGui::Begin(wxstr(1369), nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize);
+  ImGui::PushTextWrapPos(0);
   ImGui::TextDisabled(wxstr(1368));
+  ImGui::PopTextWrapPos();
   const float list_h = ImGui::GetContentRegionAvail().y - ImGui::GetFrameHeightWithSpacing() * 2;
   if (ImGui::BeginChild(wxstr(1367), ImVec2(0, list_h), ImGuiChildFlags_Borders)) {
     for (int i = 0; i < static_cast<int>(replays_.size()); ++i)
-      if (ImGui::Selectable(replays_[i].c_str(), i == replay_sel_, ImGuiSelectableFlags_AllowDoubleClick)) {
+      if (row(replays_[i].c_str(), i == replay_sel_, ImGuiSelectableFlags_AllowDoubleClick)) {
         replay_sel_ = i;
         if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) open_replay(replays_[i]);
       }
@@ -90,10 +92,10 @@ void App::draw_replay_controls(ImVec2 pos) {
   ImGui::EndDisabled();
   ImGui::SameLine();
   if (ImGui::Button(replay_auto_ ? wxstr(1360) : wxstr(1359))) replay_auto_ = !replay_auto_;
-  ImGui::SameLine();
+  if (!portrait()) ImGui::SameLine();
   ImGui::SetNextItemWidth(ImGui::GetFontSize() * 6);
   ImGui::SliderFloat(wxstr(1358), &replay_delay_, 0.0f, 2.0f, "%.1f");
-  ImGui::SameLine();
+  flow(wxstr(1357));
   if (ImGui::Button(viewer_ == 0 ? wxstr(1357) : wxstr(1356))) {
     viewer_ = 1 - viewer_;
     open_zone_ = -1;

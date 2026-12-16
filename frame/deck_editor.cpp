@@ -31,7 +31,11 @@ void App::draw_deck_editor(ImVec2 size) {
     // AI 덱(AI_*)은 숨겨 두므로 첫 일반 덱을 연다
     const auto first = std::find_if(decks_.begin(), decks_.end(), [](const std::string& n) { return !is_ai_deck(n); });
     if (first != decks_.end()) ed_load(static_cast<int>(first - decks_.begin()));
-    else ed_new();
+    if (ed_.file < 0) {  // 덱이 없거나 첫 덱을 못 읽었다(이유는 남긴다)
+      const std::string why = ed_.message;
+      ed_new();
+      ed_.message = why;
+    }
   }
   if (portrait()) return draw_deck_editor_portrait(size);
   const float left_w = std::clamp(size.x * 0.22f, 240.0f, 420.0f);
@@ -209,7 +213,7 @@ void App::ed_print_strip() {
   ImGui::Text(wxstr(1093), cur, n);
   if (n > 1) {
     ImGui::SameLine();
-    if (ImGui::SmallButton(wxstr(1092)))  // 덱의 같은 카드를 모두 이 판본으로
+    if (small_button(wxstr(1092)))  // 덱의 같은 카드를 모두 이 판본으로
       for (size_t i = 0; i < cards.size(); ++i)
         if (cards[i] == cid && idx[i] != cur) {
           idx[i] = cur;
@@ -253,29 +257,29 @@ void App::ed_toolbar() {
     ImGui::Checkbox(wxstr(1090), &ed_.show_ai);
     ImGui::Separator();
     for (int i = 0; i < static_cast<int>(decks_.size()); ++i)
-      if ((ed_.show_ai || !is_ai_deck(decks_[i]) || i == ed_.file) && ImGui::Selectable(decks_[i].c_str(), i == ed_.file)) {
+      if ((ed_.show_ai || !is_ai_deck(decks_[i]) || i == ed_.file) && row(decks_[i].c_str(), i == ed_.file)) {
         if (ed_.dirty) ed_.pending_file = i;
         else ed_load(i);
       }
     ImGui::EndCombo();
   }
-  ImGui::SameLine();
+  flow(wxstr(1089));
   if (ImGui::Button(wxstr(1089))) {
     if (ed_.dirty) ed_.pending_file = -1;
     else ed_new();
   }
-  ImGui::SameLine();
+  flow(wxstr(1082));
   if (ImGui::Button(wxstr(1082))) {
     if (ed_.file >= 0) ed_save(decks_[ed_.file]);
     else ed_.ask = "save_as";
   }
-  ImGui::SameLine();
+  flow(wxstr(1088));
   if (ImGui::Button(wxstr(1088))) ed_.ask = "save_as";
-  ImGui::SameLine();
+  flow(wxstr(1087));
   ImGui::BeginDisabled(ed_.file < 0);
   if (ImGui::Button(wxstr(1087))) ed_.ask = "delete";
   ImGui::EndDisabled();
-  ImGui::SameLine();
+  flow(wxstr(1086));
   if (ImGui::Button(wxstr(1086))) {
     if (ed_.dirty) ed_.pending_file = -3;  // -3 = 메뉴로
     else screen_ = Screen::Menu;
@@ -286,8 +290,8 @@ void App::ed_toolbar() {
   if (ImGui::InputText("##name", ed_.name, sizeof ed_.name)) ed_.dirty = true;
   ImGui::SameLine();
   int f = format_index(ed_.deck.format);
-  ImGui::SetNextItemWidth(px(140));
-  if (ImGui::Combo("##format", &f, kFormatLabels, 3)) {
+  ImGui::SetNextItemWidth(px(portrait() ? 115 : 140));
+  if (combo("##format", &f, kFormatLabels, 3)) {
     ed_.deck.format = kFormats[f];
     ed_.pool = pool_of(ed_.deck.format);
     ed_.dirty = true;
@@ -300,16 +304,16 @@ void App::ed_toolbar() {
     const wxtest::MayuList* cur_list = ed_mayu();
     ImGui::SetNextItemWidth(px(170));
     if (ImGui::BeginCombo("##mayu", cur_list ? cur_list->name.c_str() : wxstr(1617))) {
-      if (ImGui::Selectable(wxstr(1617), !cur_list)) ed_.mayu_id.clear(), ed_validate(), ed_.results_dirty = true;
+      if (row(wxstr(1617), !cur_list)) ed_.mayu_id.clear(), ed_validate(), ed_.results_dirty = true;
       for (const auto& l : wxtest::mayu_lists())
-        if (ImGui::Selectable(l.name.c_str(), cur_list == &l)) ed_.mayu_id = l.id, ed_validate(), ed_.results_dirty = true;
+        if (row(l.name.c_str(), cur_list == &l)) ed_.mayu_id = l.id, ed_validate(), ed_.results_dirty = true;
       ImGui::EndCombo();
     }
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", wxstr(1616));
   }
-  ImGui::SameLine();
+  flow(wxstr(1060));
   if (ImGui::Button(wxstr(1060))) ed_sort();
-  ImGui::SameLine();
+  flow(wxstr(1085));
   if (ImGui::Button(wxstr(1085))) {
     ed_.deck.lrig.clear();
     ed_.deck.main.clear();
@@ -377,9 +381,8 @@ void App::ed_dialogs() {
 void App::ed_start_items(wx::Cid c) {
   auto item = [&](const char* label) {
     if (!portrait()) return ImGui::Selectable(label);
-    const bool pressed = ImGui::Button(label, ImVec2(0, ImGui::GetFrameHeight() * 1.4f));
-    ImGui::SameLine();
-    return pressed;
+    flow(label);
+    return ImGui::Button(label);
   };
   const wxtest::CardEntry* e = db_.entry(c);
   if (!portrait()) ImGui::TextDisabled("%s", e ? e->name.c_str() : "");
@@ -400,7 +403,6 @@ void App::ed_start_items(wx::Cid c) {
     std::erase(as, c);
     ed_.dirty = true;
   }
-  if (portrait()) ImGui::NewLine();
 }
 
 // 덱 그림 한 묶음. 우클릭 = 빼기(판본 줄을 연 카드면 닫기), 레벨 0 루리그 클릭 = 시작 루리그 메뉴
@@ -745,11 +747,11 @@ void App::ed_filters() {
   ImGui::SetNextItemWidth(px(150));
   const char* labels[std::size(kTypeFilters)];
   for (size_t i = 0; i < std::size(kTypeFilters); ++i) labels[i] = kTypeFilters[i].label;
-  if (ImGui::Combo(wxstr(1066), &ed_.type, labels, static_cast<int>(std::size(kTypeFilters)))) dirty = true;
+  if (combo(wxstr(1066), &ed_.type, labels, static_cast<int>(std::size(kTypeFilters)))) dirty = true;
   ImGui::SameLine();
   ImGui::SetNextItemWidth(px(110));
   const char* sorts[] = {wxstr(1065), wxstr(1064), wxstr(1063), wxstr(1062), wxstr(1061)};
-  if (ImGui::Combo(wxstr(1060), &ed_.sort, sorts, 5)) dirty = true;
+  if (combo(wxstr(1060), &ed_.sort, sorts, 5)) dirty = true;
   ed_color_toggles();
   // 켜진 조건 수(상세 필터 안 / 전체)
   const int detail = ed_detail_count();
@@ -759,7 +761,7 @@ void App::ed_filters() {
     const char* fl[] = {wxstr(1043), kFormatLabels[0], kFormatLabels[1]};
     int sel = ed_.pool + 1;
     ImGui::SetNextItemWidth(px(150));
-    if (ImGui::Combo(wxstr(1055), &sel, fl, 3)) {
+    if (combo(wxstr(1055), &sel, fl, 3)) {
       ed_.pool = sel - 1;
       dirty = true;
     }
@@ -804,9 +806,9 @@ void App::ed_filters() {
     filter_label(wxstr(1046), col_w);
     ImGui::SetNextItemWidth(-1);
     if (ImGui::BeginCombo("##class", ed_.signi_class.empty() ? wxstr(1043) : ed_.signi_class.c_str(), ImGuiComboFlags_HeightLarge)) {
-      if (ImGui::Selectable(wxstr(1043), ed_.signi_class.empty())) ed_.signi_class.clear(), dirty = true;
+      if (row(wxstr(1043), ed_.signi_class.empty())) ed_.signi_class.clear(), dirty = true;
       for (const auto& c : ed_.class_list)
-        if (ImGui::Selectable(c.c_str(), c == ed_.signi_class)) ed_.signi_class = c, dirty = true;
+        if (row(c.c_str(), c == ed_.signi_class)) ed_.signi_class = c, dirty = true;
       ImGui::EndCombo();
     }
     // 루리그 타입·한정 조건
@@ -818,19 +820,19 @@ void App::ed_filters() {
     filter_label(wxstr(1045), col_w);
     ImGui::SetNextItemWidth(-1);
     if (ImGui::BeginCombo("##ltype", ed_.lrig_type ? type_name(ed_.lrig_type).c_str() : wxstr(1043), ImGuiComboFlags_HeightLarge)) {
-      if (ImGui::Selectable(wxstr(1043), ed_.lrig_type == 0)) ed_.lrig_type = 0, dirty = true;
+      if (row(wxstr(1043), ed_.lrig_type == 0)) ed_.lrig_type = 0, dirty = true;
       for (const auto& [t, n] : ed_.lrig_type_list)
-        if (ImGui::Selectable(n.c_str(), t == ed_.lrig_type)) ed_.lrig_type = t, dirty = true;
+        if (row(n.c_str(), t == ed_.lrig_type)) ed_.lrig_type = t, dirty = true;
       ImGui::EndCombo();
     }
     filter_label(wxstr(1044), col_w);
     ImGui::SetNextItemWidth(-1);
     const std::string lim = ed_.limit < 0 ? wxstr(1043) : ed_.limit == 0 ? wxstr(1042) : type_name(static_cast<uint32_t>(ed_.limit)) + wxstr(1041);
     if (ImGui::BeginCombo("##limit", lim.c_str(), ImGuiComboFlags_HeightLarge)) {
-      if (ImGui::Selectable(wxstr(1043), ed_.limit < 0)) ed_.limit = -1, dirty = true;
-      if (ImGui::Selectable(wxstr(1042), ed_.limit == 0)) ed_.limit = 0, dirty = true;
+      if (row(wxstr(1043), ed_.limit < 0)) ed_.limit = -1, dirty = true;
+      if (row(wxstr(1042), ed_.limit == 0)) ed_.limit = 0, dirty = true;
       for (const auto& [t, n] : ed_.lrig_type_list)
-        if (ImGui::Selectable((n + wxstr(1041)).c_str(), static_cast<int64_t>(t) == ed_.limit)) ed_.limit = t, dirty = true;
+        if (row((n + wxstr(1041)).c_str(), static_cast<int64_t>(t) == ed_.limit)) ed_.limit = t, dirty = true;
       ImGui::EndCombo();
     }
     // 라이프 버스트·가드
@@ -838,9 +840,10 @@ void App::ed_filters() {
     dirty |= ImGui::RadioButton(wxstr(1039), &ed_.life_burst, 0);
     ImGui::SameLine();
     dirty |= ImGui::RadioButton(wxstr(1038), &ed_.life_burst, 1);
-    ImGui::SameLine();
+    flow("MMMM");
     dirty |= ImGui::RadioButton(wxstr(1037), &ed_.life_burst, 2);
-    ImGui::SameLine();
+    if (portrait()) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + col_w);  // 세로 화면은 한 줄에 안 들어간다
+    else ImGui::SameLine();
     dirty |= ImGui::Checkbox(wxstr(1036), &ed_.guard);
     // 사용 타이밍(아츠·스펠·【起】)
     filter_label(wxstr(1035), col_w);
@@ -867,7 +870,7 @@ void App::ed_filters() {
     filter_label(wxstr(1616), col_w);
     ImGui::SetNextItemWidth(-1);
     const char* mf[] = {wxstr(1043), wxstr(1623), wxstr(1620), wxstr(1624), wxstr(1625)};
-    if (ImGui::Combo("##mayu_filter", &ed_.mayu_filter, mf, 5)) dirty = true;
+    if (combo("##mayu_filter", &ed_.mayu_filter, mf, 5)) dirty = true;
   }
 }
 

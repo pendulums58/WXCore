@@ -24,7 +24,7 @@ namespace {
 
 constexpr float kRatio = 88.0f / 63.0f;
 constexpr float kGap = 8, kSideW = 150, kSlotW = 240;
-constexpr float kOppBar = 84, kRow = 96, kMid = 64, kMyBar = 64, kCard = 120, kReq = 112, kHand = 300;
+constexpr float kOppBar = 96, kRow = 96, kMid = 100, kMyBar = 72, kCard = 150, kReq = 172, kHand = 230;
 constexpr float kTotalW = 1080;
 constexpr float kTotalH = kOppBar + kMid + kMyBar + kCard + kReq + kHand + 4 * kRow + 4 * kSlotW + 15 * kGap;
 
@@ -51,7 +51,33 @@ bool App::item_hovered() const {
   return ImGui::IsItemHovered() && (!portrait() || ImGui::IsMouseDown(0) || ImGui::IsMouseReleased(0));
 }
 
-float App::px(float v) const { return portrait() ? v * theme::unit() : v; }
+float App::px(float v) const { return portrait() ? std::min(v * theme::unit(), ImGui::GetIO().DisplaySize.x * 0.9f) : v; }
+
+bool App::row(const char* label, bool selected, int flags) {
+  return ImGui::Selectable(label, selected, flags, ImVec2(0, portrait() ? ImGui::GetFontSize() * 1.9f : 0));
+}
+
+bool App::combo(const char* label, int* current, const char* const items[], int count) {
+  if (!portrait()) return ImGui::Combo(label, current, items, count);
+  bool changed = false;
+  if (!ImGui::BeginCombo(label, items[*current], ImGuiComboFlags_HeightLarge)) return false;
+  for (int i = 0; i < count; ++i)
+    if (row(items[i], i == *current) && i != *current) {
+      *current = i;
+      changed = true;
+    }
+  ImGui::EndCombo();
+  return changed;
+}
+
+bool App::small_button(const char* label) { return portrait() ? ImGui::Button(label) : ImGui::SmallButton(label); }
+
+void App::flow(const char* next) {
+  ImGui::SameLine();
+  if (!portrait()) return;
+  const float w = ImGui::CalcTextSize(next, nullptr, true).x + ImGui::GetStyle().FramePadding.x * 2 + ImGui::GetStyle().WindowPadding.x;
+  if (ImGui::GetCursorScreenPos().x + w > ImGui::GetIO().DisplaySize.x * 0.98f) ImGui::NewLine();
+}
 
 // 루리그 덱·루리그 트래시·제외 같은 낮은 칸: 맨 위 카드를 작게, 옆에 이름과 장 수. 칸 전체를 눌러 펼친다
 void App::portrait_pile(int p, const char* name, ImVec2 a, ImVec2 b, bool lrig_back) {

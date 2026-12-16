@@ -6,8 +6,11 @@
 #include <imgui_impl_sdlrenderer3.h>
 
 #include <algorithm>
+#include <cfloat>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -26,12 +29,49 @@
 
 namespace {
 
+// 글꼴 파일의 (어센트 - 디센트) / em. ImGui의 글꼴 크기는 이 높이라, 줄 높이가 넉넉한 글꼴(Noto CJK는 1.45)은 글자가 그만큼 작아진다
+float height_per_em(const char* path, int face, float& ascent) {
+  std::ifstream f(path, std::ios::binary);
+  auto u32 = [&](std::streamoff at) {
+    unsigned char b[4] = {};
+    f.seekg(at);
+    f.read(reinterpret_cast<char*>(b), 4);
+    return (static_cast<uint32_t>(b[0]) << 24) | (b[1] << 16) | (b[2] << 8) | b[3];
+  };
+  const std::streamoff dir = u32(0) == 0x74746366 ? u32(12 + 4 * face) : 0;  // ttcf
+  std::streamoff head = 0, hhea = 0;
+  for (uint32_t t = 0; t < (u32(dir + 4) >> 16); ++t) {
+    const std::streamoff at = dir + 12 + 16 * static_cast<std::streamoff>(t);
+    const uint32_t tag = u32(at);
+    if (tag == 0x68656164) head = u32(at + 8);
+    if (tag == 0x68686561) hhea = u32(at + 8);
+  }
+  if (!head || !hhea) return 1.3f;
+  const uint32_t em = u32(head + 18) >> 16, v = u32(hhea + 4);
+  const float h = static_cast<float>(static_cast<int16_t>(v >> 16) - static_cast<int16_t>(v & 0xFFFF));
+  if (!f || !em || h <= 0) return 1.3f;
+  ascent = static_cast<float>(static_cast<int16_t>(v >> 16)) / static_cast<float>(em);
+  return h / static_cast<float>(em);
+}
+
 // 카드 텍스트가 일본어·한국어라 Windows 기본 글꼴을 합친다: 한국어 → 일본어 → 기호(Segoe UI Symbol) 순서로,
 // 앞 글꼴에 없는 글자만 뒤 글꼴에서 채운다(ImGui merge는 이미 있는 글자를 덮지 않는다).
 // 담는 글자: 한국어·일본어 기본 범위 + 기호 블록 + 카드 DB에 실제로 쓰인 글자(text). 일본어 기본 범위의 한자는
 // 상용 2999자뿐이고 기호 블록도 일부만 넣었어서 드문 한자·≡·Ⅳ·Ω·❤ 같은 글자가 깨졌다
-void load_fonts(ImGuiIO& io, float size, const std::string& text) {
+// em: 0이면 size가 ImGui식 크기(PC). 폰에서는 size가 줄 높이, em이 글자 크기(px)라 어느 글꼴이든 글자가 같은 크기로 나온다
+void load_fonts(ImGuiIO& io, float size, float em, const std::string& text) {
   io.Fonts->Clear();
+  float shift = 0;  // 글자 칸이 줄 가운데 오게 옮기는 양. 합친 글꼴도 첫 글꼴의 기준선을 쓴다
+  auto add = [&](const char* f, ImFontConfig cfg, const ImWchar* ranges) {
+    if (em <= 0) return io.Fonts->AddFontFromFileTTF(f, size, &cfg, ranges);
+    float ascent_per_em = 1;
+    const float px = em * height_per_em(f, cfg.FontNo, ascent_per_em);
+    if (!cfg.MergeMode) {
+      shift = (size - em) / 2 + em * 0.88f - std::ceil(em * ascent_per_em);  // CJK 글자 칸은 기준선 위 0.88em
+    }
+    cfg.GlyphOffset.y = std::round(shift);
+    return io.Fonts->AddFontFromFileTTF(f, px, &cfg, ranges);
+  };
   static ImVector<ImWchar> ranges;  // 글꼴을 다 만들 때까지 살아 있어야 한다
   ranges.clear();
   ImFontGlyphRangesBuilder builder;
@@ -57,15 +97,18 @@ void load_fonts(ImGuiIO& io, float size, const std::string& text) {
     io.Fonts->Clear();
     ImFontConfig face;
     face.FontNo = wxstr_language() == "ja" ? 0 : 1;
-    ImFont* base = io.Fonts->AddFontFromFileTTF(cjk, size, &face, ranges.Data);
+    ImFont* base = add(cjk, face, ranges.Data);
     if (!base) continue;
     ImFontConfig more;
     more.MergeMode = true;
     // 삼성의 SECCJK에는 한글이 없다(한글은 OneUISansKR에 있다)
     for (const char* f : {"/system/fonts/OneUISansKR-VF.ttf", "/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf"})
-      if (std::filesystem::exists(f)) io.Fonts->AddFontFromFileTTF(f, size, &more, ranges.Data);
+      if (std::filesystem::exists(f)) add(f, more, ranges.Data);
     for (ImWchar vs : {ImWchar(0xFE0E), ImWchar(0xFE0F)}) io.Fonts->AddCustomRectFontGlyph(base, vs, 1, 1, 0);
-    if (io.Fonts->Build()) return;
+    if (io.Fonts->Build()) {
+      base->FontSize = size;  // 줄 높이
+      return;
+    }
   }
   io.Fonts->Clear();
   io.Fonts->AddFontDefault();
@@ -79,7 +122,7 @@ void load_fonts(ImGuiIO& io, float size, const std::string& text) {
   ImFont* base = nullptr;
   for (const char* f : first)
     if (std::filesystem::exists(f)) {
-      base = io.Fonts->AddFontFromFileTTF(f, size, nullptr, ranges.Data);
+      base = add(f, ImFontConfig(), ranges.Data);
       break;
     }
   if (!base) {
@@ -90,11 +133,12 @@ void load_fonts(ImGuiIO& io, float size, const std::string& text) {
   merge.MergeMode = true;
   for (const char* f : second)
     if (std::filesystem::exists(f)) {
-      io.Fonts->AddFontFromFileTTF(f, size, &merge, ranges.Data);
+      add(f, merge, ranges.Data);
       break;
     }
-  if (const char* f = "C:/Windows/Fonts/seguisym.ttf"; std::filesystem::exists(f)) io.Fonts->AddFontFromFileTTF(f, size, &merge, ranges.Data);
+  if (const char* f = "C:/Windows/Fonts/seguisym.ttf"; std::filesystem::exists(f)) add(f, merge, ranges.Data);
   for (ImWchar vs : {ImWchar(0xFE0E), ImWchar(0xFE0F)}) io.Fonts->AddCustomRectFontGlyph(base, vs, 1, 1, 0);
+  if (em > 0 && io.Fonts->Build()) base->FontSize = size;
 }
 
 }  // namespace
@@ -174,10 +218,10 @@ int main(int argc, char** argv) {
   float scale = SDL_GetWindowDisplayScale(window);
 #ifdef __ANDROID__
   {
-    // 폰은 밀도대로 키우면 화면이 최소 크기(1024x640)보다 좁아진다. 그만큼이 들어가게 배율을 낮춘다
+    // 폰은 화면 밀도를 그대로 쓴다: 줄 17dp, 글자 15sp. 다만 폭이 400dp보다 좁은 화면이면 폭에 맞춘다
     int pw = 0, ph = 0;
     SDL_GetWindowSizeInPixels(window, &pw, &ph);
-    scale = std::min({scale, std::max(pw, ph) / 1024.0f, std::min(pw, ph) / 640.0f});
+    scale = std::min(scale, std::min(pw, ph) / 400.0f);
   }
 #endif
   for (int i = 1; i + 1 < argc; ++i)  // --scale: 폰 배율로 그려 본다(--size 1080x2340 --scale 1.6875, 화면 확인용)
@@ -186,15 +230,26 @@ int main(int argc, char** argv) {
   ImGui::StyleColorsDark();
   wxframe::theme::init_style();  // 유리판 + 회로 테마(theme.h). 프리셋은 설정을 읽을 때 다시 칠한다
   ImGui::GetStyle().ScaleAllSizes(scale > 0 ? scale : 1.0f);
+#ifdef __ANDROID__
+  const bool phone = true;
+#else
+  const bool phone = win_h > win_w;  // --size로 폰 크기를 흉내 낼 때
+#endif
+  const float font_em = phone ? font_size * 0.87f : 0;  // 폰의 글자 크기: 밀도 2.625에서 39px(15sp)
+  if (phone) {  // 손가락으로 누른다: 버튼·입력 칸의 높이를 38dp쯤으로(줄 17dp + 위아래 여백), 항목 사이도 띄운다
+    ImGuiStyle& st = ImGui::GetStyle();
+    st.FramePadding = ImVec2(font_size * 0.45f, font_size * 0.62f);
+    st.ItemSpacing = ImVec2(font_size * 0.35f, font_size * 0.4f);
+    st.SelectableTextAlign = ImVec2(0, 0.5f);
+  }
   ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
   ImGui_ImplSDLRenderer3_Init(renderer);
 
   {  // 텍스처는 렌더러보다 먼저 지운다
     wxframe::Textures textures(renderer);
     wxframe::App app(textures);
-    load_fonts(io, font_size, app.font_text());
+    load_fonts(io, font_size, font_em, app.font_text());
 #ifdef __ANDROID__
-    io.Fonts->Build();
     SDL_Log("renderer %s max_texture %d atlas %dx%d font %.1f", SDL_GetRendererName(renderer),
             (int)SDL_GetNumberProperty(SDL_GetRendererProperties(renderer), SDL_PROP_RENDERER_MAX_TEXTURE_SIZE_NUMBER, 0),
             io.Fonts->TexWidth, io.Fonts->TexHeight, font_size);
@@ -301,6 +356,9 @@ int main(int argc, char** argv) {
           io.AddMousePosEvent(e.tfinger.x * io.DisplaySize.x, e.tfinger.y * io.DisplaySize.y);
           if (e.type != SDL_EVENT_FINGER_MOTION) io.AddMouseButtonEvent(0, e.type == SDL_EVENT_FINGER_DOWN);
         }
+        // 손가락을 떼면 마우스를 화면 밖으로: 뗀 자리에 올려 둔 것처럼 툴팁·밝은 버튼이 남지 않게
+        // (ImGui는 입력을 차례로 처리하므로 눌림은 뗀 자리에서 먼저 끝난다)
+        if (e.type == SDL_EVENT_FINGER_UP) io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
 #endif
         if (e.type == SDL_EVENT_QUIT) done = true;
         if (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED && e.window.windowID == SDL_GetWindowID(window)) done = true;
@@ -318,10 +376,13 @@ int main(int argc, char** argv) {
       }
       // 저장소에서 카드 DB를 새로 받았으면 새 글자를 담아 글꼴을 다시 만든다(프레임 밖에서만 할 수 있다)
       if (app.take_font_rebuild()) {
-        load_fonts(io, font_size, app.font_text());
+        load_fonts(io, font_size, font_em, app.font_text());
         ImGui_ImplSDLRenderer3_DestroyDeviceObjects();  // 다음 NewFrame이 글꼴 텍스처를 다시 올린다
       }
       ImGui_ImplSDLRenderer3_NewFrame();
+#ifdef __ANDROID__
+      if (io.Fonts->TexPixelsRGBA32) io.Fonts->ClearTexData();  // 글꼴 텍스처를 올렸으니 메모리의 원본은 버린다(64~128MB)
+#endif
       ImGui_ImplSDL3_NewFrame();
       if (!clicks.empty()) {
         // 0: 옮기기, 2: 누르기, 3: 떼기
