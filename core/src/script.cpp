@@ -1983,6 +1983,14 @@ int d_Grow(lua_State* L) {
   };
   return lua_yield(L, 0);
 }
+// Duel.CanGrow(c, p) — 센터 루리그를 루리그 덱의 c로 통상대로 그로우할 수 있는가(레벨·루리그 타입·코스트, WXK02-029)
+int d_CanGrow(lua_State* L) {
+  Duel& d = D(L);
+  const CardIdx c = check_card(L, 1);
+  const PlayerId p = lua_isnoneornil(L, 2) ? reason_player(d) : check_player(L, 2);
+  lua_pushboolean(L, d.can_grow(d.state.zones.find(p, ZoneKind::LrigCenter), c));
+  return 1;
+}
 // Duel.CanGrowAssistToMain(assist, next, p) — 어시스트 루리그 assist를 루리그 덱의 일반 루리그 next로 그로우할 수 있는가(WX26-P1-049)
 int d_CanGrowAssistToMain(lua_State* L) {
   Duel& d = D(L);
@@ -2994,7 +3002,7 @@ void Duel::init_lua() {
                                         {"AnnounceCard", d_AnnounceCard}, {"GainBond", d_GainBond}, {"GetBonds", d_GetBonds}, {"SelectPile", d_SelectPile}, {"GetLeaveGuards", d_GetLeaveGuards}, {"SelectModes", d_SelectModes}, {"ReplaceBanish", d_ReplaceBanish}, {"LoseAbility", d_LoseAbility}, {"NegateCoinTechs", d_NegateCoinTechs}, {"IsAttackGuarded", d_IsAttackGuarded}, {"ModifyCost", d_ModifyCost}, {"IsAttackDamaged", d_IsAttackDamaged}, {"Charm", d_Charm}, {"AttachFaceDown", d_AttachFaceDown}, {"SetLrigType", d_SetLrigType}, {"GetPhase", d_GetPhase}, {"GetStep", d_GetStep}, {"ShuffleLife", d_ShuffleLife}, {"GetCrushedCount", d_GetCrushedCount}, {"GetCrushLog", d_GetCrushLog}, {"Exclude", d_Exclude}, {"Beat", d_Beat}, {"PutLrigFaceDown", d_PutLrigFaceDown}, {"SkipTurn", d_SkipTurn}, {"Acce", d_Acce}, {"Soul", d_Soul}, {"HasGainedCoin", d_HasGainedCoin}, {"PayCoin", d_PayCoin}, {"HasVirus", d_HasVirus}, {"PlaceVirus", d_PlaceVirus}, {"PlaceHastur", d_PlaceHastur}, {"GetHastur", d_GetHastur}, {"Awaken", d_Awaken}, {"RemoveVirus", d_RemoveVirus},
                                         {"GetSigniZones", d_GetSigniZones}, {"SelectZone", d_SelectZone},
                                         {"GetTurnPlayer", d_GetTurnPlayer}, {"GetTurnCount", d_GetTurnCount}, {"SelectYesNo", d_SelectYesNo},
-                                        {"IsBet", d_IsBet}, {"GetBetCount", d_GetBetCount}, {"SetUseCost", d_SetUseCost}, {"GetUseCost", d_GetUseCost}, {"ReduceCost", d_ReduceCost}, {"GetBanisher", d_GetBanisher}, {"GetRiser", d_GetRiser}, {"GetFrontZone", d_GetFrontZone}, {"GetCrusher", d_GetCrusher}, {"GetBattleOpponent", d_GetBattleOpponent}, {"GetArtsUsedCount", d_GetArtsUsedCount}, {"GetPiecesUsedCount", d_GetPiecesUsedCount}, {"GetUsedCards", d_GetUsedCards}, {"SetBurstCost", d_SetBurstCost}, {"GetCoinsPaid", d_GetCoinsPaid}, {"GetRevivedCount", d_GetRevivedCount}, {"GetDiscardedCount", d_GetDiscardedCount}, {"GetDiscardedThisTurn", d_GetDiscardedThisTurn}, {"GetDeckTrashedThisTurn", d_GetDeckTrashedThisTurn}, {"GetOppEffectLifeLeftCount", d_GetOppEffectLifeLeftCount}, {"CanGrowAssistToMain", d_CanGrowAssistToMain}, {"GrowAssistToMain", d_GrowAssistToMain}, {"Up", d_Up}, {"PutUnder", d_PutUnder}, {"GetReasonCard", d_GetReasonCard}, {"UseAs", d_UseAs}, {"GetChainPlayer", d_GetChainPlayer}, {"SendToLrigDeck", d_SendToLrigDeck}, {"ReturnLrig", d_ReturnLrig}, {"SendToLrigTrash", d_SendToLrigTrash}, {"CanPayEna", d_CanPayEna},
+                                        {"IsBet", d_IsBet}, {"GetBetCount", d_GetBetCount}, {"SetUseCost", d_SetUseCost}, {"GetUseCost", d_GetUseCost}, {"ReduceCost", d_ReduceCost}, {"GetBanisher", d_GetBanisher}, {"GetRiser", d_GetRiser}, {"GetFrontZone", d_GetFrontZone}, {"GetCrusher", d_GetCrusher}, {"GetBattleOpponent", d_GetBattleOpponent}, {"GetArtsUsedCount", d_GetArtsUsedCount}, {"GetPiecesUsedCount", d_GetPiecesUsedCount}, {"GetUsedCards", d_GetUsedCards}, {"SetBurstCost", d_SetBurstCost}, {"GetCoinsPaid", d_GetCoinsPaid}, {"GetRevivedCount", d_GetRevivedCount}, {"GetDiscardedCount", d_GetDiscardedCount}, {"GetDiscardedThisTurn", d_GetDiscardedThisTurn}, {"GetDeckTrashedThisTurn", d_GetDeckTrashedThisTurn}, {"GetOppEffectLifeLeftCount", d_GetOppEffectLifeLeftCount}, {"CanGrow", d_CanGrow}, {"CanGrowAssistToMain", d_CanGrowAssistToMain}, {"GrowAssistToMain", d_GrowAssistToMain}, {"Up", d_Up}, {"PutUnder", d_PutUnder}, {"GetReasonCard", d_GetReasonCard}, {"UseAs", d_UseAs}, {"GetChainPlayer", d_GetChainPlayer}, {"SendToLrigDeck", d_SendToLrigDeck}, {"ReturnLrig", d_ReturnLrig}, {"SendToLrigTrash", d_SendToLrigTrash}, {"CanPayEna", d_CanPayEna},
                                         {"SelectEnaCost", d_SelectEnaCost}, {"PutOnFieldAttacking", d_PutOnFieldAttacking},
                                         {"IsExistingTarget", d_IsExistingTarget},
                                         {"GetMatchingGroup", d_GetMatchingGroup},

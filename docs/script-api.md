@@ -198,6 +198,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `EFFECT_NO_UP` value 1 · `EFFECT_NO_DAMAGE` + `aux.DAMAGE.LRIG` · `EFFECT_NO_OPP_POWER`(카드에) value +4 | 「アップフェイズにアップしない」(효과로는 업한다) · 루리그의 효과 데미지도 막는다 · 컨트롤러 자신의 효과로 바뀌는 것을 막는다 |
 | `EFFECT_ATTACK_DOWN` · `EFFECT_ATTACK_COUNT` · `EFFECT_POWER_CAP` | 「ダウン状態でもアタックできる」 · 카드에 걸면 이 턴에 그 카드가 어택할 수 있는 횟수(정수·함수, 「一度しか」 = 1), 플레이어에 걸면 시그니 어택 스텝마다 시그니 전체 횟수(`SetLabel(1)`이면 턴 전체) · 「パワーはＮより大きくならない」(마지막에 자른다) |
 | `EFFECT_ON_PLAY_COST_DOWN` · `EFFECT_ATTACK_BOTH_SIDES` · `EFFECT_EMPTY_ZONE_DAMAGE` | 「次に【出】能力を発動する場合…減る」(플레이어에, ena_cost. 다음 【出】을 발동하면 사라진다) · 「正面に加えてその両隣にもアタック」 · 「シグニのないシグニゾーンにアタックする場合…ダメージを与える」(플레이어에, target = 시그니) |
+| `Duel.CanGrow(c, p)` | 센터 루리그를 루리그 덱의 c로 통상대로 그로우할 수 있는가(레벨·루리그 타입·코스트·【グロウ】). `Duel.Grow`의 후보는 레벨을 직접 비교하지 말고 이걸로 거른다(API 3.43) |
 | `Duel.PutOnField(c, p, no_play, down, no_rise)` · `Duel.Grow(c, p, no_play)` | 5번째: 「【ライズ】を無視して」(빈 존에만) · 3번째: 그로우한 루리그의 【出】은 발동하지 않는다 |
 | `Duel.GetEnaPlacedThisTurn(p, by_cost_effect, from)` · `c:GetFieldID()` | 이 턴에 p의 에나 존에 놓인 카드(지금 어디 있든). `from`(LOCATION_*)을 주면 놓이기 전 위치가 그것인 것만(놓일 때 기록. 「デッキから…エナゾーンに移動していた」 WXDi-P02-074) · 지금 객체 번호(영역을 옮기면 바뀐다) |
 | `Duel.LoseGranted(c)` · `EFFECT_LOSE_GAINED` | 「効果によって得ている能力を失う」: 준 능력을 없애고, 다른 카드의 【常】·조건 붙은 「…を得る」로 가진 키워드도 이 턴 동안 잃는다(뒤에 얻는 것은 가진다) |

@@ -9,7 +9,7 @@ function s.initial_effect(c)
   e1:SetOperation(function(e,tp)
     local lc,oc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst(),Duel.GetMatchingGroup(nil,tp,0,LOCATION_LRIG,nil):GetFirst()
     if lc and oc and lc:GetLevel()<oc:GetLevel() then
-      local g=Duel.GetMatchingGroup(function(x) return x:IsType(TYPE_LRIG) and x:GetLevel()==lc:GetLevel()+1 end,tp,LOCATION_LDECK,0,nil)
+      local g=Duel.GetMatchingGroup(function(x) return Duel.CanGrow(x,tp) end,tp,LOCATION_LDECK,0,nil)
       local n=g:GetCount()>0 and Duel.SelectYesNo(tp) and Duel.SelectCards(tp,g,1,1):GetFirst()
       if n then Duel.Grow(n,tp,true) end
     end

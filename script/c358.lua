@@ -22,13 +22,8 @@ function s.initial_effect(c)
     local lc=Duel.GetMatchingGroup(nil,tp,LOCATION_LRIG,0,nil):GetFirst()
     local oc=Duel.GetMatchingGroup(nil,tp,0,LOCATION_LRIG,nil):GetFirst()
     if not (lc and oc and lc:GetLevel()<=oc:GetLevel()) then return end
-    -- 그로우 코스트는 낸다
-    local function ok(x)
-      if not (x:IsType(TYPE_LRIG) and x:GetLevel()==lc:GetLevel()+1 and Duel.CanPayEna(tp,x:GetEnaCost())) then return false end
-      for _,lt in ipairs(lc:GetLrigTypes()) do if x:IsLrigType(lt) then return true end end
-      return false
-    end
-    local g=Duel.GetMatchingGroup(ok,tp,LOCATION_LDECK,0,nil)
+    -- 그로우 코스트는 낸다. 「レベル０のルリグから…グロウできる」(PR-469)도 본다
+    local g=Duel.GetMatchingGroup(function(x) return Duel.CanGrow(x,tp) end,tp,LOCATION_LDECK,0,nil)
     if g:GetCount()>0 then Duel.Grow(Duel.SelectCards(tp,g,1,1):GetFirst(),tp) end
     -- [まで] ターン終了時まで
     for k in Duel.GetMatchingGroup(nil,tp,LOCATION_KEY,0,nil):Iter() do
