@@ -117,6 +117,7 @@ class App {
   void ed_search_panel();
   bool ed_query_box();
   void ed_filters();
+  void ed_reset_filters();
   void ed_color_toggles();
   int ed_detail_count() const;  // 켜진 상세 필터 수
   void ed_result_list();
@@ -125,8 +126,9 @@ class App {
   // 세로 화면(deck_portrait.cpp)
   void draw_deck_editor_portrait(ImVec2 size);
   void ed_tiles(bool lrig, int per_row);  // 덱: 같은 카드를 한 장으로 묶은 그림
-  void ed_find_tab(float w, float h);     // 「카드 찾기」
-  void ed_deck_tab(float w, float h);     // 「덱」
+  void ed_deck_pane(float w);              // 위쪽 덱 칸(두 줄, 넘치면 민다)
+  void ed_find(float w, float h);         // 검색과 결과
+  void ed_deck_full(float w, float h);    // 덱 칸을 화면 전체로 펼친 것
   std::vector<uint32_t> ed_lrig_types();  // 덱의 루리그 타입(한정 조건 맞추기)
   void ed_remove_one(wx::Cid cid);        // 그 카드의 마지막 한 장을 뺀다
   void ed_card_sheet(ImVec2 size);         // 누른 카드: 전문, 장수, 판본, 시작 루리그
@@ -509,12 +511,18 @@ class App {
     bool lists_ready = false;
     bool results_dirty = true;
     const char* ask = nullptr;  // 다음에 띄울 창("save_as"·"delete")
-    // 세로 화면: 카드 창의 카드·판본, 보고 있는 화면(0 카드 찾기, 1 덱), 최근 넣은 카드(요약 줄),
+    // 세로 화면: 카드 창의 카드·판본, 덱 칸(0 접음, 1 두 줄, 2 화면 전체)과 거기 보이는 덱, 검색어를 치는 중(덱 칸을 잠깐 접는다),
+    // 방금 넣은 카드(덱 칸에서 그 자리로 밀고 잠깐 빛낸다),
     // 장수를 건드린 카드(0장이 돼도 -·+를 남긴다: 잘못 빼도 바로 되돌리게)
     wx::Cid card = 0;
     int card_print = 1;
-    int tab = 0;
-    std::vector<wx::Cid> recent;
+    int pane = 1;
+    bool pane_lrig = false;
+    bool typing = false, query_active = false;
+    wx::Cid flash = 0;
+    double flash_at = -10;
+    bool flash_scroll = false;
+    int jump = 0;  // 펼친 화면에서 옮겨 갈 곳(1 루리그, 2 메인)
     std::set<wx::Cid> touched;
     bool fit = true;                  // 덱의 루리그와 한정 조건이 안 맞는 카드를 검색에서 뺀다(세로 화면만)
     int fit_hidden = 0;               // 그래서 빠진 장수

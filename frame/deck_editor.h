@@ -68,6 +68,14 @@ inline bool color_match(uint8_t color, int filter) {
   return (color & picked) != 0;
 }
 
+// 켜고 끄는 버튼(세로 화면). 켜진 것은 파랗게
+inline bool chip(const char* label, bool on) {
+  if (on) ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(60, 120, 220, 255));
+  const bool pressed = ImGui::Button(label);
+  if (on) ImGui::PopStyleColor();
+  return pressed;
+}
+
 // 루리그 덱에 들어가는 종류(용어집: ルリグデッキ 「ルリグ・アーツ・レゾナ・キー」, ピース)
 inline bool lrig_side(uint32_t type) {
   return type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG | wx::TYPE_ARTS | wx::TYPE_PIECE | wx::TYPE_KEY | wx::TYPE_RESONA |

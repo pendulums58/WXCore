@@ -1,7 +1,7 @@
 // 세로 화면(폰)의 덱 편집기. 덱 읽기·저장·검사·검색·필터는 deck_editor.cpp의 것을 그대로 쓰고 배치와 조작만 다르다.
-//   두 화면을 오간다(덱과 검색을 한 화면에 반씩 넣으니 둘 다 좁았다, 사용자 결정 2026-12-16)
-//   「카드 찾기」: 검색, 덱의 클래스·종류 버튼, 결과 그림 위의 -·+, 아래에 덱 요약 줄
-//   「덱」: 루리그 덱·메인 덱(같은 카드는 한 장으로 묶어 ×N), 레벨별 장수, 검사 결과
+//   위에 덱 칸(루리그·메인), 아래에 검색과 결과(사용자 결정 2026-12-16, 친구가 추천한 DM Hub 참고). 덱 칸은 ▲▼로 세 단계:
+//   접음(장수만) / 두 줄(넣은 카드가 바로 보인다) / 화면 전체(루리그 덱·메인 덱, 레벨별 장수, 검사 결과)
+//   결과: 덱의 클래스·종류 버튼, 그림 위의 -·+
 // 카드를 누르면 카드 창(전문, 장수, 판본, 시작 루리그)
 #include <imgui.h>
 #include <imgui_internal.h>
@@ -87,8 +87,10 @@ void App::ed_tile(wx::Cid cid, int print, int count, ImVec2 a, float w, bool ste
       const size_t k = static_cast<size_t>(it - cards.begin());
       ed_add(cid, it != cards.end() && k < idx.size() ? idx[k] : 1);
       ed_.touched.insert(cid);
-      std::erase(ed_.recent, cid);
-      ed_.recent.push_back(cid);
+      ed_.flash = cid;
+      ed_.flash_at = ImGui::GetTime();
+      ed_.flash_scroll = true;
+      ed_.pane_lrig = lrig_side(e ? e->type : 0);
     }
   }
   ImGui::SetCursorScreenPos(a);
@@ -120,6 +122,16 @@ void App::ed_tiles(bool lrig, int per_row) {
     const Group& g = groups[i];
     const ImVec2 a(o.x + static_cast<float>(i % per_row) * (w + pad), o.y + static_cast<float>(i / per_row) * (w * kRatio + pad));
     ed_tile(g.cid, g.print, lrig && g.n == 1 ? 0 : g.n, a, w, false);
+    if (g.cid == ed_.flash) {  // 방금 넣은 카드: 그 줄로 밀고 1초쯤 빛낸다
+      if (ed_.flash_scroll) ImGui::SetScrollFromPosY(a.y + w * kRatio / 2 - ImGui::GetWindowPos().y, 0.5f);
+      ed_.flash_scroll = false;
+      const float left = 1 - static_cast<float>(ImGui::GetTime() - ed_.flash_at) / 1.2f;
+      if (left > 0) {
+        const ImVec2 b(a.x + w, a.y + w * kRatio);
+        dl->AddRectFilled(a, b, IM_COL32(120, 255, 170, static_cast<int>(110 * left)));
+        dl->AddRect(a, b, IM_COL32(120, 255, 170, static_cast<int>(255 * left)), 0, 0, 6.0f);
+      }
+    }
     const bool center = lrig && g.cid == ed_.deck.start_center;
     const bool assist = lrig && std::count(ed_.deck.start_assists.begin(), ed_.deck.start_assists.end(), g.cid) > 0;
     if (center || assist) {
@@ -158,9 +170,20 @@ void App::ed_remove_one(wx::Cid cid) {
     }
 }
 
-void App::ed_find_tab(float w, float h) {
-  const float U = w / 1080, g = kGap * U, bar = 176 * U, bottom = ImGui::GetCursorScreenPos().y + h;
-  const ImVec4 on_col = ImGui::ColorConvertU32ToFloat4(IM_COL32(60, 120, 220, 255));
+void App::ed_deck_pane(float w) {
+  const float g = kGap * w / 1080, pad = 6;
+  constexpr int kPerRow = 6;
+  const float tile = std::floor((w - 2 * g - pad * (kPerRow - 1)) / kPerRow);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+  ImGui::BeginChild("pane", ImVec2(w - 2 * g, 2 * (tile * kRatio + pad)), 0, ImGuiWindowFlags_NoScrollbar);
+  ImGui::PopStyleVar();
+  if ((ed_.pane_lrig ? ed_.deck.lrig : ed_.deck.main).empty()) ImGui::TextWrapped("%s", wxstr(1658));
+  else ed_tiles(ed_.pane_lrig, kPerRow);
+  ImGui::EndChild();
+}
+
+void App::ed_find(float w, float h) {
+  const float U = w / 1080, g = kGap * U, bottom = ImGui::GetCursorScreenPos().y + h;
   // 덱의 루리그가 바뀌면 맞는 카드도 바뀐다
   if (ed_.fit && ed_.limit < 0 && ed_lrig_types() != ed_.fit_types) ed_refresh_results();
   bool changed = false;  // 조건을 바꿨다: 결과를 맨 위부터
@@ -177,34 +200,53 @@ void App::ed_find_tab(float w, float h) {
   ed_query_box();
   ImGui::EndChild();
   ImGui::SameLine(0, g);
+  const int active = ed_detail_count() + (ed_.colors != 0) + (ed_.type != 0);
   {
-    const int n = ed_detail_count() + (ed_.colors != 0);
     char label[64];
-    std::snprintf(label, sizeof label, wxstr(1657), n);
-    if (n) ImGui::PushStyleColor(ImGuiCol_Button, on_col);
+    std::snprintf(label, sizeof label, wxstr(1657), active);
+    if (active) ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(60, 120, 220, 255));
     if (ImGui::Button((std::string(label) + "###filter").c_str(), ImVec2(fw, 0))) ImGui::OpenPopup("filters");
-    if (n) ImGui::PopStyleColor();
+    if (active) ImGui::PopStyleColor();
   }
   const ImVec2 ds = ImGui::GetIO().DisplaySize;
-  ImGui::SetNextWindowPos(ImVec2(ds.x / 2, safe_top_ + 100 * U), ImGuiCond_Always, ImVec2(0.5f, 0));
+  const float pop_y = safe_top_ + 40 * U;
+  ImGui::SetNextWindowPos(ImVec2(ds.x / 2, pop_y), ImGuiCond_Always, ImVec2(0.5f, 0));
   ImGui::SetNextWindowSize(ImVec2(ds.x * 0.97f, 0));
+  ImGui::SetNextWindowBgAlpha(1);  // 뒤의 카드 그림이 비치면 글자가 안 읽힌다
   if (ImGui::BeginPopup("filters")) {
+    // 조건은 길면 안에서 밀고, 초기화·닫기는 늘 보이게 아래에
+    const float foot = ImGui::GetFrameHeightWithSpacing() + 2 * ImGui::GetStyle().WindowPadding.y + 20 * U;
+    ImGui::SetNextWindowSizeConstraints(ImVec2(0, 0), ImVec2(FLT_MAX, ds.y - safe_bottom_ - pop_y - foot));
+    ImGui::BeginChild("body", ImVec2(0, 0), ImGuiChildFlags_AutoResizeY, ImGuiWindowFlags_NoScrollbar);
     ed_filters();
-    if (ImGui::Checkbox(wxstr(1664), &ed_.fit)) ed_.results_dirty = true;
-    if (ImGui::Button(wxstr(1388), ImVec2(-1, 0))) ImGui::CloseCurrentPopup();
+    const std::string fit = wxstr(1664) + (ed_.fit_hidden ? " (" + std::to_string(ed_.fit_hidden) + ")" : std::string()) + "###fit";
+    if (chip(fit.c_str(), ed_.fit)) {
+      ed_.fit = !ed_.fit;
+      ed_.results_dirty = true;
+    }
+    ImGui::EndChild();
+    const float bw = (ImGui::GetContentRegionAvail().x - g) / 2;
+    char label[64];
+    std::snprintf(label, sizeof label, "%s (%d)###reset", wxstr(1031), active);
+    ImGui::BeginDisabled(active == 0);
+    if (ImGui::Button(label, ImVec2(bw, 0))) ed_reset_filters();
+    ImGui::EndDisabled();
+    ImGui::SameLine(0, g);
+    char count[32];
+    std::snprintf(count, sizeof count, wxstr(1590), ed_.results.size());
+    ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(60, 120, 220, 255));
+    if (ImGui::Button((std::string(wxstr(1388)) + " (" + count + ")###close").c_str(), ImVec2(bw, 0))) ImGui::CloseCurrentPopup();
+    ImGui::PopStyleColor();
     ImGui::EndPopup();
   }
 
   // 한 줄로 두고 옆으로 민다: 덱에 있는 시그니의 클래스(많은 것부터), 종류(많이 쓰는 것부터)
   ImGui::BeginChild("chips", ImVec2(w - 2 * g, ImGui::GetFrameHeight()), 0, ImGuiWindowFlags_HorizontalScrollbar | ImGuiWindowFlags_NoScrollbar);
   bool first = true;
-  auto chip = [&](const std::string& label, bool on) {
+  auto next = [&](const std::string& label, bool on) {
     if (!first) ImGui::SameLine();
     first = false;
-    if (on) ImGui::PushStyleColor(ImGuiCol_Button, on_col);
-    const bool pressed = ImGui::Button(label.c_str());
-    if (on) ImGui::PopStyleColor();
-    return pressed;
+    return chip(label.c_str(), on);
   };
   std::map<std::string, int> classes;
   for (wx::Cid c : ed_.deck.main)
@@ -221,26 +263,25 @@ void App::ed_find_tab(float w, float h) {
     size_t at = n.rfind("：");
     at = at != std::string::npos ? at + 3 : n.rfind(':') != std::string::npos ? n.rfind(':') + 1 : 0;
     while (at < n.size() && n[at] == ' ') ++at;
-    if (chip("<" + n.substr(at) + ">" + (on ? " ×" : "") + "##" + n, on)) {
+    if (next("<" + n.substr(at) + ">" + (on ? " ×" : "") + "##" + n, on)) {
       ed_.signi_class = on ? std::string() : n;
       ed_.results_dirty = true;
     }
   }
   for (const int i : {7, 8, 1, 3, 2, 4, 5, 6})  // kTypeFilters의 번호: 시그니·스펠·루리그·아츠·어시스트·피스·키·레조나
-    if (chip(kTypeFilters[i].label, ed_.type == i)) {
+    if (next(kTypeFilters[i].label, ed_.type == i)) {
       ed_.type = ed_.type == i ? 0 : i;
       ed_.results_dirty = true;
     }
   ImGui::EndChild();
   refresh();
-  if (ed_.fit_hidden) ImGui::TextDisabled(wxstr(1663), ed_.fit_hidden);
+  if (ed_.fit_hidden && ed_.results.empty()) ImGui::TextWrapped(wxstr(1663), ed_.fit_hidden);
 
   // 결과: 한 줄에 네 장(사용자 결정 2026-12-16)
   std::map<wx::Cid, int> have;
   for (wx::Cid c : ed_.deck.main) ++have[c];
   for (wx::Cid c : ed_.deck.lrig) ++have[c];
-  const float bar_y = bottom - bar;
-  ImGui::BeginChild("results", ImVec2(w - 2 * g, bar_y - ImGui::GetCursorScreenPos().y));
+  ImGui::BeginChild("results", ImVec2(w - 2 * g, bottom - ImGui::GetCursorScreenPos().y));
   if (changed) ImGui::SetScrollY(0);
   constexpr int kPerRow = 4;
   const float tw = std::floor((w - 2 * g - ImGui::GetStyle().ScrollbarSize - g * kPerRow) / kPerRow), row_h = tw * kRatio + g;
@@ -260,40 +301,15 @@ void App::ed_find_tab(float w, float h) {
       ImGui::Dummy(ImVec2(1, row_h - ImGui::GetStyle().ItemSpacing.y));
     }
   ImGui::EndChild();
-
-  // 덱 요약 줄: 장수와 방금 넣은 카드. 누르면 「덱」
-  const ImVec2 a(0, bar_y), b(w, bottom);
-  ImDrawList* dl = ImGui::GetWindowDrawList();
-  dl->AddRectFilled(a, ImVec2(w, b.y + safe_bottom_), IM_COL32(22, 27, 40, 255));
-  dl->AddLine(a, ImVec2(b.x, a.y), IM_COL32(84, 94, 124, 255), 3 * U);
-  const float fs = ImGui::GetFontSize(), th = bar - 28 * U, cw = th / kRatio;
-  char line[64];
-  std::snprintf(line, sizeof line, wxstr(1666), ed_.deck.lrig.size());
-  dl->AddText(ImVec2(a.x + 24 * U, a.y + bar * 0.28f - fs / 2), IM_COL32(220, 224, 235, 255), line);
-  std::snprintf(line, sizeof line, wxstr(1665), ed_.deck.main.size());
-  dl->AddText(ImVec2(a.x + 24 * U, a.y + bar * 0.7f - fs / 2), ed_.deck.main.size() == 40 ? IM_COL32(130, 230, 130, 255) : IM_COL32(255, 190, 90, 255), line);
-  std::vector<wx::Cid> show;  // 최근 것이 왼쪽. 아직 없으면 메인 덱 끝에서부터
-  for (auto it = ed_.recent.rbegin(); it != ed_.recent.rend() && show.size() < 5; ++it)
-    if (have.count(*it)) show.push_back(*it);
-  for (auto it = ed_.deck.main.rbegin(); it != ed_.deck.main.rend() && show.size() < 5; ++it)
-    if (std::find(show.begin(), show.end(), *it) == show.end()) show.push_back(*it);
-  for (size_t i = 0; i < show.size(); ++i) {
-    const ImVec2 p(380 * U + static_cast<float>(i) * (cw + 10 * U), a.y + 14 * U);
-    if (p.x + cw > b.x - 70 * U) break;
-    if (const Texture& t = tex_.card(show[i]); t.id) card_image(dl, t, p, ImVec2(p.x + cw, p.y + th));
-    else dl->AddRectFilled(p, ImVec2(p.x + cw, p.y + th), IM_COL32(60, 66, 84, 255));
-  }
-  dl->AddText(ImVec2(b.x - 54 * U, (a.y + b.y - fs) / 2), IM_COL32(150, 160, 185, 255), "▶");
-  ImGui::SetCursorScreenPos(a);
-  if (ImGui::InvisibleButton("summary", ImVec2(w, bar))) ed_.tab = 1;
 }
 
-void App::ed_deck_tab(float w, float h) {
+void App::ed_deck_full(float w, float h) {
   const float U = w / 1080, g = kGap * U, bar = 150 * U;
   const ImVec2 start = ImGui::GetCursorScreenPos();
   ImGui::BeginChild("deck", ImVec2(w - 2 * g, h - bar), 0, ImGuiWindowFlags_NoScrollbar);
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const ImVec4 warn(1.0f, 0.75f, 0.35f, 1), good(0.5f, 0.9f, 0.5f, 1);
+  if (ed_.jump == 1) ImGui::SetScrollY(0);
   ImGui::Text(wxstr(1666), ed_.deck.lrig.size());
   if (!ed_.message.empty() && !ed_.dirty) {
     ImGui::SameLine(0, 3 * g);
@@ -311,6 +327,8 @@ void App::ed_deck_tab(float w, float h) {
       else ++levels[e->level];
     }
   ImGui::TextColored(ed_.deck.main.size() == 40 ? good : warn, wxstr(1665), ed_.deck.main.size());
+  if (ed_.jump == 2) ImGui::SetScrollHereY(0);
+  ed_.jump = 0;
   char text[64];
   std::snprintf(text, sizeof text, wxstr(1667), lb);
   ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(text).x);
@@ -352,7 +370,7 @@ void App::ed_deck_tab(float w, float h) {
   if (ImGui::InvisibleButton("check", ImVec2(w - bw - 30 * U, bar))) ImGui::OpenPopup("problems");
   ImGui::SetCursorScreenPos(ImVec2(b.x - bw - g, a.y + 20 * U));
   ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(60, 120, 220, 255));
-  if (ImGui::Button(wxstr(1661), ImVec2(bw, bar - 40 * U))) ed_.tab = 0;
+  if (ImGui::Button(wxstr(1661), ImVec2(bw, bar - 40 * U))) ed_.pane = 1;
   ImGui::PopStyleColor();
   ImGui::SetNextWindowPos(ImVec2(w / 2, a.y - g), ImGuiCond_Always, ImVec2(0.5f, 1));
   if (ImGui::BeginPopup("problems")) {
@@ -420,8 +438,6 @@ void App::ed_card_sheet(ImVec2 size) {
   if (big("＋")) {
     ed_add(cid, ed_.card_print);
     ed_.touched.insert(cid);
-    std::erase(ed_.recent, cid);
-    ed_.recent.push_back(cid);
   }
 
   if (n > 0 && lrig && e->level == 0 && (e->type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG))) {
@@ -522,26 +538,48 @@ void App::draw_deck_editor_portrait(ImVec2 size) {
     ImGui::EndPopup();
   }
 
-  // 두 화면
+  // 덱 칸의 머리줄: 루리그·메인(장수), ▲ 줄이기 ▼ 늘리기
   {
-    const float tw = (size.x - 3 * g) / 2;
-    char deck_label[64];
-    std::snprintf(deck_label, sizeof deck_label, wxstr(1662), ed_.deck.main.size());
+    const float aw = 120 * U, tw = (size.x - 5 * g - 2 * aw) / 2, y = safe_top_ + 2 * g + bh;
+    const bool full = ed_.pane == 2;
+    char label[64];
     for (int i = 0; i < 2; ++i) {
-      const bool on = ed_.tab == i;
-      const ImVec2 a(g + static_cast<float>(i) * (tw + g), safe_top_ + 2 * g + bh);
+      const bool lrig = i == 0, on = !full && ed_.pane_lrig == lrig;
+      const size_t n = lrig ? ed_.deck.lrig.size() : ed_.deck.main.size();
+      std::snprintf(label, sizeof label, "%s###side%d", wxstr(lrig ? 1666 : 1665), i);
+      char text[96];
+      std::snprintf(text, sizeof text, label, n);
+      const ImVec2 a(g + static_cast<float>(i) * (tw + g), y);
       ImGui::SetCursorScreenPos(a);
       ImGui::PushStyleColor(ImGuiCol_Button, on ? IM_COL32(44, 66, 110, 255) : IM_COL32(26, 31, 44, 255));
-      if (ImGui::Button((std::string(i ? deck_label : wxstr(1661)) + "###tab" + std::to_string(i)).c_str(), ImVec2(tw, bh))) ed_.tab = i;
-      ImGui::PopStyleColor();
+      if (!lrig) ImGui::PushStyleColor(ImGuiCol_Text, n == 40 ? IM_COL32(130, 230, 130, 255) : IM_COL32(255, 190, 90, 255));
+      if (ImGui::Button(text, ImVec2(tw, bh))) {
+        ed_.pane_lrig = lrig;
+        if (full) ed_.jump = lrig ? 1 : 2;
+        else if (ed_.pane == 0) ed_.pane = 1;
+      }
+      ImGui::PopStyleColor(lrig ? 1 : 2);
       if (on) ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(a.x, a.y + bh - 8 * U), ImVec2(a.x + tw, a.y + bh), IM_COL32(120, 180, 255, 255));
     }
+    for (int i = 0; i < 2; ++i) {
+      ImGui::SetCursorScreenPos(ImVec2(size.x - static_cast<float>(2 - i) * (aw + g), y));
+      ImGui::BeginDisabled(ed_.pane == (i ? 2 : 0));
+      if (ImGui::Button(i ? "▼##pane" : "▲##pane", ImVec2(aw, bh))) ed_.pane += i ? 1 : -1;
+      ImGui::EndDisabled();
+    }
   }
+  // 검색어를 치는 동안은 키보드가 아래를 가리므로 덱 칸을 접는다. 누르고 있는 중에 자리가 바뀌면 엉뚱한 곳이 눌려서 뗀 뒤에 바꾼다
+  if (!ImGui::IsMouseDown(0) && !ImGui::IsMouseReleased(0)) ed_.typing = ed_.query_active;
+  ed_.query_active = false;
   const float top = safe_top_ + 3 * g + 2 * bh;
   ImGui::SetCursorScreenPos(ImVec2(g, top));
   ImGui::BeginGroup();
-  if (ed_.tab == 0) ed_find_tab(size.x, hi - top);
-  else ed_deck_tab(size.x, hi - top);
+  if (ed_.pane == 2) {
+    ed_deck_full(size.x, hi - top);
+  } else {
+    if (ed_.pane == 1 && !ed_.typing) ed_deck_pane(size.x);
+    ed_find(size.x, hi - ImGui::GetCursorScreenPos().y);
+  }
   ImGui::EndGroup();
 
   ed_dialogs();

@@ -73,7 +73,7 @@ void App::draw_deck_editor(ImVec2 size) {
 }
 
 void App::ed_new() {
-  ed_.recent.clear();
+  ed_.flash = 0;
   ed_.touched.clear();
   ed_.file = -1;
   ed_.deck = wxtest::DeckFile{};
@@ -96,7 +96,7 @@ void App::ed_load(int file) {
     ed_.message = wxstr(1097) + err;
     return;
   }
-  ed_.recent.clear();
+  ed_.flash = 0;
   ed_.touched.clear();
   ed_.file = file;
   ed_.deck = std::move(d);
@@ -678,7 +678,7 @@ bool App::icon_toggle(const char* id, std::initializer_list<const char*> tokens,
   }
   if (pics.empty())
     dl->AddText(ImVec2(x + 4 * u, (a.y + b.y - ImGui::GetFontSize()) / 2), on ? IM_COL32_WHITE : IM_COL32(200, 205, 215, 150), fallback);
-  if (hovered && tip && *tip) ImGui::SetTooltip("%s", tip);
+  if (item_hovered() && tip && *tip) ImGui::SetTooltip("%s", tip);
   return pressed;
 }
 
@@ -700,6 +700,7 @@ bool App::ed_query_box() {
     const float clear_w = ImGui::GetFrameHeight();
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - clear_w - ImGui::GetStyle().ItemSpacing.x);
     if (ImGui::InputTextWithHint("##q", wxstr(1067), ed_.query, sizeof ed_.query)) dirty = true;
+    ed_.query_active = ImGui::IsItemActive();
     started = ImGui::IsItemActivated();
     const ImVec2 qa = ImGui::GetItemRectMin(), qb = ImGui::GetItemRectMax();
     char count[32];
@@ -752,19 +753,43 @@ int App::ed_detail_count() const {
          (ed_.life_burst != 0) + ed_.guard + (ed_.timing != 0) + ed_.dissona + (ed_.mayu_filter != 0);
 }
 
-// 종류·정렬·색·포맷·상세 필터
+void App::ed_reset_filters() {
+  ed_.type = ed_.colors = ed_.life_burst = ed_.sort = 0;
+  ed_.level_min = ed_.level_max = ed_.power_min = ed_.power_max = ed_.cost_min = ed_.cost_max = -1;
+  ed_.signi_class.clear();
+  ed_.lrig_type = 0;
+  ed_.limit = -1;
+  ed_.guard = ed_.dissona = false;
+  ed_.timing = 0;
+  ed_.mayu_filter = 0;
+  ed_.results_dirty = true;
+}
+
+// 종류·정렬·색·포맷·상세 필터. 세로 화면은 종류·라이프 버스트·타이밍을 눌러 켜는 버튼으로, 초기화는 창 맨 아래에(ed_find)
 void App::ed_filters() {
   const float u = theme::unit();
+  const bool phone = portrait();
   bool& dirty = ed_.results_dirty;
-  ImGui::SetNextItemWidth(px(150));
-  const char* labels[std::size(kTypeFilters)];
-  for (size_t i = 0; i < std::size(kTypeFilters); ++i) labels[i] = kTypeFilters[i].label;
-  if (combo(wxstr(1066), &ed_.type, labels, static_cast<int>(std::size(kTypeFilters)))) dirty = true;
-  ImGui::SameLine();
+  if (phone) {
+    for (int i = 1; i < static_cast<int>(std::size(kTypeFilters)); ++i) {
+      if (i > 1) flow(kTypeFilters[i].label);
+      if (chip(kTypeFilters[i].label, ed_.type == i)) {
+        ed_.type = ed_.type == i ? 0 : i;
+        dirty = true;
+      }
+    }
+  } else {
+    ImGui::SetNextItemWidth(px(150));
+    const char* labels[std::size(kTypeFilters)];
+    for (size_t i = 0; i < std::size(kTypeFilters); ++i) labels[i] = kTypeFilters[i].label;
+    if (combo(wxstr(1066), &ed_.type, labels, static_cast<int>(std::size(kTypeFilters)))) dirty = true;
+    ImGui::SameLine();
+  }
   ImGui::SetNextItemWidth(px(110));
   const char* sorts[] = {wxstr(1065), wxstr(1064), wxstr(1063), wxstr(1062), wxstr(1061)};
   if (combo(wxstr(1060), &ed_.sort, sorts, 5)) dirty = true;
-  ed_color_toggles();
+  if (phone) ImGui::SameLine();  // 포맷과 한 줄에, 색은 그 아래
+  else ed_color_toggles();
   // 켜진 조건 수(상세 필터 안 / 전체)
   const int detail = ed_detail_count();
   const int active = detail + (ed_.type != 0) + (ed_.colors != 0);
@@ -772,38 +797,28 @@ void App::ed_filters() {
   {
     const char* fl[] = {wxstr(1043), kFormatLabels[0], kFormatLabels[1]};
     int sel = ed_.pool + 1;
-    ImGui::SetNextItemWidth(px(150));
+    ImGui::SetNextItemWidth(px(phone ? 110 : 150));
     if (combo(wxstr(1055), &sel, fl, 3)) {
       ed_.pool = sel - 1;
       dirty = true;
     }
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip(wxstr(1054));
+    if (item_hovered()) ImGui::SetTooltip(wxstr(1054));
   }
+  if (phone) ed_color_toggles();
   // 필터 초기화(켜진 조건 수). 상세 필터를 접어 둬도 보이게 이 줄 오른쪽에
-  {
+  if (!phone) {
     char reset[64];
     std::snprintf(reset, sizeof reset, "%s (%d)###reset", wxstr(1031), active);
     const float rw = ImGui::CalcTextSize(reset, std::strstr(reset, "###")).x + ImGui::GetStyle().FramePadding.x * 2;
     ImGui::SameLine(ImGui::GetContentRegionMax().x - rw);
     ImGui::BeginDisabled(active == 0);
-    if (ImGui::Button(reset)) {
-      ed_.type = ed_.colors = ed_.life_burst = ed_.sort = 0;
-      ed_.level_min = ed_.level_max = ed_.power_min = ed_.power_max = ed_.cost_min = ed_.cost_max = -1;
-      ed_.signi_class.clear();
-      ed_.lrig_type = 0;
-      ed_.limit = -1;
-      ed_.guard = ed_.dissona = false;
-      ed_.timing = 0;
-      ed_.mayu_filter = 0;
-      dirty = true;
-    }
+    if (ImGui::Button(reset)) ed_reset_filters();
     ImGui::EndDisabled();
   }
 
   const std::string head = detail ? std::string(wxstr(1051)) + "  (" + std::to_string(detail) + ")###detail"
                                   : std::string(wxstr(1051)) + "###detail";
-  if (portrait()) ImGui::SetNextItemOpen(true, ImGuiCond_Appearing);
-  if (ImGui::CollapsingHeader(head.c_str())) {
+  if (phone || ImGui::CollapsingHeader(head.c_str())) {
     // 이름표 칸 폭: 가장 긴 이름표에 맞춘다
     const char* names[] = {wxstr(1050), wxstr(1049), wxstr(1048), wxstr(1046), wxstr(1045), wxstr(1044), wxstr(1040), wxstr(1035), wxstr(1589), wxstr(1616)};
     float col_w = 0;
@@ -812,7 +827,7 @@ void App::ed_filters() {
     dirty |= range_input(wxstr(1050), ed_.level_min, ed_.level_max, col_w, px(70));
     dirty |= range_input(wxstr(1049), ed_.power_min, ed_.power_max, col_w, px(70));
     dirty |= range_input(wxstr(1048), ed_.cost_min, ed_.cost_max, col_w, px(70));
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip(wxstr(1047));
+    if (item_hovered()) ImGui::SetTooltip(wxstr(1047));
 
     // 시그니 클래스
     filter_label(wxstr(1046), col_w);
@@ -849,14 +864,28 @@ void App::ed_filters() {
     }
     // 라이프 버스트·가드
     filter_label(wxstr(1040), col_w);
-    dirty |= ImGui::RadioButton(wxstr(1039), &ed_.life_burst, 0);
-    ImGui::SameLine();
-    dirty |= ImGui::RadioButton(wxstr(1038), &ed_.life_burst, 1);
-    flow("MMMM");
-    dirty |= ImGui::RadioButton(wxstr(1037), &ed_.life_burst, 2);
-    if (portrait()) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + col_w);  // 세로 화면은 한 줄에 안 들어간다
-    else ImGui::SameLine();
-    dirty |= ImGui::Checkbox(wxstr(1036), &ed_.guard);
+    if (phone) {
+      for (int i = 1; i <= 2; ++i) {
+        if (chip(wxstr(i == 1 ? 1038 : 1037), ed_.life_burst == i)) {
+          ed_.life_burst = ed_.life_burst == i ? 0 : i;
+          dirty = true;
+        }
+        ImGui::SameLine();
+      }
+      ImGui::SameLine(0, 24 * u);
+      if (chip(wxstr(1036), ed_.guard)) {
+        ed_.guard = !ed_.guard;
+        dirty = true;
+      }
+    } else {
+      dirty |= ImGui::RadioButton(wxstr(1039), &ed_.life_burst, 0);
+      ImGui::SameLine();
+      dirty |= ImGui::RadioButton(wxstr(1038), &ed_.life_burst, 1);
+      ImGui::SameLine();
+      dirty |= ImGui::RadioButton(wxstr(1037), &ed_.life_burst, 2);
+      ImGui::SameLine();
+      dirty |= ImGui::Checkbox(wxstr(1036), &ed_.guard);
+    }
     // 사용 타이밍(아츠·스펠·【起】)
     filter_label(wxstr(1035), col_w);
     const struct {
@@ -865,7 +894,7 @@ void App::ed_filters() {
     } timings[] = {{1u << 0, wxstr(1034)}, {1u << 1, wxstr(1033)}, {1u << 2, wxstr(1032)}};
     for (const auto& t : timings) {
       bool on = (ed_.timing & t.bit) != 0;
-      if (ImGui::Checkbox(t.label, &on)) {
+      if (phone ? chip(t.label, on) : ImGui::Checkbox(t.label, &on)) {
         ed_.timing ^= t.bit;
         dirty = true;
       }
