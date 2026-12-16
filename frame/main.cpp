@@ -141,7 +141,7 @@ int main(int argc, char** argv) {
   SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #ifdef __ANDROID__
   flags |= SDL_WINDOW_FULLSCREEN;  // 상태 표시줄을 가린다
-  // 세로 고정(덱 편집만 가로, 아래 루프). 크기를 바꿀 수 있는 창이면 SDL이 매니페스트의 방향을 「아무 방향」으로 덮어쓴다
+  // 세로 고정. 크기를 바꿀 수 있는 창이면 SDL이 매니페스트의 방향을 「아무 방향」으로 덮어쓴다
   SDL_SetHint(SDL_HINT_ORIENTATIONS, "Portrait");
 #endif
   int win_w = 1600, win_h = 960;
@@ -257,6 +257,7 @@ int main(int argc, char** argv) {
       }
       if (a == "--vs-ai") app.set_ai_opponent(true);
       if (a == "--ai-vs-ai") app.set_ai_spectate(true);
+      if (a == "--deck-edit" && i + 1 < argc) app.dev_deck_edit(argv[++i]);  // 덱 편집 화면으로(덱 이름)
       if (a == "--start") {
         app.set_fixed_seed(1);  // 화면 확인용: 같은 판
         app.quick_start();
@@ -287,9 +288,6 @@ int main(int argc, char** argv) {
       if (a == "--preview" && i + 1 < argc) app.set_preview(static_cast<uint32_t>(std::stoul(argv[++i])));
     }
     bool done = font_checked;
-#ifdef __ANDROID__
-    bool landscape = false;
-#endif
     while (!done) {
       SDL_Event e;
       while (SDL_PollEvent(&e)) {
@@ -309,15 +307,8 @@ int main(int argc, char** argv) {
       }
       if (app.quit_requested()) done = true;
 #ifdef __ANDROID__
-      // 대전 중의 뒤로 버튼은 앱을 나가지 않고 창을 닫는다(back_out)
-      SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, app.in_battle() ? "1" : "0");
-      if (app.wants_landscape() != landscape) {
-        landscape = !landscape;
-        SDL_SetHint(SDL_HINT_ORIENTATIONS, landscape ? "LandscapeLeft LandscapeRight" : "Portrait");
-        // SDL은 크기 조절 여부가 바뀔 때 방향 힌트를 다시 읽는다
-        SDL_SetWindowResizable(window, false);
-        SDL_SetWindowResizable(window, true);
-      }
+      // 대전·덱 편집 중의 뒤로 버튼은 앱을 나가지 않고 창을 닫는다
+      SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, app.wants_back() ? "1" : "0");
       if (SDL_Rect r; SDL_GetWindowSafeArea(window, &r))
         app.set_safe_area(static_cast<float>(r.y), io.DisplaySize.y - static_cast<float>(r.y + r.h));
 #endif

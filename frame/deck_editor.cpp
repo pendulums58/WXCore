@@ -14,114 +14,13 @@
 #include <set>
 
 #include "deck_check.h"
+#include "deck_editor.h"
 #include "theme.h"
 #include "view.h"
 
 #include "strings.h"
 namespace wxframe {
 
-namespace {
-
-// 「AI와 대전」 상대 덱(AI_*, 같은 이름의 executor). 편집기 목록에서는 기본으로 숨긴다
-bool is_ai_deck(const std::string& name) { return name.rfind("AI_", 0) == 0; }
-
-constexpr float kRatio = 88.0f / 63.0f;
-
-// 카드 그림을 세로 칸 a~b에. 가로 그림(키)은 시계 방향으로 90° 돌려 세로로 세운다
-void card_image(ImDrawList* dl, const Texture& t, ImVec2 a, ImVec2 b) {
-  if (t.w <= t.h) {
-    dl->AddImage(t.id, a, b);
-    return;
-  }
-  dl->AddImageQuad(t.id, a, ImVec2(b.x, a.y), b, ImVec2(a.x, b.y), ImVec2(0, 1), ImVec2(0, 0), ImVec2(1, 0), ImVec2(1, 1));
-}
-
-const char* const kFormats[] = {"diva", "key", "allstar"};
-const char* const kFormatLabels[] = {wxstr(1115), wxstr(1114), wxstr(1113)};
-
-struct TypeFilter {
-  const char* label;
-  uint32_t bits;  // 0 = 전부
-};
-const TypeFilter kTypeFilters[] = {
-    {wxstr(1043), 0},
-    {wxstr(1112), wx::TYPE_LRIG},
-    {wxstr(1111), wx::TYPE_ASSIST_LRIG},
-    {wxstr(1110), wx::TYPE_ARTS},
-    {wxstr(1109), wx::TYPE_PIECE},
-    {wxstr(1108), wx::TYPE_KEY},
-    {wxstr(1107), wx::TYPE_RESONA},
-    {wxstr(1106), wx::TYPE_SIGNI},
-    {wxstr(1105), wx::TYPE_SPELL},
-};
-
-const struct {
-  uint8_t bit;
-  const char* label;
-  ImVec4 col;
-} kColors[] = {
-    {wx::COLOR_WHITE, wxstr(1104), {0.92f, 0.92f, 0.85f, 1}}, {wx::COLOR_RED, wxstr(1103), {0.95f, 0.35f, 0.35f, 1}},
-    {wx::COLOR_BLUE, wxstr(1102), {0.35f, 0.6f, 1.0f, 1}},    {wx::COLOR_GREEN, wxstr(1101), {0.35f, 0.85f, 0.45f, 1}},
-    {wx::COLOR_BLACK, wxstr(1100), {0.7f, 0.5f, 0.85f, 1}},
-};
-constexpr uint8_t kColorMask = 31;
-// 검색 필터 전용 비트(MTG 아레나의 무색·다색 버튼처럼)
-constexpr int kFilterColorless = 32;
-constexpr int kFilterMulti = 64;
-
-// 색 필터. 색은 「하나라도」, 무는 그와 별개로 더하고, 다색을 켜면 2색 이상 + 고른 색을 전부 가진 카드만
-bool color_match(uint8_t color, int filter) {
-  if (!filter) return true;
-  const uint8_t picked = filter & kColorMask;
-  color &= kColorMask;
-  if ((filter & kFilterColorless) && !color) return true;
-  if (filter & kFilterMulti) return std::popcount(color) >= 2 && (color & picked) == picked;
-  return (color & picked) != 0;
-}
-
-// 루리그 덱에 들어가는 종류(용어집: ルリグデッキ 「ルリグ・アーツ・レゾナ・キー」, ピース)
-bool lrig_side(uint32_t type) {
-  return type & (wx::TYPE_LRIG | wx::TYPE_ASSIST_LRIG | wx::TYPE_ARTS | wx::TYPE_PIECE | wx::TYPE_KEY | wx::TYPE_RESONA |
-                 wx::TYPE_RELAY);
-}
-
-std::string type_label(uint32_t type) {
-  for (const auto& t : kTypeFilters)
-    if (t.bits && (type & t.bits)) return t.label;
-  return "?";
-}
-
-std::string color_label(uint8_t color) {
-  std::string s;
-  for (const auto& c : kColors)
-    if (color & c.bit) s += c.label;
-  return s.empty() ? wxstr(1059) : s;
-}
-
-// 덱 포맷 → 검색 포맷(올스타는 모든 카드라 「전부」)
-int pool_of(const std::string& f);
-
-int format_index(const std::string& f) {
-  for (int i = 0; i < 3; ++i)
-    if (f == kFormats[i]) return i;
-  return 2;
-}
-
-int pool_of(const std::string& f) {
-  const int i = format_index(f);
-  return std::string(kFormats[i]) == "allstar" ? -1 : i;
-}
-
-// 정렬 순서: 루리그 → 어시스트 → 피스 → 아츠 → 키 → 레조나 / 시그니 → 스펠, 그다음 레벨·cid
-int type_rank(uint32_t type) {
-  const uint32_t order[] = {wx::TYPE_LRIG,  wx::TYPE_ASSIST_LRIG, wx::TYPE_PIECE, wx::TYPE_ARTS,
-                            wx::TYPE_KEY,   wx::TYPE_RESONA,       wx::TYPE_SIGNI, wx::TYPE_SPELL};
-  for (int i = 0; i < 8; ++i)
-    if (type & order[i]) return i;
-  return 9;
-}
-
-}  // namespace
 
 void App::draw_deck_editor(ImVec2 size) {
   // 처음 들어오면 첫 덱을 연다
@@ -134,6 +33,7 @@ void App::draw_deck_editor(ImVec2 size) {
     if (first != decks_.end()) ed_load(static_cast<int>(first - decks_.begin()));
     else ed_new();
   }
+  if (portrait()) return draw_deck_editor_portrait(size);
   const float left_w = std::clamp(size.x * 0.22f, 240.0f, 420.0f);
   const float right_w = std::clamp(size.x * 0.24f, 300.0f, 460.0f);
   // 배경 그림: 덱 에디터 전용(deck_bg), 없으면 메뉴 배경. 덱·검색 창은 그림이 비치게
@@ -347,7 +247,7 @@ void App::ed_print_strip() {
 
 void App::ed_toolbar() {
   // 1줄: 덱 고르기와 파일 조작
-  ImGui::SetNextItemWidth(260);
+  ImGui::SetNextItemWidth(px(260));
   const char* cur = ed_.file >= 0 && ed_.file < static_cast<int>(decks_.size()) ? decks_[ed_.file].c_str() : wxstr(1091);
   if (ImGui::BeginCombo("##decks", cur, ImGuiComboFlags_HeightLarge)) {
     ImGui::Checkbox(wxstr(1090), &ed_.show_ai);
@@ -367,13 +267,13 @@ void App::ed_toolbar() {
   ImGui::SameLine();
   if (ImGui::Button(wxstr(1082))) {
     if (ed_.file >= 0) ed_save(decks_[ed_.file]);
-    else ImGui::OpenPopup("save_as");
+    else ed_.ask = "save_as";
   }
   ImGui::SameLine();
-  if (ImGui::Button(wxstr(1088))) ImGui::OpenPopup("save_as");
+  if (ImGui::Button(wxstr(1088))) ed_.ask = "save_as";
   ImGui::SameLine();
   ImGui::BeginDisabled(ed_.file < 0);
-  if (ImGui::Button(wxstr(1087))) ImGui::OpenPopup("delete");
+  if (ImGui::Button(wxstr(1087))) ed_.ask = "delete";
   ImGui::EndDisabled();
   ImGui::SameLine();
   if (ImGui::Button(wxstr(1086))) {
@@ -382,11 +282,11 @@ void App::ed_toolbar() {
   }
 
   // 2줄: 덱 이름·포맷·정렬·비우기
-  ImGui::SetNextItemWidth(260);
+  ImGui::SetNextItemWidth(px(260));
   if (ImGui::InputText("##name", ed_.name, sizeof ed_.name)) ed_.dirty = true;
   ImGui::SameLine();
   int f = format_index(ed_.deck.format);
-  ImGui::SetNextItemWidth(140);
+  ImGui::SetNextItemWidth(px(140));
   if (ImGui::Combo("##format", &f, kFormatLabels, 3)) {
     ed_.deck.format = kFormats[f];
     ed_.pool = pool_of(ed_.deck.format);
@@ -395,10 +295,10 @@ void App::ed_toolbar() {
     ed_validate();
   }
   // 繭の部屋 목록(덱 검사·배지·필터가 따른다)
-  ImGui::SameLine();
+  if (!portrait()) ImGui::SameLine();  // 세로 화면은 폭이 좁아 줄을 바꾼다
   {
     const wxtest::MayuList* cur_list = ed_mayu();
-    ImGui::SetNextItemWidth(170);
+    ImGui::SetNextItemWidth(px(170));
     if (ImGui::BeginCombo("##mayu", cur_list ? cur_list->name.c_str() : wxstr(1617))) {
       if (ImGui::Selectable(wxstr(1617), !cur_list)) ed_.mayu_id.clear(), ed_validate(), ed_.results_dirty = true;
       for (const auto& l : wxtest::mayu_lists())
@@ -421,8 +321,13 @@ void App::ed_toolbar() {
   ImGui::SameLine();
   if (ed_.dirty) ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), wxstr(1084));
   else if (!ed_.message.empty()) ImGui::TextDisabled("%s", ed_.message.c_str());
+  if (!portrait()) ed_dialogs();
+}
 
-  // 다른 이름으로 저장
+// 다른 이름으로 저장·삭제·저장 안 한 변경. 세로 화면에서는 툴바가 메뉴 창 안이라 편집기 창에서 따로 부른다
+void App::ed_dialogs() {
+  if (ed_.ask) ImGui::OpenPopup(ed_.ask);
+  ed_.ask = nullptr;
   if (ImGui::BeginPopup("save_as")) {
     ImGui::TextUnformatted(wxstr(1083));
     if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
@@ -466,6 +371,36 @@ void App::ed_toolbar() {
     }
     ImGui::EndPopup();
   }
+}
+
+// 레벨 0 루리그의 시작 자리 고르기: PC는 메뉴 항목, 세로 화면(카드 창)은 나란한 버튼
+void App::ed_start_items(wx::Cid c) {
+  auto item = [&](const char* label) {
+    if (!portrait()) return ImGui::Selectable(label);
+    const bool pressed = ImGui::Button(label, ImVec2(0, ImGui::GetFrameHeight() * 1.4f));
+    ImGui::SameLine();
+    return pressed;
+  };
+  const wxtest::CardEntry* e = db_.entry(c);
+  if (!portrait()) ImGui::TextDisabled("%s", e ? e->name.c_str() : "");
+  auto& as = ed_.deck.start_assists;
+  const bool in_assist = std::count(as.begin(), as.end(), c) > 0;
+  if (e && (e->type & wx::TYPE_LRIG) && item(wxstr(1074))) {
+    std::erase(as, c);
+    ed_.deck.start_center = c;
+    ed_.dirty = true;
+  }
+  if (e && !in_assist && as.size() < 2 && item(wxstr(1073))) {
+    if (ed_.deck.start_center == c) ed_.deck.start_center = 0;
+    as.push_back(c);
+    ed_.dirty = true;
+  }
+  if ((ed_.deck.start_center == c || in_assist) && item(wxstr(1072))) {
+    if (ed_.deck.start_center == c) ed_.deck.start_center = 0;
+    std::erase(as, c);
+    ed_.dirty = true;
+  }
+  if (portrait()) ImGui::NewLine();
 }
 
 // 덱 그림 한 묶음. 우클릭 = 빼기(판본 줄을 연 카드면 닫기), 레벨 0 루리그 클릭 = 시작 루리그 메뉴
@@ -538,26 +473,7 @@ void App::ed_card_grid(const char* id, std::vector<wx::Cid>& cards, bool lrig, i
   ImGui::Dummy(ImVec2(per_row * (w + pad) - pad, rows * (h + pad) - pad));
   // 시작 루리그 메뉴(레벨 0 루리그)
   if (lrig && ImGui::BeginPopup("start")) {
-    const wx::Cid c = ed_.start_menu;
-    const wxtest::CardEntry* e = db_.entry(c);
-    ImGui::TextDisabled("%s", e ? e->name.c_str() : "");
-    auto& as = ed_.deck.start_assists;
-    const bool in_assist = std::count(as.begin(), as.end(), c) > 0;
-    if (e && (e->type & wx::TYPE_LRIG) && ImGui::Selectable(wxstr(1074))) {
-      std::erase(as, c);
-      ed_.deck.start_center = c;
-      ed_.dirty = true;
-    }
-    if (e && !in_assist && as.size() < 2 && ImGui::Selectable(wxstr(1073))) {
-      if (ed_.deck.start_center == c) ed_.deck.start_center = 0;
-      as.push_back(c);
-      ed_.dirty = true;
-    }
-    if ((ed_.deck.start_center == c || in_assist) && ImGui::Selectable(wxstr(1072))) {
-      if (ed_.deck.start_center == c) ed_.deck.start_center = 0;
-      std::erase(as, c);
-      ed_.dirty = true;
-    }
+    ed_start_items(ed_.start_menu);
     if (ed_.dirty) ed_validate();
     ImGui::EndPopup();
   }
@@ -700,14 +616,14 @@ void filter_label(const char* label, float col_w) {
   ImGui::SameLine(0, 0);
 }
 
-bool range_input(const char* label, int& lo, int& hi, float col_w) {
+bool range_input(const char* label, int& lo, int& hi, float col_w, float box_w) {
   bool changed = false;
   ImGui::PushID(label);
   filter_label(label, col_w);
   auto one = [&](const char* id, int& v) {
     char buf[16] = "";
     if (v >= 0) std::snprintf(buf, sizeof buf, "%d", v);
-    ImGui::SetNextItemWidth(70);
+    ImGui::SetNextItemWidth(box_w);
     if (ImGui::InputTextWithHint(id, "-", buf, sizeof buf, ImGuiInputTextFlags_CharsDecimal)) {
       v = buf[0] ? std::atoi(buf) : -1;
       changed = true;
@@ -753,15 +669,24 @@ bool App::icon_toggle(const char* id, std::initializer_list<const char*> tokens,
 }
 
 void App::ed_search_panel() {
-  const float u = theme::unit();
   if (!ed_.lists_ready && db_.is_open()) ed_build_lists();
-  bool& dirty = ed_.results_dirty;
   if (ed_.results_dirty) ed_refresh_results();
-  // 검색창: 오른쪽 끝 안에 결과 수, 옆에 지우기(×)
+  ed_query_box();
+  ed_filters();
+  if (ed_.results_dirty) ed_refresh_results();
+  ed_result_list();
+}
+
+// 검색창: 오른쪽 끝 안에 결과 수, 옆에 지우기(×). 입력을 시작했으면 true
+bool App::ed_query_box() {
+  const float u = theme::unit();
+  bool& dirty = ed_.results_dirty;
+  bool started = false;
   {
     const float clear_w = ImGui::GetFrameHeight();
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - clear_w - ImGui::GetStyle().ItemSpacing.x);
     if (ImGui::InputTextWithHint("##q", wxstr(1067), ed_.query, sizeof ed_.query)) dirty = true;
+    started = ImGui::IsItemActivated();
     const ImVec2 qa = ImGui::GetItemRectMin(), qb = ImGui::GetItemRectMax();
     char count[32];
     std::snprintf(count, sizeof count, wxstr(1590), ed_.results.size());
@@ -776,14 +701,12 @@ void App::ed_search_panel() {
     }
     ImGui::EndDisabled();
   }
-  ImGui::SetNextItemWidth(150);
-  const char* labels[std::size(kTypeFilters)];
-  for (size_t i = 0; i < std::size(kTypeFilters); ++i) labels[i] = kTypeFilters[i].label;
-  if (ImGui::Combo(wxstr(1066), &ed_.type, labels, static_cast<int>(std::size(kTypeFilters)))) dirty = true;
-  ImGui::SameLine();
-  ImGui::SetNextItemWidth(110);
-  const char* sorts[] = {wxstr(1065), wxstr(1064), wxstr(1063), wxstr(1062), wxstr(1061)};
-  if (ImGui::Combo(wxstr(1060), &ed_.sort, sorts, 5)) dirty = true;
+  return started;
+}
+
+void App::ed_color_toggles() {
+  const float u = theme::unit();
+  bool& dirty = ed_.results_dirty;
   // 색: 아이콘 토글. 무색·다색은 따로(다색은 아이콘 두 개를 겹쳐서)
   {
     static const char* kIcons[] = {"《白》", "《赤》", "《青》", "《緑》", "《黒》"};
@@ -807,16 +730,35 @@ void App::ed_search_panel() {
       dirty = true;
     }
   }
+}
+
+int App::ed_detail_count() const {
+  return (ed_.level_min >= 0 || ed_.level_max >= 0) + (ed_.power_min >= 0 || ed_.power_max >= 0) +
+         (ed_.cost_min >= 0 || ed_.cost_max >= 0) + !ed_.signi_class.empty() + (ed_.lrig_type != 0) + (ed_.limit >= 0) +
+         (ed_.life_burst != 0) + ed_.guard + (ed_.timing != 0) + ed_.dissona + (ed_.mayu_filter != 0);
+}
+
+// 종류·정렬·색·포맷·상세 필터
+void App::ed_filters() {
+  const float u = theme::unit();
+  bool& dirty = ed_.results_dirty;
+  ImGui::SetNextItemWidth(px(150));
+  const char* labels[std::size(kTypeFilters)];
+  for (size_t i = 0; i < std::size(kTypeFilters); ++i) labels[i] = kTypeFilters[i].label;
+  if (ImGui::Combo(wxstr(1066), &ed_.type, labels, static_cast<int>(std::size(kTypeFilters)))) dirty = true;
+  ImGui::SameLine();
+  ImGui::SetNextItemWidth(px(110));
+  const char* sorts[] = {wxstr(1065), wxstr(1064), wxstr(1063), wxstr(1062), wxstr(1061)};
+  if (ImGui::Combo(wxstr(1060), &ed_.sort, sorts, 5)) dirty = true;
+  ed_color_toggles();
   // 켜진 조건 수(상세 필터 안 / 전체)
-  const int detail = (ed_.level_min >= 0 || ed_.level_max >= 0) + (ed_.power_min >= 0 || ed_.power_max >= 0) +
-                     (ed_.cost_min >= 0 || ed_.cost_max >= 0) + !ed_.signi_class.empty() + (ed_.lrig_type != 0) +
-                     (ed_.limit >= 0) + (ed_.life_burst != 0) + ed_.guard + (ed_.timing != 0) + ed_.dissona + (ed_.mayu_filter != 0);
+  const int detail = ed_detail_count();
   const int active = detail + (ed_.type != 0) + (ed_.colors != 0);
   // 포맷: 그 포맷에서 쓸 수 있는 카드만(유프로의 금지 목록 필터처럼). 덱 포맷과 따로 바꿀 수 있다
   {
     const char* fl[] = {wxstr(1043), kFormatLabels[0], kFormatLabels[1]};
     int sel = ed_.pool + 1;
-    ImGui::SetNextItemWidth(150);
+    ImGui::SetNextItemWidth(px(150));
     if (ImGui::Combo(wxstr(1055), &sel, fl, 3)) {
       ed_.pool = sel - 1;
       dirty = true;
@@ -846,15 +788,16 @@ void App::ed_search_panel() {
 
   const std::string head = detail ? std::string(wxstr(1051)) + "  (" + std::to_string(detail) + ")###detail"
                                   : std::string(wxstr(1051)) + "###detail";
+  if (portrait()) ImGui::SetNextItemOpen(true, ImGuiCond_Appearing);
   if (ImGui::CollapsingHeader(head.c_str())) {
     // 이름표 칸 폭: 가장 긴 이름표에 맞춘다
     const char* names[] = {wxstr(1050), wxstr(1049), wxstr(1048), wxstr(1046), wxstr(1045), wxstr(1044), wxstr(1040), wxstr(1035), wxstr(1589), wxstr(1616)};
     float col_w = 0;
     for (const char* n : names) col_w = std::max(col_w, theme::tag_width(n, ImGui::GetFontSize() + 2 * u));
     col_w += 8 * u;
-    dirty |= range_input(wxstr(1050), ed_.level_min, ed_.level_max, col_w);
-    dirty |= range_input(wxstr(1049), ed_.power_min, ed_.power_max, col_w);
-    dirty |= range_input(wxstr(1048), ed_.cost_min, ed_.cost_max, col_w);
+    dirty |= range_input(wxstr(1050), ed_.level_min, ed_.level_max, col_w, px(70));
+    dirty |= range_input(wxstr(1049), ed_.power_min, ed_.power_max, col_w, px(70));
+    dirty |= range_input(wxstr(1048), ed_.cost_min, ed_.cost_max, col_w, px(70));
     if (ImGui::IsItemHovered()) ImGui::SetTooltip(wxstr(1047));
 
     // 시그니 클래스
@@ -926,7 +869,9 @@ void App::ed_search_panel() {
     const char* mf[] = {wxstr(1043), wxstr(1623), wxstr(1620), wxstr(1624), wxstr(1625)};
     if (ImGui::Combo("##mayu_filter", &ed_.mayu_filter, mf, 5)) dirty = true;
   }
-  if (ed_.results_dirty) ed_refresh_results();
+}
+
+void App::ed_result_list() {
   ImGui::TextDisabled("%s", wxstr(1591));
   ImGui::Separator();
 

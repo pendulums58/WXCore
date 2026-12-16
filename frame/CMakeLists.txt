@@ -16,7 +16,7 @@ if(ANDROID)
   # NDK는 -Werror=format-security를 기본으로 켠다. 화면 문구(wxstr)를 서식으로 쓰는 곳이 걸린다
   target_compile_options(wx_frame PRIVATE -Wno-format-security)
 endif()
-target_sources(wx_frame PRIVATE main.cpp strings.cpp core_loader.cpp game.cpp ai_play.cpp net.cpp online.cpp repo_manager.cpp auth.cpp pic_downloader.cpp repos_view.cpp updater.cpp view.cpp field.cpp portrait.cpp deck_editor.cpp lobby.cpp replay_view.cpp textures.cpp icon_text.cpp sounds.cpp theme.cpp vorbis.c)
+target_sources(wx_frame PRIVATE main.cpp strings.cpp core_loader.cpp game.cpp ai_play.cpp net.cpp online.cpp repo_manager.cpp auth.cpp pic_downloader.cpp repos_view.cpp updater.cpp view.cpp field.cpp portrait.cpp deck_editor.cpp deck_portrait.cpp lobby.cpp replay_view.cpp textures.cpp icon_text.cpp sounds.cpp theme.cpp vorbis.c)
 if(WIN32)
   # exe 아이콘(assets/batoru_path.ico, 원본 assets/icon.png)
   target_sources(wx_frame PRIVATE utf8.manifest batoru_path.rc)

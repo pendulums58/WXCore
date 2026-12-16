@@ -15,7 +15,7 @@
         android:hardwareAccelerated="true"
         android:extractNativeLibs="true"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
-        <!-- 세로 고정(사용자 결정 2026-12-16). 덱 편집만 가로로 돌린다(frame/main.cpp) -->
+        <!-- 세로 고정(사용자 결정 2026-12-16) -->
         <activity
             android:name=".BatoruActivity"
             android:exported="true"

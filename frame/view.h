@@ -39,6 +39,7 @@ class App {
   // 시작 화면을 건너뛰고 지금 고른 덱으로 바로 시작(wx_frame --start)
   void pick_decks(const std::string& a, const std::string& b);  // --decks
   void quick_start();
+  void dev_deck_edit(const std::string& deck);  // --deck-edit(화면 확인용)
   // 혼자 하기에서 P2를 AI가 맡는다(wx_frame --vs-ai, --start보다 먼저)
   void set_fixed_seed(uint64_t s) {
     seed_ = s;
@@ -58,8 +59,7 @@ class App {
   void dev_join(const std::string& ip, int port);
   // 저장소 받기를 시작한다(config/configs.json). 화면 확인용 실행에서는 부르지 않는다
   void start_repos();
-  bool in_battle() const { return game_.running(); }
-  bool wants_landscape() const { return !game_.running() && screen_ == Screen::DeckEdit; }  // 폰: 덱 편집은 아직 가로 배치뿐
+  bool wants_back() const { return game_.running() || screen_ == Screen::DeckEdit; }  // 폰의 뒤로 버튼을 화면이 쓴다(앱을 나가지 않는다)
   void set_safe_area(float top, float bottom) { safe_top_ = top, safe_bottom_ = bottom; }  // 펀치홀·내비게이션 바
   bool quit_requested() const { return quit_; }  // 업데이트 뒤 다시 시작
   // 화면 글꼴에 담을 글자(카드 DB의 이름·문장). 카드 DB를 다시 읽었으면 take_font_rebuild가 한 번 true
@@ -115,6 +115,20 @@ class App {
   void ed_toolbar();
   void ed_deck_area(bool solid);  // solid: 배경 그림이 있다(글자 줄 뒤를 불투명하게)
   void ed_search_panel();
+  bool ed_query_box();
+  void ed_filters();
+  void ed_color_toggles();
+  int ed_detail_count() const;  // 켜진 상세 필터 수
+  void ed_result_list();
+  void ed_dialogs();
+  void ed_start_items(wx::Cid c);
+  // 세로 화면(deck_portrait.cpp)
+  void draw_deck_editor_portrait(ImVec2 size);
+  void ed_tiles(bool lrig, int per_row);   // 덱: 같은 카드를 한 장으로 묶은 그림
+  void ed_search_sheet(float w, float h);  // 아래에서 끌어 올리는 검색 판
+  void ed_card_sheet(ImVec2 size);         // 누른 카드: 전문, 장수, 판본, 시작 루리그
+  // 카드 그림 한 칸(장수 배지·금제 표시). 누르면 카드 창을 연다
+  void ed_tile(wx::Cid cid, int print, int count, ImVec2 a, float w, bool plus);
   // 아이콘 토글(검색 필터): 아이콘 토큰들을 깎은 판 안에 나란히. 켜면 강조색 테두리, 끄면 흐리게. 눌렸으면 true
   bool icon_toggle(const char* id, std::initializer_list<const char*> tokens, bool on, const char* tip, const char* fallback);
   void ed_load(int file);
@@ -380,7 +394,7 @@ class App {
   bool sheet_open_ = false, sheet_focus_ = false;  // 세로 화면의 전문·로그·설정 창
   int hover_frame_ = -1;                           // 카드 위에 있었던 마지막 프레임(길게 누르기)
   ImGuiID drag_window_ = 0;                        // 손가락으로 끄는 창
-  bool dragging_ = false;
+  bool dragging_ = false, drag_x_ = false;
   int skin_pick_ = -1;                           // 설정 「화면」: 그림을 고르는 창의 자리(kSkins 번호)
   ImVec2 sd_lo_, sd_hi_;  // 이번 프레임 SD 캐릭터 칸(내 쪽 draw_side가 채운다)
   float sd_align_ = 0.0f;  // 칸 안 가로 위치(바깥쪽)
@@ -484,6 +498,12 @@ class App {
     uint32_t dissona_set = 0;  // 「//ディソナ」 카드군 ID(lang 클래스 블록, 없으면 0)
     bool lists_ready = false;
     bool results_dirty = true;
+    const char* ask = nullptr;  // 다음에 띄울 창("save_as"·"delete")
+    // 세로 화면: 카드 창의 카드·판본, 검색 판의 자리(0 화면 가득, 1 보통, 2 접음)와 지금 위 y
+    wx::Cid card = 0;
+    int card_print = 1;
+    int sheet_stop = 1;
+    float sheet_y = -1;
     int pending_file = -2;  // 저장 안 한 변경이 있을 때 넘어가려는 덱(-2 = 없음)
     uint32_t start_menu = 0;  // 시작 루리그 메뉴를 띄운 카드
     int sel = -1;             // 판본을 고를 덱 카드(자리). -1 = 없음

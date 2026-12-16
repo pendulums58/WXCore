@@ -306,29 +306,34 @@ void App::portrait_hand(int p, ImVec2 a, ImVec2 b) {
   card_row(game_.zone_cards(viewer_, z), c, b.x - a.x, w, CardOpt{});
 }
 
-// 손가락으로 끌어서 스크롤(ImGui는 휠·스크롤 막대뿐이다). 누른 곳의 스크롤되는 창을 세로로 끄는 동안 그 창이 따라오고,
+// 손가락으로 끌어서 스크롤(ImGui는 휠·스크롤 막대뿐이다). 누른 곳의 스크롤되는 창이 끄는 방향으로 따라오고,
 // 끌기 시작하면 눌렀던 항목은 놓는다(목록을 밀었는데 눌리지 않게)
 void App::touch_scroll() {
   ImGuiContext& g = *ImGui::GetCurrentContext();
   const ImGuiIO& io = ImGui::GetIO();
+  auto scrolls = [](const ImGuiWindow* w) { return w->ScrollMax.x > 0 || w->ScrollMax.y > 0; };
   if (ImGui::IsMouseClicked(0)) {
-    drag_window_ = 0;
     ImGuiWindow* w = g.HoveredWindow;
-    while (w && w->ScrollMax.y <= 0 && (w->Flags & ImGuiWindowFlags_ChildWindow)) w = w->ParentWindow;
-    const bool on_bar = w && io.MousePos.x >= w->InnerRect.Max.x;
-    if (w && w->ScrollMax.y > 0 && !on_bar) drag_window_ = w->ID;
+    while (w && !scrolls(w) && (w->Flags & ImGuiWindowFlags_ChildWindow)) w = w->ParentWindow;
+    const bool on_bar = w && (io.MousePos.x >= w->InnerRect.Max.x || io.MousePos.y >= w->InnerRect.Max.y);
+    drag_window_ = w && scrolls(w) && !on_bar ? w->ID : 0;
     dragging_ = false;
   }
-  if (!ImGui::IsMouseDown(0) || !drag_window_) return;
-  const ImVec2 d = ImGui::GetMouseDragDelta(0, 0);
+  ImGuiWindow* w = ImGui::IsMouseDown(0) && drag_window_ ? ImGui::FindWindowByID(drag_window_) : nullptr;
+  if (!w) return;
   if (!dragging_) {
-    if (std::abs(d.x) > ImGui::GetFontSize()) drag_window_ = 0;  // 가로로 끌었다(슬라이더 등)
-    if (std::abs(d.y) < ImGui::GetFontSize() * 0.6f) return;
-    dragging_ = drag_window_ != 0;
-    if (dragging_) ImGui::ClearActiveID();
+    const ImVec2 d = ImGui::GetMouseDragDelta(0, 0);
+    if (std::max(std::abs(d.x), std::abs(d.y)) < ImGui::GetFontSize() * 0.6f) return;
+    drag_x_ = std::abs(d.x) > std::abs(d.y);
+    if ((drag_x_ ? w->ScrollMax.x : w->ScrollMax.y) <= 0) {  // 그 방향으로는 안 움직이는 창(슬라이더를 끄는 중일 수도 있다)
+      drag_window_ = 0;
+      return;
+    }
+    dragging_ = true;
+    ImGui::ClearActiveID();
   }
-  if (ImGuiWindow* w = dragging_ ? ImGui::FindWindowByID(drag_window_) : nullptr)
-    ImGui::SetScrollY(w, std::clamp(w->Scroll.y - io.MouseDelta.y, 0.0f, w->ScrollMax.y));
+  if (drag_x_) ImGui::SetScrollX(w, std::clamp(w->Scroll.x - io.MouseDelta.x, 0.0f, w->ScrollMax.x));
+  else ImGui::SetScrollY(w, std::clamp(w->Scroll.y - io.MouseDelta.y, 0.0f, w->ScrollMax.y));
 }
 
 }  // namespace wxframe
