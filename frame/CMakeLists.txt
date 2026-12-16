@@ -20,6 +20,9 @@ target_sources(wx_frame PRIVATE main.cpp strings.cpp core_loader.cpp game.cpp ai
 if(WIN32)
   # exe 아이콘(assets/batoru_path.ico, 원본 assets/icon.png)
   target_sources(wx_frame PRIVATE utf8.manifest batoru_path.rc)
+  # exe 속성의 버전 정보(batoru_path.rc)
+  set_source_files_properties(batoru_path.rc PROPERTIES COMPILE_DEFINITIONS
+    "WX_VER_MAJOR=${PROJECT_VERSION_MAJOR};WX_VER_MINOR=${PROJECT_VERSION_MINOR};WX_VER_PATCH=${PROJECT_VERSION_PATCH}")
 endif()
 # 프레임 이름 「バトルパス」(사용자 결정 2026-12-09). 대상 이름은 wx_frame 그대로, 파일만 batoru_path.exe
 set_target_properties(wx_frame PROPERTIES OUTPUT_NAME $<IF:$<PLATFORM_ID:Android>,main,batoru_path>)

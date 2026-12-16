@@ -1,2 +1,32 @@
 // exe icon (Explorer, taskbar). SDL also uses the exe first icon for the window. Source image: assets/icon.png
 1 ICON "../assets/batoru_path.ico"
+
+// Version info (file properties). Antivirus heuristics distrust an exe without it. WX_VER_* come from CMake project(VERSION)
+#include <winver.h>
+#define STR2(x) #x
+#define STR(x) STR2(x)
+#define VER_TEXT STR(WX_VER_MAJOR) "." STR(WX_VER_MINOR) "." STR(WX_VER_PATCH)
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION WX_VER_MAJOR,WX_VER_MINOR,WX_VER_PATCH,0
+PRODUCTVERSION WX_VER_MAJOR,WX_VER_MINOR,WX_VER_PATCH,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "CompanyName", "pendulums58"
+      VALUE "FileDescription", "Batoru Path"
+      VALUE "FileVersion", VER_TEXT
+      VALUE "InternalName", "batoru_path"
+      VALUE "OriginalFilename", "batoru_path.exe"
+      VALUE "ProductName", "Batoru Path"
+      VALUE "ProductVersion", VER_TEXT
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END
