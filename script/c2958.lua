@@ -12,8 +12,7 @@ function s.initial_effect(c)
   g:SetOperation(function(e,tp)
     local h=e:GetHandler()
     if not (h:IsLocation(LOCATION_SZONE) and Duel.SelectYesNo(tp)) or Duel.SendToTrash(h,REASON_EFFECT)==0 then return end
-    -- 예 = 3장 에나, 아니오 = 3장 뽑는다
-    if Duel.SelectYesNo(tp) then Duel.EnaCharge(tp,3) else Duel.Draw(tp,3) end
+    if Duel.SelectOption(tp,aux.STR.ENA_CHARGE3,aux.STR.DRAW3)==0 then Duel.EnaCharge(tp,3) else Duel.Draw(tp,3) end
   end)
   -- [の間] 【常】 이것이 붙은 ＜調理＞ 시그니가 얻는다
   local e9=Effect.CreateEffect(c)

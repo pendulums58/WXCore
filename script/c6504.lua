@@ -6,7 +6,6 @@ local s,id=GetID()
 function s.initial_effect(c)
   local g=Effect.CreateEffect(c)
   g:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
-  g:SetDescription(aux.Stringid(id,0))
   g:SetCode(EVENT_ATTACK)
   g:SetOperation(function(e,tp)
     if not (Duel.CanPayEna(tp,"{U}") and Duel.SelectYesNo(tp)) then return end

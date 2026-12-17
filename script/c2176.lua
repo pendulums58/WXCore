@@ -26,7 +26,7 @@ function s.initial_effect(c)
   e2:SetRange(LOCATION_LRIG)
   e2:SetCondition(function(e,tp,eg,ep) return ep==tp end)
   e2:SetOperation(function(e,tp)
-    local p=Duel.SelectYesNo(tp) and 1-tp or tp
+    local p=Duel.SelectOption(tp,aux.STR.YOU,aux.STR.OPPONENT)==0 and tp or 1-tp
     local g=Duel.GetDecktopGroup(p,5)
     if g:GetCount()>0 then Duel.SendToTrash(g,REASON_EFFECT) end
   end)

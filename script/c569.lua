@@ -24,7 +24,7 @@ function s.initial_effect(c)
     local x=aux.Search(tp,function(x) return x:IsSigni() and (x:IsClass(0,RACE_MEIKYU)) end,1):GetFirst()
     if x then
       Duel.RevealCards(x)
-      if not (Duel.SelectYesNo(tp) and Duel.PutOnField(x,tp)) then Duel.SendToHand(x) end
+      if Duel.SelectOption(tp,x,aux.STR.TO_HAND,aux.STR.TO_FIELD)==0 or not Duel.PutOnField(x,tp) then Duel.SendToHand(x) end
     end
     aux.ShuffleDeck(tp)
   end)

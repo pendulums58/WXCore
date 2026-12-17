@@ -17,7 +17,7 @@ function s.initial_effect(c)
     if x:IsType(TYPE_SPELL) then m=3
     elseif x:IsSigni() then
       local lv=x:GetLevel()
-      if lv==1 then m=1 elseif lv==2 then m=2 elseif lv==3 then m=1<<Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1)) end
+      if lv==1 then m=1 elseif lv==2 then m=2 elseif lv==3 then m=1<<Duel.SelectOption(tp,aux.Stringid(id,6),aux.Stringid(id,7)) end
     end
     if m&1~=0 then Duel.Draw(tp,1) end
     if m&2~=0 then aux.Discard(1-tp,1) end
@@ -49,10 +49,10 @@ function s.initial_effect(c)
     e1:SetOperation(function()
       local p=1-tp
       local opts,map={},{}
-      if Duel.CanPayEna(p,"{C}{C}") then opts[#opts+1]=aux.Stringid(id,2) map[#map+1]=0 end
-      if Duel.GetMatchingGroup(nil,p,LOCATION_HAND,0,nil):GetCount()>=2 then opts[#opts+1]=aux.Stringid(id,3) map[#map+1]=1 end
+      if Duel.CanPayEna(p,"{C}{C}") then opts[#opts+1]=aux.Stringid(id,8) map[#map+1]=0 end
+      if Duel.GetMatchingGroup(nil,p,LOCATION_HAND,0,nil):GetCount()>=2 then opts[#opts+1]=aux.Stringid(id,9) map[#map+1]=1 end
       if #opts==0 then return end
-      opts[#opts+1]=aux.Stringid(id,4) map[#map+1]=2
+      opts[#opts+1]=aux.Stringid(id,10) map[#map+1]=2
       local m=map[Duel.SelectOption(p,table.unpack(opts))+1]
       local ok=(m==0 and Duel.PayEna(p,"{C}{C}")) or (m==1 and aux.Discard(p,2)==2)
       if ok and tc:IsLocation(LOCATION_FACEDOWN) then Duel.OpenLayer(tc) end

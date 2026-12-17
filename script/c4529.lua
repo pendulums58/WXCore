@@ -41,7 +41,7 @@ function s.initial_effect(c)
   lb:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
     if not (tc and tc:IsRelateToEffect(e)) then return end
-    if not (Duel.SelectYesNo(tp) and Duel.PutOnField(tc,tp)) then Duel.SendToHand(tc) end  -- 예 = 장에 낸다
+    if Duel.SelectOption(tp,tc,aux.STR.TO_HAND,aux.STR.TO_FIELD)==0 or not Duel.PutOnField(tc,tp) then Duel.SendToHand(tc) end
   end)
   c:RegisterEffect(lb)
 end

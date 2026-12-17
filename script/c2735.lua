@@ -9,8 +9,7 @@ function s.initial_effect(c)
   e1:SetOperation(function(e,tp)
     local g=Duel.GetMatchingGroup(function(x) return x:IsSigni() and (x:IsClass(0,RACE_TENSHI)) end,tp,LOCATION_HAND,0,nil)
     local h=e:GetHandler()
-    -- 예 = 패의 ＜天使＞를 공개, 아니오 = 이 시그니를 트래시에
-    if g:GetCount()>0 and Duel.SelectYesNo(tp) then
+    if g:GetCount()>0 and Duel.SelectOption(tp,aux.STR.REVEAL_HAND,aux.STR.SELF_TO_TRASH)==0 then
       Duel.RevealCards(Duel.SelectCards(tp,g,1,1))
       
     elseif h:IsLocation(LOCATION_SZONE) then

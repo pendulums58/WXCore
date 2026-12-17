@@ -43,7 +43,7 @@ function s.initial_effect(c)
     if ld:GetCount()==0 then return end
     local a=Duel.SelectCards(1-tp,ld,0,ld:GetCount())
     local b=ld:Filter(function(x) return not a:IsContains(x) end,nil)
-    local pile=Duel.SelectYesNo(tp) and a or b
+    local pile=Duel.SelectPile(tp,a:GetCount(),b:GetCount())==0 and a or b
     Duel.ConfirmCards(tp,pile)
     local x=Duel.SelectCards(tp,pile:Filter(function(y) return y:IsType(TYPE_ARTS) end,nil),1,1):GetFirst()
     if x then Duel.SendToLrigTrash(x,REASON_EFFECT) end

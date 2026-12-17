@@ -61,7 +61,7 @@ function s.initial_effect(c)
       local n=lc and lc:GetLevel() or 0
       -- 뽑기와 에나 차지를 나눌 수 없다(FAQ 2)
       if n>0 then
-        if Duel.SelectYesNo(tp) then Duel.Draw(tp,n) else Duel.EnaCharge(tp,n) end  -- 예 = 뽑는다
+        if Duel.SelectOption(tp,aux.STR.DRAW,aux.STR.ENA_CHARGE)==0 then Duel.Draw(tp,n) else Duel.EnaCharge(tp,n) end
       end
     end
     -- ①에서 뽑은 카드도 버릴 수 있다(FAQ 3)
@@ -71,7 +71,7 @@ function s.initial_effect(c)
       next_attack_phase(e,tp,function(e2,tp2)
         local tc=Duel.SelectTarget(tp2,prioke_signi,tp2,LOCATION_SIGNI,0,1,1,nil):GetFirst()
         if not tc then return end
-        local code=Duel.SelectYesNo(tp2) and EFFECT_ASSASSIN or EFFECT_DOUBLE_CRUSH  -- 예 = 【アサシン】
+        local code=Duel.SelectOption(tp2,tc,aux.STR.ASSASSIN,aux.STR.DOUBLE_CRUSH)==0 and EFFECT_ASSASSIN or EFFECT_DOUBLE_CRUSH
         aux.GrantKeyword(e2,tc,code)  -- [まで] ターン終了時まで
       end)
     end

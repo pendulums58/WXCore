@@ -21,7 +21,7 @@ function s.initial_effect(c)
   e2:SetCode(EVENT_ON_PLAY)
   e2:SetCondition(aux.EichiCon(9))
   e2:SetOperation(function(e,tp)
-    if Duel.SelectYesNo(tp) then Duel.EnaCharge(tp,1) else Duel.Draw(tp,1) end
+    if Duel.SelectOption(tp,aux.STR.ENA_CHARGE1,aux.STR.DRAW1)==0 then Duel.EnaCharge(tp,1) else Duel.Draw(tp,1) end
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)

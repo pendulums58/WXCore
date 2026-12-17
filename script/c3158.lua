@@ -15,7 +15,7 @@ function s.initial_effect(c)
     local x=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and x:IsSetCard(SET_WEDDING) end,nil),0,1):GetFirst()
     if x then
       Duel.RevealCards(Group.CreateGroup(x))
-      if Duel.SelectYesNo(tp) then Duel.SendToHand(x) else Duel.SendToEna(x) end
+      if Duel.SelectOption(tp,x,aux.STR.TO_HAND,aux.STR.TO_ENA)==0 then Duel.SendToHand(x) else Duel.SendToEna(x) end
     end
     local rest=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then Duel.SendToDeckBottom(rest,true) end

@@ -32,7 +32,7 @@ function s.initial_effect(c)
     local x=aux.Search(tp,function(y) return y:IsSigni() and y:IsLevelBetween(0,3) end,1):GetFirst()
     if x then
       Duel.RevealCards(Group.CreateGroup(x))
-      if not (Duel.SelectYesNo(tp) and Duel.PutOnField(x,tp)) then Duel.SendToHand(x) end
+      if Duel.SelectOption(tp,x,aux.STR.TO_HAND,aux.STR.TO_FIELD)==0 or not Duel.PutOnField(x,tp) then Duel.SendToHand(x) end
     end
     aux.ShuffleDeck(tp)
   end)

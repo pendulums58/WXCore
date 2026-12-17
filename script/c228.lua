@@ -34,7 +34,7 @@ function s.initial_effect(c)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_LIFEBURST)
   e2:SetDeclare(function(e,tp)
-    e:SetLabel(Duel.SelectModes(tp,1,1,aux.Stringid(id,0),aux.Stringid(id,1))[1])
+    e:SetLabel(Duel.SelectModes(tp,1,1,aux.Stringid(id,3),aux.Stringid(id,4))[1])
   end)
   e2:SetOperation(function(e,tp)
     if e:GetLabel()==0 then Duel.Draw(tp,1) else Duel.EnaCharge(tp,1) end

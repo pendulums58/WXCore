@@ -20,7 +20,6 @@ function s.initial_effect(c)
     -- [まで] 次の対戦相手のターン終了時まで 얻는 【常】: 상대 턴에 레벨 2 이하 루리그·시그니의 효과로 바니시되지 않는다
     local g=Effect.CreateEffect(e:GetHandler())
     g:SetType(EFFECT_TYPE_SINGLE)
-    g:SetDescription(aux.Stringid(id,0))
     g:SetCode(EFFECT_BANISH_IMMUNE)
     g:SetRange(LOCATION_SIGNI)
     g:SetCondition(function(e2) return Duel.GetTurnPlayer()~=e2:GetHandlerPlayer() end)

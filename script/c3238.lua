@@ -22,7 +22,7 @@ function s.initial_effect(c)
   e1:SetCountLimit(1)
   e1:SetCondition(function(e,tp,eg,ep) return ep~=tp end)
   e1:SetOperation(function(e,tp)
-    if Duel.SelectYesNo(tp) then Duel.EnaCharge(tp,1) else Duel.Draw(tp,1) end
+    if Duel.SelectOption(tp,aux.STR.ENA_CHARGE1,aux.STR.DRAW1)==0 then Duel.EnaCharge(tp,1) else Duel.Draw(tp,1) end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

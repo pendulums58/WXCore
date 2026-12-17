@@ -43,10 +43,15 @@ function s.initial_effect(c)
     local tc=Duel.GetFirstTarget()
     if not (tc and tc:IsRelateToEffect(e)) then return end
     local g=Duel.GetMatchingGroup(function(x) return x:IsSigni() and (x:IsClass(0,RACE_TRICK)) end,tp,LOCATION_HAND,0,nil)
-    -- 예 = 패 2장 버리기, 아니오 = 《青》《青》
-    local ok=false
-    if g:GetCount()>=2 and Duel.SelectYesNo(tp) then Duel.SendToTrash(Duel.SelectCards(tp,g,2,2),REASON_EFFECT+REASON_DISCARD) ok=true
-    elseif Duel.CanPayEna(tp,"{U}{U}") and Duel.SelectYesNo(tp) then Duel.SendToTrash(Duel.SelectEnaCost(tp,"{U}{U}"),REASON_COST) ok=true end
+    local how={}
+    if g:GetCount()>=2 then how[#how+1]=aux.STR.DISCARD_TRICK2 end
+    if Duel.CanPayEna(tp,"{U}{U}") then how[#how+1]=aux.STR.PAY_UU end
+    if #how==0 then return end
+    how[#how+1]=aux.STR.NOT
+    local pick=how[Duel.SelectOption(tp,table.unpack(how))+1]
+    local ok=pick~=aux.STR.NOT
+    if pick==aux.STR.DISCARD_TRICK2 then Duel.SendToTrash(Duel.SelectCards(tp,g,2,2),REASON_EFFECT+REASON_DISCARD)
+    elseif pick==aux.STR.PAY_UU then Duel.SendToTrash(Duel.SelectEnaCost(tp,"{U}{U}"),REASON_COST) end
     if ok then
     Duel.SetTrap(tc,1-tp,tc:GetZone())  -- 「そのシグニゾーンに【トラップ】として」
     end

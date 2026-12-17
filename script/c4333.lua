@@ -44,7 +44,7 @@ function s.initial_effect(c)
       local tc=Duel.SelectCards(tp,cands,1,1):GetFirst()
       if tc then
         Duel.RevealCards(tc)
-        local m=Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))
+        local m=Duel.SelectOption(tp,tc,aux.STR.TO_HAND,aux.STR.TO_FIELD)
         if m==0 then Duel.SendToHand(tc,REASON_EFFECT)
         else Duel.PutOnField(tc,tp) end
       end

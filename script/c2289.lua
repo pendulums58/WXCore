@@ -13,8 +13,7 @@ function s.initial_effect(c)
     local g=aux.RevealTop(tp,2)
     if g:GetCount()==0 then return end
     local x=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and (x:IsClass(0,RACE_BIKOU)) end,nil),0,1):GetFirst()
-    -- 예 = 에나 존, 아니오 = 패
-    if x then if Duel.SelectYesNo(tp) then Duel.SendToEna(x) else Duel.SendToHand(x) end end
+    if x then if Duel.SelectOption(tp,x,aux.STR.TO_ENA,aux.STR.TO_HAND)==0 then Duel.SendToEna(x) else Duel.SendToHand(x) end end
     local rest=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then Duel.SendToDeckBottom(Duel.SelectOrder(tp,rest),false) end
   end)

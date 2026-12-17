@@ -17,7 +17,7 @@ function s.initial_effect(c)
   c:RegisterEffect(e1)
   local g=Effect.CreateEffect(c)
   g:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
-  g:SetDescription(aux.Stringid(id,0))
+ 
   g:SetCode(EVENT_PHASE_START+PHASE_ATTACK)
   g:SetRange(LOCATION_SIGNI)
   g:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp end)

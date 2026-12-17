@@ -30,8 +30,7 @@ function s.initial_effect(c)
   e2:SetRange(LOCATION_SZONE)
   e2:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp and e:GetHandler():GetPower()>=15000 end)
   e2:SetOperation(function(e,tp)
-    -- 예 = 2장 뽑는다, 아니오 = 2장 에나
-    if Duel.SelectYesNo(tp) then Duel.Draw(tp,2) else Duel.EnaCharge(tp,2) end
+    if Duel.SelectOption(tp,aux.STR.DRAW2,aux.STR.ENA_CHARGE2)==0 then Duel.Draw(tp,2) else Duel.EnaCharge(tp,2) end
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)

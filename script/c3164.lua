@@ -27,7 +27,7 @@ function s.initial_effect(c)
         end
         return removed
       end
-      if remove_virus(1)>0 then if Duel.SelectYesNo(tp) then Duel.EnaCharge(tp,1) else Duel.Draw(tp,1) end end
+      if remove_virus(1)>0 then if Duel.SelectOption(tp,aux.STR.ENA_CHARGE1,aux.STR.DRAW1)==0 then Duel.EnaCharge(tp,1) else Duel.Draw(tp,1) end end
     end
     if m&2~=0 then
     for _=1,1 do

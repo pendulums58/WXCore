@@ -15,7 +15,6 @@ function s.initial_effect(c)
   c:RegisterEffect(e1)
   local g=Effect.CreateEffect(c)
   g:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
-  g:SetDescription(aux.Stringid(id,0))
   g:SetCode(EVENT_ATTACK)
   g:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end

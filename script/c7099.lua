@@ -20,7 +20,7 @@ function s.initial_effect(c)
     Duel.RevealCards(g)
     -- 낼 존은 고른다(FAQ 1)
     local x=Duel.SelectCards(tp,g:Filter(function(y) return y:IsSigni() and y:IsColor(COLOR_WHITE) end,nil),0,1):GetFirst()
-    if x and not (Duel.SelectYesNo(tp) and Duel.PutOnField(x,tp,false,true)) then Duel.SendToHand(x) end
+    if x and (Duel.SelectOption(tp,x,aux.STR.TO_HAND,aux.STR.TO_FIELD)==0 or not Duel.PutOnField(x,tp,false,true)) then Duel.SendToHand(x) end
     local rest=g:Filter(function(y) return y:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then aux.ToDeckTopInOrder(tp,rest) end
   end)

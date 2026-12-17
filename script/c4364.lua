@@ -31,7 +31,7 @@ function s.initial_effect(c)
     if eg:GetCount()>0 then
       local tc=Duel.SelectTarget(tp,function(x) return x:IsSigni() end,tp,LOCATION_ENA,0,0,1,nil):GetFirst()
       if tc and tc:IsLocation(LOCATION_ENA) then
-        local m=Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))
+        local m=Duel.SelectOption(tp,tc,aux.STR.TO_HAND,aux.STR.TO_FIELD)
         if m==0 then Duel.SendToHand(tc,REASON_EFFECT)
         else Duel.PutOnField(tc,tp) end
       end

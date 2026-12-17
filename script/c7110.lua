@@ -30,8 +30,7 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
     if not (tc and tc:IsRelateToEffect(e)) then return end
-    -- 예 = 업, 아니오 = 다운
-    if Duel.SelectYesNo(tp) then Duel.Up(tc) else Duel.Down(tc) end
+    if Duel.SelectOption(tp,tc,aux.STR.UP,aux.STR.DOWN)==0 then Duel.Up(tc) else Duel.Down(tc) end
   end)
   c:RegisterEffect(e2)
 end

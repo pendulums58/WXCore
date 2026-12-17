@@ -13,7 +13,7 @@ function s.initial_effect(c)
     local x=Duel.GetDeckbottomGroup(tp,1):GetFirst()
     if not x then return end
     Duel.RevealCards(Group.CreateGroup(x))
-    if x:IsSigni() and Duel.SelectYesNo(tp) and Duel.PutOnField(x,tp) then return end
+    if x:IsSigni() and Duel.SelectOption(tp,x,aux.STR.TO_FIELD,aux.STR.TO_TRASH)==0 and Duel.PutOnField(x,tp) then return end
     if x:IsLocation(LOCATION_MDECK) then Duel.SendToTrash(x,REASON_EFFECT) end
   end)
   c:RegisterEffect(e1)

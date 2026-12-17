@@ -14,8 +14,7 @@ function s.initial_effect(c)
     if g:GetCount()==0 then return end
     for _,col in ipairs(pick) do
       local x=Duel.SelectCards(tp,g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) and c:IsSigni() and c:IsColor(col) end,nil),0,1):GetFirst()
-      -- 예 = 패, 아니오 = 에나
-      if x then if Duel.SelectYesNo(tp) then Duel.SendToHand(x) else Duel.SendToEna(x) end end
+      if x then if Duel.SelectOption(tp,x,aux.STR.TO_HAND,aux.STR.TO_ENA)==0 then Duel.SendToHand(x) else Duel.SendToEna(x) end end
     end
     local rest=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then aux.ToDeckTopInOrder(tp,rest) end

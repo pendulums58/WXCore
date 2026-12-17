@@ -80,7 +80,7 @@ function s.initial_effect(c)
   local e1=trig(c,0,EVENT_PHASE_START+PHASE_ATTACK,LOCATION_SIGNI)
   e1:SetCondition(function(e,tp) return my_attack_start(e,tp) and other_prioke(e) end)
   e1:SetOperation(function(e,tp)
-    local p=Duel.SelectYesNo(tp) and tp or 1-tp  -- 예 = 자기 덱
+    local p=Duel.SelectOption(tp,aux.STR.YOU,aux.STR.OPPONENT)==0 and tp or 1-tp
     local g=Duel.GetDecktopGroup(p,2)
     if g:GetCount()>0 then Duel.SendToTrash(g,REASON_EFFECT) end
   end)

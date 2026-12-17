@@ -12,8 +12,7 @@ function s.initial_effect(c)
   e1:SetOperation(function(e,tp)
     local x=Duel.SelectTarget(tp,function(x) return x:IsSigni() and (x:IsClass(0,RACE_EICHI)) end,tp,LOCATION_ENA,0,0,1,nil):GetFirst()
     if not x then return end
-    -- 예 = 패에 넣는다, 아니오 = 덱 맨 위를 에나 존에
-    if Duel.SelectYesNo(tp) then Duel.SendToHand(x) else Duel.EnaCharge(tp,1) end
+    if Duel.SelectOption(tp,x,aux.STR.TO_HAND,aux.STR.ENA_CHARGE1)==0 then Duel.SendToHand(x) else Duel.EnaCharge(tp,1) end
   end)
   c:RegisterEffect(e1)
   -- 【起】カンニング: 내 시그니에 패 1장을 뒷면으로 붙인다. 그 시그니가 떠나는 경우 추가로 공개해 패에(반드시, FAQ 7),

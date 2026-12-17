@@ -42,7 +42,7 @@ function s.initial_effect(c)
   e3:SetOperation(function(e,tp)
     Duel.Draw(tp,3)
     local g=Duel.GetMatchingGroup(function(x) return x:GetColor()==0 end,tp,LOCATION_HAND,0,nil)
-    if g:GetCount()>0 and Duel.SelectYesNo(tp) then Duel.SendToTrash(Duel.SelectCards(tp,g,1,1),REASON_EFFECT+REASON_DISCARD) else aux.Discard(tp,2) end
+    if g:GetCount()>0 and Duel.SelectOption(tp,aux.STR.DISCARD_COLORLESS,aux.STR.DISCARD2)==0 then Duel.SendToTrash(Duel.SelectCards(tp,g,1,1),REASON_EFFECT+REASON_DISCARD) else aux.Discard(tp,2) end
   end)
   c:RegisterEffect(e3)
 end

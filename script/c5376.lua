@@ -13,14 +13,14 @@ function s.initial_effect(c)
   e1:SetOperation(function(e,tp)
     Duel.Draw(tp,1)
     local cols={COLOR_WHITE,COLOR_RED,COLOR_BLUE,COLOR_GREEN,COLOR_BLACK}
-    local col=cols[Duel.SelectOption(tp,aux.Stringid(id,2),aux.Stringid(id,3),aux.Stringid(id,4),aux.Stringid(id,5),aux.Stringid(id,6))+1]
+    local col=cols[Duel.SelectOption(tp,aux.Stringid(id,4),aux.Stringid(id,5),aux.Stringid(id,6),aux.Stringid(id,7),aux.Stringid(id,8))+1]
     local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,LOCATION_SZONE,0,1,1,nil):GetFirst()
     if not tc then return end
     local bet=Duel.IsBet()
     -- [まで] 次の対戦相手のターン終了時まで 얻는 【常】(그 안은 [の間] 상대 턴 동안)
     local g=Effect.CreateEffect(e:GetHandler())
     g:SetType(EFFECT_TYPE_SINGLE)
-    g:SetDescription(aux.Stringid(id,bet and 1 or 0))
+    g:SetDescription(aux.Stringid(id,bet and 3 or 2))
     g:SetCode(EFFECT_SHADOW)
     g:SetRange(LOCATION_SZONE)
     g:SetCondition(function(e2) return Duel.GetTurnPlayer()~=e2:GetHandlerPlayer() end)

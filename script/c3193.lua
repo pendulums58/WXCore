@@ -55,8 +55,7 @@ function s.initial_effect(c)
       end
       return removed
     end
-    -- 예 = 둔다, 아니오 = 치운다
-    if Duel.SelectYesNo(tp) then
+    if Duel.SelectOption(tp,aux.STR.PUT_VIRUS,aux.STR.REMOVE_VIRUS)==0 then
     for _=1,1 do
       local zones={}
       for _,z in ipairs(Duel.GetSigniZones(1-tp)) do if not Duel.HasVirus(z) then zones[#zones+1]=z end end

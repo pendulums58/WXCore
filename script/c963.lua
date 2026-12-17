@@ -41,7 +41,6 @@ function s.initial_effect(c)
     -- [まで] 次の対戦相手のターン終了時まで 이 루리그가 얻는 【常】
     local g=Effect.CreateEffect(h)
     g:SetType(EFFECT_TYPE_FIELD)
-    g:SetDescription(aux.Stringid(id,0))
     g:SetCode(EFFECT_LEAVE_GUARD)
     g:SetRange(LOCATION_LRIG)
     g:SetTargetRange(LOCATION_SIGNI,0)

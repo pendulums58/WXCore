@@ -112,7 +112,7 @@ function s.initial_effect(c)
     local x=Duel.SelectCards(tp,g:Filter(Card.IsSigni,nil),0,1):GetFirst()
     if x then
       Duel.RevealCards(Group.CreateGroup(x))
-      if not (Duel.SelectYesNo(tp) and Duel.PutOnField(x,tp)) then Duel.SendToHand(x) end  -- 예 = 장에 낸다
+      if Duel.SelectOption(tp,x,aux.STR.TO_HAND,aux.STR.TO_FIELD)==0 or not Duel.PutOnField(x,tp) then Duel.SendToHand(x) end
     end
     local rest=g:Filter(function(y) return y:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then Duel.SendToDeckBottom(Duel.SelectOrder(tp,rest),false) end

@@ -139,6 +139,27 @@ TEST_CASE("카드 스크립트: 없는 aux 함수·상수를 쓰지 않는다", 
     std::string code;
     if (!wxtest::Fixture::db().read_script("c" + std::to_string(cid) + ".lua", code)) continue;
     ++files;
+    // 둘 중 하나를 고르는 것은 이름이 적힌 선택지로(SelectOption + aux.STR). 예/아니오로 물으면 어느 쪽이 「예」인지 안 보인다
+    for (size_t i = code.find("SelectYesNo("); i != std::string::npos; i = code.find("SelectYesNo(", i + 1)) {
+      const std::string line = code.substr(i, code.find('\n', i) - i);
+      const size_t then = line.find(") then Duel."), other = line.find(" else Duel.");
+      const bool bad = then != std::string::npos && then < 20 && other != std::string::npos;
+      if (bad) std::printf("    c%u.lua: 예/아니오로 둘 중 하나를 고른다: %s\n", static_cast<unsigned>(cid), line.c_str());
+      CHECK(!bad);
+    }
+    // 선택지 글이 DB에 있고, 번호(①②)만 남은 빈 글이 아니다
+    for (size_t i = code.find("Duel.SelectOption("); i != std::string::npos; i = code.find("Duel.SelectOption(", i + 1)) {
+      const std::string line = code.substr(i, code.find('\n', i) - i);
+      if (code.find("local function lb_choice") != std::string::npos) break;  // 안 쓰는 도우미가 남은 카드(4217~4273)
+      for (size_t j = line.find("aux.Stringid(id,"); j != std::string::npos; j = line.find("aux.Stringid(id,", j + 1)) {
+        const size_t n = j + 16;
+        if (!std::isdigit(static_cast<unsigned char>(line[n]))) continue;
+        const std::string text = wxtest::Fixture::db().desc_text(static_cast<uint32_t>(cid) * 32 + static_cast<uint32_t>(std::atoi(line.c_str() + n)));
+        const bool bad = text.empty() || text == "①" || text == "②" || text == "③";
+        if (bad) std::printf("    c%u.lua: 글 없는 선택지 %s\n", static_cast<unsigned>(cid), line.substr(j, 20).c_str());
+        CHECK(!bad);
+      }
+    }
     // 코어가 내는 페이즈 이벤트만 듣는다(「ターン終了時」는 EVENT_TURN_END). 나머지는 영영 발동하지 않는다
     for (const auto& [ev, phases] : {std::pair<std::string, std::string>{"EVENT_PHASE_START+PHASE_", " UP ENA GROW MAIN ATTACK "}, {"EVENT_PHASE_END+PHASE_", " ATTACK "}})
       for (size_t i = code.find(ev); i != std::string::npos; i = code.find(ev, i)) {

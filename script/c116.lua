@@ -12,7 +12,7 @@ function s.initial_effect(c)
     -- 상대 선언: 색 아이콘 1개(×2), 종류(예 = 시그니, 아니오 = 스펠)
     local cols={COLOR_WHITE,COLOR_RED,COLOR_BLUE,COLOR_GREEN,COLOR_BLACK,0}
     local ci=Duel.SelectOption(1-tp,aux.Stringid(id,0),aux.Stringid(id,1),aux.Stringid(id,2),aux.Stringid(id,3),aux.Stringid(id,4),aux.Stringid(id,5))+1
-    local signi=Duel.SelectYesNo(1-tp)
+    local signi=Duel.SelectOption(1-tp,aux.STR.SIGNI,aux.STR.SPELL)==0
     Duel.RevealCards(Group.CreateGroup(x))
     local col=cols[ci]
     local hit_icon=col~=0 and x:IsColor(col) or (col==0 and x:GetColor()==0)  -- 「宣言されたアイコン」은 오른쪽 위의 색 아이콘(색이 바뀌면 아이콘도, WX05-006 FAQ 1·2). 무색은 《無2》

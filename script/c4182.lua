@@ -61,7 +61,6 @@ function s.initial_effect(c)
       -- [まで] ターン終了時まで
       local a=Effect.CreateEffect(e:GetHandler())
       a:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
-      a:SetDescription(aux.Stringid(id,0))
       a:SetCode(EVENT_ATTACK)
       a:SetOperation(function(e2)
         local h=e2:GetHandler()

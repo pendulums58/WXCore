@@ -29,8 +29,7 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp)
     local r=Duel.GetMatchingGroup(function(x) return (function(x) return x:IsSigni() and (x:IsClass(0,RACE_RYUJU)) end)(x) and x:IsColor(COLOR_RED) end,tp,LOCATION_HAND,0,nil)
     local g=Duel.GetMatchingGroup(function(x) return (function(x) return x:IsSigni() and (x:IsClass(0,RACE_RYUJU)) end)(x) and x:IsColor(COLOR_GREEN) end,tp,LOCATION_HAND,0,nil)
-    -- 예 = 공개, 아니오 = 이 시그니를 트래시에
-    if r:GetCount()>0 and g:GetCount()>0 and Duel.SelectYesNo(tp) then
+    if r:GetCount()>0 and g:GetCount()>0 and Duel.SelectOption(tp,aux.STR.REVEAL_HAND,aux.STR.SELF_TO_TRASH)==0 then
       local d=Duel.SelectCards(tp,r,1,1)
       d:Merge(Duel.SelectCards(tp,g:Filter(function(x) return not d:IsContains(x) end,nil),1,1))
       Duel.RevealCards(d)

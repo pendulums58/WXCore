@@ -10,7 +10,7 @@ function s.initial_effect(c)
     if g:GetCount()==0 then return end
     Duel.SetSelectCheck(function(sg) local m=0 for x in sg:Iter() do if x:GetColor()&m~=0 then return false end m=m|x:GetColor() end return true end)
     local pick=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and (x:IsClass(0,RACE_TENSHI)) end,nil),0,3)
-    for x in pick:Iter() do if Duel.SelectYesNo(tp) then Duel.SendToEna(x) else Duel.SendToHand(x) end end
+    for x in pick:Iter() do if Duel.SelectOption(tp,x,aux.STR.TO_ENA,aux.STR.TO_HAND)==0 then Duel.SendToEna(x) else Duel.SendToHand(x) end end
     local rest=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then Duel.SendToTrash(rest,REASON_EFFECT) end
   end)

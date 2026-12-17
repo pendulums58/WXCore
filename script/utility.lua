@@ -15,7 +15,13 @@ aux.STR = {}
 for i, key in ipairs{"TO_HAND", "TO_FIELD", "TO_ENA", "DRAW1", "ENA_CHARGE1", "WHITE", "RED", "BLUE", "GREEN", "BLACK",
                       "YOU", "OPPONENT", "DISCARD1", "OPP_DISCARD1", "PAY_C",
                       "FEZONE_WHITE", "FEZONE_RED", "FEZONE_BLUE", "FEZONE_GREEN", "FEZONE_BLACK", "SHINSEITAI",
-                      "SIGNI_BARRIER", "LRIG_BARRIER"} do  -- 21·22는 코어도 쓴다(데미지를 막을 것 고르기, engine.cpp sys_string)
+                      "SIGNI_BARRIER", "LRIG_BARRIER",
+                      "DRAW2", "DRAW3", "ENA_CHARGE2", "ENA_CHARGE3", "DRAW", "ENA_CHARGE",
+                      "TO_TRASH", "DECK_TOP", "DECK_BOTTOM", "UP", "DOWN", "BANISH",
+                      "USE_FREE", "ASSASSIN", "DOUBLE_CRUSH", "DISCARD2", "DISCARD_COLORLESS", "DISCARD_SUIJU",
+                      "DISCARD_GUARD", "DISCARD_TRICK2", "PAY_UU", "PAY_CCCC", "NOT", "REVEAL_HAND",
+                      "SELF_TO_TRASH", "SIGNI", "SPELL", "HAS_TRAP", "NO_TRAP", "PUT_VIRUS",
+                      "REMOVE_VIRUS"} do  -- 21·22는 코어도 쓴다(데미지를 막을 것 고르기, engine.cpp sys_string)
   aux.STR[key] = aux.SysString(i - 1)
 end
 

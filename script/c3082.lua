@@ -12,7 +12,7 @@ function s.initial_effect(c)
     local hit=aux.RevealTop(tp,1,1-tp):Filter(function(x) return x:IsCardName(cid) end,nil)
     if hit:GetCount()>0 then
       Duel.SendToTrash(hit,REASON_EFFECT)
-      if Duel.SelectYesNo(tp) then Duel.EnaCharge(tp,1) else Duel.Draw(tp,1) end
+      if Duel.SelectOption(tp,aux.STR.ENA_CHARGE1,aux.STR.DRAW1)==0 then Duel.EnaCharge(tp,1) else Duel.Draw(tp,1) end
     end
   end)
   c:RegisterEffect(e1)

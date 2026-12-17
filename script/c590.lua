@@ -42,8 +42,7 @@ function s.initial_effect(c)
     if not (x and x:IsRelateToEffect(e)) then x=nil end
     if x then
       Duel.RevealCards(x)
-      -- 예 = 장에 낸다, 아니오 = 패에 넣는다
-      if Duel.SelectYesNo(tp) then Duel.PutOnField(x,tp) else Duel.SendToHand(x) end
+      if Duel.SelectOption(tp,x,aux.STR.TO_HAND,aux.STR.TO_FIELD)==0 then Duel.SendToHand(x) else Duel.PutOnField(x,tp) end
     end
   end)
   c:RegisterEffect(e3)

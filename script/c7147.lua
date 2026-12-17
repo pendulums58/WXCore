@@ -15,8 +15,7 @@ function s.initial_effect(c)
     return ep~=tp and x and x:IsSigni() and x:GetControler()==tp
   end)
   e1:SetOperation(function(e,tp)
-    -- 예 = 내 덱, 아니오 = 상대 덱
-    local p=Duel.SelectYesNo(tp) and tp or 1-tp
+    local p=Duel.SelectOption(tp,aux.STR.YOU,aux.STR.OPPONENT)==0 and tp or 1-tp
     Duel.SendToTrash(Duel.GetDecktopGroup(p,3),REASON_EFFECT)
   end)
   c:RegisterEffect(e1)

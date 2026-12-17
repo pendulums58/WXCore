@@ -37,7 +37,7 @@ function s.initial_effect(c)
     local sc=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() end,nil),0,1):GetFirst()
     if sc then
       Duel.RevealCards(sc)
-      if Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.SendToHand(sc)
+      if Duel.SelectOption(tp,sc,aux.STR.TO_HAND,aux.STR.TO_FIELD)==0 then Duel.SendToHand(sc)
       else Duel.PutOnField(sc,tp) end
     end
     local rest=g:Filter(function(x) return x~=sc end,nil)

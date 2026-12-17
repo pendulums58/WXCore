@@ -17,7 +17,7 @@ function s.initial_effect(c)
   e2:SetCode(EVENT_ON_PLAY)
   -- 있으면 반드시 고른다(FAQ 1)
   e2:SetOperation(function(e,tp)
-    local m=Duel.SelectOption(tp,aux.Stringid(id,2),aux.Stringid(id,3),aux.Stringid(id,4),aux.Stringid(id,5),aux.Stringid(id,6))
+    local m=Duel.SelectOption(tp,aux.Stringid(id,4),aux.Stringid(id,5),aux.Stringid(id,6),aux.Stringid(id,7),aux.Stringid(id,8))
     local sys={SYS_SEIZOU,SYS_SEIBU,SYS_SEIRA,SYS_SEIKAI,SYS_SEISEI}
     local g=aux.RevealTop(tp,4)
     if g:GetCount()==0 then return end

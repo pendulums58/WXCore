@@ -107,7 +107,7 @@ function s.initial_effect(c)
   e3:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
     if not (tc and tc:IsRelateToEffect(e)) then return end
-    if not (Duel.SelectYesNo(tp) and Duel.PutOnField(tc,tp)) then Duel.SendToEna(tc,REASON_EFFECT) end  -- 예 = 장에 낸다
+    if Duel.SelectOption(tp,tc,aux.STR.TO_FIELD,aux.STR.TO_ENA)==1 or not Duel.PutOnField(tc,tp) then Duel.SendToEna(tc,REASON_EFFECT) end
   end)
   c:RegisterEffect(e3)
   local lb=Effect.CreateEffect(c)

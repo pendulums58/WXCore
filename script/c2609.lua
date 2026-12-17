@@ -26,10 +26,9 @@ function s.initial_effect(c)
     if g:GetCount()==0 then return end
     Duel.ConfirmCards(tp,g)
     local x=Duel.SelectCards(tp,g,1,1):GetFirst()
-    -- 예 = 패, 아니오 = 에나
-    if Duel.SelectYesNo(tp) then Duel.SendToHand(x) else Duel.SendToEna(x) end
+    if Duel.SelectOption(tp,x,aux.STR.TO_HAND,aux.STR.TO_ENA)==0 then Duel.SendToHand(x) else Duel.SendToEna(x) end
     local rest=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil):GetFirst()
-    if rest and not Duel.SelectYesNo(tp) then Duel.SendToDeckBottom(Group.CreateGroup(rest),false) end
+    if rest and Duel.SelectOption(tp,rest,aux.STR.DECK_TOP,aux.STR.DECK_BOTTOM)==1 then Duel.SendToDeckBottom(Group.CreateGroup(rest),false) end
   end)
   c:RegisterEffect(e3)
 end

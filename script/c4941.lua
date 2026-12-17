@@ -10,8 +10,7 @@ function s.initial_effect(c)
   e1:SetCode(EVENT_ATTACK)
   e1:SetCondition(function(e,tp) return Duel.IsTeam(tp,"DIAGRAM") end)
   e1:SetOperation(function(e,tp)
-    -- 예 = 내 덱, 아니오 = 상대 덱
-    local p=Duel.SelectYesNo(tp) and tp or 1-tp
+    local p=Duel.SelectOption(tp,aux.STR.YOU,aux.STR.OPPONENT)==0 and tp or 1-tp
     Duel.SendToTrash(Duel.GetDecktopGroup(p,5),REASON_EFFECT)
   end)
   c:RegisterEffect(e1)

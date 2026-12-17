@@ -14,7 +14,7 @@ function s.initial_effect(c)
       if picks:GetCount()==3 and Duel.SendToTrash(picks,REASON_EFFECT)==3 then
         local h=e:GetHandler()
         if h:IsLocation(LOCATION_SZONE) then
-          local op=Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))
+          local op=Duel.SelectOption(tp,h,aux.STR.ASSASSIN,aux.STR.DOUBLE_CRUSH)
           aux.GrantKeyword(e,h,op==0 and EFFECT_ASSASSIN or EFFECT_DOUBLE_CRUSH)
         end
       end

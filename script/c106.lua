@@ -15,8 +15,7 @@ function s.initial_effect(c)
     local g=aux.RevealTop(tp,4)
     if g:GetCount()==0 then return end
     local x=Duel.SelectCards(tp,g:Filter(function(x) return x:IsSigni() and (x:IsClass(0,RACE_BIKOU)) end,nil),1,1):GetFirst()
-    -- 예 = 패, 아니오 = 에나
-    if x then if Duel.SelectYesNo(tp) then Duel.SendToHand(x) else Duel.SendToEna(x) end end
+    if x then if Duel.SelectOption(tp,x,aux.STR.TO_HAND,aux.STR.TO_ENA)==0 then Duel.SendToHand(x) else Duel.SendToEna(x) end end
     local rest=g:Filter(function(c) return c:IsLocation(LOCATION_MDECK) end,nil)
     if rest:GetCount()>0 then Duel.SendToDeckBottom(Duel.SelectOrder(tp,rest),false) end
   end)

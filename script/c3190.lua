@@ -25,7 +25,7 @@ function s.initial_effect(c)
   e2:SetCode(EVENT_LEAVE_FIELD)
   e2:SetCondition(function(e,tp) return Duel.GetTurnPlayer()==tp and Duel.GetPhase()==PHASE_ATTACK end)
   e2:SetOperation(function(e,tp)
-    if Duel.SelectYesNo(tp) then Duel.EnaCharge(tp,1) else Duel.Draw(tp,1) end
+    if Duel.SelectOption(tp,aux.STR.ENA_CHARGE1,aux.STR.DRAW1)==0 then Duel.EnaCharge(tp,1) else Duel.Draw(tp,1) end
   end)
   c:RegisterEffect(e2)
   local e3=Effect.CreateEffect(c)

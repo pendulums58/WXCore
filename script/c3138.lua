@@ -23,7 +23,7 @@ function s.initial_effect(c)
     local x=aux.Search(tp,function(x) return x:IsSigni() and x:IsSetCard(SET_NYAROBE) end,1):GetFirst()
     if x then
       Duel.RevealCards(Group.CreateGroup(x))
-      if Duel.SelectYesNo(tp) then Duel.PutOnField(x,tp) else Duel.SendToHand(x) end
+      if Duel.SelectOption(tp,x,aux.STR.TO_HAND,aux.STR.TO_FIELD)==0 then Duel.SendToHand(x) else Duel.PutOnField(x,tp) end
     end
     aux.ShuffleDeck(tp)
   end)

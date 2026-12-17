@@ -23,8 +23,7 @@ function s.initial_effect(c)
   e2:SetRange(LOCATION_SZONE)
   e2:SetCondition(function(e,tp,eg,ep) local x=eg:GetFirst() return ep==tp and x:IsType(TYPE_SPELL) and x:GetOwner()~=tp end)
   e2:SetOperation(function(e,tp)
-    -- 예 = 바니시, 아니오 = 패를 버리게 한다
-    if Duel.SelectYesNo(tp) then
+    if Duel.SelectOption(tp,aux.STR.BANISH,aux.STR.OPP_DISCARD1)==0 then
       local tc=Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil):GetFirst()
       if tc then Duel.Banish(tc) end
     else

@@ -21,8 +21,7 @@ function s.initial_effect(c)
     local x=aux.Search(tp,function(c) return c:IsCardName(2017) end,1):GetFirst()
     aux.ShuffleDeck(tp)
     if not x then return end
-    -- 예 = 코스트 없이 사용, 아니오 = 트래시
-    if Duel.SelectYesNo(tp) then Duel.UseFree(x,tp) else Duel.SendToTrash(x,REASON_EFFECT) end
+    if Duel.SelectOption(tp,x,aux.STR.USE_FREE,aux.STR.TO_TRASH)==0 then Duel.UseFree(x,tp) else Duel.SendToTrash(x,REASON_EFFECT) end
   end)
   c:RegisterEffect(e2)
 end

@@ -34,7 +34,6 @@ function s.initial_effect(c)
     local h=e:GetHandler()
     local g=Effect.CreateEffect(h)
     g:SetType(EFFECT_TYPE_SINGLE+EFFECT_TYPE_TRIGGER_F)
-    g:SetDescription(aux.Stringid(id,0))
     g:SetCode(EVENT_ATTACK)
     g:SetCountLimit(1)
     g:SetOperation(function(e2,tp2)
@@ -42,8 +41,7 @@ function s.initial_effect(c)
       local pay=Duel.CanPayEna(opp,"{C}{C}{C}{C}")
       local guards=Duel.GetMatchingGroup(function(x) return x:HasGuardIcon() end,opp,LOCATION_HAND,0,nil)
       if (pay or guards:GetCount()>0) and Duel.SelectYesNo(opp) then
-        -- 둘 다 되면 예 = 《無》×4
-        local use_pay=pay and (guards:GetCount()==0 or Duel.SelectYesNo(opp))
+        local use_pay=pay and (guards:GetCount()==0 or Duel.SelectOption(opp,aux.STR.PAY_CCCC,aux.STR.DISCARD_GUARD)==0)
         if use_pay then
           if Duel.PayEna(opp,"{C}{C}{C}{C}") then return end
         else

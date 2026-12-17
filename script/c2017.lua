@@ -27,7 +27,7 @@ function s.initial_effect(c)
   end)
   e2:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
-    if tc and tc:IsRelateToEffect(e) then if not (Duel.SelectYesNo(tp) and Duel.PutOnField(tc,tp)) then Duel.SendToHand(tc) end end
+    if tc and tc:IsRelateToEffect(e) then if Duel.SelectOption(tp,tc,aux.STR.TO_HAND,aux.STR.TO_FIELD)==0 or not Duel.PutOnField(tc,tp) then Duel.SendToHand(tc) end end
   end)
   c:RegisterEffect(e2)
 end

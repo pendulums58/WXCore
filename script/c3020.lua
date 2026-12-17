@@ -12,7 +12,7 @@ function s.initial_effect(c)
     if g:GetCount()==0 then return end
     local hits=g:Filter(function(x) return x:IsSigni() and aux.RefLevel(tp,x)==4 end,nil)
     local hit=hits:GetCount()>0
-    for x in hits:Iter() do if Duel.SelectYesNo(tp) then Duel.SendToEna(x) else Duel.SendToHand(x) end end
+    for x in hits:Iter() do if Duel.SelectOption(tp,x,aux.STR.TO_ENA,aux.STR.TO_HAND)==0 then Duel.SendToEna(x) else Duel.SendToHand(x) end end
   end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)

@@ -15,8 +15,7 @@ function s.initial_effect(c)
     local tc=Duel.GetFirstTarget()
     if not (tc and tc:IsRelateToEffect(e)) then return end
     local low=tc:GetLevel()<=2
-    -- 예 = 맨 위, 아니오 = 맨 아래
-    if Duel.SelectYesNo(tp) then Duel.SendToDeckPosition(tc,1) else Duel.SendToDeckBottom(tc,false) end
+    if Duel.SelectOption(tp,tc,aux.STR.DECK_TOP,aux.STR.DECK_BOTTOM)==0 then Duel.SendToDeckPosition(tc,1) else Duel.SendToDeckBottom(tc,false) end
     if low then aux.Discard(1-tp,1) end
   end)
   c:RegisterEffect(e1)

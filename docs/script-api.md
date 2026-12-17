@@ -290,7 +290,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `aux.NoCommonClass(g)` | 어느 두 장도 같은 클래스가 없는가(「共通するクラスを持たない」) |
 | `aux.Ability(id, n)` | 효과 설명 번호: 카드 텍스트의 n번째 능력(0부터, 최대 14) |
 | `aux.Stringid(id, n)` | 효과 설명 번호: str n번(0부터, 최대 15). 모드 ①②가 0·1 |
-| `aux.STR.<key>` · `aux.SysString(n)` | 여러 카드가 같이 쓰는 선택지(`tools/strings.json`의 `_common`, 예약 cid 999990부터): `TO_HAND` `TO_FIELD` `TO_ENA` `DRAW1` `ENA_CHARGE1` `WHITE` `RED` `BLUE` `GREEN` `BLACK` `YOU` `OPPONENT` `DISCARD1` `OPP_DISCARD1` `PAY_C` `FEZONE_WHITE` `FEZONE_RED` `FEZONE_BLUE` `FEZONE_GREEN` `FEZONE_BLACK`(フェゾーネマジック 5종). 카드마다 strings.json에 같은 문장을 넣지 않는다. 예: `Duel.SelectOption(tp, x, aux.STR.TO_HAND, aux.STR.TO_FIELD)` |
+| `aux.STR.<key>` · `aux.SysString(n)` | 「ＡするかＢする」는 예/아니오(`SelectYesNo`)로 묻지 않고 이 선택지로 묻는다(예/아니오는 「してもよい」·「…ないかぎり」에만. 케이스가 막는다). 목록은 `tools/strings.json`의 `_common`. 여러 카드가 같이 쓰는 선택지(`tools/strings.json`의 `_common`, 예약 cid 999990부터): `TO_HAND` `TO_FIELD` `TO_ENA` `DRAW1` `ENA_CHARGE1` `WHITE` `RED` `BLUE` `GREEN` `BLACK` `YOU` `OPPONENT` `DISCARD1` `OPP_DISCARD1` `PAY_C` `FEZONE_WHITE` `FEZONE_RED` `FEZONE_BLUE` `FEZONE_GREEN` `FEZONE_BLACK`(フェゾーネマジック 5종). 카드마다 strings.json에 같은 문장을 넣지 않는다. 예: `Duel.SelectOption(tp, x, aux.STR.TO_HAND, aux.STR.TO_FIELD)` |
 | `aux.SetCostBy(e, f)` | 사용(그로우) 코스트를 `f(e,tp,base)` → `"{R}{C}"`로 정한다. base = 다른 카드의 감소까지 뺀 코스트. f는 무엇이든 볼 수 있다. `Duel.ReduceCost(base,"{U}",n)`과 함께 |
 | `aux.Discard(p, n)` | 「手札をＮ枚捨てる」: p가 고르고 모자라면 있는 만큼. 버린 장수 |
 | `aux.DiscardCost(n, filter)` | 「手札をＮ枚捨てる」 코스트: `e:SetCost(aux.DiscardCost(1))` |
