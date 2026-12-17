@@ -290,3 +290,33 @@ case("P2-022: 두 묶음은 장수가 보이고 고른 묶음을 버린다", "WX
   t:expect(drive(t, HINT_MAIN, 0))
   t:expect(t:count(1, "hand") == 1, "2장 묶음을 버렸다: " .. t:count(1, "hand"))
 end)
+
+-- ── EVENT_PHASE_START+PHASE_ENA 005 ブリザード・ウィング · 007 一体分身 ──
+
+case("P2-005·007: 에나 페이즈 개시 시의 드로·에나 차지는 에나에 둘 카드를 고르기 전에. 패 상한 +2", "WX25-P2-005·007 카드 텍스트(사용자 제보 2026-12-17: 효과가 적용되지 않음)", function(t)
+  p2(t)
+  local draw = t:put(N["005"], 0, "lrig_deck")
+  local charge = t:put(N["007"], 0, "lrig_deck")
+  t:begin(0, PHASE_MAIN)
+  for _, c in ipairs{draw, charge} do
+    t:expect(t:wait(HINT_MAIN))
+    t:expect(t:answer(t:action(ACT_USE, c)), "아츠 사용")
+  end
+  t:expect(t:wait(HINT_MAIN))
+  t:expect(t:hand_limit(0) == 8 and t:hand_limit(1) == 6, "패 상한 " .. t:hand_limit(0))
+  local hand, ena = t:count(0, "hand"), t:count(0, "ena")
+  t:expect(drive(t, HINT_ENA_CHARGE, 1), "상대의 에나 페이즈")
+  t:expect(t:count(0, "hand") == hand and t:count(0, "ena") == ena, "상대 턴에는 발동하지 않는다")
+  t:expect(drive(t, HINT_ENA_CHARGE, 0), "다음 내 에나 페이즈")
+  t:expect(t:count(0, "hand") == hand + 3, "드로 2장 + 1장: " .. t:count(0, "hand"))
+  t:expect(t:count(0, "ena") == ena + 1, "에나 차지 1: " .. t:count(0, "ena"))
+end)
+
+case("ターン開始時: 업 페이즈에서 업한 뒤에 발동한다", "WX20-001 FAQ 1·2", function(t)
+  p2(t)
+  t:put(t:no("WX20-001"), 1, "lrig_center")
+  t:begin(0, PHASE_END)
+  local before = t:coins(1)
+  t:expect(drive(t, HINT_ENA_CHARGE, 1), "상대 턴")
+  t:expect(t:coins(1) == before + 2, "코인 " .. t:coins(1))
+end)

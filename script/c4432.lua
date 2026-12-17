@@ -23,7 +23,7 @@ function s.initial_effect(c)
     local done=false
     local tr=Effect.CreateEffect(e:GetHandler())
     tr:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
-    tr:SetCode(EVENT_PHASE_START+PHASE_END)
+    tr:SetCode(EVENT_TURN_END)
     tr:SetCondition(function() return not done end)
     tr:SetOperation(function(e2)
       done=true

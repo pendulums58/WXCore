@@ -389,6 +389,11 @@ Task<> Duel::up_phase() {
   for (CardIdx c : mine)
     if (!(state.cards.get(c).flags & CF_FROZEN) && !has_keyword(c, EFFECT_NO_UP)) set_flags(c, state.cards.get(c).flags & ~CF_DOWN);
   for (CardIdx c : mine) set_flags(c, state.cards.get(c).flags & ~CF_FROZEN);
+  // 「ターン開始時」: 업한 뒤에 발동한다(WX20-001 FAQ 1)
+  Event start;
+  start.code = EVENT_PHASE_START + PHASE_UP;
+  start.player = turn_player;
+  raise(start);
   co_await resolve();
 }
 
@@ -415,6 +420,12 @@ Task<> Duel::draw_phase() {
 Task<> Duel::ena_phase() {
   if (skipped(turn_player, PHASE_ENA)) co_return;
   enter_phase(PHASE_ENA);
+  // 「エナフェイズ開始時」(WX25-P2-005): 에나에 둘 카드를 고르기 전에 처리한다
+  Event start;
+  start.code = EVENT_PHASE_START + PHASE_ENA;
+  start.player = turn_player;
+  raise(start);
+  if (!pending_[0].empty() || !pending_[1].empty()) co_await resolve();
   std::vector<CardIdx> cands = state.zones.get(state.zones.find(turn_player, ZoneKind::Hand)).cards;
   for (ZoneId z : state.zones.in_group(turn_player, ZG_FIELD)) {
     const ZoneKind k = state.zones.get(z).kind;

@@ -312,3 +312,26 @@ case("P2-075: 羅星 ケプラー 버린 장수만큼 뽑는다", "WX26-P2-075",
   t:expect(drive(t, HINT_MAIN, 0))
   t:expect(t:count(0, "hand") == 3 and t:is_in(old[1], 0, "trash"), "3장 버리고 3장: " .. t:count(0, "hand"))
 end)
+
+-- ── 「ターン終了時」(EVENT_TURN_END) 097 パワーズ · 085 アオムシ ──
+
+case("P2-097: 턴 종료 시의 ＋2000은 다음 상대의 턴 종료 시까지", "WX26-P2-097 카드 텍스트", function(t)
+  p2(t)
+  local s = t:put(N["097"], 0, "signi_left")
+  t:begin(0, PHASE_ATTACK)
+  local base = t:power(s)
+  t:expect(drive(t, HINT_MAIN, 1), "상대 턴")
+  t:expect(t:power(s) == base + 2000, "상대 턴 동안: " .. t:power(s))
+  t:expect(drive(t, HINT_MAIN, 0), "다음 내 턴")
+  t:expect(t:power(s) == base, "끝났다: " .. t:power(s))
+end)
+
+case("P2-085: 이 턴에 패를 버리지 않았으면 턴 종료 시 능력은 발동하지 않는다", "WX26-P2-085 카드 텍스트", function(t)
+  p2(t)
+  t:fill(N["085"], 0, "main_deck", 1)  -- 덱 맨 위: ＜凶蟲＞
+  t:put(N["085"], 0, "signi_left")
+  t:begin(0, PHASE_ATTACK)
+  local hand = t:count(0, "hand")
+  t:expect(drive(t, HINT_MAIN, 1), "상대 턴")
+  t:expect(t:count(0, "hand") == hand, "드로하지 않는다")
+end)

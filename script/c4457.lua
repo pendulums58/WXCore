@@ -4,7 +4,7 @@ function s.initial_effect(c)
   local e1=Effect.CreateEffect(c)
   e1:SetType(EFFECT_TYPE_FIELD+EFFECT_TYPE_TRIGGER_F)
   e1:SetDescription(aux.Ability(id,0))
-  e1:SetCode(EVENT_PHASE_START+PHASE_END)
+  e1:SetCode(EVENT_TURN_END)
   e1:SetRange(LOCATION_SZONE)
   e1:SetCondition(function(e,tp)
     if Duel.GetTurnPlayer()~=tp then return false end

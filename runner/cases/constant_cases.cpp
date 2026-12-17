@@ -139,6 +139,15 @@ TEST_CASE("카드 스크립트: 없는 aux 함수·상수를 쓰지 않는다", 
     std::string code;
     if (!wxtest::Fixture::db().read_script("c" + std::to_string(cid) + ".lua", code)) continue;
     ++files;
+    // 코어가 내는 페이즈 이벤트만 듣는다(「ターン終了時」는 EVENT_TURN_END). 나머지는 영영 발동하지 않는다
+    for (const auto& [ev, phases] : {std::pair<std::string, std::string>{"EVENT_PHASE_START+PHASE_", " UP ENA GROW MAIN ATTACK "}, {"EVENT_PHASE_END+PHASE_", " ATTACK "}})
+      for (size_t i = code.find(ev); i != std::string::npos; i = code.find(ev, i)) {
+        const size_t b = i += ev.size();
+        while (i < code.size() && word(code[i])) ++i;
+        const bool bad = phases.find(" " + code.substr(b, i - b) + " ") == std::string::npos;
+        if (bad) std::printf("    c%u.lua: 코어가 내지 않는 이벤트 %s%s\n", static_cast<unsigned>(cid), ev.c_str(), code.substr(b, i - b).c_str());
+        CHECK(!bad);
+      }
     std::set<std::string> own;
     scan(code, [&](const std::string& w, const std::string&, bool assign) {
       if (assign) own.insert(w);
