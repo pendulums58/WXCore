@@ -74,10 +74,54 @@ bool Duel::ability_active(Effect& e) {
     auto [text, copy] = text_source(e.handler);
     if (e.text_cid != text || e.copy_of != copy) return false;
   }
+  return has_ability(e);
+}
+
+// 그 카드가 이 능력을 지금 가졌는가 = abilities_of(handler)에 e가 있는가. 목록을 다 만들지 않고 이 능력에 걸리는 것만 본다:
+// 능력을 서로 주는 카드(WXEX1-31 シェムハザ)가 여럿이면 서로의 획득 능력을 되물어 계산이 장수의 계승으로 늘었다
+bool Duel::has_ability(Effect& e) {
+  const CardIdx c = e.handler;
   // 능력 목록을 계산하는 중이면 가진 것으로 본다
-  if (computing(e.handler, Calc::Abilities)) return true;
-  auto list = abilities_of(e.handler);
-  return std::find(list.begin(), list.end(), e.id) != list.end();
+  Guard g(*this, c, Calc::Abilities);
+  if (!g.active) return true;
+  if (!effect_live(e)) return false;
+  if (!e.printed && (!e.granted || !grant_holds(c, e))) return false;
+  for (const auto& [t, keep] : ability_losses(c))
+    if (keep != e.id && (e.printed || t >= time_of(e))) return false;
+  return true;
+}
+
+// 얻은 능력 e가 지금 c에 주어져 있는가(상실은 따로)
+bool Duel::grant_holds(CardIdx c, Effect& e) {
+  if (!effect_live(e) || effect_suppressed(e)) return false;
+  // 부여한 쪽(만든 카드)의 효과를 받지 않으면 얻지 않는다
+  if (!e.grant_parent && e.owner_card != c) {
+    Effect from = e;
+    from.type = EFFECT_TYPE_SINGLE;
+    if (immune(c, from)) return false;
+  }
+  // EFFECT_GRANT의 복제는 부여가 지금도 이 카드에 걸려 있을 때만(동적)
+  if (e.grant_parent) {
+    Effect* parent = effects.get(e.grant_parent);
+    if (!parent || !affects(*parent, c)) return false;
+    // 루리그 트래시에서 복제한 【起】는 원래 루리그가 아직 루리그 트래시에 있을 때만
+    if (e.grant_src && !grant_source_ok(e)) return false;
+  }
+  return !gain_blocked(c, e);
+}
+
+// c에 걸린 「能力を失う」: (시각, 남기는 능력). 남기는 것이 없으면 kNoEffect = 전부 상실
+std::vector<std::pair<uint64_t, EffectId>> Duel::ability_losses(CardIdx c) {
+  std::vector<std::pair<uint64_t, EffectId>> out;
+  const std::vector<Effect*> loses = affecting(c, EFFECT_LOSE_ABILITY);
+  if (loses.empty()) return out;
+  // 「能力を失わない」: 막는 쪽이 있으면 그 상실은 없다(value 1이면 상대 효과로 잃는 것만)
+  const std::vector<Effect*> keep = affecting(c, EFFECT_NO_LOSE_ABILITY);
+  const PlayerId ctrl = state.cards.get(c).controller;
+  for (Effect* e : loses)
+    if (std::none_of(keep.begin(), keep.end(), [&](Effect* k) { return k->value != 1 || e->owner_player != ctrl; }))
+      out.push_back({time_of(*e), e->value == 1 ? e->made_by : kNoEffect});
+  return out;
 }
 
 namespace {
@@ -411,32 +455,9 @@ std::vector<EffectId> Duel::abilities_of(CardIdx c) {
   effects.for_each([&](Effect& e) {
     if (e.handler == c && e.granted) granted.push_back(&e);
   });
-  for (Effect* e : granted) {
-    if (!effect_live(*e) || effect_suppressed(*e)) continue;
-    // 부여한 쪽(만든 카드)의 효과를 받지 않으면 얻지 않는다
-    if (!e->grant_parent && e->owner_card != c) {
-      Effect from = *e;
-      from.type = EFFECT_TYPE_SINGLE;
-      if (immune(c, from)) continue;
-    }
-    // EFFECT_GRANT의 복제는 부여가 지금도 이 카드에 걸려 있을 때만(동적)
-    if (e->grant_parent) {
-      Effect* parent = effects.get(e->grant_parent);
-      if (!parent || !affects(*parent, c)) continue;
-      // 루리그 트래시에서 복제한 【起】는 원래 루리그가 아직 루리그 트래시에 있을 때만
-      if (e->grant_src && !grant_source_ok(*e)) continue;
-    }
-    if (gain_blocked(c, *e)) continue;
-    ops.push_back({time_of(*e), e->id, kNoEffect});
-  }
-  // 「能力を失わない」: 막는 쪽이 있으면 그 상실은 없다(value 1이면 상대 효과로 잃는 것만)
-  std::vector<Effect*> keep;
-  if (effects.seen(EFFECT_NO_LOSE_ABILITY)) keep = affecting(c, EFFECT_NO_LOSE_ABILITY);
-  const PlayerId ctrl = state.cards.get(c).controller;
-  for (Effect* e : affecting(c, EFFECT_LOSE_ABILITY)) {
-    const bool kept = std::any_of(keep.begin(), keep.end(), [&](Effect* k) { return k->value != 1 || e->owner_player != ctrl; });
-    if (!kept) ops.push_back({time_of(*e), kNoEffect, e->value == 1 ? e->made_by : kNoEffect});
-  }
+  for (Effect* e : granted)
+    if (grant_holds(c, *e)) ops.push_back({time_of(*e), e->id, kNoEffect});
+  for (const auto& [t, keep] : ability_losses(c)) ops.push_back({t, kNoEffect, keep});
   std::stable_sort(ops.begin(), ops.end(), [](const Op& a, const Op& b) { return a.t < b.t; });
   for (const Op& op : ops) {
     if (op.add == kNoEffect) {

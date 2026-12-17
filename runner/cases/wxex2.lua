@@ -273,3 +273,27 @@ case("悲劇の駄姫　グズ子: 【起】는 고르지 않으면 발동하지
     t:expect(t:count(1, "trash") == (direct and 20 or 0), "트래시 " .. t:count(1, "trash"))
   end
 end)
+
+-- ── 능력을 서로 주는 시그니가 여럿일 때의 계산량 ──
+
+case("WXEX1-31: シェムハザ 3체와 치어의 천사가 있어도 값 계산이 폭발하지 않는다", "사용자 제보 2026-12-17: 리플레이에서 응답 하나에 3.8초(서로의 획득 능력을 되물었다)", function(t)
+  t:start{db = true, seed = 1}
+  t:card{cid = 100, power = 1000, level = 1, color = COLOR_WHITE}
+  t:fill(100, 0, "main_deck", 5)
+  t:fill(100, 1, "main_deck", 5)
+  local all = {}
+  for p = 0, 1 do
+    for _, z in ipairs{"signi_left", "signi_center", "signi_right"} do all[#all + 1] = t:put(t:no("WXEX1-31"), p, z) end
+    all[#all + 1] = t:put(t:no("WXEX2-31"), p, "cheer")
+  end
+  t:put(t:no("WXDi-D01-004"), 0, "lrig_center")
+  t:put(t:no("WXDi-D01-004"), 1, "lrig_center")
+  local from = os.clock()
+  t:begin(0, PHASE_MAIN)  -- 여기서 서로에게 능력을 준다
+  t:expect(t:wait(HINT_MAIN))
+  local left = 0
+  for _, c in ipairs(all) do if t:is_in(c, 0, "signi_left") or t:is_in(c, 0, "signi_center") or t:is_in(c, 0, "signi_right") then left = left + 1 end end
+  t:expect(left == 3, "세 체가 남아 있다: " .. left)
+  for _, c in ipairs(all) do t:expect(t:power(c) > 0) end
+  t:expect(os.clock() - from < 1, "걸린 시간 " .. os.clock() - from)
+end)

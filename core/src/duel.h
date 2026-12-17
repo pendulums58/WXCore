@@ -572,6 +572,9 @@ class Duel {
   bool affects(Effect& e, CardIdx c);
   std::vector<Effect*> affecting(CardIdx c, uint32_t code);
   bool ability_active(Effect& e);
+  bool has_ability(Effect& e);
+  bool grant_holds(CardIdx c, Effect& e);
+  std::vector<std::pair<uint64_t, EffectId>> ability_losses(CardIdx c);
   bool ability_disabled(const Effect& e);  // EFFECT_DISABLE_ABILITY
   uint64_t time_of(const Effect& e) const;
   int32_t eval_value(Effect& e, CardIdx c);
