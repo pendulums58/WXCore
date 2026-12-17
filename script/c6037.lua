@@ -33,20 +33,8 @@ function s.initial_effect(c)
     Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil)
   end)
   e2:SetOperation(function(e,tp)
-    local pool=Duel.GetMatchingGroup(aux.ClassFilter(0,RACE_TENSHI),tp,LOCATION_TRASH,0,nil)
-    local names={}
-    for x in pool:Iter() do names[x:GetCode()]=true end
-    local cnt=0
-    for _ in pairs(names) do cnt=cnt+1 end
-    if cnt<7 then return end
-    Duel.SetSelectCheck(function(g)
-      local seen={}
-      for x in g:Iter() do
-        if seen[x:GetCode()] then return false end
-        seen[x:GetCode()]=true
-      end
-      return true
-    end)
+    local pool=aux.OnePerName(Duel.GetMatchingGroup(aux.ClassFilter(0,RACE_TENSHI),tp,LOCATION_TRASH,0,nil))
+    if pool:GetCount()<7 then return end
     local g=Duel.SelectCards(tp,pool,7,7)
     if g:GetCount()<7 then return end
     Duel.SendToDeckShuffle(g,tp)

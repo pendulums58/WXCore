@@ -25,8 +25,8 @@ function s.initial_effect(c)
   g2:SetExceedCost(2)
   g2:SetTarget(function(e,tp,eg,ep,ev,re,r,rp,chk)
     if chk==0 then return true end
-    Duel.SetSelectCheck(function(sg) local seen={} for x in sg:Iter() do if seen[x:GetCode()] then return false end seen[x:GetCode()]=true end return true end)
-    Duel.SelectTarget(tp,function(x) return x:IsSigni() and not x:IsClass(SYS_SEIGEN,0) end,tp,LOCATION_TRASH,0,7,7,nil)
+    local g=aux.OnePerName(Duel.GetMatchingGroup(function(x) return x:IsSigni() and not x:IsClass(SYS_SEIGEN,0) end,tp,LOCATION_TRASH,0,nil))
+    Duel.SelectTargetGroup(tp,g,7,7)  -- 7종류가 안 되면 고르지 않는다
     Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil)
   end)
   g2:SetOperation(function(e,tp)

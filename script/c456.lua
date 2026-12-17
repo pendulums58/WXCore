@@ -7,15 +7,7 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetOperation(function(e,tp)
     local f=function(x) return x:IsSigni() and (x:IsClass(0,RACE_GENSHI)) end
-    local g=Duel.GetMatchingGroup(f,tp,LOCATION_TRASH,0,nil)
-    Duel.SetSelectCheck(function(sg)
-      local seen={}
-      for x in sg:Iter() do
-        if seen[x:GetCode()] then return false end
-        seen[x:GetCode()]=true
-      end
-      return true
-    end)
+    local g=aux.OnePerName(Duel.GetMatchingGroup(f,tp,LOCATION_TRASH,0,nil))
     local pick=Duel.SelectCards(tp,g,0,g:GetCount())
     local n=0
     if pick:GetCount()>0 then

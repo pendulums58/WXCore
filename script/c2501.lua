@@ -29,18 +29,8 @@ function s.initial_effect(c)
   e3:SetDescription(aux.Ability(id,2))
   e3:SetRange(LOCATION_SZONE)
   e3:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
-    local g=Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsClass(SYS_SEIGEN,0) end,tp,LOCATION_ENA,0,nil)
-    local names,n={},0
-    for x in g:Iter() do if not names[x:GetCode()] then names[x:GetCode()]=true n=n+1 end end
-    if chk==0 then return n>=8 end
-    Duel.SetSelectCheck(function(sg)
-      local seen={}
-      for x in sg:Iter() do
-        if seen[x:GetCode()] then return false end
-        seen[x:GetCode()]=true
-      end
-      return true
-    end)
+    local g=aux.OnePerName(Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:IsClass(SYS_SEIGEN,0) end,tp,LOCATION_ENA,0,nil))
+    if chk==0 then return g:GetCount()>=8 end
     Duel.SendToTrash(Duel.SelectCards(tp,g,8,8),REASON_COST)
   end)
   e3:SetOperation(function(e,tp)

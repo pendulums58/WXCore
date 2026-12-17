@@ -320,3 +320,36 @@ case("ターン開始時: 업 페이즈에서 업한 뒤에 발동한다", "WX20
   t:expect(drive(t, HINT_ENA_CHARGE, 1), "상대 턴")
   t:expect(t:coins(1) == before + 2, "코인 " .. t:coins(1))
 end)
+
+case("크래프트 레조나 2택(サシェ·ララ・ルー·ソウイ·アイヤイ·ミュウ): 무엇을 골랐는지 상대·관전자에게 알리지 않는다", "WX25-P2-013·017·021·025 FAQ 1(どちらを加えたかわからないよう)", function(t)
+  local from = 300390
+  for cid, v in pairs{[3986] = {"サシェ", COLOR_WHITE, 4072}, [3989] = {"ララ・ルー", COLOR_RED, 4074}, [3992] = {"ソウイ", COLOR_BLUE, 4076},
+                      [3994] = {"アイヤイ", COLOR_GREEN, 4078}, [3996] = {"ミュウ", COLOR_BLACK, 4080}} do
+    for pick = 0, 1 do
+      t:start{db = true, seed = 1}
+      t:signi(200000, 1000, v[2], 1)
+      t:lrig(from, 1, 2, {v[1]}, v[2])
+      for p = 0, 1 do
+        t:fill(200000, p, "main_deck", 15)
+        t:fill(200000, p, "life_cloth", 5)
+        t:put(from, p, "lrig_center")
+      end
+      t:put(200000, 0, "ena")
+      local lr = t:put(cid, 0, "lrig_deck")
+      t:begin(0, PHASE_GROW)
+      t:expect(t:wait(HINT_GROW) and t:answer(lr))
+      t:expect(t:wait(HINT_MODE), "둘 중 하나 " .. cid)
+      for view = 0, 3 do t:choices(view) end
+      t:expect(t:answer(pick))
+      t:expect(t:wait(HINT_MAIN))
+      local got = t:cards(0, "lrig_deck")
+      t:expect(#got == 1 and t:cid(got[1]) == v[3] + pick, "고른 레조나가 루리그 덱에")
+      t:expect(t:can_see(0, got[1]) and not t:can_see(1, got[1]), "상대는 카드를 못 본다")
+      for view = 0, 3 do
+        local n = 0
+        for _, c in ipairs(t:choices(view)) do if c.hint == HINT_MODE then n = n + 1 end end
+        t:expect(n == ((view == 0 or view == 3) and 1 or 0), ("뷰 %d의 선택 알림 %d"):format(view, n))
+      end
+    end
+  end
+end)

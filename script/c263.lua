@@ -47,17 +47,9 @@ function s.initial_effect(c)
     Duel.SelectTarget(tp,Card.IsSigni,tp,0,LOCATION_SZONE,1,1,nil)
   end)
   e3:SetOperation(function(e,tp)
-    local g=Duel.GetMatchingGroup(function(x) return x:IsSigni() and (x:IsClass(0,RACE_TENSHI)) end,tp,LOCATION_TRASH,0,nil)
+    local g=aux.OnePerName(Duel.GetMatchingGroup(function(x) return x:IsSigni() and (x:IsClass(0,RACE_TENSHI)) end,tp,LOCATION_TRASH,0,nil))
     -- 7장이 없으면 하나도 두지 않는다(FAQ 6)
-    if s.names(g)<7 then return end
-    Duel.SetSelectCheck(function(sg)
-      local seen={}
-      for x in sg:Iter() do
-        if seen[x:GetCode()] then return false end
-        seen[x:GetCode()]=true
-      end
-      return true
-    end)
+    if g:GetCount()<7 then return end
     local pick=Duel.SelectCards(tp,g,7,7)
     if pick:GetCount()<7 then return end
     Duel.SendToDeckBottom(Duel.SelectOrder(tp,pick),false)
@@ -66,14 +58,4 @@ function s.initial_effect(c)
     aux.ShuffleDeck(tp)
   end)
   c:RegisterEffect(e3)
-end
-function s.names(g)
-  local seen,n={},0
-  for x in g:Iter() do
-    if not seen[x:GetCode()] then
-      seen[x:GetCode()]=true
-      n=n+1
-    end
-  end
-  return n
 end

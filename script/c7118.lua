@@ -33,7 +33,7 @@ function s.initial_effect(c)
   e3:SetDescription(aux.Ability(id,2))
   e3:SetRange(LOCATION_SZONE)
   e3:SetCost(function(e,tp,eg,ep,ev,re,r,rp,chk)
-    local g=Duel.GetMatchingGroup(s.servant,tp,LOCATION_ENA,0,nil)
+    local g=aux.OnePerName(Duel.GetMatchingGroup(s.servant,tp,LOCATION_ENA,0,nil))
     local names,n={},0
     for x in g:Iter() do
       local ok=true

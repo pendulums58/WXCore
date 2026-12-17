@@ -8,15 +8,7 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp)
-    Duel.SetSelectCheck(function(sg)
-      local seen={}
-      for x in sg:Iter() do
-        if seen[x:GetCode()] then return false end
-        seen[x:GetCode()]=true
-      end
-      return true
-    end)
-    local g=Duel.SelectTarget(tp,function(x) return x:IsSigni() and not x:HasGuardIcon() end,tp,LOCATION_TRASH,0,0,99,nil)
+    local g=Duel.SelectTargetGroup(tp,aux.OnePerName(Duel.GetMatchingGroup(function(x) return x:IsSigni() and not x:HasGuardIcon() end,tp,LOCATION_TRASH,0,nil)),0,99)
     g=g:Filter(function(x) return x:IsRelateToEffect(e) end,nil)
     if g:GetCount()==0 then return end
     Duel.SendToDeckShuffle(g,tp)

@@ -29,7 +29,7 @@ function s.initial_effect(c)
       end
       return true
     end)
-    local g=Duel.SelectCards(tp,Duel.GetMatchingGroup(s.genshi,tp,LOCATION_TRASH,0,nil),0,15)
+    local g=Duel.SelectCards(tp,aux.OnePerName(Duel.GetMatchingGroup(s.genshi,tp,LOCATION_TRASH,0,nil)),0,15)
     if g:GetCount()>0 then Duel.PutUnder(h,g) end
   end)
   c:RegisterEffect(e1)

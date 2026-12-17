@@ -102,6 +102,7 @@ struct Choice {
   uint32_t hint = 0;
   CardIdx source = kNoCard;
   uint32_t source_desc = 0;
+  bool secret = false;
   std::vector<uint32_t> picks, descs;
 };
 

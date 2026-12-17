@@ -114,6 +114,7 @@ bool Duel::respond(Response r, Retry* why) {
     c.hint = q.hint;
     c.source = q.source;
     c.source_desc = q.source_desc;
+    c.secret = q.secret;
     c.picks = r.picks;
     for (uint32_t v : r.picks) {
       uint32_t d = 0;

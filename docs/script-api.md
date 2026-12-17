@@ -117,6 +117,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.SelectCards(sel, g, min, max)` | 대상이 아닌 선택. 고르는 사람이 모르는 카드(상대 패 등)는 뒷면으로 보인다(「見ないで選ぶ」) |
 | `Duel.SelectDiscard(p, min, max, f, ...)` | p가 자기 패에서 고른다. 버리기는 `Duel.SendToTrash(g, REASON_DISCARD+…)` |
 | `Duel.SelectOption(p, aux.Stringid(id,0), aux.Stringid(id,1), ...)` | 모드 선택. 0부터 번호. 선택지에 str 문장(①②는 DB에 자동으로 들어 있다). 문자열을 넘기면(테스트용) 설명 없이 번호만. `Duel.SelectOption(p, c, ...)`처럼 둘째에 카드를 넘기면 그 카드에 대한 선택으로 요청에 붙는다(「それぞれ手札に加えるかエナゾーンに置き」) |
+| `Duel.SelectSecretOption(p, desc1, desc2, ...)` | `SelectOption`과 같지만 고른 것을 상대·관전자에게 알리지 않는다(「対戦相手に見せずに」 WX25-P2-013 FAQ 1, API 3.44) |
 | `Duel.SelectYesNo(p)` | |
 | `Duel.GetBanisher()` | `EVENT_BANISHED`의 조건·대상·처리에서: 바니시한 시그니(배틀한 시그니, 또는 장의 시그니 능력). 룰·아츠·스펠·라이프 버스트면 nil |
 | `Duel.GetCrusher()` | `EVENT_CRUSHED`의 조건·대상·처리에서: 크러시한 시그니·루리그(어택·【ランサー】·장의 카드 능력). 없으면 nil |
@@ -257,6 +258,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `c:GetPreviousZone()` `Duel.GetFrontZone(zone)` | 직전에 있던 존 번호 / 정면 존 번호 |
 | `c:HasGuardIcon()` | 인쇄된 《ガードアイコン》を持つ |
 | `c:HasCrossIcon()` | 《クロスアイコン》を持つ(어느 위치든) |
+| `aux.OnePerName(g)` | 같은 카드를 한 장씩만 남긴 그룹. 「それぞれ名前の異なる…N枚」을 트래시·에나에서 고를 때의 후보(중복이 화면에 안 나온다) |
 | `c:IsSameName(c2)` | 같은 이름(동명 취급 alias 포함) |
 | `c:IsSetCard(SET_X)` | 「カード名に《X》を含む」: 카드군(유프로 SetCard). 상수 `SET_*`는 `script/constant.lua`의 클래스 블록(정의는 `tools/setcodes.json`) |
 | `Duel.RegisterEffect(e, p)` | 플레이어에 등록(「このターン、あなたの…」 같은 동적 효과) |

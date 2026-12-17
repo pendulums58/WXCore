@@ -1246,9 +1246,10 @@ int d_SelectDiscard(lua_State* L) {
 
 // Duel.SelectOption(p, desc1, desc2, …) → 고른 번호(0부터). 확정 전이면 취소할 수 있다
 // desc는 aux.Stringid 번호. 문자열을 넘기면(테스트용) 설명 없음
-int d_SelectOption(lua_State* L) {
+int select_option(lua_State* L, bool secret) {
   Duel& d = D(L);
   Request r;
+  r.secret = secret;
   r.type = ReqType::SelectOption;
   r.player = check_player(L, 1);
   r.hint = HINT_MODE;
@@ -1275,6 +1276,10 @@ int d_SelectOption(lua_State* L) {
   };
   return lua_yield(L, 0);
 }
+
+int d_SelectOption(lua_State* L) { return select_option(L, false); }
+// Duel.SelectSecretOption(p, desc1, …) — 「対戦相手に見せずに」: SelectOption과 같지만 고른 것을 상대·관전자에게 알리지 않는다
+int d_SelectSecretOption(lua_State* L) { return select_option(L, true); }
 
 // Duel.SelectModes(p, min, max, desc, ...) → 고른 번호의 표(0부터, 작은 번호부터). 「以下の４つから２つまで選ぶ」
 int d_SelectModes(lua_State* L) {
@@ -3002,7 +3007,7 @@ void Duel::init_lua() {
                                         {"GetLifetopGroup", d_GetLifetopGroup}, {"SendToLife", d_SendToLife},
                                         {"Crush", d_Crush},
                                         {"SelectCards", d_SelectCards}, {"SelectDiscard", d_SelectDiscard},
-                                        {"SelectOption", d_SelectOption}, {"PutOnField", d_PutOnField},
+                                        {"SelectOption", d_SelectOption}, {"SelectSecretOption", d_SelectSecretOption}, {"PutOnField", d_PutOnField},
                                         {"SetSelectCheck", d_SetSelectCheck},
                                         {"GetCoin", d_GetCoin}, {"GetAttackCount", d_GetAttackCount}, {"EndMainPhase", d_EndMainPhase}, {"AddAttackPhase", d_AddAttackPhase}, {"IsExtraAttackPhase", d_IsExtraAttackPhase}, {"EndAttackPhase", d_EndAttackPhase}, {"SendToCheck", d_SendToCheck}, {"RaiseEvent", d_RaiseEvent}, {"Unride", d_Unride}, {"Grow", d_Grow}, {"SuppressOpponent", d_SuppressOpponent}, {"GetDrawCount", d_GetDrawCount}, {"GetBouncedCount", d_GetBouncedCount}, {"AddCraft", d_AddCraft}, {"LoseGranted", d_LoseGranted}, {"AddCoin", d_AddCoin}, {"GetSubscribers", d_GetSubscribers}, {"GainBarrier", d_GainBarrier}, {"GetBarrier", d_GetBarrier}, {"PlaceLimitUpper", d_PlaceLimitUpper}, {"HasLimitUpper", d_HasLimitUpper}, {"Lose", d_Lose}, {"GainAbilities", d_GainAbilities}, {"GainLayer", d_GainLayer}, {"RemoveZone", d_RemoveZone}, {"RestoreZone", d_RestoreZone}, {"FireTrigger", d_FireTrigger}, {"GetMovedByOpp", d_GetMovedByOpp}, {"GetEnaTrashedByOpp", d_GetEnaTrashedByOpp}, {"GetDeckTrashedCount", d_GetDeckTrashedCount}, {"GetGrowCount", d_GetGrowCount}, {"AddSubscribers", d_AddSubscribers},
                                         {"SendToDeckPosition", d_SendToDeckPosition},

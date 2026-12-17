@@ -954,6 +954,16 @@ function aux.RevealFromHand(tp, filter, n)
   return sg
 end
 
+-- 「それぞれ名前の異なる…N枚」의 후보: 같은 카드는 한 장만 남긴다(트래시·에나처럼 어느 것을 골라도 같은 곳에서)
+function aux.OnePerName(g)
+  local seen = {}
+  return g:Filter(function(x)
+    local dup = seen[x:GetCode()]
+    seen[x:GetCode()] = true
+    return not dup
+  end, nil)
+end
+
 -- 「それらを好きな順番でデッキの一番上に戻す」: 고른 순서대로 덱 위에(처음 고른 카드가 맨 위)
 -- ホログラフの効果で「あなたのデッキの一番上を公開する」: 그 카드(없으면 nil). EFFECT_HOLOGRAPH_PEEK면 먼저 3장을 보고
 -- 좋아하는 순서로 덱 위에 돌려놓는다(WX16-004). 공개는 부르는 쪽이 한다

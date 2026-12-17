@@ -63,3 +63,31 @@ case("純白の巫女 ユキ: 내 효과로 시그니가 다른 존으로 옮겨
   run(t)
   t:expect(t:count(0, "ena") <= 1, "여러 번 옮겨도 1장 " .. t:count(0, "ena"))
 end)
+
+case("サーバント Ｚ: 에나의 ＜精元＞ 8장은 같은 이름을 한 장씩만 후보로 보여 준다(aux.OnePerName)", "WX11-052 【起】「名前の異なる＜精元＞のシグニ８枚」", function(t)
+  local ids = {55, 71, 72, 73, 157, 158, 159, 160, 207}
+  for _, kinds in ipairs{9, 7} do
+    t:start{db = true, seed = 1}
+    t:signi(200000, 1000, COLOR_WHITE, 1)
+    t:lrig(300391, 4, 11, {"タマ"}, COLOR_WHITE)
+    for p = 0, 1 do
+      t:fill(200000, p, "main_deck", 15)
+      t:fill(200000, p, "life_cloth", 5)
+      t:put(300391, p, "lrig_center")
+    end
+    local z = t:put(2501, 0, "signi_left")
+    for i = 1, kinds do t:fill(ids[i], 0, "ena", 2) end
+    t:begin(0, PHASE_MAIN)
+    t:expect(t:wait(HINT_MAIN))
+    local a = t:action(ACT_ABILITY, z, 0)
+    if kinds < 8 then
+      t:expect(a == nil, "7종류면 쓸 수 없다")
+    else
+      t:expect(t:answer(a) and t:wait(HINT_SELECT))
+      local o = t:request().options
+      t:expect(#o == 9, "9종류 18장 → 후보 9장 " .. #o)
+      t:expect(t:answer(table.unpack(o, 1, 8)))
+      t:expect(t:wait(HINT_MAIN) and t:count(0, "ena") == 10)
+    end
+  end
+end)

@@ -282,22 +282,25 @@ void Duel::msg_request() {
 }
 
 void Duel::msg_choice(const Choice& c) {
-  emit(WX_MSG_CHOICE, [&](Writer& w, int v) {
-    w.u8(c.player);
-    w.u8(c.type);
-    w.u32(c.hint);
-    w.u32(c.source != kNoCard && view_knows_now(state, v, c.source) ? handle(c.source) : 0);
-    w.u32(c.source != kNoCard && !view_knows_now(state, v, c.source) ? 0 : c.source_desc);
-    w.u16(static_cast<uint16_t>(c.picks.size()));
-    for (size_t i = 0; i < c.picks.size(); ++i) {
-      const uint32_t p = c.picks[i];
-      if (c.type == static_cast<uint8_t>(ReqType::SelectCards))
-        w.u32(p < state.cards.size() && view_knows_now(state, v, p) ? handle(p) : 0);
-      else
-        w.u32(p);
-      w.u32(i < c.descs.size() ? c.descs[i] : 0);
-    }
-  });
+  for (int v = 0; v < 4; ++v) {
+    if (c.secret && v != c.player && v != WX_VIEW_ALL) continue;
+    emit_to(v, WX_MSG_CHOICE, [&](Writer& w) {
+      w.u8(c.player);
+      w.u8(c.type);
+      w.u32(c.hint);
+      w.u32(c.source != kNoCard && view_knows_now(state, v, c.source) ? handle(c.source) : 0);
+      w.u32(c.source != kNoCard && !view_knows_now(state, v, c.source) ? 0 : c.source_desc);
+      w.u16(static_cast<uint16_t>(c.picks.size()));
+      for (size_t i = 0; i < c.picks.size(); ++i) {
+        const uint32_t p = c.picks[i];
+        if (c.type == static_cast<uint8_t>(ReqType::SelectCards))
+          w.u32(p < state.cards.size() && view_knows_now(state, v, p) ? handle(p) : 0);
+        else
+          w.u32(p);
+        w.u32(i < c.descs.size() ? c.descs[i] : 0);
+      }
+    });
+  }
 }
 
 void Duel::flush_choices() {

@@ -8,7 +8,7 @@ function s.initial_effect(c)
   e1:SetDescription(aux.Ability(id,0))
   e1:SetCode(EVENT_ON_PLAY)
   e1:SetOperation(function(e,tp)
-    if Duel.SelectOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.AddCraft(4080,tp) else Duel.AddCraft(4081,tp) end
+    if Duel.SelectSecretOption(tp,aux.Stringid(id,0),aux.Stringid(id,1))==0 then Duel.AddCraft(4080,tp) else Duel.AddCraft(4081,tp) end
   end)
   c:RegisterEffect(e1)
 end

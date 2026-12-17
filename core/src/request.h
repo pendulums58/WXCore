@@ -68,6 +68,7 @@ struct Request {
   uint32_t hint = HINT_NONE;
   std::vector<uint32_t> options;
   uint32_t min = 1, max = 1;
+  bool secret = false;      // 고른 것을 상대에게 알리지 않는다(「対戦相手に見せずに」): MSG_CHOICE를 고른 쪽에만
   bool cancelable = false;  // 확정 전 선택이면 취소해서 처음으로 돌아갈 수 있다(아레나식)
   // 무엇에 대한 요청인가(카드). 비어 있으면 처리 중인 효과의 카드로 채운다
   CardIdx source = kNoCard;

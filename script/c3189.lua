@@ -39,13 +39,7 @@ function s.initial_effect(c)
   e3:SetEnaCost("{U}{C}")
   e3:SetTiming(TIMING_ATTACK)
   e3:SetOperation(function(e,tp)
-    -- 같은 이름은 한 장만 후보로 보여 준다(어느 것을 골라도 같다)
-    local seen={}
-    local g=Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:GetColor()~=0 and x~=e:GetHandler() end,tp,LOCATION_TRASH,0,nil):Filter(function(x)
-      local dup=seen[x:GetCode()]
-      seen[x:GetCode()]=true
-      return not dup
-    end,nil)
+    local g=aux.OnePerName(Duel.GetMatchingGroup(function(x) return x:IsSigni() and x:GetColor()~=0 and x~=e:GetHandler() end,tp,LOCATION_TRASH,0,nil))
     if g:GetCount()<10 then return end
     Duel.SetSelectCheck(function(sg) return sg:GetCount()==0 or sg:GetCount()==10 end)
     local pick=Duel.SelectCards(tp,g,0,10)
