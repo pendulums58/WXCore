@@ -103,3 +103,34 @@ case("§ポセイドナ§: 아래 카드의 한정 조건도 얻어 룰 처리�
   play_poseidona(t, u, h)
   t:expect(t:is_in(h, 0, "trash"), "タマ限定을 얻어 트래시")
 end)
+
+case("羅原姫 Ｚｒ: 트래시 10장은 같은 이름을 한 장씩만 후보로 보여 준다(코스트로 낸 시그니 포함)", "WX21-026 FAQ 5", function(t)
+  for _, kinds in ipairs{11, 9} do
+    wd(t, TAW4)
+    for i = 1, kinds do t:signi(203200 + i, 1000, COLOR_BLUE, 1) end
+    local zr = t:put(t:no("WX21-026"), 0, "trash")
+    for i = 2, kinds do t:fill(203200 + i, 0, "trash", 3) end
+    t:fill(203201, 0, "ena", 2)  -- 첫째 이름은 코스트로만 트래시에 간다
+    t:begin(0, PHASE_ATTACK)
+    t:expect(t:wait(HINT_PRE_ATTACK))
+    t:expect(t:answer(t:action(ACT_ABILITY, zr, 0)))
+    t:expect(t:wait(HINT_PAY_ENA) and t:answer(table.unpack(t:cards(0, "ena"))))
+    if kinds < 10 then
+      t:expect(t:wait(HINT_PRE_ATTACK) and not t:saw(HINT_SELECT), "10종류가 안 되면 묻지 않는다")
+      t:expect(t:is_in(zr, 0, "trash"))
+    else
+      t:expect(t:wait(HINT_SELECT))
+      local opts, seen = t:request().options, {}
+      for _, c in ipairs(opts) do
+        t:expect(not seen[t:cid(c)], "같은 이름이 한 번만")
+        seen[t:cid(c)] = true
+      end
+      t:expect(#opts == 11 and seen[203201], "11종류 " .. #opts)
+      t:expect(not t:answer(table.unpack(opts, 1, 9)), "9장은 안 된다")
+      t:expect(t:answer(table.unpack(opts, 1, 10)))
+      t:expect(t:wait(HINT_ZONE) and t:answer(t:request().options[1]))
+      t:expect(t:wait(HINT_PRE_ATTACK) and t:count(0, "main_deck") == 25, "덱 15 + 10")
+      t:expect(not t:is_in(zr, 0, "trash"), "장에 나온다")
+    end
+  end
+end)

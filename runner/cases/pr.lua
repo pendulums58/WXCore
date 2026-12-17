@@ -382,3 +382,38 @@ case("クロス・テンスグロウ！: 그로우 코스트를 낼 수 없으�
   t:expect(not asked_pay, "낼 수 없는 그로우 코스트를 묻지 않는다")
   t:expect(t:is_in(lc, 0, "lrig_center") and t:is_in(three, 0, "lrig_deck"), "그로우하지 않음")
 end)
+
+case("§アメンボ§: 《青》か《黒》는 에나를 고를 때 어느 색으로든 낸다(물음은 한 번)", "PR-373 【自】「《青》か《黒》を支払ってもよい」", function(t)
+  local BLUE, BLACK, SP = 203100, 205100, 300222
+  for _, want in ipairs{BLUE, BLACK, WS} do
+    base(t)
+    t:signi(BLUE, 1000, COLOR_BLUE, 1)
+    t:signi(BLACK, 1000, COLOR_BLACK, 1)
+    t:card{cid = SP, type = TYPE_SPELL, color = COLOR_WHITE}
+    t:script(SP, [[
+local s,id=GetID()
+function s.initial_effect(c)
+  local e1=Effect.CreateEffect(c)
+  e1:SetType(EFFECT_TYPE_ACTIVATE)
+  e1:SetOperation(function(e,tp)
+    Duel.SendToTrash(Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_HAND,0,nil),REASON_EFFECT+REASON_DISCARD)
+  end)
+  c:RegisterEffect(e1)
+end]])
+    t:put(t:no("PR-373"), 0, "hand")
+    local sp = t:put(SP, 0, "hand")
+    local o = t:put(BIG, 1, "signi_left")
+    local e = {[BLUE] = t:put(BLUE, 0, "ena"), [BLACK] = t:put(BLACK, 0, "ena"), [WS] = t:put(WS, 0, "ena")}
+    main(t)
+    use(t, sp)
+    pick(t, HINT_TARGET, o)
+    pick(t, HINT_SCRIPT, 1)
+    t:expect(t:wait(HINT_PAY_ENA), "물음 한 번 뒤 바로 에나")
+    if want == WS then
+      t:expect(not t:answer(e[WS]), "백색으로는 못 낸다")
+    else
+      t:expect(t:answer(e[want]), "색 " .. want)
+      t:expect(t:wait(HINT_MAIN) and t:is_in(e[want], 0, "trash") and t:power(o) == 10000, "－5000")
+    end
+  end
+end)

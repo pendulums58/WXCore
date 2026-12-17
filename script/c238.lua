@@ -41,9 +41,8 @@ function s.initial_effect(c)
   e3:SetOperation(function(e,tp)
     local tc=Duel.GetFirstTarget()
     if not (tc and tc:IsRelateToEffect(e)) then return end
-    local cost=Duel.CanPayEna(tp,"{U}") and "{U}" or "{B}"
-    if Duel.CanPayEna(tp,"{U}") and Duel.CanPayEna(tp,"{B}") then cost=Duel.SelectYesNo(tp) and "{U}" or "{B}" end  -- 예 = 《青》
-    if Duel.CanPayEna(tp,cost) and Duel.SelectYesNo(tp) and Duel.PayEna(tp,cost) then aux.AddPower(e,tc,-5000) end
+    -- 색은 에나를 고를 때 정해진다
+    if Duel.CanPayEna(tp,"{U/B}") and Duel.SelectYesNo(tp) and Duel.PayEna(tp,"{U/B}") then aux.AddPower(e,tc,-5000) end
   end)
   c:RegisterEffect(e3)
   local e4=Effect.CreateEffect(c)
