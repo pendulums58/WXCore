@@ -152,6 +152,8 @@ class App {
   void ed_order(wxtest::DeckFile& d);         // 정렬 순서대로 늘어놓는다(정렬 버튼·덱 그림)
   bool ed_export_image(std::string& out_path);  // 덱 레시피 그림(deck_image.cpp). 저장한 경로
   void ed_image_dialog();                       // 덱 그림 저장 창(대표 카드, 글 칸)
+  std::string ed_recipe_text();                 // 덱 레시피 글(이름·포맷·「장수 이름」)
+  void ed_export_file();                        // 덱 파일을 고른 곳에 저장(PC)
   // 繭の部屋: 에디터에서 고른 목록(없으면 nullptr), 카드의 금제 표시(없으면 nullptr), 카드 그림 왼쪽 위 배지
   const wxtest::MayuList* ed_mayu();
   const struct EditorMayuMark* ed_mark(wx::Cid cid);

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cfloat>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 
 #include "deck_editor.h"
@@ -255,6 +256,56 @@ bool App::ed_export_image(std::string& out_path) {
   STBIW_FREE(png);
   out_path = reinterpret_cast<const char*>(file.u8string().c_str());
   return ok;
+}
+
+std::string App::ed_recipe_text() {
+  wxtest::DeckFile d = ed_.deck;
+  ed_order(d);
+  int lb = 0;
+  for (wx::Cid c : d.main)
+    if (const wxtest::CardEntry* e = db_.entry(c); e && e->life_burst) ++lb;
+  std::string out = std::string(ed_.name) + "\n" + kFormatLabels[format_index(d.format)] + "\n";
+  char buf[256];
+  for (bool lrig : {true, false}) {
+    if (lrig) std::snprintf(buf, sizeof buf, wxstr(1071), d.lrig.size());
+    else std::snprintf(buf, sizeof buf, wxstr(1069), d.main.size(), lb);
+    out += std::string("\n[") + buf + "]\n";
+    for (const Entry& e : group(d, lrig)) {
+      const wxtest::CardEntry* c = db_.entry(e.cid);
+      out += std::to_string(e.count) + " " + (c ? c->name : "?") + "\n";
+    }
+  }
+  return out;
+}
+
+void App::ed_export_file() {
+  // 대화 상자는 다른 스레드에서 답할 수 있다: 덱 사본을 넘기고, 결과 글은 메인 스레드에서 쓴다
+  struct Job {
+    App* app;
+    wxtest::DeckFile deck;
+    std::string msg;
+  };
+  auto* job = new Job{this, ed_.deck, {}};
+  job->deck.name = ed_.name;
+  std::string stem = ed_.name;
+  for (char& c : stem)
+    if (std::strchr("\\/:*?\"<>|", c)) c = '_';
+  static const SDL_DialogFileFilter filter{"JSON", "json"};
+  SDL_ShowSaveFileDialog(
+      [](void* ud, const char* const* list, int) {
+        auto* j = static_cast<Job*>(ud);
+        if (list && list[0]) {
+          std::string path = list[0], err;
+          if (std::filesystem::path(reinterpret_cast<const char8_t*>(path.c_str())).extension().empty()) path += ".json";
+          j->msg = wxtest::save_deck(path, j->deck, err) ? wxstr(1689) + path : wxstr(1095) + err;
+        }
+        SDL_RunOnMainThread([](void* ud2) {
+          auto* j2 = static_cast<Job*>(ud2);
+          if (!j2->msg.empty()) j2->app->ed_.message = j2->msg;
+          delete j2;
+        }, j, false);
+      },
+      job, SDL_GetRenderWindow(tex_.renderer()), &filter, 1, (stem.empty() ? "deck" : stem + ".json").c_str());
 }
 
 }  // namespace wxframe

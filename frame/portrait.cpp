@@ -77,9 +77,10 @@ bool App::small_button(const char* label) { return portrait() ? ImGui::Button(la
 
 void App::flow(const char* next) {
   ImGui::SameLine();
-  if (!portrait()) return;
   const float w = ImGui::CalcTextSize(next, nullptr, true).x + ImGui::GetStyle().FramePadding.x * 2 + ImGui::GetStyle().WindowPadding.x;
-  if (ImGui::GetCursorScreenPos().x + w > ImGui::GetIO().DisplaySize.x * 0.98f) ImGui::NewLine();
+  // 가로 화면은 지금 창(칸)의 오른쪽 끝에서
+  const float right = portrait() ? ImGui::GetIO().DisplaySize.x * 0.98f : ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x + ImGui::GetStyle().WindowPadding.x;
+  if (ImGui::GetCursorScreenPos().x + w > right) ImGui::NewLine();
 }
 
 // 루리그 덱·루리그 트래시·제외 같은 낮은 칸: 맨 위 카드를 작게, 옆에 이름과 장 수. 칸 전체를 눌러 펼친다

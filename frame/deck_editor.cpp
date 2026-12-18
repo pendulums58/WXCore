@@ -336,6 +336,16 @@ void App::ed_toolbar() {
     ed_.dirty = true;
     ed_validate();
   }
+  // 내보내기: 덱 파일(PC, 저장 창)과 클립보드 글
+#ifndef __ANDROID__  // shortcut: 안드로이드 저장 창은 content:// 주소를 줘서 뺐다. 폰은 글 복사로
+  flow(wxstr(1688));
+  if (ImGui::Button(wxstr(1688))) ed_export_file();
+#endif
+  flow(wxstr(1686));
+  if (ImGui::Button(wxstr(1686))) {
+    ImGui::SetClipboardText(ed_recipe_text().c_str());
+    ed_.message = wxstr(1687);
+  }
   ImGui::SameLine();
   if (ed_.dirty) ImGui::TextColored(ImVec4(1, 0.8f, 0.3f, 1), wxstr(1084));
   else if (!ed_.message.empty()) ImGui::TextDisabled("%s", ed_.message.c_str());
