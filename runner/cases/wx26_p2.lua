@@ -335,3 +335,33 @@ case("P2-085: 이 턴에 패를 버리지 않았으면 턴 종료 시 능력은 
   t:expect(drive(t, HINT_MAIN, 1), "상대 턴")
   t:expect(t:count(0, "hand") == hand, "드로하지 않는다")
 end)
+
+case("P2-035: 夢見る獅子 リワト＝トレ 【起】 → 덱 위 5장을 보고 시그니 2장까지 한 번에 장에, 나머지는 덱 아래", "WX26-P2-035 카드 텍스트", function(t)
+  t:start{db = true, seed = 1}
+  local FILLS = 100
+  t:card{cid = FILLS, power = 1000, level = 1, color = COLOR_WHITE}
+  t:fill(FILLS, 0, "main_deck", 10)
+  t:fill(FILLS, 1, "main_deck", 10)
+  t:fill(FILLS, 0, "life_cloth", 5)
+  t:fill(FILLS, 1, "life_cloth", 5)
+  local h = t:put(t:no("WX26-P2-035"), 0, "lrig_center")
+  t:put(t:no("WXDi-D01-004"), 1, "lrig_center")
+  t:begin(0, PHASE_MAIN)
+  drive(t, HINT_MAIN, 0)
+  local act = t:action(ACT_ABILITY, h, 1) or t:action(ACT_ABILITY, h, 0)
+  t:expect(act and t:answer(act), "아티팩트 사용")
+  local r
+  for _ = 1, 20 do
+    t:step(); r = t:request()
+    if not r or r.hint ~= HINT_SCRIPT then break end
+    t:answer(1)
+  end
+  t:expect(r and r.max == 2 and #r.options == 5, "5장 중 2장까지 한 번에: max=" .. tostring(r and r.max) .. " n=" .. tostring(r and #r.options))
+  t:expect(t:answer(r.options[1], r.options[2]))
+  drive(t, HINT_MAIN, 0)
+  local n = 0
+  for _, z in ipairs{"signi_left", "signi_center", "signi_right"} do n = n + t:count(0, z) end
+  t:expect(n == 2, "시그니 2체가 장에: " .. n)
+  t:expect(t:count(0, "main_deck") == 8, "나머지 3장은 덱에: " .. t:count(0, "main_deck"))
+  t:expect(t:logs() == 0, "스크립트 오류 없음")
+end)

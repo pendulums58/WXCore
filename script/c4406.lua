@@ -39,18 +39,12 @@ function s.initial_effect(c)
   e2:SetOperation(function(e,tp)
     local g=Duel.GetDecktopGroup(tp,5)
     if g:GetCount()==0 then return end
-    local sg=g:Filter(function(x) return x:IsSigni() and (Duel.GetMatchingGroup(nil,tp,LOCATION_SZONE,0,nil):GetCount()<3) end,nil)
-    local put=Group.CreateGroup()
-    for _=1,2 do
-      local cand=sg:Filter(function(x) return not put:IsContains(x) and (Duel.GetMatchingGroup(nil,tp,LOCATION_SZONE,0,nil):GetCount()<3) end,nil)
-      if cand:GetCount()==0 then break end
-      local c1=Duel.SelectCards(tp,cand,0,1):GetFirst()
-      if not c1 then break end
-      Duel.PutOnField(c1,tp)
-      put:AddCard(c1)
-    end
+    Duel.ConfirmCards(tp,g)
+    -- 2장까지 한 번에 고르고, 레벨·리미트를 넘는 조합은 고를 수 없다
+    Duel.SetSelectCheck(function(sg) return Duel.CanPutAll(sg,tp) end)
+    for x in Duel.SelectCards(tp,g:Filter(Card.IsSigni,nil),0,2):Iter() do Duel.PutOnField(x,tp) end
     local rest=g:Filter(function(x) return x:IsLocation(LOCATION_MDECK) end,nil)
-    if rest:GetCount()>0 then Duel.SendToDeckBottom(rest) end
+    if rest:GetCount()>0 then Duel.SendToDeckBottom(Duel.SelectOrder(tp,rest),false) end
   end)
   c:RegisterEffect(e2)
 end
