@@ -149,6 +149,7 @@ class App {
   void ed_print_strip();  // 카드 정보 패널: 고른 덱 카드의 판본 썸네일 줄(누르면 그 장의 판본이 바뀐다)
   void ed_fix_idx();      // 판본 목록 길이를 덱에 맞춘다
   void ed_validate();
+  bool ed_export_image(std::string& out_path);  // 덱 레시피 그림(deck_image.cpp). 저장한 경로
   // 繭の部屋: 에디터에서 고른 목록(없으면 nullptr), 카드의 금제 표시(없으면 nullptr), 카드 그림 왼쪽 위 배지
   const wxtest::MayuList* ed_mayu();
   const struct EditorMayuMark* ed_mark(wx::Cid cid);

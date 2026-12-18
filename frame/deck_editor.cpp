@@ -3,6 +3,7 @@
 //   가운데: 위 덱 관리줄, 루리그 덱·메인 덱 그림, 아래 검증 결과
 //   오른쪽: 검색 조건과 결과 목록
 // 조작: 결과에서 우클릭·더블클릭 = 넣기, 휠클릭 = 판본 골라 넣기, 덱에서 우클릭 = 빼기, 레벨 0 루리그 클릭 = 시작 루리그 지정
+#include <SDL3/SDL.h>
 #include <imgui.h>
 
 #include <algorithm>
@@ -283,6 +284,18 @@ void App::ed_toolbar() {
   ImGui::BeginDisabled(ed_.file < 0);
   if (ImGui::Button(wxstr(1087))) ed_.ask = "delete";
   ImGui::EndDisabled();
+#ifndef __ANDROID__  // shortcut: 폰은 저장한 그림을 꺼낼 길이 없어 뺐다. 필요하면 공유 인텐트로
+  flow(wxstr(1676));
+  if (ImGui::Button(wxstr(1676))) {
+    std::string path;
+    if (ed_export_image(path)) {
+      ed_.message = path;
+      SDL_OpenURL(reinterpret_cast<const char*>((u8"file:///" + std::filesystem::path(reinterpret_cast<const char8_t*>(path.c_str())).generic_u8string()).c_str()));
+    } else {
+      ed_.message = wxstr(1675);
+    }
+  }
+#endif
   flow(wxstr(1086));
   if (ImGui::Button(wxstr(1086))) {
     if (ed_.dirty) ed_.pending_file = -3;  // -3 = 메뉴로

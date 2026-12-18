@@ -29,6 +29,7 @@ config/user_configs.json
 
 # 대전 리플레이(프레임이 대전 끝에 저장한다. 사람마다 다르다)
 replays/
+deck_images/
 
 # 릴리즈 묶음(tools/release.ps1)
 dist/

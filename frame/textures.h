@@ -39,6 +39,7 @@ class Textures {
   // 카드 그림을 모두 버리고 pics/ 폴더를 다시 찾는다(저장소를 새로 받았을 때). 다음 begin_frame에서
   void reload() { reload_ = true; }
   void set_downloader(PicDownloader* d) { downloader_ = d; }
+  SDL_Renderer* renderer() const { return renderer_; }
   // 판본 idx(1부터)의 그림. 그 판본 그림이 없으면 기본 그림, 그것도 없으면 id 0. 실패도 기억해서 다시 찾지 않는다
   const Texture& card(uint32_t cid, int idx = 1);
   // 폰: 카드 그림을 다른 스레드에서 풀고(그동안 id 0) 절반 크기로 둔다. 목록을 밀 때 끊기지 않고, 메모리도 1/4
