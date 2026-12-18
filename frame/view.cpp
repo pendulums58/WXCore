@@ -102,6 +102,7 @@ void App::load_settings() {
       if (const wxtest::Json* v = t->get(k.slot); v && v->str()) tex_.set_skin(k.slot, *v->str());
   if (const wxtest::Json* v = j.get("move_anim"); v && v->boolean()) move_anim_ = *v->boolean();
   if (const wxtest::Json* v = j.get("show_cid"); v && v->boolean()) show_cid_ = *v->boolean();
+  if (const wxtest::Json* v = j.get("portrait_camera"); v && v->boolean()) camera_ = *v->boolean();
   if (const wxtest::Json* v = j.get("move_speed"); v && v->num()) move_speed_ = std::clamp(static_cast<int>(*v->num()), 25, 400);
   if (const wxtest::Json* v = j.get("sfx_volume"); v && v->num()) sounds_.sfx_volume = std::clamp(static_cast<int>(*v->num()), 0, 100);
   if (const wxtest::Json* v = j.get("bgm_volume"); v && v->num()) sounds_.bgm_volume = std::clamp(static_cast<int>(*v->num()), 0, 100);
@@ -130,6 +131,7 @@ void App::save_settings() {
   }
   f << "\n  },\n  \"move_anim\": " << (move_anim_ ? "true" : "false") << ",\n  \"move_speed\": " << move_speed_;
   f << ",\n  \"show_cid\": " << (show_cid_ ? "true" : "false");
+  f << ",\n  \"portrait_camera\": " << (camera_ ? "true" : "false");
   f << ",\n  \"sfx_volume\": " << sounds_.sfx_volume << ",\n  \"bgm_volume\": " << sounds_.bgm_volume
     << ",\n  \"bgm_on\": " << (sounds_.bgm_on ? "true" : "false") << ",\n  \"sfx_stack\": " << (sounds_.stack ? "true" : "false")
     << ",\n  \"bgm_pick\": {";
@@ -197,6 +199,8 @@ void App::draw_display_settings() {
     }
     // 카드 코드번호(cid): 켜면 카드 정보 이름 뒤·덱 에디터 검색 결과에 보인다(오리카·스크립트 작업용)
     changed |= ImGui::Checkbox(wxstr(1588), &show_cid_);
+    changed |= ImGui::Checkbox(wxstr(1683), &camera_);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", wxstr(1682));
     // 화면 그림: 지금 고른 것만 한 줄로(이름 아래). 누르면 그 자리의 그림을 고르는 창
     ImDrawList* dl = ImGui::GetWindowDrawList();
     auto tile = [&](ImDrawList* d, const auto& k, const std::string& file, ImVec2 a, ImVec2 ts) {

@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <map>
 #include <string>
 
 #include "theme.h"
@@ -27,6 +28,8 @@ constexpr float kGap = 8, kSideW = 150, kSlotW = 240;
 constexpr float kOppBar = 96, kRow = 96, kMid = 100, kMyBar = 72, kCard = 150, kReq = 172, kHand = 230;
 constexpr float kTotalW = 1080;
 constexpr float kTotalH = kOppBar + kMid + kMyBar + kCard + kReq + kHand + 4 * kRow + 4 * kSlotW + 15 * kGap;
+// 카메라(docs/mobile-camera.md): 장을 화면 폭보다 이만큼 크게. 1.35면 가운데 세 칸이 폭에 들어간다
+constexpr float kZoom = 1.35f;
 
 const ImU32 kFill = IM_COL32(28, 32, 44, 220), kLine = IM_COL32(90, 100, 130, 170);
 const ImU32 kText = IM_COL32(220, 224, 235, 255), kFaint = IM_COL32(120, 128, 150, 255);
@@ -277,7 +280,8 @@ void App::draw_sheet(ImVec2 pos, ImVec2 size) {
 
 void App::draw_battle_portrait(ImVec2 size) {
   const ImVec2 lo(0, safe_top_), hi(size.x, size.y - safe_bottom_);
-  const float U = std::min((hi.x - lo.x) / kTotalW, (hi.y - lo.y) / kTotalH);
+  const bool cam = camera_;
+  const float U = cam ? (hi.x - lo.x) / kTotalW : std::min((hi.x - lo.x) / kTotalW, (hi.y - lo.y) / kTotalH);
   const float g = kGap * U, x0 = (size.x - kTotalW * U) / 2 + g, x1 = size.x - x0;
   field_bg_ = draw_skin_bg("bg", ImVec2(0, 0), size, 195);
   ImGui::SetNextWindowPos(ImVec2(0, 0));
@@ -299,23 +303,36 @@ void App::draw_battle_portrait(ImVec2 size) {
   };
   // 자리를 먼저 다 정한다
   const float y_opp = next(kOppBar);
-  float rows_opp[4], rows_me[4];
-  for (int i = 3; i >= 0; --i) rows_opp[i] = next(i >= 2 ? kRow : kSlotW);
-  const float y_mid = next(kMid);
-  for (int i = 0; i < 4; ++i) rows_me[i] = next(i >= 2 ? kRow : kSlotW);
-  const float y_me = next(kMyBar), y_card = next(kCard), y_req = next(kReq), y_hand = y;
-
-  field_center_ = ImVec2(size.x / 2, y_mid + kMid * U / 2);
-  field_min_ = lo;
-  field_max_ = hi;
+  float rows_opp[4], rows_me[4], y_mid = 0, y_me, y_card, y_req, y_hand;
+  if (!cam) {
+    for (int i = 3; i >= 0; --i) rows_opp[i] = next(i >= 2 ? kRow : kSlotW);
+    y_mid = next(kMid);
+    for (int i = 0; i < 4; ++i) rows_me[i] = next(i >= 2 ? kRow : kSlotW);
+    y_me = next(kMyBar), y_card = next(kCard), y_req = next(kReq), y_hand = y;
+    field_center_ = ImVec2(size.x / 2, y_mid + kMid * U / 2);
+    field_min_ = lo;
+    field_max_ = hi;
+  } else {  // 아래 고정 줄을 밑에서부터, 그 사이가 카메라 창
+    y_hand = hi.y - g - kHand * U;
+    y_req = y_hand - g - kReq * U;
+    y_card = y_req - g - kCard * U;
+    y_me = y_card - g - kMyBar * U;
+    field_min_ = ImVec2(lo.x, y);
+    field_max_ = ImVec2(hi.x, y_me - g);
+    field_center_ = ImVec2((field_min_.x + field_max_.x) / 2, (field_min_.y + field_max_.y) / 2);
+  }
   sd_lo_ = sd_hi_ = ImVec2(0, 0);  // SD 캐릭터를 세울 자리가 없다
 
   const float bar_split = x0 + (x1 - x0) * 0.66f;
   player_panel(opp, ImVec2(x0, y_opp), ImVec2(bar_split - g, y_opp + kOppBar * U), life(opp));
   portrait_hand(opp, ImVec2(bar_split, y_opp), ImVec2(x1, y_opp + kOppBar * U));
-  portrait_side(opp, ImVec2(x0 - g, 0), rows_opp, U);
-  draw_middle_bar(ImVec2(x0, y_mid), ImVec2(x1, y_mid + kMid * U));
-  portrait_side(viewer_, ImVec2(x0 - g, 0), rows_me, U);
+  if (cam) {
+    portrait_camera(field_min_, field_max_, U);
+  } else {
+    portrait_side(opp, ImVec2(x0 - g, 0), rows_opp, U);
+    draw_middle_bar(ImVec2(x0, y_mid), ImVec2(x1, y_mid + kMid * U));
+    portrait_side(viewer_, ImVec2(x0 - g, 0), rows_me, U);
+  }
   player_panel(viewer_, ImVec2(x0, y_me), ImVec2(x1, y_me + kMyBar * U), life(viewer_));
   // 선택 창이 카드 줄을 덮으면 그 창 바로 위로 옮긴다(고르면서 효과를 읽게)
   const bool covered = prompt_top_frame_ >= ImGui::GetFrameCount() - 1 && prompt_top_ < y_card + kCard * U;
@@ -357,6 +374,80 @@ void App::draw_battle_portrait(ImVec2 size) {
   if (!sheet_open_ && hover_frame_ == ImGui::GetFrameCount() && io.MouseDownDuration[0] > 0.45f &&
       io.MouseDragMaxDistanceSqr[0] < slop * slop)
     open_sheet();
+}
+
+// 카메라 창: 상대 장 / 턴·페이즈 줄 / 내 장을 kZoom배로 그린 스크롤 창. 스크롤 위치가 카메라다.
+// 요청이 바뀌면 고를 카드가 있는 존들의 가운데(없으면 턴·페이즈 줄)로 부드럽게 옮긴다. 끌면 멈추고, ◎ 버튼으로 다시 따라간다
+void App::portrait_camera(ImVec2 a, ImVec2 b, float U) {
+  const float Z = U * kZoom, g = kGap * Z, cw = kTotalW * Z;
+  const float ch = (4 * kSlotW + 4 * kRow + kMid) * Z + 10 * g;
+  const ImVec2 view(b.x - a.x, b.y - a.y);
+  ImGui::SetCursorScreenPos(a);
+  ImGui::SetNextWindowContentSize(ImVec2(cw, ch));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+  ImGui::BeginChild("##cam", view, 0, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoBackground);
+  ImGui::PopStyleVar();
+  ImGuiWindow* win = ImGui::GetCurrentWindow();
+  const ImVec2 o = ImGui::GetCursorScreenPos();  // 스크롤이 반영된 내용의 왼쪽 위
+  float y = o.y + g;
+  auto next = [&](float h) {
+    const float at = y;
+    y += h * Z + g;
+    return at;
+  };
+  float rows_opp[4], rows_me[4];
+  for (int i = 3; i >= 0; --i) rows_opp[i] = next(i >= 2 ? kRow : kSlotW);
+  const float y_mid = next(kMid);
+  for (int i = 0; i < 4; ++i) rows_me[i] = next(i >= 2 ? kRow : kSlotW);
+
+  // 이 창 안에서 적은 존 자리만 따로 모은다(패는 창 밖이라 카메라가 따라가지 않는다)
+  std::map<int, Spot> outside;
+  outside.swap(zone_spot_);
+  portrait_side(1 - viewer_, ImVec2(o.x, 0), rows_opp, Z);
+  // 턴·페이즈 줄은 버튼이 있어 좌우로는 화면 폭에 고정(위아래로만 장과 같이 움직인다)
+  draw_middle_bar(ImVec2(a.x + g, y_mid), ImVec2(b.x - g, y_mid + kMid * Z));
+  portrait_side(viewer_, ImVec2(o.x, 0), rows_me, Z);
+  const std::map<int, Spot> inside = zone_spot_;
+  for (const auto& [z, s] : outside) zone_spot_.emplace(z, s);
+
+  const auto& r = game_.request();
+  std::string key;
+  if (r) {
+    key = std::to_string(r->type) + "/" + std::to_string(r->player) + "/" + std::to_string(r->hint) + "/" + std::to_string(r->source) + "/" +
+          std::to_string(r->options.size());
+    if (!r->options.empty()) key += "/" + std::to_string(r->options[0].handle);
+  }
+  if (key != cam_key_) {
+    cam_key_ = key;
+    cam_retarget_ = true;
+  }
+  if (cam_retarget_) {
+    cam_retarget_ = false;
+    cam_follow_ = true;
+    ImVec2 lo(FLT_MAX, FLT_MAX), hi(-FLT_MAX, -FLT_MAX);
+    if (r && mine(*r) && r->type == WX_REQ_SELECT_CARDS)
+      for (const ReqOption& opt : r->options)
+        if (auto s = inside.find(game_.card(viewer_, opt.handle).zone); s != inside.end()) {
+          lo = ImVec2(std::min(lo.x, s->second.c.x), std::min(lo.y, s->second.c.y));
+          hi = ImVec2(std::max(hi.x, s->second.c.x), std::max(hi.y, s->second.c.y));
+        }
+    const ImVec2 c = lo.x <= hi.x ? center(lo, hi) : ImVec2(o.x + cw / 2, y_mid + kMid * Z / 2);
+    cam_target_ = ImVec2(c.x - o.x - view.x / 2, c.y - o.y - view.y / 2);
+  }
+  if (dragging_ && drag_window_ == win->ID) cam_follow_ = false;
+  if (cam_follow_) {
+    const float k = std::min(1.0f, ImGui::GetIO().DeltaTime * 10);
+    const ImVec2 t(std::clamp(cam_target_.x, 0.0f, win->ScrollMax.x), std::clamp(cam_target_.y, 0.0f, win->ScrollMax.y));
+    const ImVec2 now(win->Scroll.x, win->Scroll.y);
+    ImGui::SetScrollX(now.x + (t.x - now.x) * k);
+    ImGui::SetScrollY(now.y + (t.y - now.y) * k);
+    if (std::abs(t.x - now.x) < 1 && std::abs(t.y - now.y) < 1 && win->ScrollMax.y > 0) cam_follow_ = false;
+  }
+  // 제자리 버튼(창 오른쪽 위, 스크롤과 상관없이)
+  const float bs = ImGui::GetFrameHeight() * 1.3f;
+  ImGui::SetCursorScreenPos(ImVec2(b.x - bs - g, a.y + g));
+  if (ImGui::Button("◎##cam_home", ImVec2(bs, bs))) cam_retarget_ = true;
+  ImGui::EndChild();
 }
 
 void App::portrait_hand(int p, ImVec2 a, ImVec2 b) {

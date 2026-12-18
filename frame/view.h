@@ -207,6 +207,7 @@ class App {
   void flow(const char* next);  // SameLine. 다음 버튼·체크 칸(next 글자)이 화면을 넘으면 줄을 바꾼다
   void draw_battle_portrait(ImVec2 size);
   void portrait_side(int p, ImVec2 origin, const float (&rows)[4], float U);
+  void portrait_camera(ImVec2 a, ImVec2 b, float U);  // 카메라 창(설정 camera_)
   void portrait_pile(int p, const char* name, ImVec2 a, ImVec2 b, bool lrig_back);
   void portrait_hand(int p, ImVec2 a, ImVec2 b);
   void portrait_card_strip(ImVec2 a, ImVec2 b);
@@ -423,6 +424,12 @@ class App {
   std::vector<Flight> flights_;
   bool move_anim_ = true;
   bool show_cid_ = false;  // 카드 코드번호(cid) 표시(설정 「화면」)
+  // 폰 대전 화면 카메라(실험, docs/mobile-camera.md): 장을 크게 그리고 고를 카드 쪽으로 움직인다
+  bool camera_ = false;
+  std::string cam_key_;           // 마지막으로 목표를 정한 요청
+  bool cam_follow_ = false;       // 목표로 움직이는 중(끌면 멈춘다)
+  bool cam_retarget_ = true;      // 다음 프레임에 목표를 다시 정한다
+  ImVec2 cam_target_{0, 0};       // 목표 스크롤
   std::string lang_ = "ko";  // 고른 표시 언어(설정 「화면」). 지금 쓰는 언어는 db_.language()(다시 켜면 바뀐다)
   int move_speed_ = 100;  // %
   bool settings_open_ = false;
