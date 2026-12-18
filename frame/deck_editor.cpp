@@ -3,7 +3,6 @@
 //   가운데: 위 덱 관리줄, 루리그 덱·메인 덱 그림, 아래 검증 결과
 //   오른쪽: 검색 조건과 결과 목록
 // 조작: 결과에서 우클릭·더블클릭 = 넣기, 휠클릭 = 판본 골라 넣기, 덱에서 우클릭 = 빼기, 레벨 0 루리그 클릭 = 시작 루리그 지정
-#include <SDL3/SDL.h>
 #include <imgui.h>
 
 #include <algorithm>
@@ -179,22 +178,28 @@ void App::ed_remove(bool lrig, size_t index) {
   ed_validate();
 }
 
-void App::ed_sort() {
-  auto key = [&](wx::Cid c) {
+// 루리그 덱: 종류 → 레벨 낮은 것부터. 메인 덱: 라이프 버스트 있는 것 먼저, 그 안에서 시그니(레벨 높은 것부터) → 스펠(사용자 결정 2026-12-18)
+void App::ed_order(wxtest::DeckFile& d) {
+  auto key = [&](wx::Cid c, bool lrig) {
     const wxtest::CardEntry* e = db_.entry(c);
-    return std::make_tuple(e ? type_rank(e->type) : 9, e ? e->level : 0, c);
+    const int level = e ? e->level : 0;
+    return std::make_tuple(lrig || (e && e->life_burst) ? 0 : 1, e ? type_rank(e->type) : 9, lrig ? level : -level, c);
   };
-  ed_fix_idx();
   for (bool lrig : {true, false}) {
-    auto& cards = lrig ? ed_.deck.lrig : ed_.deck.main;
-    auto& idx = lrig ? ed_.deck.lrig_idx : ed_.deck.main_idx;
+    auto& cards = lrig ? d.lrig : d.main;
+    auto& idx = lrig ? d.lrig_idx : d.main_idx;
+    idx.resize(cards.size(), 1);
     std::vector<std::pair<wx::Cid, int>> v;
     for (size_t i = 0; i < cards.size(); ++i) v.emplace_back(cards[i], idx[i]);
     std::stable_sort(v.begin(), v.end(), [&](const auto& a, const auto& b) {
-      return std::make_tuple(key(a.first), a.second) < std::make_tuple(key(b.first), b.second);
+      return std::make_tuple(key(a.first, lrig), a.second) < std::make_tuple(key(b.first, lrig), b.second);
     });
     for (size_t i = 0; i < v.size(); ++i) std::tie(cards[i], idx[i]) = v[i];
   }
+}
+
+void App::ed_sort() {
+  ed_order(ed_.deck);
   ed_.sel = -1;
   ed_.dirty = true;
 }
@@ -286,15 +291,7 @@ void App::ed_toolbar() {
   ImGui::EndDisabled();
 #ifndef __ANDROID__  // shortcut: 폰은 저장한 그림을 꺼낼 길이 없어 뺐다. 필요하면 공유 인텐트로
   flow(wxstr(1676));
-  if (ImGui::Button(wxstr(1676))) {
-    std::string path;
-    if (ed_export_image(path)) {
-      ed_.message = path;
-      SDL_OpenURL(reinterpret_cast<const char*>((u8"file:///" + std::filesystem::path(reinterpret_cast<const char8_t*>(path.c_str())).generic_u8string()).c_str()));
-    } else {
-      ed_.message = wxstr(1675);
-    }
-  }
+  if (ImGui::Button(wxstr(1676))) ed_.ask = "image";
 #endif
   flow(wxstr(1086));
   if (ImGui::Button(wxstr(1086))) {
@@ -372,6 +369,7 @@ void App::ed_dialogs() {
     if (ImGui::Button(wxstr(1077))) ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
   }
+  ed_image_dialog();
   // 저장 안 한 변경이 있을 때 넘어가기
   if (ed_.pending_file != -2) ImGui::OpenPopup("discard");
   if (ImGui::BeginPopupModal("discard", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
