@@ -12,22 +12,7 @@ function s.initial_effect(c)
   e1:SetRange(LOCATION_LRIG)
   e1:SetCountLimit(1)
   e1:SetCondition(function(e,tp,eg) local x=eg:GetFirst() return x and x:IsSigni() end)
-  e1:SetOperation(function(e,tp)
-    for _=1,4 do
-      local x=Duel.SelectCards(tp,Duel.GetMatchingGroup(Card.IsSigni,tp,LOCATION_SZONE,0,nil),0,1):GetFirst()
-      if not x then break end
-      local zones={}
-      for _,z in ipairs(Duel.GetSigniZones(tp)) do if z~=x:GetZone() then zones[#zones+1]=z end end
-      local z=Duel.SelectZone(tp,zones)
-      if not z then break end
-      local y=Duel.GetMatchingGroup(function(w) return w:IsSigni() and w:GetZone()==z end,tp,LOCATION_SIGNI,0,nil):GetFirst()
-      if y then
-        if x:IsLocation(LOCATION_SIGNI) then Duel.SwapSigni(x,y) end
-      else
-        Duel.MoveSigni(x,z)
-      end
-    end
-  end)
+  e1:SetOperation(function(e,tp) Duel.Rearrange(tp,tp) end)
   c:RegisterEffect(e1)
   local e2=Effect.CreateEffect(c)
   e2:SetType(EFFECT_TYPE_IGNITION)

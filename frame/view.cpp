@@ -1322,7 +1322,7 @@ void App::draw_prompt() {
       ImGui::EndChild();
       if (!portrait()) ImGui::TextDisabled(wxstr(1479));
       ImGui::BeginDisabled(!picks_ok());
-      if (ImGui::Button(picks_.empty() && r.min == 0 ? wxstr(1157) : wxstr(1156), ImVec2(px(portrait() ? 130 : 160), big))) confirm_picks();
+      if (ImGui::Button(picks_.empty() && r.min == 0 ? wxstr(r.hint == WX_HINT_REARRANGE ? 1685 : 1157) : wxstr(1156), ImVec2(px(portrait() ? 130 : 160), big))) confirm_picks();
       ImGui::EndDisabled();
       ImGui::SameLine();
       if (ImGui::Button(wxstr(1080), ImVec2(px(portrait() ? 70 : 80), big))) picks_.clear();

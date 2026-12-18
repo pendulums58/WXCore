@@ -926,6 +926,7 @@ const char* hint_name(uint32_t hint) {
     case WX_HINT_PILE: return wxstr(1198);
     case WX_HINT_BOND: return wxstr(1197);
     case WX_HINT_CLASS: return wxstr(1613);
+    case WX_HINT_REARRANGE: return wxstr(1684);
     case WX_HINT_RESONA: return wxstr(1196);
     default: return wxstr(1195);
   }

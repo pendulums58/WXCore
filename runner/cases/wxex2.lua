@@ -314,11 +314,32 @@ case("清心の巫女 ユキ: 【自】《ターン１回》 시그니가 두 �
       local r = t:request()
       if not r or r.hint == HINT_ATTACK_SIGNI then break end
       -- 첫 물음에는 한 체를 옮겨 본다(옮긴 뒤 다시 묻는 것은 같은 발동 안)
-      if r.hint == HINT_SELECT and r.player == 0 and r.min == 0 and r.max == 1 then
+      if r.hint == HINT_REARRANGE and r.player == 0 then
         if not moved then fired = fired + 1; moved = true; t:expect(t:answer(r.options[1])) else t:expect(t:answer()) end
       else t:expect(t:answer(table.unpack(r.options, 1, math.max(r.min, 1)))) end
       t:step()
     end
   end
   t:expect(fired == 1, "한 턴에 한 번: " .. fired)
+end)
+
+case("清心の巫女 ユキ: 다시 배치로 치어 존의 시그니를 빈 시그니 존에만 옮긴다", "WXEX2-04 카드 텍스트, 용어집: チアゾーン 2", function(t)
+  real(t, {"タマ"})
+  t:put(t:no("WXEX2-04"), 0, "lrig_center")
+  local a = t:put(LV3, 0, "signi_left")
+  local ch = t:put(LV3, 0, "cheer")
+  t:begin(0, PHASE_ATTACK)
+  t:expect(t:wait(HINT_ATTACK_SIGNI))
+  t:expect(t:answer(a))
+  t:expect(t:wait(HINT_REARRANGE))
+  local r = t:request()
+  t:expect(r and r.min == 0 and r.max == 1, "다시 배치 물음")
+  t:expect(t:answer(ch))
+  t:expect(t:wait(HINT_ZONE))
+  local z = t:request()
+  t:expect(z and #z.options == 2, "빈 시그니 존 둘만(왼쪽은 차 있다): " .. tostring(z and #z.options))
+  t:expect(t:answer(z.options[1]))
+  t:expect(t:wait(HINT_REARRANGE))
+  t:expect(t:answer())
+  t:expect(not t:is_in(ch, 0, "cheer"), "치어 존을 떠나 시그니 존으로: " .. tostring(t:at(ch)))
 end)

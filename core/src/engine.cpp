@@ -1986,8 +1986,13 @@ Task<bool> Duel::rearrange(PlayerId chooser, PlayerId p, bool trap) {
       const CardIdx c = trap ? state.zones.get(z).layer(kLayerTrap) : occupant(z);
       if (c != kNoCard) cards.push_back(c);
     }
+    // 치어 존의 시그니는 시그니 존으로만 옮길 수 있다. 그 반대는 안 된다(용어집: チアゾーン 2)
+    ZoneId cheer = kNoZone;
+    if (!trap && std::any_of(zones.begin(), zones.end(), [&](ZoneId z) { return occupant(z) == kNoCard; }))
+      for (ZoneId z : state.zones.zones_of(p, ZoneKind::Cheer))
+        if (const CardIdx c = occupant(z); c != kNoCard) cards.push_back(c), cheer = z;
     if (cards.empty()) break;
-    Response pick = co_await ask(cards_req(chooser, HINT_SELECT, cards, 0, 1));
+    Response pick = co_await ask(cards_req(chooser, HINT_REARRANGE, cards, 0, 1));
     if (pick.picks.empty()) break;
     const CardIdx x = pick.picks[0];
     Request r;
@@ -1995,14 +2000,16 @@ Task<bool> Duel::rearrange(PlayerId chooser, PlayerId p, bool trap) {
     r.player = chooser;
     r.hint = HINT_ZONE;
     for (ZoneId z : zones)
-      if (z != state.cards.get(x).zone) r.options.push_back(z);
+      if (z != state.cards.get(x).zone && (state.cards.get(x).zone != cheer || occupant(z) == kNoCard)) r.options.push_back(z);
     if (r.options.empty()) break;
     const ZoneId to = static_cast<ZoneId>((co_await ask(std::move(r))).picks[0]);
     if (trap) {
       state.swap_set(x, to);
       continue;
     }
-    std::vector<CardIdx> moved = {x};
+    // 치어 존에서 온 것은 시그니 존 사이의 이동이 아니다(EVENT_SIGNI_MOVED 없음)
+    std::vector<CardIdx> moved;
+    if (state.cards.get(x).zone != cheer) moved.push_back(x);
     if (const CardIdx y = occupant(to); y != kNoCard) {
       state.swap_field(x, y);
       moved.push_back(y);
