@@ -297,3 +297,28 @@ case("WXEX1-31: シェムハザ 3체와 치어의 천사가 있어도 값 계산
   for _, c in ipairs(all) do t:expect(t:power(c) > 0) end
   t:expect(os.clock() - from < 1, "걸린 시간 " .. os.clock() - from)
 end)
+
+case("清心の巫女 ユキ: 【自】《ターン１回》 시그니가 두 번 어택해도 한 번만", "WXEX2-04 FAQ 1·3", function(t)
+  real(t, {"タマ"})
+  t:put(t:no("WXEX2-04"), 0, "lrig_center")
+  local a = t:put(LV3, 0, "signi_left")
+  local b = t:put(OPP, 0, "signi_center")
+  t:begin(0, PHASE_ATTACK)
+  local fired = 0
+  for _, x in ipairs{a, b} do
+    local moved = false
+    t:expect(t:wait(HINT_ATTACK_SIGNI))
+    t:expect(t:answer(x))
+    t:step()
+    for _ = 1, 40 do
+      local r = t:request()
+      if not r or r.hint == HINT_ATTACK_SIGNI then break end
+      -- 첫 물음에는 한 체를 옮겨 본다(옮긴 뒤 다시 묻는 것은 같은 발동 안)
+      if r.hint == HINT_SELECT and r.player == 0 and r.min == 0 and r.max == 1 then
+        if not moved then fired = fired + 1; moved = true; t:expect(t:answer(r.options[1])) else t:expect(t:answer()) end
+      else t:expect(t:answer(table.unpack(r.options, 1, math.max(r.min, 1)))) end
+      t:step()
+    end
+  end
+  t:expect(fired == 1, "한 턴에 한 번: " .. fired)
+end)

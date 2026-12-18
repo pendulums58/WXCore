@@ -807,7 +807,8 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw, ImVec2 cell) {
       ImGui::IsMouseHoveringRect(ImVec2(c.x - bx, c.y - by), ImVec2(c.x + bx, c.y + by)))
     chosen = true;
   CardOpt opt;
-  opt.stats = std::string(name).rfind("signi", 0) == 0 || std::string(name).rfind("lrig_", 0) == 0;
+  // 치어 존의 시그니도 장의 시그니(용어집: チアゾーン)
+  opt.stats = std::string(name).rfind("signi", 0) == 0 || std::string(name).rfind("lrig_", 0) == 0 || std::string(name) == "cheer";
   // 【トラップ】: 칸 왼쪽 아래, 【シード】: 오른쪽 아래에 작게. 겹치면 이쪽이 눌리게 먼저 넣고, 시그니 위에 다시 그린다
   const uint32_t trap = z >= 0 ? game_.model(viewer_).trap(static_cast<uint16_t>(z)) : 0;
   const float tw = cw * 0.34f;
