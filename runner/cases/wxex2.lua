@@ -343,3 +343,22 @@ case("清心の巫女 ユキ: 다시 배치로 치어 존의 시그니를 빈 �
   t:expect(t:answer())
   t:expect(not t:is_in(ch, 0, "cheer"), "치어 존을 떠나 시그니 존으로: " .. tostring(t:at(ch)))
 end)
+
+case("神性なる極門 ウトゥルス: 어택 페이즈에 얻는 【常】 둘은 부여된 능력으로 보이고, ＜天使＞가 떠나면 상대 센터의 능력 상실이 풀린다", "WXEX2-03 FAQ 2(조건은 그때그때), 사용자 제보 2026-12-19(얻은 능력이 카드 정보 창에 안 보임)", function(t)
+  t:start{db = true, seed = 1}
+  t:card{cid = 300303, power = 1000, level = 1, color = COLOR_WHITE, classes = {"精像：天使"}}
+  for p = 0, 1 do
+    t:fill(300303, p, "main_deck", 10)
+    t:fill(300303, p, "life_cloth", 5)
+  end
+  local u = t:put(6116, 0, "lrig_center")
+  local y = t:put(6117, 1, "lrig_center")   -- 清心の巫女 ユキ
+  local angel = t:put(300303, 0, "signi_left")
+  t:begin(0, PHASE_ATTACK)
+  t:expect(t:wait(HINT_PRE_ATTACK), "어택 페이즈")
+  local g = t:granted(u)
+  t:expect(#g == 2, "부여된 【常】 둘: " .. #g)
+  t:expect(t:card_state(y).flags & 2 ~= 0, "＜天使＞가 있으면 상대 센터는 능력을 모두 잃는다")
+  t:move(angel, 0, "trash")
+  t:expect(t:card_state(y).flags == 0, "＜天使＞가 떠나면 상실이 풀린다")
+end)
