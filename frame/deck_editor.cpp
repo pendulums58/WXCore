@@ -345,7 +345,7 @@ void App::ed_toolbar() {
 #endif
   flow(wxstr(1686));
   if (ImGui::Button(wxstr(1686))) {
-    ImGui::SetClipboardText(ed_recipe_text(ed_.deck, ed_.name).c_str());
+    ImGui::SetClipboardText(ed_recipe_text().c_str());
     ed_.message = wxstr(1687);
   }
   ImGui::SameLine();

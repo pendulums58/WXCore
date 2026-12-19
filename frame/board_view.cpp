@@ -3,6 +3,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <ctime>
 #include <fstream>
@@ -38,6 +39,45 @@ std::string stem_of(std::string s) {
 
 }  // namespace
 
+// 글의 덱을 카드 그림으로(보기만). 손을 올리면 크게
+void App::board_grid(const char* head, const std::vector<wx::Cid>& cards, bool lrig) {
+  ImGui::TextDisabled("%s", head);
+  ImGui::PushID(lrig ? "lrig" : "main");  // 두 격자의 카드 번호가 겹치지 않게
+  const float pad = 4.0f;
+  const int per_row = portrait() ? 5 : 10;
+  const float w = std::floor((ImGui::GetContentRegionAvail().x - pad * (per_row - 1)) / per_row), h = w * kRatio;
+  const ImVec2 o = ImGui::GetCursorScreenPos();
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  for (size_t i = 0; i < cards.size(); ++i) {
+    const ImVec2 a(o.x + (i % per_row) * (w + pad), o.y + (i / per_row) * (h + pad)), b(a.x + w, a.y + h);
+    const Texture& t = tex_.card(cards[i], board_.deck.print_of(lrig, i));
+    const wxtest::CardEntry* e = db_.entry(cards[i]);
+    if (t.id) card_image(dl, t, a, b);
+    else {
+      dl->AddRectFilled(a, b, IM_COL32(60, 66, 84, 255));
+      if (e) dl->AddText(ImGui::GetFont(), ImGui::GetFontSize() * 0.7f, ImVec2(a.x + 3, a.y + 3), IM_COL32_WHITE, e->name.c_str(), nullptr, w - 6);
+    }
+    ImGui::SetCursorScreenPos(a);
+    ImGui::PushID(static_cast<int>(i));
+    ImGui::InvisibleButton("c", ImVec2(w, h));
+    if (ImGui::IsItemHovered()) {
+      dl->AddRect(a, b, IM_COL32(255, 255, 255, 160), 0, 0, 2.0f);
+      ImGui::BeginTooltip();
+      const float tw = px(240);
+      const ImVec2 p = ImGui::GetCursorScreenPos();
+      ImGui::Dummy(ImVec2(tw, tw * kRatio));
+      if (t.id) card_image(ImGui::GetWindowDrawList(), t, p, ImVec2(p.x + tw, p.y + tw * kRatio));
+      if (e) ImGui::TextUnformatted(e->name.c_str());
+      ImGui::EndTooltip();
+    }
+    ImGui::PopID();
+  }
+  const int rows = (static_cast<int>(cards.size()) + per_row - 1) / per_row;
+  ImGui::SetCursorScreenPos(ImVec2(o.x, o.y + rows * (h + pad)));
+  ImGui::Dummy(ImVec2(0, pad));
+  ImGui::PopID();
+}
+
 void App::board_list(int page) {
   board_.page = page;
   std::string q = "?page=" + std::to_string(page) + (board_.sort ? "&sort=likes" : "");
@@ -69,7 +109,10 @@ void App::board_handle(const BoardClient::Result& r) {
     }
     wxtest::DeckFile d;
     std::string err;
-    board_.recipe = wxtest::load_deck_text(p.deck, db_, d, err, p.title) ? ed_recipe_text(d, p.title) : err;
+    board_.deck_error.clear();
+    if (wxtest::load_deck_text(p.deck, db_, d, err, p.title)) ed_order(d);
+    else board_.deck_error = err, d = {};
+    board_.deck = std::move(d);
     board_.post = std::move(p);
     board_.mode = Board::Post;
     board_.deleting = false;
@@ -212,7 +255,15 @@ void App::board_dialog() {
       ImGui::TextWrapped("%s", p.body.c_str());
       ImGui::Separator();
     }
-    ImGui::TextUnformatted(board_.recipe.c_str());
+    if (!board_.deck_error.empty()) ImGui::TextColored(ImVec4(1, 0.55f, 0.4f, 1), "%s", board_.deck_error.c_str());
+    char head[128];
+    std::snprintf(head, sizeof head, wxstr(1071), board_.deck.lrig.size());
+    board_grid(head, board_.deck.lrig, true);
+    int lb = 0;
+    for (wx::Cid c : board_.deck.main)
+      if (const wxtest::CardEntry* e = db_.entry(c); e && e->life_burst) ++lb;
+    std::snprintf(head, sizeof head, wxstr(1069), board_.deck.main.size(), lb);
+    board_grid(head, board_.deck.main, false);
     ImGui::EndChild();
   } else {
     const bool edit = board_.edit_id != 0;

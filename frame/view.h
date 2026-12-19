@@ -153,12 +153,13 @@ class App {
   void ed_order(wxtest::DeckFile& d);         // 정렬 순서대로 늘어놓는다(정렬 버튼·덱 그림)
   bool ed_export_image(std::string& out_path);  // 덱 레시피 그림(deck_image.cpp). 저장한 경로
   void ed_image_dialog();                       // 덱 그림 저장 창(대표 카드, 글 칸)
-  std::string ed_recipe_text(wxtest::DeckFile d, const std::string& name);  // 덱 레시피 글(이름·포맷·「장수 이름」). 게시판 글의 덱도
+  std::string ed_recipe_text();                 // 덱 레시피 글(이름·포맷·「장수 이름」)
   void ed_export_file();                        // 덱 파일을 고른 곳에 저장(PC)
   void board_open();    // 덱 게시판 창을 연다(첫 쪽을 받는다)
   void board_dialog();  // 덱 게시판 창(board_view.cpp): 목록·글 보기·쓰기
   void board_handle(const BoardClient::Result& r);
   void board_list(int page);
+  void board_grid(const char* head, const std::vector<wx::Cid>& cards, bool lrig);  // 글의 덱 그림(보기만)
   // 繭の部屋: 에디터에서 고른 목록(없으면 nullptr), 카드의 금제 표시(없으면 nullptr), 카드 그림 왼쪽 위 배지
   const wxtest::MayuList* ed_mayu();
   const struct EditorMayuMark* ed_mark(wx::Cid cid);
@@ -493,7 +494,8 @@ class App {
     int page = 0, format = 0, sort = 0;  // format: 0 전부, 1~3 = kFormats[format-1] / sort: 0 최신, 1 추천
     char query[96] = "";
     BoardPost post;       // 열어 본 글
-    std::string recipe;   // 그 글의 덱 레시피 글
+    wxtest::DeckFile deck;   // 그 글의 덱(정렬해 둔다)
+    std::string deck_error;  // 덱을 읽지 못한 이유(모르는 카드 등)
     bool deleting = false;
     int edit_id = 0;      // 쓰기: 0 새 글, 그 밖은 고칠 글 번호
     bool replace_deck = false;  // 고칠 때 덱도 지금 덱으로
