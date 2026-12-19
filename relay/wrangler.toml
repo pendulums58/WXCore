@@ -3,3 +3,8 @@
 name = "wxcore-relay"
 main = "worker.js"
 compatibility_date = "2026-10-01"
+
+# 덱 보관함(worker.js decks). 만든 것: npx wrangler kv namespace create DECKS
+[[kv_namespaces]]
+binding = "DECKS"
+id = "481cd228094742b48e8325c5b692a63f"

@@ -10,6 +10,7 @@
 #include <memory>
 #include <set>
 
+#include "deck_cloud.h"
 #include "game.h"
 #include "icon_text.h"
 #include "online.h"
@@ -154,6 +155,7 @@ class App {
   void ed_image_dialog();                       // 덱 그림 저장 창(대표 카드, 글 칸)
   std::string ed_recipe_text();                 // 덱 레시피 글(이름·포맷·「장수 이름」)
   void ed_export_file();                        // 덱 파일을 고른 곳에 저장(PC)
+  void ed_cloud_dialog();                       // 덱 보관함 창(중계 서버에 올리기·받기·지우기)
   // 繭の部屋: 에디터에서 고른 목록(없으면 nullptr), 카드의 금제 표시(없으면 nullptr), 카드 그림 왼쪽 위 배지
   const wxtest::MayuList* ed_mayu();
   const struct EditorMayuMark* ed_mark(wx::Cid cid);
@@ -478,7 +480,8 @@ class App {
   std::vector<RepoConfig> repo_cfgs_;
   std::vector<std::pair<int, bool>> repo_queue_;  // 다시 받을 저장소(번호, 지우고 새로)
   PicDownloader pics_;
-  std::set<std::string> auth_skip_;       // 다시 묻지 않기(config/auth_skip.json)
+  DeckCloud deck_cloud_;
+  std::set<std::string> auth_skip_;      // 다시 묻지 않기(config/auth_skip.json)
   std::set<std::string> auth_dismissed_;  // 이번 실행 동안 건너뛰기
   struct AuthPrompt {
     std::string key, name, message;
@@ -529,6 +532,7 @@ class App {
     bool lists_ready = false;
     bool results_dirty = true;
     const char* ask = nullptr;  // 다음에 띄울 창("save_as"·"delete")
+    std::string cloud_delete;   // 덱 보관함: 지우기를 한 번 누른 덱(한 번 더 누르면 지운다)
     // 세로 화면: 카드 창의 카드·판본, 덱 칸(0 접음, 1 두 줄, 2 화면 전체)과 거기 보이는 덱, 검색어를 치는 중(덱 칸을 잠깐 접는다),
     // 방금 넣은 카드(덱 칸에서 그 자리로 밀고 잠깐 빛낸다),
     // 장수를 건드린 카드(0장이 돼도 -·+를 남긴다: 잘못 빼도 바로 되돌리게)

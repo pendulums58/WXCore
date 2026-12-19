@@ -20,6 +20,11 @@
       "url": "https://wxcore-relay.batorupath.workers.dev/pics/{cid}.jpg",
       "type": "pic",
       "name": "공식 카드 그림"
+    },
+    {
+      "url": "https://wxcore-relay.batorupath.workers.dev/decks",
+      "type": "decks",
+      "name": "덱 보관함"
     }
   ]
 }

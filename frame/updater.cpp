@@ -230,7 +230,8 @@ void Updater::remove_old_files(const std::string& dir) {
 }
 
 bool Updater::download(const std::string& url, std::vector<uint8_t>& out, std::string& err, std::atomic<int>* percent,
-                       const std::atomic<bool>* stop, const std::string& header, long* status) {
+                       const std::atomic<bool>* stop, const std::string& header, long* status, const char* method,
+                       const std::string* body) {
   static bool inited = (curl_global_init(CURL_GLOBAL_DEFAULT), true);
   (void)inited;
   CURL* c = curl_easy_init();
@@ -240,6 +241,11 @@ bool Updater::download(const std::string& url, std::vector<uint8_t>& out, std::s
   }
   out.clear();
   curl_easy_setopt(c, CURLOPT_URL, url.c_str());
+  if (method) curl_easy_setopt(c, CURLOPT_CUSTOMREQUEST, method);
+  if (body) {
+    curl_easy_setopt(c, CURLOPT_POSTFIELDS, body->data());
+    curl_easy_setopt(c, CURLOPT_POSTFIELDSIZE_LARGE, static_cast<curl_off_t>(body->size()));
+  }
 #ifdef __ANDROID__
   curl_easy_setopt(c, CURLOPT_CAINFO, (wxtest::data_dir() + "/cacert.pem").c_str());  // 위 repo_manager.cpp와 같은 이유
 #endif

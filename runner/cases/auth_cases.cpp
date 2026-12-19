@@ -3,6 +3,7 @@
 #include <fstream>
 
 #include "auth.h"
+#include "deck_cloud.h"
 #include "pic_downloader.h"
 #include "test.h"
 
@@ -80,4 +81,20 @@ TEST_CASE("pics: configs.json의 urls에서 그림 주소를 읽는다(https·{c
   fs::remove(file);
   CHECK(wxframe::pic_url("https://x/pics/{cid}.jpg", "123") == "https://x/pics/123.jpg");
   CHECK(wxframe::pic_url("https://x/pics/{cid}.jpg", "123_2") == "https://x/pics/123_2.jpg");
+}
+
+TEST_CASE("decks: 덱 보관함 주소(urls의 type \"decks\", https만)와 서버 응답(이름 → 덱 파일 내용)", "설계: 덱 보관함") {
+  const fs::path file = fs::temp_directory_path() / "wx_deck_cloud_config.json";
+  std::ofstream(file, std::ios::binary) << R"({"urls": [{"url": "https://x/{cid}.jpg", "type": "pic"},
+    {"url": "http://x/decks", "type": "decks"}, {"url": "https://relay.example/decks", "type": "decks"}]})";
+  CHECK(wxframe::deck_cloud_url(file.string()) == "https://relay.example/decks");
+  std::ofstream(file, std::ios::binary) << R"({"urls": []})";
+  CHECK(wxframe::deck_cloud_url(file.string()).empty());
+  fs::remove(file);
+  wxframe::DeckList list;
+  const std::string reply = R"({"내 덱": "{\"name\":\"내 덱\",\"main\":[]}", "bad": 3})";  // 매크로 안의 원시 문자열은 MSVC가 못 읽는다
+  const std::string deck = R"({"name":"내 덱","main":[]})";
+  CHECK(wxframe::parse_deck_list(reply, list));
+  CHECK(list.size() == 1 && list[0].first == "내 덱" && list[0].second == deck);
+  CHECK(!wxframe::parse_deck_list("[]", list) && !wxframe::parse_deck_list("oops", list));
 }
