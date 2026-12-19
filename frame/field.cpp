@@ -861,6 +861,21 @@ void App::field_slot(int p, const char* name, ImVec2 c, float cw, ImVec2 cell) {
     const bool virus = game_.model(viewer_).virus(static_cast<uint16_t>(z));
     badge(dl, fs, ImVec2(c.x, c.y - by + fs * (0.6f + 1.4f * ((gate ? 1 : 0) + (virus ? 1 : 0)))), IM_COL32(150, 40, 60, 230), "ハスターリク");
   }
+  // 지정된 존(「シグニゾーン１つを指定する」, 3.46): 위쪽 배지 줄 끝에 배지, 칸에 손을 올리면 걸린 효과와 그 카드
+  if (z >= 0 && !game_.model(viewer_).zone_effects(static_cast<uint16_t>(z)).empty()) {
+    const auto& m = game_.model(viewer_);
+    const int row = (gate ? 1 : 0) + (m.virus(static_cast<uint16_t>(z)) ? 1 : 0) + (m.hastur(static_cast<uint16_t>(z)) ? 1 : 0);
+    badge(dl, fs, ImVec2(c.x, c.y - by + fs * (0.6f + 1.4f * row)), IM_COL32(40, 110, 170, 230), wxstr(1691));
+    if (ImGui::IsMouseHoveringRect(ImVec2(c.x - bx, c.y - by), ImVec2(c.x + bx, c.y + by)) &&
+        ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem)) {
+      ImGui::BeginTooltip();
+      ImGui::PushTextWrapPos(ImGui::GetFontSize() * 22);
+      ImGui::TextColored(ImVec4(0.45f, 0.75f, 1.0f, 1), "%s", wxstr(1690));
+      zone_effect_lines(static_cast<uint16_t>(z), ImGui::GetFontSize() * 22);
+      ImGui::PopTextWrapPos();
+      ImGui::EndTooltip();
+    }
+  }
   if (choice >= 0)
     dl->AddRect(ImVec2(c.x - bx, c.y - by), ImVec2(c.x + bx, c.y + by), glow(kZoneGlow), 6.0f, 0, 3.0f);
   if (chosen) {

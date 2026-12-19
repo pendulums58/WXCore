@@ -33,6 +33,8 @@ class FieldModel {
   const wx_card_info* card(uint32_t handle) const;
   // 부여된 능력(「…を得る」). 인쇄 능력은 없다
   const std::vector<wx_granted_info>& granted(uint32_t handle) const;
+  // 3.46: 그 존에 걸린 효과(「シグニゾーン１つを指定する」)
+  const std::vector<wx_granted_info>& zone_effects(uint16_t z) const;
   // 지금 클래스·루리그 타입·능력 상실(wx_query_card_state). 받은 적이 없으면 nullptr(예전 방장 등)
   const wx_card_state* state(uint32_t handle) const;
   const std::vector<uint32_t>& zone(uint16_t z) const;
@@ -76,6 +78,7 @@ class FieldModel {
   std::map<uint32_t, uint32_t> layer_no_;  // MSG_MOVE kind 7로 온 뒷면 층 카드의 층 번호
   std::map<uint32_t, std::vector<wx_granted_info>> granted_;
   std::map<uint32_t, wx_card_state> states_;
+  std::map<uint16_t, std::vector<wx_granted_info>> zone_fx_;
   wx_game_info game_{};
   wx_player_info players_[2]{};
   uint8_t used_[2]{};

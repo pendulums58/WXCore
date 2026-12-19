@@ -274,6 +274,8 @@ class App {
   ImVec2 rich_text_at(ImDrawList* dl, ImVec2 pos, const std::string& text, float width, ImU32 col, bool draw = true);
   // 지금 커서 자리에 그리고 커서를 넘긴다. width <= 0이면 남은 폭
   void rich_text(const std::string& text, float width = 0, ImU32 col = 0);
+  // 존에 걸린 효과(3.46) 한 줄씩: 능력 글과 그 카드
+  void zone_effect_lines(uint16_t z, float width);
   // 효과 설명 문장(없으면 아무것도 안 그린다). width 폭에서 줄바꿈
   void desc_text(uint32_t desc, float width);
   // 연출(field.cpp): 선공 코인토스, 발동한 카드 그림, 장의 발동 카드 반짝임

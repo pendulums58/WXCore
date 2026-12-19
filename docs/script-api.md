@@ -123,7 +123,7 @@ function s.op(e,tp) Duel.Draw(tp,1) end
 | `Duel.GetCrusher()` | `EVENT_CRUSHED`의 조건·대상·처리에서: 크러시한 시그니·루리그(어택·【ランサー】·장의 카드 능력). 없으면 nil |
 | `Duel.IsBet()` | 처리 중인 아츠를 ベット해서 썼는가 |
 | `Duel.CanPayEna(p, "{W}")` `Duel.SelectEnaCost(p, "{W}")` | 처리 중의 「《白》を支払ってもよい」: 낼 수 있는지 보고 `SelectYesNo` 뒤 고른 에나를 `Duel.SendToTrash(g, REASON_COST)` |
-| `Duel.SelectZone(p, {zone, ...})` | 존 고르기. 후보가 없으면 nil |
+| `Duel.SelectZone(p, {zone, ...})` | 존 고르기. 후보가 없으면 nil. 고른 존은 그 능력이 뒤에 등록하는 FIELD 효과에 존 꼬리표로 붙어 화면에 「지정」으로 보인다(3.46, 스크립트는 따로 할 일 없음) |
 | `Duel.AnnounceNumber(p, lo, hi)` | 숫자 선언 |
 | `Duel.SelectOrder(p, g)` | p가 순서를 정한 묶음(「置く順番は対戦相手が選ぶ」 → `SendToDeckBottom(…, false)`) |
 | `Duel.RevealCards(g)` | 공개. 양쪽이 본다. 패의 카드면 `EVENT_REVEALED_FROM_HAND` |

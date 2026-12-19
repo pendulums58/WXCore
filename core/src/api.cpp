@@ -419,6 +419,15 @@ size_t wx_query_granted(wx_duel* duel, uint8_t view, uint32_t handle, wx_granted
   return 0;
 }
 
+size_t wx_query_zone_effects(wx_duel* duel, uint16_t zone, wx_granted_info* buf, size_t cap) try {
+  if (!duel) return 0;
+  const auto out = duel->d().zone_effects(zone);
+  for (size_t i = 0; buf && i < out.size() && i < cap; ++i) buf[i] = wx_granted_info{out[i].first, 0, out[i].second};
+  return out.size();
+} catch (...) {  // 예외가 C 경계를 넘지 않게
+  return 0;
+}
+
 size_t wx_query_under(wx_duel* duel, uint8_t view, uint32_t handle, uint32_t* buf, size_t cap) try {
   if (!duel || view > WX_VIEW_ALL) return 0;
   Duel& d = duel->d();

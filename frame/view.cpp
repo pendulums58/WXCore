@@ -1770,6 +1770,15 @@ void App::draw_card_info() {
       }
       theme::end_box();
     }
+    // 이 카드가 있는 존에 걸린 효과(「シグニゾーン１つを指定する」, 3.46): 카드가 아니라 존에 걸려 있다
+    if (c.known && c.cid == preview_cid_ && c.zone < game_.model(viewer_).zones().size() &&
+        !game_.model(viewer_).zone_effects(c.zone).empty()) {
+      ImGui::Dummy(ImVec2(0, 2 * u));
+      theme::begin_box();
+      ImGui::TextColored(ImVec4(0.45f, 0.75f, 1.0f, 1), "%s", wxstr(1690));
+      zone_effect_lines(c.zone, text_w);
+      theme::end_box();
+    }
   }
   if (!t.life_burst.empty()) {
     ImGui::Dummy(ImVec2(0, 2 * u));
@@ -1780,6 +1789,13 @@ void App::draw_card_info() {
   }
   ImGui::PopTextWrapPos();
   ImGui::EndChild();
+}
+
+void App::zone_effect_lines(uint16_t z, float width) {
+  for (const wx_granted_info& g : game_.model(viewer_).zone_effects(z)) {
+    if (g.desc) rich_text(game_.db().desc_text(g.desc), width, IM_COL32(150, 200, 255, 255));
+    if (g.source_cid) ImGui::TextDisabled("  ← %s", game_.db().text_of(g.source_cid).name.c_str());
+  }
 }
 
 void App::draw_settings() {

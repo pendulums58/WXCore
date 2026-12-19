@@ -126,6 +126,7 @@ struct ActCtx {
   CardIdx as_card = kNoCard;  // Duel.UseAs: 이 동안의 효과는 그 카드의 효과(「センタールリグは…【歌のカケラ】を使用する」 WX26-CP1-101)
   std::string base_cost;  // 카드 밖의 감소까지 뺀 사용 코스트(Duel.GetUseCost)
   std::optional<std::string> use_cost;  // 선언 때 정한 사용 코스트(Duel.SetUseCost)
+  uint64_t zone_picks = 0;  // Duel.SelectZone으로 고른 존들(비트, 「シグニゾーン…を指定する」). 이 뒤에 등록하는 FIELD 효과에 존 꼬리표로 붙는다(3.46)
 };
 
 class Duel {
@@ -260,6 +261,8 @@ class Duel {
   uint32_t any_levels(CardIdx c);  // EFFECT_LANCER 등
 
   bool effect_live(const Effect& e) const;
+  // 그 존에 지금 걸린 효과: (만든 능력의 설명 번호, 그 카드 cid). 같은 능력이 만든 것은 하나로(wx_query_zone_effects, 3.46)
+  std::vector<std::pair<uint32_t, Cid>> zone_effects(int32_t zone);
   bool effect_suppressed(const Effect& e);
   uint32_t location_of(CardIdx c) const;
 

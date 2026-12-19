@@ -857,6 +857,8 @@ int d_SelectZone(lua_State* L) {
   r.cancelable = !d.chain.empty() && d.chain.back().cancelable;
   d.lua_request = std::move(r);
   d.lua_reply = [](lua_State* T, const Response& res) {
+    Duel& dd = D(T);
+    if (!dd.chain.empty() && res.picks[0] < 64) dd.chain.back().zone_picks |= uint64_t{1} << res.picks[0];
     lua_pushinteger(T, res.picks[0]);
     return 1;
   };

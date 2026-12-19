@@ -1100,6 +1100,8 @@ void Duel::note_maker(Effect& e) {
   e.made_by = chain.back().effect;
   e.made_turn = turn_count;
   e.made_desc = desc_of(e.made_by);
+  // 카드 하나에 거는 효과(SINGLE)는 존이 아니라 그 카드의 것이다
+  if (e.type & EFFECT_TYPE_FIELD) e.zone_tags = chain.back().zone_picks;
 }
 
 void Duel::grant_effect(EffectId id, CardIdx handler) {
@@ -1180,6 +1182,16 @@ bool Duel::effect_live(const Effect& e) const {
   }
   if (!e.printed && e.handler != kNoCard) return state.cards.get(e.handler).oid == e.bind_oid;
   return true;
+}
+
+std::vector<std::pair<uint32_t, Cid>> Duel::zone_effects(int32_t zone) {
+  std::vector<std::pair<uint32_t, Cid>> out;
+  effects.for_each([&](Effect& e) {
+    if (zone < 0 || zone >= 64 || !(e.zone_tags >> zone & 1) || !effect_live(e)) return;
+    const std::pair<uint32_t, Cid> g{e.made_desc, e.owner_card != kNoCard ? state.cards.get(e.owner_card).cid : 0};
+    if (std::find(out.begin(), out.end(), g) == out.end()) out.push_back(g);
+  });
+  return out;
 }
 
 // ── 조작 ──

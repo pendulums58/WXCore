@@ -652,6 +652,27 @@ int t_granted(lua_State* L) {
     }
   return 1;
 }
+// t:zone(p, "signi_left") → 존 번호(존 고르기 요청의 선택지 값)
+int t_zone(lua_State* L) {
+  D(L);
+  lua_pushinteger(L, static_cast<lua_Integer>(T(L).f.zone(player_arg(L, 2), luaL_checkstring(L, 3))));
+  return 1;
+}
+// t:zone_effects(p, "signi_left") → {{desc = …, cid = …}, …}(wx_query_zone_effects와 같은 계산)
+int t_zone_effects(lua_State* L) {
+  D(L);
+  const auto fx = D(L).zone_effects(static_cast<int32_t>(T(L).f.zone(player_arg(L, 2), luaL_checkstring(L, 3))));
+  lua_newtable(L);
+  for (size_t i = 0; i < fx.size(); ++i) {
+    lua_newtable(L);
+    lua_pushinteger(L, fx[i].first);
+    lua_setfield(L, -2, "desc");
+    lua_pushinteger(L, fx[i].second);
+    lua_setfield(L, -2, "cid");
+    lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+  }
+  return 1;
+}
 // t:card_state(c) → {flags = …, classes = {…}, lrig_types = {…}}(wx_query_card_state와 같은 계산)
 int t_card_state(lua_State* L) {
   const Duel::CardStateView v = D(L).card_state(card_arg(L, 2));
@@ -863,7 +884,7 @@ const luaL_Reg kMethods[] = {
     {"remove_zone", t_remove_zone}, {"reset_phase", t_reset_phase}, {"single", t_single}, {"grant", t_grant},
     {"field", t_field}, {"suppress", t_suppress}, {"copy", t_copy}, {"expect", t_expect},
     {"allow_logs", t_allow_logs}, {"undo", t_undo}, {"keyword", t_keyword}, {"cross", t_cross}, {"abilities", t_abilities}, {"granted", t_granted}, {"desc_text", t_desc_text}, {"has_script", t_has_script}, {"step", t_step}, {"script_cids", t_script_cids},
-    {"coins", t_coins}, {"bonds", t_bonds}, {"gain_bond", t_gain_bond}, {"subscribers", t_subscribers}, {"barrier", t_barrier}, {"card_state", t_card_state}, {"gain_barrier", t_gain_barrier}, {"add_subscribers", t_add_subscribers}, {"hand_limit", t_hand_limit}, {"add_coin", t_add_coin}, {"gate", t_gate}, {"place_gate", t_place_gate}, {"virus", t_virus}, {"place_virus", t_place_virus}, {"infected", t_infected}, {"remove_virus", t_remove_virus}, {"no", t_no}, {"deck_file", t_deck_file},
+    {"coins", t_coins}, {"bonds", t_bonds}, {"gain_bond", t_gain_bond}, {"subscribers", t_subscribers}, {"barrier", t_barrier}, {"card_state", t_card_state}, {"zone_effects", t_zone_effects}, {"zone", t_zone}, {"gain_barrier", t_gain_barrier}, {"add_subscribers", t_add_subscribers}, {"hand_limit", t_hand_limit}, {"add_coin", t_add_coin}, {"gate", t_gate}, {"place_gate", t_place_gate}, {"virus", t_virus}, {"place_virus", t_place_virus}, {"infected", t_infected}, {"remove_virus", t_remove_virus}, {"no", t_no}, {"deck_file", t_deck_file},
     {nullptr, nullptr}};
 
 struct Const {

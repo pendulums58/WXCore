@@ -108,6 +108,7 @@ void FieldModel::reset() {
   cards_.clear();
   granted_.clear();
   states_.clear();
+  zone_fx_.clear();
   game_ = wx_game_info{};
   game_.winner = 0xFF;
   players_[0] = players_[1] = wx_player_info{};
@@ -136,6 +137,11 @@ const wx_card_info* FieldModel::card(uint32_t handle) const {
 const std::vector<wx_granted_info>& FieldModel::granted(uint32_t handle) const {
   auto it = granted_.find(handle);
   return it == granted_.end() ? kNoGranted : it->second;
+}
+
+const std::vector<wx_granted_info>& FieldModel::zone_effects(uint16_t z) const {
+  auto it = zone_fx_.find(z);
+  return it == zone_fx_.end() ? kNoGranted : it->second;
 }
 
 const wx_card_state* FieldModel::state(uint32_t handle) const {
@@ -415,11 +421,23 @@ void FieldModel::parse_update(const uint8_t* p, size_t n) {
     for (uint32_t k = 0; k < st.n_lrig_types; ++k) st.lrig_types[k] = r.get(4);
     states_[h] = st;
   }
+  if (r.pos + 2 > r.n) return;  // 3.46 전 업데이트
+  const uint32_t nzf = r.get(2);
+  for (uint32_t i = 0; i < nzf; ++i) {
+    const uint16_t z = static_cast<uint16_t>(r.get(2));
+    std::vector<wx_granted_info> list(r.get(1));
+    for (auto& g : list) {
+      g.desc = r.get(4);
+      g.source_cid = r.get(4);
+    }
+    if (list.empty()) zone_fx_.erase(z);
+    else zone_fx_[z] = std::move(list);
+  }
 }
 
 std::vector<uint8_t> FieldModel::make_update(wx_duel* duel, uint8_t view, std::vector<uint16_t>* zone_fixes) const {
-  Out zones, gates, cards, grants, states;
-  uint32_t nz = 0, ng = 0, nc = 0, ngr = 0, nst = 0;
+  Out zones, gates, cards, grants, states, zfx;
+  uint32_t nz = 0, ng = 0, nc = 0, ngr = 0, nst = 0, nzf = 0;
   auto check_card = [&](uint32_t h) {
     wx_card_info now{};
     if (wx_query_card(duel, view, h, &now) != WX_OK) return;
@@ -472,6 +490,17 @@ std::vector<uint8_t> FieldModel::make_update(wx_duel* duel, uint8_t view, std::v
       gates.put(g, 1);
       ++ng;
     }
+    std::vector<wx_granted_info> fx(wx_query_zone_effects(duel, z, nullptr, 0));
+    wx_query_zone_effects(duel, z, fx.data(), fx.size());
+    if (!same_granted(fx, zone_effects(z))) {
+      zfx.put(z, 2);
+      zfx.put(static_cast<uint32_t>(std::min<size_t>(fx.size(), 255)), 1);
+      for (size_t i = 0; i < fx.size() && i < 255; ++i) {
+        zfx.put(fx[i].desc, 4);
+        zfx.put(fx[i].source_cid, 4);
+      }
+      ++nzf;
+    }
     std::vector<uint32_t> lh(wx_query_layers(duel, z, nullptr, nullptr, 0));
     wx_query_layers(duel, z, nullptr, lh.data(), lh.size());
     for (uint32_t s : lh) check_card(s);
@@ -497,7 +526,7 @@ std::vector<uint8_t> FieldModel::make_update(wx_duel* duel, uint8_t view, std::v
   };
   const bool players_same = same(0) && same(1);
   const bool game_same = g.turn_player == game_.turn_player && g.turn_count == game_.turn_count && g.phase == game_.phase;
-  if (!nz && !ng && !nc && !ngr && !nst && players_same && game_same) return {};
+  if (!nz && !ng && !nc && !ngr && !nst && !nzf && players_same && game_same) return {};
 
   Out o;
   o.put(0, 4);  // 크기(아래에서 채운다)
@@ -521,6 +550,9 @@ std::vector<uint8_t> FieldModel::make_update(wx_duel* duel, uint8_t view, std::v
   // 3.36: 카드 상태(끝에 덧붙임. 예전 클라이언트는 무시한다)
   o.put(nst, 2);
   o.b.insert(o.b.end(), states.b.begin(), states.b.end());
+  // 3.46: 존에 걸린 효과(끝에 덧붙임)
+  o.put(nzf, 2);
+  o.b.insert(o.b.end(), zfx.b.begin(), zfx.b.end());
   const uint32_t size = static_cast<uint32_t>(o.b.size() - 4);
   for (int i = 0; i < 4; ++i) o.b[i] = static_cast<uint8_t>(size >> (8 * i));
   return o.b;
