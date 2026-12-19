@@ -258,13 +258,12 @@ bool App::ed_export_image(std::string& out_path) {
   return ok;
 }
 
-std::string App::ed_recipe_text() {
-  wxtest::DeckFile d = ed_.deck;
+std::string App::ed_recipe_text(wxtest::DeckFile d, const std::string& name) {
   ed_order(d);
   int lb = 0;
   for (wx::Cid c : d.main)
     if (const wxtest::CardEntry* e = db_.entry(c); e && e->life_burst) ++lb;
-  std::string out = std::string(ed_.name) + "\n" + kFormatLabels[format_index(d.format)] + "\n";
+  std::string out = name + "\n" + kFormatLabels[format_index(d.format)] + "\n";
   char buf[256];
   for (bool lrig : {true, false}) {
     if (lrig) std::snprintf(buf, sizeof buf, wxstr(1071), d.lrig.size());

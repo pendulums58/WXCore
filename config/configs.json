@@ -22,9 +22,9 @@
       "name": "공식 카드 그림"
     },
     {
-      "url": "https://wxcore-relay.batorupath.workers.dev/decks",
-      "type": "decks",
-      "name": "덱 보관함"
+      "url": "https://wxcore-relay.batorupath.workers.dev/board",
+      "type": "board",
+      "name": "덱 게시판"
     }
   ]
 }

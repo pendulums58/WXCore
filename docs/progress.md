@@ -352,7 +352,7 @@ Copilot 점검 보고서를 검증해 맞는 것만 고쳤다. 틀려서 안 한
 | G3 | 방어 위기 집계(사용자 2026-12-15: 「2면 막아야 하는데 1번만 쓰고 만다」를 학습으로 고칠 수 있나 → 먼저 센다). `wx_runner --ai` 끝에 한 줄: 상대 어택 페이즈의 행동 선택에서 상대가 칠 수 있는 수(업이고 정면이 빈 시그니 + 업 센터 루리그) > 내 라이프인 위기 수, 그중 「끝」을 고른 수를 가리지 않은 사용(아츠·스펠·피스)이 남음(그 턴에 짐)·모두 가려짐(반복 막기·가드)·사용 없음으로, 이번 턴에 이미 쓰고 끝낸 수. 비교(--*-ab)면 비교하는 자리만. `nn/ppo.py` 평가(손 규칙 AI 상대)마다 log.md 「방어 위기 「끝」」 칸(학습 앱 PPO 보고서). 한계: 아츠가 그 위기를 실제로 막는지·가드 카드는 보지 않는다(의심 장면의 상한) | 완료 |
 | G4 | 1.0.0 전 점검(2026-12-15): 「コストを支払わずに」 사용에서 선언으로 늘어난 코스트를 낼 수 없으면 쓰지 않게(셀프 플레이 판 멈춤, WX19-002 FAQ 1). 점검 대전 구축덱 풀 신경망끼리 3000판·손 규칙 AI끼리 3000판·fuzz 2000판 실패 0. 케이스 +1 | 완료 |
 | G5 | 중계 서버(사용자 결정 2026-12-15: 비공개 카드 DB·그림을 불특정 다수에게 토큰 없이). `relay/worker.js`(Cloudflare Worker `wxcore-relay`, https://wxcore-relay.batorupath.workers.dev): 초대 코드(비밀값 INVITE_CODES, {"코드": "이름"})를 Basic(git)·Bearer(그림)로 확인하고 비밀값 GITHUB_TOKEN(본계정 세분화 토큰, 두 저장소 Contents 읽기 전용)으로 바꿔 전달. git은 WXCore_CardDB 받기(upload-pack)만, 그림은 /pics/<cid>.jpg → WXCore_Pics raw. 클라이언트: configs.json의 카드 DB·그림 주소를 중계로, 설정 주소가 바뀌면 받은 저장소의 원격 주소도 바꾼다(케이스), 토큰 칸 안내에 초대 코드. 무료 요금제 하루 10만 요청(그림 한 장 = 1). 올리기 도구(push_carddb·push_pics)는 그대로 GitHub로 | 완료 |
-| G6 | 덱 보관함(사용자 결정 2026-12-19: 구글 계정 연동 대신 중계 서버에 초대 코드별로). Worker `/decks` + KV `DECKS`(id 481cd228…), 덱 편집기 「덱 보관함」 창(올리기·목록·받기·지우기), `configs.json` urls `type: decks`, `Updater::download`에 PUT·DELETE. 설계 문서 「덱 보관함」 | 완료 |
+| G6 | 덱 보관함 → 덱 게시판(사용자 결정 2026-12-19: 대부분 같은 초대 코드를 써서 개인 보관함이 아니라 공유 게시판으로. 글 = 덱 + 제목·설명 + 추천, 주인은 닉네임 + 비밀번호, 1.0.17의 보관함은 게시판으로 대체). Worker `/board` + D1 `wxcore-board`(`relay/schema.sql`), `frame/deck_board.*`(통신)·`frame/board_view.cpp`(창), `Updater::download`에 POST·PUT·DELETE와 4xx 본문 받기. 비밀값 ADMIN_CODE는 사용자가 넣는다. 설계 문서 「덱 게시판」 | 완료 |
 
 ## 결정 기록
 

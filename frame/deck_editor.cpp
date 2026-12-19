@@ -10,7 +10,6 @@
 #include <cfloat>
 #include <cstring>
 #include <filesystem>
-#include <fstream>
 #include <map>
 #include <set>
 
@@ -290,12 +289,8 @@ void App::ed_toolbar() {
   ImGui::BeginDisabled(ed_.file < 0);
   if (ImGui::Button(wxstr(1087))) ed_.ask = "delete";
   ImGui::EndDisabled();
-  flow(wxstr(1705));
-  if (ImGui::Button(wxstr(1705))) {
-    ed_.ask = "cloud";
-    ed_.cloud_delete.clear();
-    deck_cloud_.send("GET");
-  }
+  flow(wxstr(1733));
+  if (ImGui::Button(wxstr(1733))) board_open();
 #ifndef __ANDROID__  // shortcut: 폰은 저장한 그림을 꺼낼 길이 없어 뺐다. 필요하면 공유 인텐트로
   flow(wxstr(1676));
   if (ImGui::Button(wxstr(1676))) ed_.ask = "image";
@@ -350,7 +345,7 @@ void App::ed_toolbar() {
 #endif
   flow(wxstr(1686));
   if (ImGui::Button(wxstr(1686))) {
-    ImGui::SetClipboardText(ed_recipe_text().c_str());
+    ImGui::SetClipboardText(ed_recipe_text(ed_.deck, ed_.name).c_str());
     ed_.message = wxstr(1687);
   }
   ImGui::SameLine();
@@ -386,10 +381,7 @@ void App::ed_dialogs() {
     if (ImGui::Button(wxstr(1077))) ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
   }
-  if (ImGui::BeginPopup("cloud")) {
-    ed_cloud_dialog();
-    ImGui::EndPopup();
-  }
+  board_dialog();
   ed_image_dialog();
   // 저장 안 한 변경이 있을 때 넘어가기
   if (ed_.pending_file != -2) ImGui::OpenPopup("discard");
@@ -411,68 +403,6 @@ void App::ed_dialogs() {
     }
     ImGui::EndPopup();
   }
-}
-
-// 덱 보관함: 지금 덱 올리기, 서버의 덱 목록(받기·지우기). 같은 초대 코드면 PC·폰이 같은 보관함을 본다
-void App::ed_cloud_dialog() {
-  const bool busy = deck_cloud_.busy();
-  const std::string cur = ed_.file >= 0 && ed_.file < static_cast<int>(decks_.size()) ? decks_[ed_.file] : "";
-  auto path = [](const std::string& stem) { return wxtest::data_dir() + "/decks/" + stem + ".json"; };
-  ImGui::BeginDisabled(busy || cur.empty() || ed_.dirty);
-  if (ImGui::Button(wxstr(1704))) {
-    std::string text;
-    if (wxtest::read_deck_text(path(cur), text)) deck_cloud_.send("PUT", cur, text);
-    else ed_.message = wxstr(1097) + cur;
-  }
-  ImGui::EndDisabled();
-  ImGui::SameLine();
-  ImGui::BeginDisabled(busy);
-  if (ImGui::Button(wxstr(1644))) deck_cloud_.send("GET");
-  ImGui::EndDisabled();
-  if (cur.empty() || ed_.dirty) ImGui::TextDisabled(wxstr(1703));
-  if (busy) ImGui::TextDisabled(wxstr(1702));
-  else if (const std::string m = deck_cloud_.message(); !m.empty()) ImGui::TextColored(ImVec4(1, 0.5f, 0.4f, 1), "%s", m.c_str());
-  ImGui::Separator();
-  if (!deck_cloud_.loaded()) return;
-  const DeckList list = deck_cloud_.decks();
-  if (list.empty()) ImGui::TextDisabled(wxstr(1701));
-  ImGui::BeginChild("##cloud_list", ImVec2(px(460), px(std::min<float>(360, 44.0f * list.size() + 8))));
-  for (int i = 0; i < static_cast<int>(list.size()); ++i) {
-    const auto& [name, text] = list[i];
-    ImGui::PushID(i);
-    const bool local = std::find(decks_.begin(), decks_.end(), name) != decks_.end();
-    ImGui::BeginDisabled(busy);
-    if (ImGui::Button(local ? wxstr(1700) : wxstr(1669))) {
-      std::string stem = name;  // 서버도 막지만 파일 이름에 못 쓰는 글자는 한 번 더 _로
-      for (char& c : stem)
-        if (std::strchr("\\/:*?\"<>|", c)) c = '_';
-      std::ofstream f(path(stem), std::ios::binary | std::ios::trunc);
-      f << text;
-      if (f.close(); !f) {
-        ed_.message = wxstr(1095) + stem;
-      } else {
-        reload_deck_list();
-        if (stem == cur && !ed_.dirty)  // 열어 둔 덱을 덮었으면 다시 읽는다
-          ed_load(static_cast<int>(std::find(decks_.begin(), decks_.end(), stem) - decks_.begin()));
-        ed_.message = wxstr(1699) + stem + ".json";
-      }
-    }
-    ImGui::SameLine();
-    const bool armed = ed_.cloud_delete == name;
-    if (ImGui::Button(armed ? wxstr(1698) : wxstr(1080))) {
-      if (armed) deck_cloud_.send("DELETE", name), ed_.cloud_delete.clear();
-      else ed_.cloud_delete = name;
-    }
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::TextUnformatted(name.c_str());
-    if (local) {
-      ImGui::SameLine();
-      ImGui::TextDisabled(wxstr(1697));
-    }
-    ImGui::PopID();
-  }
-  ImGui::EndChild();
 }
 
 // 레벨 0 루리그의 시작 자리 고르기: PC는 메뉴 항목, 세로 화면(카드 창)은 나란한 버튼

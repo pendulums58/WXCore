@@ -231,7 +231,7 @@ void Updater::remove_old_files(const std::string& dir) {
 
 bool Updater::download(const std::string& url, std::vector<uint8_t>& out, std::string& err, std::atomic<int>* percent,
                        const std::atomic<bool>* stop, const std::string& header, long* status, const char* method,
-                       const std::string* body) {
+                       const std::string* body, bool fail_on_error) {
   static bool inited = (curl_global_init(CURL_GLOBAL_DEFAULT), true);
   (void)inited;
   CURL* c = curl_easy_init();
@@ -251,7 +251,7 @@ bool Updater::download(const std::string& url, std::vector<uint8_t>& out, std::s
 #endif
   curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);  // GitHub 릴리즈는 다른 주소로 넘긴다
   curl_easy_setopt(c, CURLOPT_USERAGENT, "WXCore-updater");
-  curl_easy_setopt(c, CURLOPT_FAILONERROR, 1L);
+  curl_easy_setopt(c, CURLOPT_FAILONERROR, fail_on_error ? 1L : 0L);
   curl_easy_setopt(c, CURLOPT_PROTOCOLS_STR, "https");
   curl_easy_setopt(c, CURLOPT_REDIR_PROTOCOLS_STR, "https");
   curl_easy_setopt(c, CURLOPT_MAXREDIRS, 10L);

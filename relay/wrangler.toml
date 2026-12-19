@@ -4,7 +4,9 @@ name = "wxcore-relay"
 main = "worker.js"
 compatibility_date = "2026-10-01"
 
-# 덱 보관함(worker.js decks). 만든 것: npx wrangler kv namespace create DECKS
-[[kv_namespaces]]
-binding = "DECKS"
-id = "481cd228094742b48e8325c5b692a63f"
+# 덱 게시판(worker.js board, 표는 schema.sql). 만든 것: npx wrangler d1 create wxcore-board
+# 표 만들기: npx wrangler d1 execute wxcore-board --remote --file schema.sql (로컬 시험은 --local)
+[[d1_databases]]
+binding = "BOARD"
+database_name = "wxcore-board"
+database_id = "b968e86c-c965-4836-8d64-e7bb293ade53"

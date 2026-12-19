@@ -3,7 +3,8 @@
 #include <fstream>
 
 #include "auth.h"
-#include "deck_cloud.h"
+#include "deck_board.h"
+#include "json.h"
 #include "pic_downloader.h"
 #include "test.h"
 
@@ -83,18 +84,32 @@ TEST_CASE("pics: configs.json의 urls에서 그림 주소를 읽는다(https·{c
   CHECK(wxframe::pic_url("https://x/pics/{cid}.jpg", "123_2") == "https://x/pics/123_2.jpg");
 }
 
-TEST_CASE("decks: 덱 보관함 주소(urls의 type \"decks\", https만)와 서버 응답(이름 → 덱 파일 내용)", "설계: 덱 보관함") {
-  const fs::path file = fs::temp_directory_path() / "wx_deck_cloud_config.json";
+TEST_CASE("board: 덱 게시판 주소(urls의 type \"board\", https만), 서버 응답 읽기, 보낼 JSON 문자열", "설계: 덱 게시판") {
+  const fs::path file = fs::temp_directory_path() / "wx_board_config.json";
   std::ofstream(file, std::ios::binary) << R"({"urls": [{"url": "https://x/{cid}.jpg", "type": "pic"},
-    {"url": "http://x/decks", "type": "decks"}, {"url": "https://relay.example/decks", "type": "decks"}]})";
-  CHECK(wxframe::deck_cloud_url(file.string()) == "https://relay.example/decks");
+    {"url": "http://x/board", "type": "board"}, {"url": "https://relay.example/board", "type": "board"}]})";
+  CHECK(wxframe::board_url(file.string()) == "https://relay.example/board");
   std::ofstream(file, std::ios::binary) << R"({"urls": []})";
-  CHECK(wxframe::deck_cloud_url(file.string()).empty());
+  CHECK(wxframe::board_url(file.string()).empty());
   fs::remove(file);
-  wxframe::DeckList list;
-  const std::string reply = R"({"내 덱": "{\"name\":\"내 덱\",\"main\":[]}", "bad": 3})";  // 매크로 안의 원시 문자열은 MSVC가 못 읽는다
-  const std::string deck = R"({"name":"내 덱","main":[]})";
-  CHECK(wxframe::parse_deck_list(reply, list));
-  CHECK(list.size() == 1 && list[0].first == "내 덱" && list[0].second == deck);
-  CHECK(!wxframe::parse_deck_list("[]", list) && !wxframe::parse_deck_list("oops", list));
+  std::vector<wxframe::BoardPost> posts;
+  bool more = false;
+  const std::string list = R"({"posts": [{"id": 3, "title": "적 덱", "author": "시안", "format": "diva", "likes": 2, "created": 1797678679},
+    {"title": "id 없음"}], "more": true})";
+  CHECK(wxframe::parse_board_list(list, posts, more));
+  CHECK(posts.size() == 1 && posts[0].id == 3 && posts[0].title == "적 덱" && posts[0].likes == 2 && more);
+  CHECK(!wxframe::parse_board_list(R"({"error": "x"})", posts, more));
+  wxframe::BoardPost post;
+  const std::string one = R"({"id": 3, "title": "t", "author": "a", "format": "key", "body": "줄1\n줄2", "deck": "{\"main\":[]}", "likes": 0})";
+  CHECK(wxframe::parse_board_post(one, post));
+  CHECK(post.body == "줄1\n줄2" && post.deck == R"({"main":[]})" && post.format == "key");
+  CHECK(wxframe::board_error(R"({"error": "비밀번호가 틀림"})") == "비밀번호가 틀림");
+  CHECK(wxframe::board_error(R"({"id": 1})").empty());
+  // 보낼 때: 따옴표·역슬래시·줄 바꿈은 이스케이프, 다른 제어 문자는 뺀다. 되읽으면 같다(탭 제외)
+  const std::string text = "a\"b\\c\n\td";
+  const std::string quoted = wxframe::json_quote(text);
+  const std::string expected = R"("a\"b\\c\nd")";  // 매크로 안의 원시 문자열은 MSVC가 못 읽는다
+  CHECK(quoted == expected);
+  wxtest::Json j;
+  CHECK(wxtest::parse_json(quoted, j) && j.str() && *j.str() == "a\"b\\c\nd");
 }
