@@ -576,7 +576,7 @@ void App::draw_room(ImVec2 size) {
   }
   // 관전자
   const size_t watchers = room.spectators.size() + (room.host_watching && !room.dedicated ? 1 : 0);
-  ImGui::SeparatorText((wxstr(1278) + std::to_string(watchers) + wxstr(1143)).c_str());
+  ImGui::SeparatorText(wxstr_n(1278, watchers).c_str());
   if (room.host_watching && !room.dedicated) ImGui::BulletText(wxstr(1277), room.host_name.c_str(), hosting ? wxstr(1122) : "");
   for (size_t i = 0; i < room.spectators.size(); ++i) {
     ImGui::BulletText("%s", room.spectators[i].c_str());

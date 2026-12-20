@@ -723,9 +723,9 @@ void App::player_panel(int p, ImVec2 lo, ImVec2 hi, int life) {
   if (const uint32_t lb = m.barrier(p, 1)) badges.push_back({"ル", IM_COL32(120, 90, 200, 255), lb, wxstr(1582) + std::to_string(lb)});
   if (const uint32_t lv = m.barrier(p, 2)) badges.push_back({"コ", IM_COL32(210, 130, 60, 255), lv, wxstr(1573) + std::to_string(lv)});
   if (m.used(p, FieldModel::kUsedSubscribers))
-    badges.push_back({"登", IM_COL32(170, 150, 70, 255), info.subscribers, wxstr(1148) + std::to_string(info.subscribers) + wxstr(1147)});
+    badges.push_back({"登", IM_COL32(170, 150, 70, 255), info.subscribers, wxstr_n(1148, info.subscribers)});
   if (const auto& bonds = m.bonds(p); !bonds.empty()) {
-    std::string tip = "絆 " + std::to_string(bonds.size()) + wxstr(1143);
+    std::string tip = "絆 " + wxstr_n(1143, bonds.size());
     for (const wx::Cid b : bonds) tip += "\n " + game_.db().text_of(b).name;
     badges.push_back({"絆", IM_COL32(200, 90, 140, 255), static_cast<uint32_t>(bonds.size()), tip});
   }

@@ -813,12 +813,12 @@ LogLine Game::describe(int view, const uint8_t* m, size_t len) {
       return l;
     case WX_MSG_COIN: {
       l.who = static_cast<int>(r.get(1));
-      l.text = wxstr(1233) + std::to_string(r.get(1)) + wxstr(1000);
+      l.text = wxstr_n(1233, r.get(1));
       return l;
     }
     case WX_MSG_SUBSCRIBERS: {
       l.who = static_cast<int>(r.get(1));
-      l.text = wxstr(1148) + std::to_string(r.get(4)) + wxstr(1147);
+      l.text = wxstr_n(1148, r.get(4));
       return l;
     }
     case WX_MSG_MARKER: {

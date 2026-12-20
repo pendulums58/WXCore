@@ -986,9 +986,9 @@ void App::ed_result_list() {
       // 코드번호(cid)는 설정에서 켰을 때만
       std::string tag = show_cid_ ? "[" + std::to_string(e->cid) + "]" : std::string();
       if (const int n = db_.print_count(cid); n > 1) {
-        std::string prints = wxstr(1028);  // 「  일러 」
+        std::string prints = wxstr_n(1028, n);  // 「  일러 N종」
         if (tag.empty()) prints.erase(0, prints.find_first_not_of(' '));
-        tag += prints + std::to_string(n) + wxstr(1027);
+        tag += prints;
       }
       dl->AddText(ImVec2(tx, a.y + 4 + (ImGui::GetFontSize() + 2) * 2), IM_COL32(110, 118, 140, 255), tag.c_str());
       ImGui::PopID();

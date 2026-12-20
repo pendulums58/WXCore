@@ -140,7 +140,7 @@ void App::ai_explain(int seat, const Request& r) {
         line += buf;
       }
   }
-  if (rows.size() > kShow) line += wxstr(1001) + std::to_string(rows.size()) + wxstr(1000);
+  if (rows.size() > kShow) line += wxstr_n(1001, rows.size());
   chat_view_.push_back({"AI P" + std::to_string(seat + 1), line});
 }
 

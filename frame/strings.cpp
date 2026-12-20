@@ -103,6 +103,12 @@ const char* wxstr(int id) {
   return s.c_str();
 }
 
+std::string wxstr_n(int id, long long n) {
+  std::string s = wxstr(id);
+  if (const size_t at = s.find("%d"); at != std::string::npos) s.replace(at, 2, std::to_string(n));
+  return s;
+}
+
 std::string wxretry(int code, int arg) {
   const auto& m = table().retry;
   auto it = m.find(code);
