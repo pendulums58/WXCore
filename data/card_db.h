@@ -58,7 +58,7 @@ class CardDb {
   void close_all();  // 다시 열기 전에(저장소가 갱신됐을 때)
   bool is_open() const { return !dbs_.empty(); }
   // 표시 언어("ko"·"ja"). 열기 전에 정한다. ja면 DB 대신 같은 폴더의 lang/ja/<같은 이름>(있으면)을 열고, 텍스트·클래스 이름도 일본어를 먼저
-  void set_language(const std::string& lang) { lang_ = lang == "ja" ? "ja" : "ko"; }
+  void set_language(const std::string& lang) { lang_ = lang == "ko" ? "ko" : "ja"; }  // shortcut: 영어(en)는 영어 카드 DB가 없어 일본어판을 쓴다. 영어 DB를 만들면 en을 따로
   const std::string& language() const { return lang_; }
   const std::vector<std::string>& paths() const { return paths_; }
   const std::string& error() const { return error_; }

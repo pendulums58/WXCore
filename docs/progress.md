@@ -353,6 +353,7 @@ Copilot 점검 보고서를 검증해 맞는 것만 고쳤다. 틀려서 안 한
 | G4 | 1.0.0 전 점검(2026-12-15): 「コストを支払わずに」 사용에서 선언으로 늘어난 코스트를 낼 수 없으면 쓰지 않게(셀프 플레이 판 멈춤, WX19-002 FAQ 1). 점검 대전 구축덱 풀 신경망끼리 3000판·손 규칙 AI끼리 3000판·fuzz 2000판 실패 0. 케이스 +1 | 완료 |
 | G5 | 중계 서버(사용자 결정 2026-12-15: 비공개 카드 DB·그림을 불특정 다수에게 토큰 없이). `relay/worker.js`(Cloudflare Worker `wxcore-relay`, https://wxcore-relay.batorupath.workers.dev): 초대 코드(비밀값 INVITE_CODES, {"코드": "이름"})를 Basic(git)·Bearer(그림)로 확인하고 비밀값 GITHUB_TOKEN(본계정 세분화 토큰, 두 저장소 Contents 읽기 전용)으로 바꿔 전달. git은 WXCore_CardDB 받기(upload-pack)만, 그림은 /pics/<cid>.jpg → WXCore_Pics raw. 클라이언트: configs.json의 카드 DB·그림 주소를 중계로, 설정 주소가 바뀌면 받은 저장소의 원격 주소도 바꾼다(케이스), 토큰 칸 안내에 초대 코드. 무료 요금제 하루 10만 요청(그림 한 장 = 1). 올리기 도구(push_carddb·push_pics)는 그대로 GitHub로 | 완료 |
 | G6 | 덱 보관함 → 덱 게시판(사용자 결정 2026-12-19: 대부분 같은 초대 코드를 써서 개인 보관함이 아니라 공유 게시판으로. 글 = 덱 + 제목·설명 + 추천, 주인은 닉네임 + 비밀번호, 1.0.17의 보관함은 게시판으로 대체). Worker `/board` + D1 `wxcore-board`(`relay/schema.sql`), `frame/deck_board.*`(통신)·`frame/board_view.cpp`(창), `Updater::download`에 POST·PUT·DELETE와 4xx 본문 받기. 비밀값 ADMIN_CODE는 사용자가 넣는다. 설계 문서 「덱 게시판」 | 완료 |
+| G7 | 영어 로케일(사용자 2026-12-20: 「영어 지원도 할 생각. 카드 DB는 당장 갱신 안 해도」). `lang/en/strings.conf`(프레임 블록 729줄, 화면 문구·거부 사유), 설정 「언어」에 English(1736). 카드 텍스트·클래스 이름·아이콘은 영어판이 없어 일본어판을 쓰고(`CardDb::set_language`가 en → ja), 글꼴도 일본어 먼저. 케이스: 일본어판 대조 케이스를 영어판에도 | 완료 |
 
 ## 결정 기록
 

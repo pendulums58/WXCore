@@ -93,7 +93,7 @@ void load_fonts(ImGuiIO& io, float size, float em, const std::string& text) {
   // ImGui(stb_truetype)가 못 읽고, 제조사마다 이름과 담긴 글자가 다르다. ❤처럼 Noto에 없는 기호만 기기에서 채운다
   const std::string dir = wxtest::data_dir() + "/fonts/";
   std::vector<std::string> files = {dir + "NotoSansKR-Regular.otf", dir + "NotoSansJP-Regular.otf"};
-  if (wxstr_language() == "ja") std::swap(files[0], files[1]);
+  if (wxstr_language() != "ko") std::swap(files[0], files[1]);
   files.push_back("/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf");
   ImFont* noto = nullptr;
   for (const std::string& f : files) {
@@ -117,7 +117,7 @@ void load_fonts(ImGuiIO& io, float size, float em, const std::string& text) {
   const char* jp[] = {"C:/Windows/Fonts/meiryo.ttc", "C:/Windows/Fonts/YuGothM.ttc", "C:/Windows/Fonts/msgothic.ttc"};
   // 일본어 화면이면 일본어 글꼴을 먼저(맑은 고딕의 가나는 폭이 넓어 글자 사이가 벌어져 보인다)
   std::vector<const char*> first(std::begin(ko), std::end(ko)), second(std::begin(jp), std::end(jp));
-  if (wxstr_language() == "ja") std::swap(first, second);
+  if (wxstr_language() != "ko") std::swap(first, second);
   ImFont* base = nullptr;
   for (const char* f : first)
     if (std::filesystem::exists(f)) {

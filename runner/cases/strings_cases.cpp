@@ -92,7 +92,7 @@ TEST_CASE("응답 거부 사유: 모든 WX_RETRY_*에 !retry 문장이 있고 %d
   CHECK(wxretry(WX_RETRY_GUARD_PER, 3) == "가드 한 번에 3장을 버려야 함");
 }
 
-TEST_CASE("strings.conf 일본어판: 모든 번호가 ko에 있고 서식(%s·%d·이스케이프)과 앞뒤 공백이 같다", "결정 2026-12-13: 표시 언어 설정") {
+TEST_CASE("strings.conf 일본어판·영어판: 모든 번호가 ko에 있고 서식(%s·%d·이스케이프)과 앞뒤 공백이 같다", "결정 2026-12-13: 표시 언어 설정") {
   // 번호 → 문장(!system·!retry). ko에 새로 생긴 번호가 ja에 없으면 ko를 쓰므로 그건 괜찮다
   auto read = [](const char* lang) {
     std::map<std::string, std::string> out;
@@ -112,14 +112,17 @@ TEST_CASE("strings.conf 일본어판: 모든 번호가 ko에 있고 서식(%s·%
     for (std::sregex_iterator it(s.begin(), s.end(), re), end; it != end; ++it) m += it->str();
     return m;
   };
-  const auto ko = read("ko"), ja = read("ja");
-  CHECK(ja.size() > 600);
+  const auto ko = read("ko");
   int bad = 0;
-  for (const auto& [key, text] : ja) {
-    auto it = ko.find(key);
-    const bool ok = it != ko.end() && marks(it->second) == marks(text) && (it->second.front() == ' ') == (text.front() == ' ') &&
-                    (it->second.back() == ' ') == (text.back() == ' ');
-    if (!ok && ++bad <= 5) std::printf("    %s: %s\n", key.c_str(), text.c_str());
+  for (const char* lang : {"ja", "en"}) {
+    const auto tr = read(lang);
+    CHECK(tr.size() > 600);
+    for (const auto& [key, text] : tr) {
+      auto it = ko.find(key);
+      const bool ok = it != ko.end() && marks(it->second) == marks(text) && (it->second.front() == ' ') == (text.front() == ' ') &&
+                      (it->second.back() == ' ') == (text.back() == ' ');
+      if (!ok && ++bad <= 5) std::printf("    %s %s: %s\n", lang, key.c_str(), text.c_str());
+    }
   }
   CHECK(bad == 0);
 }

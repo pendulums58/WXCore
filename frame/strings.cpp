@@ -26,7 +26,7 @@ std::string& language() {
     ss << f.rdbuf();
     wxtest::Json j;
     if (wxtest::parse_json(ss.str(), j) && j.obj())
-      if (const wxtest::Json* v = j.get("language"); v && v->str() && *v->str() == "ja") return std::string("ja");
+      if (const wxtest::Json* v = j.get("language"); v && v->str() && (*v->str() == "ja" || *v->str() == "en")) return *v->str();
     return std::string("ko");
   }();
   return lang;

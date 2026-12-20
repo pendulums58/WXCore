@@ -115,7 +115,7 @@ void App::load_settings() {
   if (const wxtest::Json* v = j.get("avatar"); v && v->str()) avatar_ = *v->str();
   if (const wxtest::Json* v = j.get("sd"); v && v->str()) sd_ = *v->str();
   if (const wxtest::Json* v = j.get("theme_color"); v && v->num()) theme::set_accent(static_cast<int>(*v->num()));
-  if (const wxtest::Json* v = j.get("language"); v && v->str()) lang_ = *v->str() == "ja" ? "ja" : "ko";
+  if (const wxtest::Json* v = j.get("language"); v && v->str()) lang_ = *v->str() == "ja" || *v->str() == "en" ? *v->str() : "ko";
 }
 
 void App::save_settings() {
@@ -180,19 +180,19 @@ void App::draw_display_settings() {
     }
     // 표시 언어: 카드 텍스트(언어별 DB)·클래스 이름·아이콘 그림. DB를 다시 읽어야 해서 다시 켜야 바뀐다
     {
-      static const char* const kLang[] = {"ko", "ja"};
-      static const int kLangName[] = {1610, 1611};
-      const int cur = lang_ == "ja" ? 1 : 0;
+      static const char* const kLang[] = {"ko", "ja", "en"};
+      static const int kLangName[] = {1610, 1611, 1736};
+      const int cur = lang_ == "ja" ? 1 : lang_ == "en" ? 2 : 0;
       ImGui::SetNextItemWidth(160 * theme::unit());
       if (ImGui::BeginCombo(wxstr(1609), wxstr(kLangName[cur]))) {
-        for (int i = 0; i < 2; ++i)
+        for (int i = 0; i < 3; ++i)
           if (row(wxstr(kLangName[i]), i == cur) && i != cur) {
             lang_ = kLang[i];
             changed = true;
           }
         ImGui::EndCombo();
       }
-      if (lang_ != db_.language()) {
+      if (lang_ != wxstr_language()) {
         ImGui::SameLine();
         ImGui::TextDisabled("%s", wxstr(1612));
       }
