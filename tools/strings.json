@@ -1500,6 +1500,9 @@
     ],
     "ko": [
       "【자】：어택 페이즈 개시 시, 당신이 《무》《무》를 지불하지 않는 한, 이 시그니를 배니시한다."
+    ],
+    "en": [
+      "【Auto】: At the beginning of the attack phase, banish this SIGNI unless you pay 《Colorless》《Colorless》."
     ]
   },
   "5010": {
@@ -1726,6 +1729,9 @@
     ],
     "ko": [
       "【자】《턴 1회》：이 루리그가 어택했을 때, 상대의 시그니 1체를 대상으로 하여, 그것을 트래시에 둔다."
+    ],
+    "en": [
+      "【Auto】《1/Turn》: When this LRIG attacks, target 1 of your opponent's SIGNI. Put it into the trash."
     ]
   },
   "5220": {
@@ -1990,6 +1996,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 어택했을 때, 상대의 파워 12000 이하인 시그니 1체를 대상으로 하여, 그것을 배니시한다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, target 1 of your opponent's SIGNI with power 12000 or less. Banish it."
     ]
   },
   "5386": {
@@ -2020,6 +2029,12 @@
       "상대의 덱",
       "패에 넣는다",
       "장에 낸다"
+    ],
+    "en": [
+      "Your deck",
+      "Your opponent's deck",
+      "Add it to your hand",
+      "Put it onto the field"
     ]
   },
   "5399": {
@@ -2118,6 +2133,10 @@
     "ko": [
       "《청》을 지불한다",
       "《흑》을 지불한다"
+    ],
+    "en": [
+      "Pay 《Blue》",
+      "Pay 《Black》"
     ]
   },
   "3986": {
@@ -2714,6 +2733,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 어택했을 때, 파워가 이 시그니의 파워의 절반 이하인 상대의 시그니 1체를 대상으로 하여, 그것을 배니시한다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, target 1 of your opponent's SIGNI with power equal to or less than half of this SIGNI's power. Banish it."
     ]
   },
   "3360": {
@@ -2722,6 +2744,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 배틀로 시그니 1체를 배니시했을 때, 이 시그니를 업하고, 턴 종료 시까지 이 시그니는 능력을 잃는다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI banishes 1 SIGNI in battle, up this SIGNI, and until end of turn, this SIGNI loses its abilities."
     ]
   },
   "3378": {
@@ -2730,6 +2755,9 @@
     ],
     "ko": [
       "【상】：상대는 중앙 시그니 존에 있는 시그니로 어택할 수 없다."
+    ],
+    "en": [
+      "【Constant】: Your opponent cannot attack with SIGNI in the center SIGNI Zone."
     ]
   },
   "3382": {
@@ -2738,6 +2766,9 @@
     ],
     "ko": [
       "【상】：당신의 패가 2장 이하인 한, 이 시그니는 【더블 크러시】를 얻는다."
+    ],
+    "en": [
+      "【Constant】: As long as you have 2 or less cards in your hand, this SIGNI gains 【Double Crush】."
     ]
   },
   "3383": {
@@ -2746,6 +2777,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 어택했을 때, 상대는 【시그니 배리어】 1개를 잃는다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, your opponent loses 1 【SIGNI Barrier】."
     ]
   },
   "3396": {
@@ -2754,6 +2788,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 어택했을 때, 상대의 파워 8000 이하인 시그니 1체를 대상으로 하여, 그것을 패로 되돌린다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, target 1 of your opponent's SIGNI with power 8000 or less. Return it to its owner's hand."
     ]
   },
   "3401": {
@@ -2762,6 +2799,9 @@
     ],
     "ko": [
       "【상】：당신의 패가 2장 이하인 한, 이 시그니는 【어새신】을 얻는다."
+    ],
+    "en": [
+      "【Constant】: As long as you have 2 or less cards in your hand, this SIGNI gains 【Assassin】."
     ]
   },
   "3407": {
@@ -2770,6 +2810,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 어택했을 때, 상대의 시그니 1체를 대상으로 하여, 상대가 패를 2장 버리지 않는 한, 그것을 배니시한다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, target 1 of your opponent's SIGNI. Banish it unless your opponent discards 2 cards."
     ]
   },
   "3413": {
@@ -2778,6 +2821,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 어택했을 때, 파워가 이 시그니의 파워의 절반 이하인 상대의 시그니 1체를 대상으로 하여, 그것을 배니시한다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, target 1 of your opponent's SIGNI with power equal to or less than half of this SIGNI's power. Banish it."
     ]
   },
   "3424": {
@@ -2786,6 +2832,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 어택했을 때, 이 시그니를 업하고, 턴 종료 시까지 이 시그니는 능력을 잃는다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, up this SIGNI, and until end of turn, this SIGNI loses its abilities."
     ]
   },
   "3427": {
@@ -2794,6 +2843,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 어택했을 때, 《무》《무》《무》《무》를 지불하지 않는 한, 이 시그니를 배니시한다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, banish this SIGNI unless you pay 《Colorless》《Colorless》《Colorless》《Colorless》."
     ]
   },
   "3430": {
@@ -2804,6 +2856,10 @@
     "ko": [
       "【자】：이 시그니가 어택했을 때, 상대의 시그니 1체를 대상으로 하여, 그것의 레벨 1당 《무》를 지불해도 된다. 그렇게 한 경우, 그것을 에나 존에 둔다.",
       "【자】：어택 페이즈 개시 시, 【에나 차지 1】을 한다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, target 1 of your opponent's SIGNI. You may pay 《Colorless》 for each of its levels. If you do, put it into its owner's Ener Zone.",
+      "【Auto】: At the beginning of the attack phase, 【Ener Charge 1】."
     ]
   },
   "3433": {
@@ -2812,6 +2868,9 @@
     ],
     "ko": [
       "【상】：당신의 다른 시그니 2체를 장에서 트래시에 두지 않는 한 어택할 수 없다."
+    ],
+    "en": [
+      "【Constant】: This SIGNI cannot attack unless you put 2 of your other SIGNI from the field into the trash."
     ]
   },
   "3439": {
@@ -2820,6 +2879,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 어택했을 때, 상대가 《무》《무》《무》를 지불하지 않는 한, 턴 종료 시까지 이 시그니는 【어새신】을 얻는다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, until end of turn, this SIGNI gains 【Assassin】 unless your opponent pays 《Colorless》《Colorless》《Colorless》."
     ]
   },
   "3446": {
@@ -2828,6 +2890,9 @@
     ],
     "ko": [
       "【상】：어택 페이즈 동안, 상대의 시그니의 파워를 당신의 장에 있는 시그니 1체당 －2000한다."
+    ],
+    "en": [
+      "【Constant】: During the attack phase, your opponent's SIGNI get −2000 power for each SIGNI on your field."
     ]
   },
   "3459": {
@@ -2836,6 +2901,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 어택했을 때, 《무》《무》《무》를 지불하지 않는 한, 이 시그니를 배니시한다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, banish this SIGNI unless you pay 《Colorless》《Colorless》《Colorless》."
     ]
   },
   "3461": {
@@ -2844,6 +2912,9 @@
     ],
     "ko": [
       "【자】：상대의 루리그나 시그니 1체가 어택했을 때, 상대의 덱 위에서 카드를 10장 트래시에 둔다."
+    ],
+    "en": [
+      "【Auto】: When 1 of your opponent's LRIG or SIGNI attacks, put the top 10 cards of your opponent's deck into the trash."
     ]
   },
   "3469": {
@@ -2852,6 +2923,9 @@
     ],
     "ko": [
       "【자】《턴 1회》：이 시그니가 【랜서】나 【S랜서】에 의해 상대의 라이프 클로스 1장을 크러시했을 때, 《녹》《녹》《무》를 지불해도 된다. 그렇게 한 경우, 상대의 라이프 클로스 1장을 크러시한다."
+    ],
+    "en": [
+      "【Auto】《1/Turn》: When this SIGNI crushes 1 of your opponent's Life Cloth with 【Lancer】 or 【S Lancer】, you may pay 《Green》《Green》《Colorless》. If you do, crush 1 of your opponent's Life Cloth."
     ]
   },
   "3483": {
@@ -2860,6 +2934,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 어택했을 때, 상대의 파워 12000 이하인 시그니 1체를 대상으로 하여, 상대가 《무》《무》《무》를 지불하지 않는 한, 그것을 배니시한다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, target 1 of your opponent's SIGNI with power 12000 or less. Unless your opponent pays 《Colorless》《Colorless》《Colorless》, banish it."
     ]
   },
   "3494": {
@@ -2868,6 +2945,9 @@
     ],
     "ko": [
       "【자】：당신의 어택 페이즈 개시 시, 파워가 이 시그니의 파워 이하인 상대의 시그니 1체를 대상으로 하여, 업 상태인 이 시그니를 다운해도 된다. 그렇게 한 경우, 그것을 에나 존에 둔다."
+    ],
+    "en": [
+      "【Auto】: At the beginning of your attack phase, target 1 of your opponent's SIGNI with power less than or equal to this SIGNI's power. You may down this upped SIGNI. If you do, put it into the Ener Zone."
     ]
   },
   "3503": {
@@ -2878,6 +2958,10 @@
     "ko": [
       "【자】：당신의 어택 페이즈 개시 시, 이 루리그를 업한다.",
       "【기】《턴 1회》《다운》：당신의 덱 위에서 카드를 4장 본다. 그중에서 카드를 2장까지 패에 넣고, 나머지를 원하는 순서로 덱 맨 아래에 둔다."
+    ],
+    "en": [
+      "【Auto】: At the beginning of your attack phase, up this LRIG.",
+      "【Action】《1/Turn》《Down》: Look at the top 4 cards of your deck. Add up to 2 cards from among them to your hand, and put the rest on the bottom of your deck in any order."
     ]
   },
   "3505": {
@@ -2892,6 +2976,12 @@
       "【기】《턴 1회》《다운》：카드를 2장 뽑거나 【에나 차지 2】를 한다.",
       "카드를 2장 뽑는다",
       "【에나 차지 2】"
+    ],
+    "en": [
+      "【Constant】: As long as you have 3 or less cards in your hand, you take no damage from your opponent's LRIG.",
+      "【Action】《1/Turn》《Down》: Draw 2 cards or 【Ener Charge 2】.",
+      "Draw 2 cards",
+      "【Ener Charge 2】"
     ]
   },
   "3507": {
@@ -2902,6 +2992,10 @@
     "ko": [
       "【상】：당신이 데미지를 받는 경우, 대신 패를 1장 버려도 된다. 그렇게 한 경우, 이 루리그는 이 능력을 잃는다.",
       "【기】《턴 1회》《다운》：카드를 4장 뽑고, 패를 2장 버린다."
+    ],
+    "en": [
+      "【Constant】: If you would take damage, you may discard 1 card instead. If you do, this LRIG loses this ability.",
+      "【Action】《1/Turn》《Down》: Draw 4 cards, and discard 2 cards."
     ]
   },
   "3509": {
@@ -2912,6 +3006,10 @@
     "ko": [
       "【자】：상대의 효과 하나에 의해 당신의 트래시에 카드가 합계 1장 이상 놓였을 때, 그 효과에 의해 당신의 트래시에 놓인 카드 중에서 카드를 1장까지 대상으로 하여, 그것을 패에 넣거나 에나 존에 둔다.",
       "【기】《턴 1회》《다운》：【에나 차지 2】를 한다. 그 후, 당신의 에나 존에서 카드를 1장까지 대상으로 하여, 그것을 패에 넣는다."
+    ],
+    "en": [
+      "【Auto】: When 1 or more cards in total are put into your trash by 1 of your opponent's effects, target up to 1 card from among the cards put into your trash by that effect. Add it to your hand or put it into your Ener Zone.",
+      "【Action】《1/Turn》《Down》: 【Ener Charge 2】. Then, target up to 1 card in your Ener Zone. Add it to your hand."
     ]
   },
   "3511": {
@@ -2922,6 +3020,10 @@
     "ko": [
       "【상】：당신의 라이프 클로스가 리프레시에 의해 트래시로 이동하는 경우, 대신 이 루리그는 이 능력을 잃는다.",
       "【기】《턴 1회》《다운》：당신의 덱 위에서 카드를 5장 트래시에 둔다. 그 후, 당신의 트래시에서 시그니 1장을 대상으로 하여, 그것을 패에 넣는다."
+    ],
+    "en": [
+      "【Constant】: If your Life Cloth would be moved to the trash by refresh, instead this LRIG loses this ability.",
+      "【Action】《1/Turn》《Down》: Put the top 5 cards of your deck into the trash. Then, target 1 SIGNI in your trash. Add it to your hand."
     ]
   },
   "3512": {
@@ -2930,6 +3032,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 어택했을 때, 턴 종료 시까지 이 시그니의 파워를 －15000한다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, until end of turn, this SIGNI gets −15000 power."
     ]
   },
   "3520": {
@@ -2938,6 +3043,9 @@
     ],
     "ko": [
       "카드를 1장 뽑는다. 그 후, 상대의 시그니 1체를 대상으로 하여, 패를 2장 버려도 된다. 그렇게 한 경우, 그것을 다운한다."
+    ],
+    "en": [
+      "Draw a card. Then, target 1 of your opponent's SIGNI. You may discard 2 cards. If you do, down it."
     ]
   },
   "3538": {
@@ -2946,6 +3054,9 @@
     ],
     "ko": [
       "이 턴, 다음에 그것이 어택했을 때, 그 어택을 무효로 한다."
+    ],
+    "en": [
+      "This turn, the next time it attacks, negate that attack."
     ]
   },
   "3542": {
@@ -2954,6 +3065,9 @@
     ],
     "ko": [
       "【상】：당신의 시그니 1체를 장에서 트래시에 두지 않는 한 어택할 수 없다."
+    ],
+    "en": [
+      "【Constant】: Cannot attack unless you put 1 of your SIGNI from the field into the trash."
     ]
   },
   "3547": {
@@ -2962,6 +3076,9 @@
     ],
     "ko": [
       "【상】：이 시그니의 정면의 시그니의 기본 파워는 0이 된다."
+    ],
+    "en": [
+      "【Constant】: The base power of the SIGNI in front of this SIGNI becomes 0."
     ]
   },
   "3557": {
@@ -2970,6 +3087,9 @@
     ],
     "ko": [
       "【상】：상대는 추가로 《무》《무》《무》를 지불하지 않는 한 【가드】를 할 수 없다."
+    ],
+    "en": [
+      "【Constant】: Your opponent cannot 【Guard】 unless they pay an additional 《Colorless》《Colorless》《Colorless》."
     ]
   },
   "3583": {
@@ -2980,6 +3100,10 @@
     "ko": [
       "【상】：《무》《무》《무》《무》를 지불하지 않는 한 어택할 수 없다.",
       "【자】：이 시그니가 어택했을 때, 《무》《무》《무》《무》를 지불하지 않는 한, 이 시그니를 배니시한다."
+    ],
+    "en": [
+      "【Constant】: Cannot attack unless 《Colorless》《Colorless》《Colorless》《Colorless》 is paid.",
+      "【Auto】: When this SIGNI attacks, banish this SIGNI unless 《Colorless》《Colorless》《Colorless》《Colorless》 is paid."
     ]
   },
   "3589": {
@@ -2990,6 +3114,10 @@
     "ko": [
       "시그니 1체를 장에서 트래시에 둔다",
       "패를 3장 버린다"
+    ],
+    "en": [
+      "Put 1 SIGNI from the field into the trash",
+      "Discard 3 cards"
     ]
   },
   "3592": {
@@ -3000,6 +3128,10 @@
     "ko": [
       "【어새신】",
       "【더블 크러시】"
+    ],
+    "en": [
+      "【Assassin】",
+      "【Double Crush】"
     ]
   },
   "3593": {
@@ -3008,6 +3140,9 @@
     ],
     "ko": [
       "【자】：이 루리그가 어택했을 때, 이 루리그를 업한다."
+    ],
+    "en": [
+      "【Auto】: When this LRIG attacks, up this LRIG."
     ]
   },
   "3598": {
@@ -3022,6 +3157,12 @@
       "【에나 차지 2】",
       "【어새신】",
       "【더블 크러시】"
+    ],
+    "en": [
+      "Draw 2 cards",
+      "【Ener Charge 2】",
+      "【Assassin】",
+      "【Double Crush】"
     ]
   },
   "3603": {
@@ -3030,6 +3171,9 @@
     ],
     "ko": [
       "【상】：당신이 데미지를 받는 경우, 대신 《녹》《무》를 지불해도 된다."
+    ],
+    "en": [
+      "【Constant】: If you would take damage, you may pay 《Green》《Colorless》 instead."
     ]
   },
   "3605": {
@@ -3042,6 +3186,11 @@
       "패를 모두 버린다",
       "에나 존에 있는 모든 카드를 트래시에 둔다",
       "모든 시그니를 트래시에 둔다"
+    ],
+    "en": [
+      "Discard your entire hand",
+      "Put all cards in your Ener Zone into the trash",
+      "Put all of your SIGNI into the trash"
     ]
   },
   "3608": {
@@ -3050,6 +3199,9 @@
     ],
     "ko": [
       "【상】：당신이 【가드】할 때, 《가드 아이콘》을 가진 카드를 1장 버리는 대신 패를 1장 버려도 된다."
+    ],
+    "en": [
+      "【Constant】: When you 【Guard】, you may discard 1 card instead of discarding 1 card with 《Guard Icon》."
     ]
   },
   "3611": {
@@ -3058,6 +3210,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 어택했을 때, 《무》《무》《무》《무》를 지불하지 않는 한, 이 시그니를 배니시한다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, banish this SIGNI unless you pay 《Colorless》《Colorless》《Colorless》《Colorless》."
     ]
   },
   "3617": {
@@ -3066,6 +3221,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 어택했을 때, 턴 종료 시까지 이 시그니의 파워를 －20000한다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, until end of turn, this SIGNI gets −20000 power."
     ]
   },
   "3618": {
@@ -3074,6 +3232,9 @@
     ],
     "ko": [
       "【자】：당신의 센터 루리그가 그로우했을 때, 카드를 1장 뽑는다."
+    ],
+    "en": [
+      "【Auto】: When your Center LRIG grows, draw a card."
     ]
   },
   "3620": {
@@ -3084,6 +3245,10 @@
     "ko": [
       "【기】《턴 1회》《다운》：당신의 트래시에서 이 루리그와 공통된 색을 가진 시그니 1장을 대상으로 하여, 그것을 장에 낸다.",
       "【기】《턴 1회》《다운》：이 루리그와 같은 레벨인 상대의 시그니 1체를 대상으로 하여, 그것을 배니시한다."
+    ],
+    "en": [
+      "【Action】《1/Turn》《Down》: Target 1 SIGNI that shares a color with this LRIG from your trash. Put it onto the field.",
+      "【Action】《1/Turn》《Down》: Target 1 of your opponent's SIGNI with the same level as this LRIG. Banish it."
     ]
   },
   "3873": {
@@ -3632,6 +3797,10 @@
     "ko": [
       "카드를 3장 뽑는다",
       "【에나 차지 3】을 한다"
+    ],
+    "en": [
+      "Draw 3 cards",
+      "【Ener Charge 3】"
     ]
   },
   "6116": {

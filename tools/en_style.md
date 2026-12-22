@@ -158,3 +158,8 @@
   코드 시리즈 추가: Code Accel · Code Delicious. フンフ＝ = `Fünf=`. 삼국지 이름은 병음(Lu Bu, Dong Zhuo, Meng Huo).
 - 이름: シャボン・〜 = `Shabon 〜`(Shabon Sudden·Summon·Wave·Succeed) · カーニバル ―Ｘ― = `Carnival —X—`(em dash) · サーバント ＺＥＲＯ = `Servant ZERO` · 【貯菌】 = 【Stored Germ】.
 - ドライブ状態 = `Drive state` · 表記されているパワー = `printed power` · 中央のシグニゾーン = `center SIGNI Zone` · 《コインアイコン》を得る = `Gain 《Coin》` · 【英知】能力 = `【Wisdom】 ability`
+- 2026-12-22 (WX24) 칭호: 魔 = Devil(凶魔 Wicked Devil · 聖魔 Holy Devil · 蒼魔 Azure Devil · 紅魔 Crimson Devil · 翠魔 Jade Devil, 〜姫 = 〜 Princess) · 聖天 Holy Heaven · 聖将 Holy General · 聖英 Holy Wisdom ·
+  美 = Beauty(翠美 Jade · 紅美 Crimson · 聖美 Holy) · 翠 = Jade · 蒼 = Azure · 装 = Armament(小/中/大装 Small/Medium/Large Armament) · 闘 = Battle(幻闘竜 Phantom Battle Dragon · 幻闘獣 Phantom Battle Beast · 羅闘石 Natural Battle Stone) ·
+  //メモリア = `//Memoria` · //フェゾーネ = `//Fesone` · コードエレキ Code Elec · コードラビラント Code Labyrinthe(コードラビリンス Code Labyrinth과 다름) · ロストコード・ピルルク Lost Code Piruluk · 占星術の巫女 Miko of the Astrological Arts.
+- 이름 붙은 능력(《ゲーム１回》 등): `【Action】《1/Game》 Hope 《White×0》:` — 코스트가 글이면 이름 뒤에 ` — `(`Desire — Put 1 SIGNI …:`). リコレクト: `《Recollect Icon》[4 or more] Additionally, …`(代わりに면 Instead).
+  『』는 `"`로. 【シャドウ（X）】 = `【Shadow (X)】`.
