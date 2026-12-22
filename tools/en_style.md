@@ -177,3 +177,8 @@
   プリパラアイドル = `, PriPara Idol` · 〜の一歩 = One Step of 〜 · 〜へ前進 = Advance Toward 〜 · ν = Nu(Mark Nu) · Dr.タマゴ = `Dr. Tamago` · 【ハスターリク】 = 【Hastalik】 · ＜きゅるきゅるーん☆＞ = <Kyurukyurun☆> · ＜夢限少女＞ = <Mugen Shoujo>.
 - 種類 = 카드명이 다른 것: `N or more <X> SIGNI with different names`. 「それぞれ共通する色を持つ」 = `that all share a common color`(WDK10-008 FAQ 2, 10장 모두가 공통으로 가진 색이 있다).
 - 覚醒する = `awakens`, 설명문 `(When a SIGNI awakens, it remains awakened as long as it is on the field)`. 【ソウル】にする = `attach … to it as its 【Soul】`.
+- 2026-12-23 (키: WXK·WDK) 魔海/魔界 = `of the Devil Sea` / `of the Devil World` · 炎魔の〜 = `〜 of the Flame Devil`(Agni, Running Ox of the Flame Devil) · 紅蓮の使い魔 = `Familiar of the Crimson Lotus` ·
+  舞姫 = Dancing Princess · 奏でし者 = the Performing One · 極装 Ultimate Armament · 〜書 = 〜 Book(小書 Small · 爆書 Explosive · 轟書 Roaring · 弩書 Ballista) · 〜の童話 = Fairy Tale of 〜 · 魏軍の〜 = 〜 of the Wei Army(이름 병음) ·
+  師/讃/仁の遊 = Master/Praise/Benevolence Play · 偉智の遊 = Great Wisdom Play · 遊月・鍵 = `Yuzuki-Key` · トレット = Tret · ムシュフシュ = Mushussu · コードＶＬ = `Code VL `(사람 이름 성 먼저) · ＧＦ = `GF `.
+- 키 키워드: 血晶武装［X］する = `Blood Crystal Arm [X] it` · 血晶武装状態 = `Blood Crystal Armed` · 開花する = `blooms` · 【シード】 = 【Seed】 · 【ビート】 = 【Beat】 · 登録者数 = `subscribers`(`you have reached 500,000 subscribers`) ·
+  傀儡状態で場に出す = `put it onto your field as a puppet` · ドライブ状態になる = `enters the Drive state` · 改造素材 = Modification Material.
