@@ -136,3 +136,12 @@
   手札をすべて捨てる = `discard your entire hand` · 追加で１枚引く = `draw an additional card` · 他の＜X＞のシグニがあるかぎり = `As long as there is another <X> SIGNI on your field,` ·
   レベル４以上 = `level 4 or more` · ＜A＞か＜B＞のシグニ = `<A> or <B> SIGNI`(찾기는 `and/or`)
 - 【チャーム】 설명문: `(A 【Charm】 is attached face down to a SIGNI, and each SIGNI can have only 1 【Charm】)`. 凍結 설명문: `(Frozen SIGNI do not up during the next up phase)`.
+- 2026-12-22 (WX07~11) 칭호: 羅星 Natural Star(白羅星 White Natural Star, 羅星姫 Natural Star Princess) · 幻蟲 Phantom Insect(大幻蟲 Large, 黒幻蟲 Black) · 盾砲 Shield Gun · 巨弓 Giant Bow · 大爪 Large Claw ·
+  甲冑 Armor · 篭手 Gauntlet · 原槍 Origin Spear · 壱ノ遊~肆ノ遊 First Play~Fourth Play(緑参ノ遊 Green Third Play, 肆ノ遊姫 Fourth Play Princess) · 破戒の〜 Sacrilege of 〜 · 堕落の〜 Fallen 〜 ·
+  運命の左糸/右糸 Left/Right Thread of Fate · 復讐の左魔/右魔 Left/Right Demon of Vengeance · 破戒の左像 Left Statue of Sacrilege · 破滅の右像 Right Statue of Ruin · 少佐 Major · 大佐 Colonel ·
+  タマヨリヒメ之参 Tamayorihime-Three · コードハート Code Heart(ブルーコードハート Blue Code Heart) · 레조나 칭호의 亜 = Sub-(白鎧亜 White Sub-Armor).
+- 이름: ウトゥルス Utulus · クトガ Cthugha · ニャルラト Nyarlath · 〜オラ = 〜 Aura(Rose Aura·Oro Aura·Gold Aura) · アクティ〜 = Arcti〜(Arctiwolf·Arctix·Arctihare) · タイアイ Tigeye · キャッチャイ Catseye · コロカロ Cor Caro · ガンソード Gun Sword.
+- 《ヘブン》したとき = `When 〜 achieves 《Heaven》,` · クロス状態のシグニ = `crossed SIGNI` · 《クロスアイコン》《X》の左/右 = `《Cross Icon》 Left of 《X》` / `Right of 《X》` ·
+  ゲームから除外する = `Exclude 〜 from the game` · レゾナではない = `non-Resona` · 出現条件を無視して = `ignoring its Appearance Condition` · 能力を失い、新たに得られない = `loses its abilities and cannot gain new abilities` ·
+  場に出たとき = `enters the field` · ダウン状態で場に出す = `put 〜 onto the field downed` · 対象の対戦相手のシグニ１体 = `1 target SIGNI of your opponent's`
+- 아직 번역되지 않은 카드를 본문이 인용하면 그 이름을 그대로 쓰고, 그 카드를 번역할 때 같은 이름을 쓴다(합칠 때 check.py로 《》 인용을 카드 이름과 대조한다).
