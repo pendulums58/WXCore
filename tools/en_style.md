@@ -168,3 +168,7 @@
 - 칭호: 凶 = Wicked(凶魔 Wicked Devil · 凶美 Wicked Beauty · 凶天 Wicked Angel · 凶将 Wicked General) · 紅天/翠天 Crimson/Jade Heaven · 〜将 = 〜 General · 幻闘蟲 Phantom Battle Insect · 羅闘星 Natural Battle Star ·
   紡ぎし扉 the Spun Door · 冒険の鍵主 Key Lord of Adventure · 閻魔姫 Enma Princess · 爆左砲/爆右砲 Explosive Left/Right Gun · ララ・ルー = `Lala-Ru`(classes.json과 같게) · 코드 시리즈 추가: Code Palace · Code Heat · Code Old · Code Ride · Code Antique(Code Anti와 다름).
 - ブースト― = `Boost—《X》` · ブーストしていた場合 = `If you boosted,` · 覚醒状態 = `awakened` · 共通するクラス/色を持たない = `does not share a class/color with` · 【みこみこ親衛隊】 = 【Mikomiko Royal Guard】
+- 2026-12-23 (WX26·WXEX·WXDi-P00~03) 니지산지·프리오케 사람 이름도 일본어 순서(성 먼저). 의상: ちびキャラ (Chibi) · 私服 (Casual). さん = `-san`. コード２４３４ = `Code 2434`. レイラ = `Layla`(classes.json).
+  칭호: 〜へ一歩/前進/飛翔 = `One Step Toward / Advance Toward / Soaring Toward 〜` · 〜型開 = Type 〜 Bloom · 准尉 Warrant Officer · 通信兵 Signalman · 透天 Clear Heaven · 〜し者/〜し使 = the 〜 One / the 〜 Messenger ·
+  코드 시리즈 추가: Code Drift · Code Happy · Code Drive · Code Labyrint(コードラビリント, Labyrinth·Labyrinthe와 다름).
+- 팀: 【チーム】＜X＞ = `【Team】 <X>`(うちゅうのはじまり = <Uchu no Hajimari>). 【使用条件】 줄 = `【Use Condition】 <조건>`(쌍점 없이). 【コンバート《X》】 = `【Convert 《X》】`. チアガール = `Cheerleader` · 傀儡状態 = `puppet`.
