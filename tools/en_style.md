@@ -124,3 +124,15 @@
 - 시그니 칭호(접두어): 羅石 Natural Stone · 羅植 Natural Plant · 羅輝石 Natural Pyroxene(羅〜 = Natural 〜) · 幻水 Water Phantom · 幻獣 Phantom Beast · 幻獣神 Phantom Beast Deity ·
   小砲 Small Gun · 弩砲 Ballista · 轟砲 Roaring Gun · 爆砲 Explosive Gun · 極剣 Ultimate Sword · 極盾 Ultimate Shield · 大盾 Large Shield · 出弓 Shooting Bow · コードアート Code Art
 - 루리그 칭호: 〜の巫女 タマヨリヒメ = `Tamayorihime, Miko of 〜` / 花代・壱·爾·参·肆 = `Hanayo-One·Two·Three·Four`(爾改 = Two Kai) / 〜型〜娘 緑姫 = `Midoriko, Type 〜 〜` / コード ピルルク・Α = `Code Piruluk Alpha`
+- 2026-12-22 (WX02~06) 칭호 추가: 羅原 Natural Atom(羅原姫 Natural Atom Princess) · 幻水姫 Water Phantom Princess · 羅植姫 Natural Plant Princess · 幻竜 Phantom Dragon · 宝具 Treasure ·
+  手剣 Hand Sword · 手弾 Hand Grenade · 苦無 Kunai · 罠砲 Trap Gun · 弩炎 Ballista Flame · 極/大/中/小 + 剣·槍·拳·壊 = Ultimate/Large/Medium/Small + Sword·Spear·Fist·Destruction ·
+  鍵主 Key Lord · 永らえし者 the Enduring One. 코드 시리즈는 이름 앞에(Code Anti · Code Art · Code Maze · Code Labyrinth · Code Love Heart · Code Ancients).
+- 수 접두어: フィア＝·ドライ＝·ツヴァイ＝·アイン＝ = `Vier=`·`Drei=`·`Zwei=`·`Ein=`(독일어). ウムル·タウィル의 ＝フェム·フィーラ·トレ·トヴォ·エット·ノル = Fem·Fyra·Tre·Två·Ett·Noll(스웨덴어). アン＝ファースト… = Ann=First….
+  遊月・壱~伍 = `Yuzuki-One~Five`(花代와 같게), 〜/メイデン イオナ = `〜/Maiden Iona`, ミルルン・〜 = `Mirurun 〜`(SI 접두어 소리).
+- 일본어 낱말 시그니는 소리(キジ=Kiji, ハチ=Hachi), 영어에서 온 말은 영어(イグル=Eagle). 한국어 지침과 같은 원칙.
+- 【Grow】 줄: `【Grow】 <조건>`(쌍점 없이). エクシードＮ 코스트: `【Action】 Exceed 2: …`. カード名に《X》を含む = `has 《X》 in its card name`.
+- アップ状態の = `upped` · 凍結状態の = `frozen` · 〜の効果を受けない = `are unaffected by the effects of 〜` · 正面 = `in front of` · 配置し直す = `rearrange` ·
+  限定条件を無視して = `ignoring its limiting conditions` · コストを支払わずに = `without paying its cost` · 使用コストは《X》減る = `its use cost is reduced by 《X》` ·
+  手札をすべて捨てる = `discard your entire hand` · 追加で１枚引く = `draw an additional card` · 他の＜X＞のシグニがあるかぎり = `As long as there is another <X> SIGNI on your field,` ·
+  レベル４以上 = `level 4 or more` · ＜A＞か＜B＞のシグニ = `<A> or <B> SIGNI`(찾기는 `and/or`)
+- 【チャーム】 설명문: `(A 【Charm】 is attached face down to a SIGNI, and each SIGNI can have only 1 【Charm】)`. 凍結 설명문: `(Frozen SIGNI do not up during the next up phase)`.
