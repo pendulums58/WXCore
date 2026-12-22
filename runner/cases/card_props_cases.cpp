@@ -68,3 +68,15 @@ TEST_CASE("card props: 표시 언어 ja면 lang/ja/의 일본어판을 열어 �
   CHECK(ja.text_of(4705).name == j->name);
   if (j && !j->signi_classes.empty() && e && !e->signi_classes.empty()) CHECK(j->signi_classes[0] != e->signi_classes[0]);
 }
+
+TEST_CASE("card props: 표시 언어 en이면 lang/en/의 영어판. 번역이 없는 카드는 일본어, 클래스 이름은 영어", "결정 2026-12-22: 카드 DB 영어판") {
+  if (!std::filesystem::exists(wxtest::data_dir() + "/lang/en/wixoss.db")) return;  // 영어판이 없는 환경
+  wxtest::CardDb en, ja;
+  en.set_language("en");
+  ja.set_language("ja");
+  CHECK(en.open(wxtest::data_dir() + "/wixoss.db") && ja.open(wxtest::data_dir() + "/wixoss.db"));
+  const wxtest::CardEntry* e = en.entry(4705);
+  const wxtest::CardEntry* j = ja.entry(4705);
+  CHECK(e && j && !e->name.empty() && !en.text_of(4705).ability.empty());  // 영어 또는 (번역 전이면) 일본어
+  if (e && j && !e->signi_classes.empty()) CHECK(e->signi_classes[0] != j->signi_classes[0]);  // 클래스 이름은 lang/en/strings.conf
+}

@@ -5,7 +5,7 @@
   python tools/push_carddb.py            올린다
   python tools/push_carddb.py --dry-run  바뀌는 파일만 보여 준다
 
-올리는 것: wixoss.db(한국어판) · lang/ja/wixoss.db(일본어판) · script/ · formats/ · lang/ · icons/ (그림은 그림 저장소로 따로. 설계: 데이터 폴더 「비공개 저장소·토큰」)
+올리는 것: wixoss.db(한국어판) · lang/ja/wixoss.db(일본어판) · lang/en/wixoss.db(영어판) · script/ · formats/ · lang/ · icons/ (그림은 그림 저장소로 따로. 설계: 데이터 폴더 「비공개 저장소·토큰」)
 저장소를 임시 폴더에 받아 위 파일로 통째로 바꾸고(지운 스크립트도 지워진다) 커밋·푸시한다.
 푸시는 gh 로그인으로 한다(Git Credential Manager 창이 뜨지 않게).
 
@@ -62,12 +62,14 @@ def main():
         shutil.copytree(ROOT / "formats", work / "formats")
         shutil.copytree(ROOT / "lflist", work / "lflist")  # 繭の部屋 목록
         lang_blocks.copy("클래스", work)  # 클래스 이름만(화면 문구는 클라이언트 zip에)
-        # 언어별 DB(YGOPro식): 일본어판은 lang/ja/wixoss.db(검색용 일본어 이름, 나중의 일본어 화면)
-        shutil.copyfile(ROOT / "lang" / "ja" / "wixoss.db", work / "lang" / "ja" / "wixoss.db")
+        # 언어별 DB(YGOPro식): 일본어판 lang/ja/wixoss.db(검색용 일본어 이름, 일본어 화면), 영어판 lang/en/wixoss.db
+        for lang in ("ja", "en"):
+            (work / "lang" / lang).mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / "lang" / lang / "wixoss.db", work / "lang" / lang / "wixoss.db")
         if (ROOT / "icons" / "icons.json").exists():
             shutil.copytree(ROOT / "icons", work / "icons")
-        if (ROOT / "lang" / "ko" / "icons").exists():  # 한국어판 아이콘 그림(tools/make_icons_ko.py)
-            shutil.copytree(ROOT / "lang" / "ko" / "icons", work / "lang" / "ko" / "icons")
+        for icons in sorted((ROOT / "lang").glob("*/icons")):  # 언어판 아이콘 그림(tools/make_icons_ko.py·make_icons_en.py)
+            shutil.copytree(icons, work / "lang" / icons.parent.name / "icons")
         git("add", "-A", cwd=work)
         changes = git("status", "--short", cwd=work, capture=True)
         if not changes.strip():

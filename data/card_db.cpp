@@ -72,12 +72,12 @@ CardDb::~CardDb() {
 }
 
 bool CardDb::open(const std::string& path) {
-  // 표시 언어가 ja면 언어별 DB의 일본어판(구조는 같고 texts·strings만 일본어). 없으면(오리카 등) 그 DB 그대로
+  // 표시 언어가 ko가 아니면 언어별 DB의 그 언어판(구조는 같고 texts·strings만 다르다). 없으면(오리카 등) 그 DB 그대로
   std::string file = path;
-  if (lang_ == "ja") {
-    const std::filesystem::path p(path), ja = p.parent_path() / "lang" / "ja" / p.filename();
+  if (lang_ != "ko") {
+    const std::filesystem::path p(path), local = p.parent_path() / "lang" / lang_ / p.filename();
     std::error_code ec;
-    if (std::filesystem::exists(ja, ec)) file = ja.string();
+    if (std::filesystem::exists(local, ec)) file = local.string();
   }
   // 파일을 메모리로 읽어 연다. 파일을 열어 두면 Windows에서 잠겨 저장소 갱신(git)이 DB를 못 바꾼다
   std::ifstream f(file, std::ios::binary);
@@ -138,7 +138,8 @@ void CardDb::load_strings(const std::string& dir) {
   if (std::find(string_dirs_.begin(), string_dirs_.end(), dir) != string_dirs_.end()) return;
   string_dirs_.push_back(dir);
   static const std::pair<const char*, int> kTags[] = {{"!sys", kClassSys}, {"!race", kClassRace}, {"!lrig", kClassLrig}, {"!setname", kClassSet}};
-  for (const char* lang : {"ja", "ko"}) {
+  // ja(원본, ID 확인)를 읽고 표시 언어(ko·en)의 이름을 덧붙인다
+  for (const std::string& lang : lang_ == "ja" ? std::vector<std::string>{"ja"} : std::vector<std::string>{"ja", lang_}) {
     const std::string path = dir + "/lang/" + lang + "/strings.conf";
     std::ifstream f(path, std::ios::binary);
     std::string line;
@@ -157,8 +158,8 @@ void CardDb::load_strings(const std::string& dir) {
       const auto id = static_cast<uint32_t>(std::strtoul(num.c_str(), &end, kind == kClassSet ? 16 : 10));
       if (!end || *end || !id || id > (kind == kClassSet ? 0xFFFFu : 32767u)) continue;
       ClassName& n = class_names_[{kind, id}];
-      if (std::strcmp(lang, "ko") == 0) {
-        if (n.ko.empty()) n.ko = text;
+      if (lang != "ja") {
+        if (n.tr.empty()) n.tr = text;
         continue;
       }
       if (!n.ja.empty()) {
@@ -190,7 +191,7 @@ std::string CardDb::class_name(uint32_t code, bool ja) const {
   auto name = [&](int kind, uint32_t id) {
     auto it = class_names_.find({kind, id});
     if (it == class_names_.end()) return "?" + std::to_string(id);
-    return ((ja || lang_ == "ja") && !it->second.ja.empty()) || it->second.ko.empty() ? it->second.ja : it->second.ko;
+    return ((ja || lang_ == "ja") && !it->second.ja.empty()) || it->second.tr.empty() ? it->second.ja : it->second.tr;
   };
   if (!wx::class_sys(code)) return name(kClassRace, wx::class_race(code));  // 系統 0 = 種族만(클래스 선언 「＜天使＞」)
   std::string s = name(kClassSys, wx::class_sys(code));
@@ -201,7 +202,7 @@ std::string CardDb::class_name(uint32_t code, bool ja) const {
 std::string CardDb::lrig_type_name(uint32_t id) const {
   auto it = class_names_.find({kClassLrig, id});
   if (it == class_names_.end()) return "?" + std::to_string(id);
-  return (lang_ == "ja" && !it->second.ja.empty()) || it->second.ko.empty() ? it->second.ja : it->second.ko;
+  return (lang_ == "ja" && !it->second.ja.empty()) || it->second.tr.empty() ? it->second.ja : it->second.tr;
 }
 
 bool CardDb::read_script(const std::string& name, std::string& code) const {
@@ -359,7 +360,7 @@ std::string CardDb::all_text() {
             if (auto* s = text_col(st, i)) out += s;
       sqlite3_finalize(st);
     }
-  for (const auto& [key, n] : class_names_) out += n.ja + n.ko;
+  for (const auto& [key, n] : class_names_) out += n.ja + n.tr;
   return out;
 }
 
@@ -497,14 +498,14 @@ const std::vector<CardEntry>& CardDb::all_cards() {
   sqlite3_stmt* st = nullptr;
   sqlite3_prepare_v2(
       db,
-      "SELECT c.cid, c.type, c.class, c.color, c.level, c.lim, c.power, c.life_burst, c.alias, c.formats, "
+      (std::string("SELECT c.cid, c.type, c.class, c.color, c.level, c.lim, c.power, c.life_burst, c.alias, c.formats, "
       "  tj.name, tj.reading, tk.name, "
       "  (SELECT group_concat(s.text, char(10)) FROM strings s WHERE s.cid=c.cid AND s.kind IN (0, 2)), "
       "  c.lrig_type, c.limit_cond, c.cost_ena, c.guard, c.timing, c.setcode "
       "FROM cards c "
       "LEFT JOIN texts tj ON tj.cid=c.cid AND tj.lang='ja' "
-      "LEFT JOIN texts tk ON tk.cid=c.cid AND tk.lang='ko' "
-      "ORDER BY c.cid",
+      "LEFT JOIN texts tk ON tk.cid=c.cid AND tk.lang='") + lang_ + "' "  // 표시 언어(ko·en). ja면 tj와 같다
+      "ORDER BY c.cid").c_str(),
       -1, &st, nullptr);
   auto col = [&](int i) -> std::string {
     const char* t = text_col(st, i);
@@ -539,7 +540,7 @@ const std::vector<CardEntry>& CardDb::all_cards() {
     std::string reading = col(11);
     if (auto it = ja_names.find(e.cid); e.name_ja.empty() && it != ja_names.end()) e.name_ja = it->second.first, reading = it->second.second;
     e.name = col(12).empty() || (lang_ == "ja" && !e.name_ja.empty()) ? e.name_ja : col(12);
-    // 이름·읽기·클래스·텍스트(능력 줄·LB, 일본어·한국어)
+    // 이름·읽기·클래스·텍스트(능력 줄·LB, 일본어·표시 언어)
     std::string search = e.name + "\n" + e.name_ja + "\n" + reading + "\n";
     for (const auto& c : e.classes) search += c + "\n";
     // 일본어 클래스·루리그 타입 이름으로도 찾는다

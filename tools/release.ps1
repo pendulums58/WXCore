@@ -114,12 +114,17 @@ Copy-Item "$root\lflist\*.json" "$db\lflist"
 # 클래스·루리그 타입·카드군 이름(lang/<언어>/strings.conf의 클래스 블록만)
 & python "$root\tools\lang_blocks.py" "클래스" $db
 if ($LASTEXITCODE -ne 0) { throw "lang_blocks.py 클래스 실패" }
-# 언어별 DB의 일본어판(wixoss.db는 한국어판)
-Copy-Item "$root\lang\ja\wixoss.db" "$db\lang\ja\wixoss.db"
+# 언어별 DB의 일본어판·영어판(wixoss.db는 한국어판)
+foreach ($l in "ja", "en") {
+  New-Item -ItemType Directory -Force "$db\lang\$l" | Out-Null
+  Copy-Item "$root\lang\$l\wixoss.db" "$db\lang\$l\wixoss.db"
+}
 # 텍스트 아이콘(tools/copy_icons.py로 만든 최상단 icons/)
 if (Test-Path "$root\icons\icons.json") { Copy-Item -Recurse "$root\icons" "$db\icons" }
-# 한국어판 아이콘 그림(tools/make_icons_ko.py → copy_icons.py)
-if (Test-Path "$root\lang\ko\icons") { Copy-Item -Recurse "$root\lang\ko\icons" "$db\lang\ko\icons" }
+# 언어판 아이콘 그림(tools/make_icons_ko.py·make_icons_en.py → copy_icons.py)
+foreach ($l in "ko", "en") {
+  if (Test-Path "$root\lang\$l\icons") { Copy-Item -Recurse "$root\lang\$l\icons" "$db\lang\$l\icons" }
+}
 
 Write-Host "완료: $dist"
 Write-Host "  $full(풀버전), $zip(업데이트, md5 $md5)"

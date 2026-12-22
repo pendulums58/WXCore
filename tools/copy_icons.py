@@ -8,9 +8,9 @@
 
 - icons.json: {"토큰": "그림 파일"}. 프레임이 데이터 폴더마다 읽고 뒤가 덮는다(오리카 팩은 자기 icons/를 둔다)
 - 공식 그림이 없는 아이콘은 tools/icons_extra/(tools/make_icons.py로 만든다)에서 복사한다
-- 한글 코드(【출】《백》 등)는 tools/icon_codes_ko.json으로 같은 그림에 잇는다
-- 한국어판 그림(tools/icons_ko/, tools/make_icons_ko.py로 만든다)은 <출력 폴더>/lang/ko/icons/에 같은 파일 이름으로 복사한다.
-  매핑은 icons.json 하나이고, 프레임은 표시 언어가 ko면 lang/ko/icons/의 그림을 먼저 쓴다
+- 번역 코드(【출】《백》·[Enter] 등)는 tools/icon_codes_ko.json·icon_codes_en.json으로 같은 그림에 잇는다
+- 언어판 그림(tools/icons_ko/·icons_en/, tools/make_icons_ko.py·make_icons_en.py로 만든다)은 <출력 폴더>/lang/<언어>/icons/에 같은 파일 이름으로 복사한다.
+  매핑은 icons.json 하나이고, 프레임은 표시 언어의 lang/<언어>/icons/ 그림을 먼저 쓴다
 - 《白×0》처럼 색 뒤에 수가 붙은 것은 프레임이 색 아이콘 + 「×0」으로 그린다. 매핑에 없는 토큰(카드 이름 인용 등)은 원문 그대로 보인다
 """
 import json
@@ -85,17 +85,20 @@ def main():
             continue
         shutil.copyfile(src, OUT / f"{name}.png")
         mapping[token] = f"{name}.png"
-    # 한국어판 텍스트의 한글 코드(tools/icon_codes_ko.json)도 같은 그림
-    for token, ko in json.loads((ROOT / "tools" / "icon_codes_ko.json").read_text(encoding="utf-8")).items():
-        if token in mapping:
-            mapping.setdefault(ko, mapping[token])
-    ko_out = OUT.parent / "lang" / "ko" / "icons"
-    ko_out.mkdir(parents=True, exist_ok=True)
-    ko = sorted((ROOT / "tools" / "icons_ko").glob("*.png"))
-    for p in ko:
-        shutil.copyfile(p, ko_out / p.name)
+    # 번역판 텍스트의 코드(tools/icon_codes_ko.json·icon_codes_en.json)도 같은 그림. 그 언어판 그림(tools/icons_<언어>/)은 lang/<언어>/icons/에
+    counts = []
+    for lang in ("ko", "en"):
+        for token, code in json.loads((ROOT / "tools" / f"icon_codes_{lang}.json").read_text(encoding="utf-8")).items():
+            if token in mapping:
+                mapping.setdefault(code, mapping[token])
+        lang_out = OUT.parent / "lang" / lang / "icons"
+        lang_out.mkdir(parents=True, exist_ok=True)
+        pngs = sorted((ROOT / "tools" / f"icons_{lang}").glob("*.png"))
+        for p in pngs:
+            shutil.copyfile(p, lang_out / p.name)
+        counts.append(f"{lang} 그림 {len(pngs)}개")
     (OUT / "icons.json").write_text(json.dumps(mapping, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"아이콘 {len(mapping) - 1}개 -> {OUT}, 한국어판 그림 {len(ko)}개 -> {ko_out}" + (f", 그림 없음: {missing}" if missing else ""))
+    print(f"아이콘 {len(mapping) - 1}개 -> {OUT}, " + ", ".join(counts) + (f", 그림 없음: {missing}" if missing else ""))
 
 
 if __name__ == "__main__":

@@ -44,6 +44,8 @@ TOOLS = ROOT / "tools"
 SRC = ARCHIVE / "cards.json"
 DST = HERE / "wixoss.db"            # 한국어판(화면에 쓰는 DB)
 DST_JA = HERE / "lang" / "ja" / "wixoss.db"  # 일본어판(같은 구조, 일본어 텍스트만). 언어별 DB는 YGOPro식으로 통째로
+DST_EN = HERE / "lang" / "en" / "wixoss.db"  # 영어판(영어 + 번역이 없는 카드의 일본어. 프레임은 표시 언어를 먼저 쓴다)
+TRANSLATIONS = ("ko", "en")  # tools/texts_<언어>.json · classes.json·setcodes.json·strings.json의 <언어> 칸
 # 카드 속성(card_props) 계산 도구. 일본어 원문에서 AI·덱 검사용 비트를 빌드 때 한 번 만든다(실행 중에는 텍스트를 읽지 않는다)
 RUNNER = ROOT / "build" / "msvc" / "runner" / "Release" / "wx_runner.exe"
 CID_MAP = TOOLS / "cid_map.json"
@@ -147,14 +149,14 @@ STRINGS_HEAD = ("# 표시 문자열(유프로 strings.conf). 「!종류 번호 �
 
 
 def write_class_strings(rows, sets):
-    """lang/ja·ko/strings.conf의 클래스 블록(!sys·!race·!lrig·!setname)을 다시 쓴다. 파일이 없으면 만든다"""
-    for lang in ("ja", "ko"):
+    """lang/ja·ko·en/strings.conf의 클래스 블록(!sys·!race·!lrig·!setname)을 다시 쓴다. 파일이 없으면 만든다"""
+    for lang in ("ja",) + TRANSLATIONS:
         def name(r):
-            return r[3] if lang == "ja" else (r[4] or r[3])
+            return r[3] if lang == "ja" else (r[4].get(lang) or r[3])
         lines = [STRINGS_BEGIN]
         for kind, tag in ((CLASS_SYS, "!sys"), (CLASS_RACE, "!race"), (CLASS_LRIG, "!lrig")):
             lines += [""] + [f"{tag} {r[1]} {name(r)}" for r in sorted(rows, key=lambda r: r[1]) if r[0] == kind]
-        lines += [""] + [f"!setname 0x{int(s['code'], 16):x} {s['ja'] if lang == 'ja' else (s.get('ko') or s['ja'])}"
+        lines += [""] + [f"!setname 0x{int(s['code'], 16):x} {s['ja'] if lang == 'ja' else (s.get(lang) or s['ja'])}"
                          for s in sorted(sets, key=lambda s: int(s["code"], 16))]
         lines.append(STRINGS_END)
         path = ROOT / "lang" / lang / "strings.conf"
@@ -175,7 +177,7 @@ class ClassTable:
 
     def __init__(self, path):
         j = json.loads(path.read_text(encoding="utf-8"))
-        self.rows = [(kind, r["id"], r["const"], r["ja"], r.get("ko")) for kind, part in
+        self.rows = [(kind, r["id"], r["const"], r["ja"], r) for kind, part in
                      ((CLASS_SYS, "sys"), (CLASS_RACE, "race"), (CLASS_LRIG, "lrig")) for r in j[part]]
         self.ids = {(kind, ja): i for kind, i, _, ja, _ in self.rows}
         self.alias = j.get("alias", {})
@@ -643,12 +645,13 @@ def main():
                     db.execute("UPDATE cards SET alias=? WHERE cid=?", (head, c2))
                     n_alias += 1
             report["동명 취급(alias)"].append(f"{name}: {sorted(cids)}")
-    # 5) 한국어 텍스트 병합 (texts_ko.json: cid -> 번역)
-    ko_path = TOOLS / "texts_ko.json"
-    if ko_path.exists():
-        ko = json.loads(ko_path.read_text(encoding="utf-8"))
-        n_ko = 0
-        for key, t in ko.items():
+    # 5) 번역 병합 (texts_ko.json·texts_en.json: cid -> 번역)
+    for tr in TRANSLATIONS:
+        tr_path = TOOLS / f"texts_{tr}.json"
+        if not tr_path.exists():
+            continue
+        n_tr = 0
+        for key, t in json.loads(tr_path.read_text(encoding="utf-8")).items():
             if key.startswith("_"):
                 continue
             cid = int(key)
@@ -656,14 +659,14 @@ def main():
                 if not ONLY_DECKS:
                     report["번역 대상 cid 없음"].append(key)
                 continue
-            db.execute("INSERT OR REPLACE INTO texts VALUES(?,?,?,?)", (cid, "ko", t.get("name"), None))
-            insert_strings(db, cid, "ko", t.get("ability", ""), t.get("life_burst"), key,
-                           extra_strings.get(key, {}).get("ko"))
-            n_ko += 1
-        report["한국어 텍스트 병합"].append(f"{n_ko}종")
+            db.execute("INSERT OR REPLACE INTO texts VALUES(?,?,?,?)", (cid, tr, t.get("name"), None))
+            insert_strings(db, cid, tr, t.get("ability", ""), t.get("life_burst"), key,
+                           extra_strings.get(key, {}).get(tr))
+            n_tr += 1
+        report[f"번역 병합({tr})"].append(f"{n_tr}종")
     # 6) 공통 선택지(strings.json의 _common): 예약 cid SYS_STRING_CID부터 16개씩(script/utility.lua aux.STR)
     for i, item in enumerate(extra_strings.get("_common", [])):
-        for lang in ("ja", "ko"):
+        for lang in ("ja",) + TRANSLATIONS:
             if item.get(lang):
                 db.execute("INSERT INTO strings VALUES(?,?,?,?,?)", (SYS_STRING_CID + i // MAX_STR, lang, STR_STR, i % MAX_STR, item[lang]))
     if classes.unknown:
@@ -680,21 +683,23 @@ def main():
     if r.returncode != 0:
         raise SystemExit("card_props 실패:\n" + r.stdout + r.stderr)
     report["카드 속성(card_props)"].append(r.stdout.strip().split(": ")[-1])
-    # 8) 언어별로 나눈다: 한국어판(wixoss.db)과 일본어판(lang/ja/wixoss.db). 구조는 같고 texts·strings에 그 언어만
-    DST_JA.parent.mkdir(parents=True, exist_ok=True)
-    for dst, lang in ((DST, "ko"), (DST_JA, "ja")):
+    # 8) 언어별로 나눈다: 한국어판(wixoss.db)·일본어판(lang/ja/wixoss.db)·영어판(lang/en/wixoss.db). 구조는 같고 texts·strings에 그 언어만
+    # 영어판은 번역이 아직 없는 카드가 많아 일본어 줄도 남긴다(프레임은 표시 언어 줄을 먼저 쓴다)
+    for dst, lang, keep in ((DST, "ko", ("ko",)), (DST_JA, "ja", ("ja",)), (DST_EN, "en", ("en", "ja"))):
+        dst.parent.mkdir(parents=True, exist_ok=True)
         part = tmp_dir / f"{lang}.db"
         shutil.copyfile(tmp_db, part)
         d = sqlite3.connect(part)
-        d.execute("DELETE FROM texts WHERE lang<>?", (lang,))
-        d.execute("DELETE FROM strings WHERE lang<>?", (lang,))
+        marks = ",".join("?" * len(keep))
+        d.execute(f"DELETE FROM texts WHERE lang NOT IN ({marks})", keep)
+        d.execute(f"DELETE FROM strings WHERE lang NOT IN ({marks})", keep)
         d.commit()
         d.execute("VACUUM")
         d.close()
         shutil.copyfile(part, dst)
     shutil.rmtree(tmp_dir, ignore_errors=True)
 
-    lines = [f"카드 {n_cards}종 / 인쇄본 {n_prints}장 -> {DST.name}(한국어), {DST_JA.relative_to(HERE)}(일본어)", ""]
+    lines = [f"카드 {n_cards}종 / 인쇄본 {n_prints}장 -> {DST.name}(한국어), {DST_JA.relative_to(HERE)}(일본어), {DST_EN.relative_to(HERE)}(영어)", ""]
     for k, v in report.items():
         lines.append(f"[{k}] {len(v)}건")
         lines += ["  " + x for x in v[:300]]

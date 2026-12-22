@@ -84,6 +84,8 @@ std::vector<IconMap::Segment> IconMap::split(const std::string& text) const {
           {"黒", "《黒》"}, {"無", "《無》"}, {"コイン", "《コインアイコン》"},
           {"백", "《백》"}, {"적", "《적》"}, {"청", "《청》"}, {"녹", "《녹》"},  // wxstr 제외: 한국어판 아이콘 코드
           {"흑", "《흑》"}, {"무", "《무》"}, {"코인", "《코인 아이콘》"},           // wxstr 제외
+          {"White", "《White》"}, {"Red", "《Red》"}, {"Blue", "《Blue》"}, {"Green", "《Green》"},  // 영어판(tools/icon_codes_en.json)
+          {"Black", "《Black》"}, {"Colorless", "《Colorless》"}, {"Coin", "《Coin》"},
       };
       if (auto c = counted_at(map_, text, i, kCounted)) {
         if (!plain.empty()) out.push_back({std::move(plain), {}, {}});

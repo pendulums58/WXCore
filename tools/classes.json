@@ -5,91 +5,106 @@
    "id": 1,
    "const": "SEIBU",
    "ja": "精武",
-   "ko": "정무"
+   "ko": "정무",
+   "en": "Armed"
   },
   {
    "id": 2,
    "const": "SEIKAI",
    "ja": "精械",
-   "ko": "정계"
+   "ko": "정계",
+   "en": "Machine"
   },
   {
    "id": 3,
    "const": "SEIZOU",
    "ja": "精像",
-   "ko": "정상"
+   "ko": "정상",
+   "en": "Image"
   },
   {
    "id": 4,
    "const": "SEISEI",
    "ja": "精生",
-   "ko": "정생"
+   "ko": "정생",
+   "en": "Life"
   },
   {
    "id": 5,
    "const": "SEIRA",
    "ja": "精羅",
-   "ko": "정라"
+   "ko": "정라",
+   "en": "Nature"
   },
   {
    "id": 6,
    "const": "SOUBU",
    "ja": "奏武",
-   "ko": "주무"
+   "ko": "주무",
+   "en": "Vocal Armed"
   },
   {
    "id": 7,
    "const": "SOUKAI",
    "ja": "奏械",
-   "ko": "주계"
+   "ko": "주계",
+   "en": "Vocal Machine"
   },
   {
    "id": 8,
    "const": "SOUZOU",
    "ja": "奏像",
-   "ko": "주상"
+   "ko": "주상",
+   "en": "Vocal Image"
   },
   {
    "id": 9,
    "const": "SOUSEI",
    "ja": "奏生",
-   "ko": "주생"
+   "ko": "주생",
+   "en": "Vocal Life"
   },
   {
    "id": 10,
    "const": "SOURA",
    "ja": "奏羅",
-   "ko": "주라"
+   "ko": "주라",
+   "en": "Vocal Nature"
   },
   {
    "id": 11,
    "const": "SEIGEN",
    "ja": "精元",
-   "ko": "정원"
+   "ko": "정원",
+   "en": "Element"
   },
   {
    "id": 12,
    "const": "SOUGEN",
    "ja": "奏元",
-   "ko": "주원"
+   "ko": "주원",
+   "en": "Vocal Element"
   },
   {
    "id": 13,
    "const": "KAIHOUHA",
    "ja": "解放派",
-   "ko": "해방파"
+   "ko": "해방파",
+   "en": "Liberation Faction"
   },
   {
    "id": 14,
    "const": "TOUSOUHA",
    "ja": "闘争派",
-   "ko": "투쟁파"
+   "ko": "투쟁파",
+   "en": "Struggle Faction"
   },
   {
    "id": 15,
    "const": "BOUEIHA",
    "ja": "防衛派",
-   "ko": "방위파"
+   "ko": "방위파",
+   "en": "Defense Faction"
   }
  ],
  "race": [
@@ -97,205 +112,239 @@
    "id": 1,
    "const": "ARM",
    "ja": "アーム",
-   "ko": "암"
+   "ko": "암",
+   "en": "Arm"
   },
   {
    "id": 2,
    "const": "WEAPON",
    "ja": "ウェポン",
-   "ko": "웨폰"
+   "ko": "웨폰",
+   "en": "Weapon"
   },
   {
    "id": 3,
    "const": "TRICK",
    "ja": "トリック",
-   "ko": "트릭"
+   "ko": "트릭",
+   "en": "Trick"
   },
   {
    "id": 4,
    "const": "YUGU",
    "ja": "遊具",
-   "ko": "유구"
+   "ko": "유구",
+   "en": "Playground Equipment"
   },
   {
    "id": 5,
    "const": "DOKUGA",
    "ja": "毒牙",
-   "ko": "독아"
+   "ko": "독아",
+   "en": "Poison Fang"
   },
   {
    "id": 6,
    "const": "JOUKI",
    "ja": "乗機",
-   "ko": "승기"
+   "ko": "승기",
+   "en": "Riding Machine"
   },
   {
    "id": 7,
    "const": "KODAIHEIKI",
    "ja": "古代兵器",
-   "ko": "고대병기"
+   "ko": "고대병기",
+   "en": "Ancient Weapon"
   },
   {
    "id": 8,
    "const": "CHOURI",
    "ja": "調理",
-   "ko": "조리"
+   "ko": "조리",
+   "en": "Cooking"
   },
   {
    "id": 9,
    "const": "MEIKYU",
    "ja": "迷宮",
-   "ko": "미궁"
+   "ko": "미궁",
+   "en": "Labyrinth"
   },
   {
    "id": 10,
    "const": "DENKI",
    "ja": "電機",
-   "ko": "전기"
+   "ko": "전기",
+   "en": "Electric Machine"
   },
   {
    "id": 11,
    "const": "GUREN",
    "ja": "紅蓮",
-   "ko": "홍련"
+   "ko": "홍련",
+   "en": "Crimson"
   },
   {
    "id": 12,
    "const": "TENSHI",
    "ja": "天使",
-   "ko": "천사"
+   "ko": "천사",
+   "en": "Angel"
   },
   {
    "id": 13,
    "const": "AKUMA",
    "ja": "悪魔",
-   "ko": "악마"
+   "ko": "악마",
+   "en": "Devil"
   },
   {
    "id": 14,
    "const": "BUYU",
    "ja": "武勇",
-   "ko": "무용"
+   "ko": "무용",
+   "en": "Brave"
   },
   {
    "id": 15,
    "const": "BIKOU",
    "ja": "美巧",
-   "ko": "미교"
+   "ko": "미교",
+   "en": "Beautiful Technique"
   },
   {
    "id": 16,
    "const": "EICHI",
    "ja": "英知",
-   "ko": "영지"
+   "ko": "영지",
+   "en": "Wisdom"
   },
   {
    "id": 17,
    "const": "KYOUCHU",
    "ja": "凶蟲",
-   "ko": "흉충"
+   "ko": "흉충",
+   "en": "Misfortune Insect"
   },
   {
    "id": 18,
    "const": "CHIJU",
    "ja": "地獣",
-   "ko": "지수"
+   "ko": "지수",
+   "en": "Earth Beast"
   },
   {
    "id": 19,
    "const": "KAII",
    "ja": "怪異",
-   "ko": "괴이"
+   "ko": "괴이",
+   "en": "Apparition"
   },
   {
    "id": 20,
    "const": "SUIJU",
    "ja": "水獣",
-   "ko": "수수"
+   "ko": "수수",
+   "en": "Water Beast"
   },
   {
    "id": 21,
    "const": "KUJU",
    "ja": "空獣",
-   "ko": "공수"
+   "ko": "공수",
+   "en": "Sky Beast"
   },
   {
    "id": 22,
    "const": "RYUJU",
    "ja": "龍獣",
-   "ko": "용수"
+   "ko": "용수",
+   "en": "Dragon Beast"
   },
   {
    "id": 23,
    "const": "SHOKUBUTSU",
    "ja": "植物",
-   "ko": "식물"
+   "ko": "식물",
+   "en": "Plant"
   },
   {
    "id": 24,
    "const": "GENSHI",
    "ja": "原子",
-   "ko": "원자"
+   "ko": "원자",
+   "en": "Atom"
   },
   {
    "id": 25,
    "const": "UCHU",
    "ja": "宇宙",
-   "ko": "우주"
+   "ko": "우주",
+   "en": "Space"
   },
   {
    "id": 26,
    "const": "HOUSEKI",
    "ja": "宝石",
-   "ko": "보석"
+   "ko": "보석",
+   "en": "Gem"
   },
   {
    "id": 27,
    "const": "BIKIN",
    "ja": "微菌",
-   "ko": "미균"
+   "ko": "미균",
+   "en": "Microbe"
   },
   {
    "id": 28,
    "const": "KOUSEKI",
    "ja": "鉱石",
-   "ko": "광석"
+   "ko": "광석",
+   "en": "Ore"
   },
   {
    "id": 29,
    "const": "VIRTUAL",
    "ja": "バーチャル",
-   "ko": "버추얼"
+   "ko": "버추얼",
+   "en": "Virtual"
   },
   {
    "id": 30,
    "const": "DENONBU",
    "ja": "電音部",
-   "ko": "전음부"
+   "ko": "전음부",
+   "en": "Den-On-Bu"
   },
   {
    "id": 31,
    "const": "BLUEARCHIVE",
    "ja": "ブルアカ",
-   "ko": "블루아카"
+   "ko": "블루아카",
+   "en": "Blue Archive"
   },
   {
    "id": 32,
    "const": "PRIOKE",
    "ja": "プリオケ",
-   "ko": "프리오케"
+   "ko": "프리오케",
+   "en": "Prioke"
   },
   {
    "id": 33,
    "const": "PRIPARA",
    "ja": "プリパラ",
-   "ko": "프리파라"
+   "ko": "프리파라",
+   "en": "PriPara"
   },
   {
    "id": 34,
    "const": "SERENE",
    "ja": "世怜音女学院",
-   "ko": "세레네 여학원"
+   "ko": "세레네 여학원",
+   "en": "Seraon Girls' Academy"
   }
  ],
  "lrig": [
@@ -303,523 +352,610 @@
    "id": 1,
    "const": "TAMA",
    "ja": "タマ",
-   "ko": "타마"
+   "ko": "타마",
+   "en": "Tama"
   },
   {
    "id": 2,
    "const": "HANAYO",
    "ja": "花代",
-   "ko": "하나요"
+   "ko": "하나요",
+   "en": "Hanayo"
   },
   {
    "id": 3,
    "const": "PIRULUK",
    "ja": "ピルルク",
-   "ko": "피루루크"
+   "ko": "피루루크",
+   "en": "Piruluk"
   },
   {
    "id": 4,
    "const": "MIDORIKO",
    "ja": "緑子",
-   "ko": "미도리코"
+   "ko": "미도리코",
+   "en": "Midoriko"
   },
   {
    "id": 5,
    "const": "URITH",
    "ja": "ウリス",
-   "ko": "우리스"
+   "ko": "우리스",
+   "en": "Ulith"
   },
   {
    "id": 6,
    "const": "IONA",
    "ja": "イオナ",
-   "ko": "이오나"
+   "ko": "이오나",
+   "en": "Iona"
   },
   {
    "id": 7,
    "const": "YUZUKI",
    "ja": "ユヅキ",
-   "ko": "유즈키"
+   "ko": "유즈키",
+   "en": "Yuzuki"
   },
   {
    "id": 8,
    "const": "REMEMBER",
    "ja": "リメンバ",
-   "ko": "리멤버"
+   "ko": "리멤버",
+   "en": "Remember"
   },
   {
    "id": 9,
    "const": "ELDORA",
    "ja": "エルドラ",
-   "ko": "엘도라"
+   "ko": "엘도라",
+   "en": "Eldora"
   },
   {
    "id": 10,
    "const": "MILULUN",
    "ja": "ミルルン",
-   "ko": "미루룬"
+   "ko": "미루룬",
+   "en": "Mirurun"
   },
   {
    "id": 11,
    "const": "AN",
    "ja": "アン",
-   "ko": "안"
+   "ko": "안",
+   "en": "Ann"
   },
   {
    "id": 12,
    "const": "UMR",
    "ja": "ウムル",
-   "ko": "움르"
+   "ko": "움르",
+   "en": "Umr"
   },
   {
    "id": 13,
    "const": "TAWIL",
    "ja": "タウィル",
-   "ko": "타윌"
+   "ko": "타윌",
+   "en": "Tawil"
   },
   {
    "id": 14,
    "const": "SASHE",
    "ja": "サシェ",
-   "ko": "사셰"
+   "ko": "사셰",
+   "en": "Sashe"
   },
   {
    "id": 15,
    "const": "MYU",
    "ja": "ミュウ",
-   "ko": "뮤"
+   "ko": "뮤",
+   "en": "Myu"
   },
   {
    "id": 16,
    "const": "AIYAI",
    "ja": "アイヤイ",
-   "ko": "아이야이"
+   "ko": "아이야이",
+   "en": "Aiyai"
   },
   {
    "id": 17,
    "const": "RIL",
    "ja": "リル",
-   "ko": "릴"
+   "ko": "릴",
+   "en": "Ril"
   },
   {
    "id": 18,
    "const": "MEL",
    "ja": "メル",
-   "ko": "멜"
+   "ko": "멜",
+   "en": "Mel"
   },
   {
    "id": 19,
    "const": "LALARU",
    "ja": "ララ・ルー",
-   "ko": "라라 루"
+   "ko": "라라 루",
+   "en": "Lala-Ru"
   },
   {
    "id": 20,
    "const": "SOUI",
    "ja": "ソウイ",
-   "ko": "소우이"
+   "ko": "소우이",
+   "en": "Soui"
   },
   {
    "id": 21,
    "const": "NANASHI",
    "ja": "ナナシ",
-   "ko": "나나시"
+   "ko": "나나시",
+   "en": "Nanashi"
   },
   {
    "id": 22,
    "const": "ALFOU",
    "ja": "アルフォウ",
-   "ko": "알포우"
+   "ko": "알포우",
+   "en": "Alfou"
   },
   {
    "id": 23,
    "const": "HANARE",
    "ja": "ハナレ",
-   "ko": "하나레"
+   "ko": "하나레",
+   "en": "Hanare"
   },
   {
    "id": 24,
    "const": "GUZUKO",
    "ja": "グズ子",
-   "ko": "구즈코"
+   "ko": "구즈코",
+   "en": "Guzuko"
   },
   {
    "id": 25,
    "const": "DONA",
    "ja": "ドーナ",
-   "ko": "도나"
+   "ko": "도나",
+   "en": "Dona"
   },
   {
    "id": 26,
    "const": "MAMA",
    "ja": "ママ",
-   "ko": "마마"
+   "ko": "마마",
+   "en": "Mama"
   },
   {
    "id": 27,
    "const": "CARNIVAL",
    "ja": "カーニバル",
-   "ko": "카니발"
+   "ko": "카니발",
+   "en": "Carnival"
   },
   {
    "id": 28,
    "const": "LAYLA",
    "ja": "レイラ",
-   "ko": "레이라"
+   "ko": "레이라",
+   "en": "Layla"
   },
   {
    "id": 29,
    "const": "EMMA",
    "ja": "エマ",
-   "ko": "에마"
+   "ko": "에마",
+   "en": "Emma"
   },
   {
    "id": 30,
    "const": "RIPPLE",
    "ja": "リップル",
-   "ko": "리플"
+   "ko": "리플",
+   "en": "Ripple"
   },
   {
    "id": 31,
    "const": "MUGEN",
    "ja": "夢限",
-   "ko": "몽한"
+   "ko": "몽한",
+   "en": "Mugen"
   },
   {
    "id": 32,
    "const": "AYA",
    "ja": "あや",
-   "ko": "아야"
+   "ko": "아야",
+   "en": "Aya"
   },
   {
    "id": 33,
    "const": "HATENA",
    "ja": "?",
-   "ko": "?"
+   "ko": "?",
+   "en": "?"
   },
   {
    "id": 34,
    "const": "RUUKO",
    "ja": "るう子",
-   "ko": "루우코"
+   "ko": "루우코",
+   "en": "Ruuko"
   },
   {
    "id": 35,
    "const": "CHIYORI",
    "ja": "ちより",
-   "ko": "치요리"
+   "ko": "치요리",
+   "en": "Chiyori"
   },
   {
    "id": 36,
    "const": "AKIRA",
    "ja": "あきら",
-   "ko": "아키라"
+   "ko": "아키라",
+   "en": "Akira"
   },
   {
    "id": 37,
    "const": "HITOE",
    "ja": "ひとえ",
-   "ko": "히토에"
+   "ko": "히토에",
+   "en": "Hitoe"
   },
   {
    "id": 38,
    "const": "NIJISANJI",
    "ja": "にじさんじ",
-   "ko": "니지산지"
+   "ko": "니지산지",
+   "en": "Nijisanji"
   },
   {
    "id": 39,
    "const": "LOV",
    "ja": "LoV",
-   "ko": "LoV"
+   "ko": "LoV",
+   "en": "LoV"
   },
   {
    "id": 40,
    "const": "LOVIT",
    "ja": "LOVIT",
-   "ko": "LOVIT"
+   "ko": "LOVIT",
+   "en": "LOVIT"
   },
   {
    "id": 41,
    "const": "LION",
    "ja": "LION",
-   "ko": "LION"
+   "ko": "LION",
+   "en": "LION"
   },
   {
    "id": 42,
    "const": "WOLF",
    "ja": "WOLF",
-   "ko": "WOLF"
+   "ko": "WOLF",
+   "en": "WOLF"
   },
   {
    "id": 43,
    "const": "TOKO",
    "ja": "とこ",
-   "ko": "토코"
+   "ko": "토코",
+   "en": "Toko"
   },
   {
    "id": 44,
    "const": "MAHOMAHO",
    "ja": "まほまほ",
-   "ko": "마호마호"
+   "ko": "마호마호",
+   "en": "Mahomaho"
   },
   {
    "id": 45,
    "const": "MIKOMIKO",
    "ja": "みこみこ",
-   "ko": "미코미코"
+   "ko": "미코미코",
+   "en": "Mikomiko"
   },
   {
    "id": 46,
    "const": "YUKAYUKA",
    "ja": "ゆかゆか",
-   "ko": "유카유카"
+   "ko": "유카유카",
+   "en": "Yukayuka"
   },
   {
    "id": 47,
    "const": "YUKIME",
    "ja": "ゆきめ",
-   "ko": "유키메"
+   "ko": "유키메",
+   "en": "Yukime"
   },
   {
    "id": 48,
    "const": "AKINO",
    "ja": "アキノ",
-   "ko": "아키노"
+   "ko": "아키노",
+   "en": "Akino"
   },
   {
    "id": 49,
    "const": "AZAELA",
    "ja": "アザエラ",
-   "ko": "아자엘라"
+   "ko": "아자엘라",
+   "en": "Azaela"
   },
   {
    "id": 50,
    "const": "AZUSA",
    "ja": "アズサ",
-   "ko": "아즈사"
+   "ko": "아즈사",
+   "en": "Azusa"
   },
   {
    "id": 51,
    "const": "ATO",
    "ja": "アト",
-   "ko": "아토"
+   "ko": "아토",
+   "en": "Ato"
   },
   {
    "id": 52,
    "const": "ANGE",
    "ja": "アンジュ",
-   "ko": "앙쥬"
+   "ko": "앙쥬",
+   "en": "Ange"
   },
   {
    "id": 53,
    "const": "EX",
    "ja": "エクス",
-   "ko": "엑스"
+   "ko": "엑스",
+   "en": "Exe"
   },
   {
    "id": 54,
    "const": "GABRIELA",
    "ja": "ガブリエラ",
-   "ko": "가브리엘라"
+   "ko": "가브리엘라",
+   "en": "Gabriela"
   },
   {
    "id": 55,
    "const": "SAORI",
    "ja": "サオリ",
-   "ko": "사오리"
+   "ko": "사오리",
+   "en": "Saori"
   },
   {
    "id": 56,
    "const": "SANGA",
    "ja": "サンガ",
-   "ko": "산가"
+   "ko": "산가",
+   "en": "Sanga"
   },
   {
    "id": 57,
    "const": "SHUN",
    "ja": "シュン",
-   "ko": "슌"
+   "ko": "슌",
+   "en": "Shun"
   },
   {
    "id": 58,
    "const": "SHIROKO",
    "ja": "シロコ",
-   "ko": "시로코"
+   "ko": "시로코",
+   "en": "Shiroko"
   },
   {
    "id": 59,
    "const": "ZEAL",
    "ja": "ジール",
-   "ko": "질"
+   "ko": "질",
+   "en": "Zeal"
   },
   {
    "id": 60,
    "const": "TAMAGO",
    "ja": "タマゴ",
-   "ko": "타마고"
+   "ko": "타마고",
+   "en": "Tamago"
   },
   {
    "id": 61,
    "const": "DEUS",
    "ja": "デウス",
-   "ko": "데우스"
+   "ko": "데우스",
+   "en": "Deus"
   },
   {
    "id": 62,
    "const": "NERU",
    "ja": "ネル",
-   "ko": "네루"
+   "ko": "네루",
+   "en": "Neru"
   },
   {
    "id": 63,
    "const": "NEIGE",
    "ja": "ネージュ",
-   "ko": "네주"
+   "ko": "네주",
+   "en": "Neige"
   },
   {
    "id": 64,
    "const": "NOVA",
    "ja": "ノヴァ",
-   "ko": "노바"
+   "ko": "노바",
+   "en": "Nova"
   },
   {
    "id": 65,
    "const": "BAN",
    "ja": "バン",
-   "ko": "반"
+   "ko": "반",
+   "en": "Ban"
   },
   {
    "id": 66,
    "const": "HINA",
    "ja": "ヒナ",
-   "ko": "히나"
+   "ko": "히나",
+   "en": "Hina"
   },
   {
    "id": 67,
    "const": "HIRANA",
    "ja": "ヒラナ",
-   "ko": "히라나"
+   "ko": "히라나",
+   "en": "Hirana"
   },
   {
    "id": 68,
    "const": "HOSHINO",
    "ja": "ホシノ",
-   "ko": "호시노"
+   "ko": "호시노",
+   "en": "Hoshino"
   },
   {
    "id": 69,
    "const": "MACHINA",
    "ja": "マキナ",
-   "ko": "마키나"
+   "ko": "마키나",
+   "en": "Machina"
   },
   {
    "id": 70,
    "const": "MADOKA",
    "ja": "マドカ",
-   "ko": "마도카"
+   "ko": "마도카",
+   "en": "Madoka"
   },
   {
    "id": 71,
    "const": "MICHAELA",
    "ja": "ミカエラ",
-   "ko": "미카엘라"
+   "ko": "미카엘라",
+   "en": "Michaela"
   },
   {
    "id": 72,
    "const": "MIYAKO",
    "ja": "ミヤコ",
-   "ko": "미야코"
+   "ko": "미야코",
+   "en": "Miyako"
   },
   {
    "id": 73,
    "const": "METEOR",
    "ja": "ミーティア",
-   "ko": "미티아"
+   "ko": "미티아",
+   "en": "Meteor"
   },
   {
    "id": 74,
    "const": "MUSICA",
    "ja": "ムジカ",
-   "ko": "무지카"
+   "ko": "무지카",
+   "en": "Musica"
   },
   {
    "id": 75,
    "const": "YAMINO",
    "ja": "ヤミノ",
-   "ko": "야미노"
+   "ko": "야미노",
+   "en": "Yamino"
   },
   {
    "id": 76,
    "const": "YUKARI",
    "ja": "ユカリ",
-   "ko": "유카리"
+   "ko": "유카리",
+   "en": "Yukari"
   },
   {
    "id": 77,
    "const": "LIZE",
    "ja": "リゼ",
-   "ko": "리제"
+   "ko": "리제",
+   "en": "Lize"
   },
   {
    "id": 78,
    "const": "REI",
    "ja": "レイ",
-   "ko": "레이"
+   "ko": "레이",
+   "en": "Rei"
   },
   {
    "id": 79,
    "const": "VIOLA",
    "ja": "ヴィオラ",
-   "ko": "비올라"
+   "ko": "비올라",
+   "en": "Viola"
   },
   {
    "id": 80,
    "const": "TAISAKU",
    "ja": "対策委員会",
-   "ko": "대책위원회"
+   "ko": "대책위원회",
+   "en": "Foreclosure Task Force"
   },
   {
    "id": 81,
    "const": "MITO",
    "ja": "美兎",
-   "ko": "미토"
+   "ko": "미토",
+   "en": "Mito"
   },
   {
    "id": 82,
    "const": "HOSHU",
    "ja": "補習授業部",
-   "ko": "보충수업부"
+   "ko": "보충수업부",
+   "en": "Make-Up Work Club"
   },
   {
    "id": 83,
    "const": "FUUKI",
    "ja": "風紀委員会",
-   "ko": "선도부"
+   "ko": "선도부",
+   "en": "Prefect Team"
   },
   {
    "id": 84,
    "const": "CANDC",
    "ja": "C＆C",
-   "ko": "C&C"
+   "ko": "C&C",
+   "en": "C&C"
   },
   {
    "id": 85,
    "const": "BUKUBUTAMA",
    "ja": "ぶくぶタマ",
-   "ko": "부쿠부타마"
+   "ko": "부쿠부타마",
+   "en": "Bukubu Tama"
   },
   {
    "id": 86,
    "const": "HAITI",
    "ja": "ハイティ",
-   "ko": "하이티"
+   "ko": "하이티",
+   "en": "Highty"
   },
   {
    "id": 87,
    "const": "FUTASE",
    "ja": "ふたせ",
-   "ko": "후타세"
+   "ko": "후타세",
+   "en": "Futase"
   }
  ],
  "alias": {

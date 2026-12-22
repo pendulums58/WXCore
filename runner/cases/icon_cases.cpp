@@ -64,6 +64,17 @@ TEST_CASE("icons: 한글 코드 《무×1》·《코인×1》도 아이콘 + 수
   CHECK(s[4].image.empty() && s[4].text == "《무x》");  // x 뒤에 수가 없으면 원문
 }
 
+TEST_CASE("icons: 영어 코드 《Colorless×1》·《Coin×1》도 아이콘 + 수", "결정 2026-12-22: 영어판 아이콘 코드(tools/icon_codes_en.json)") {
+  wxframe::IconMap m;
+  CHECK(m.add(R"({"【Enter】": "arrival.png", "《Colorless》": "null.png", "《Coin》": "coin.png", "《1/Turn》": "turn1.png"})", "D:/icons", false));
+  const auto s = m.split("【Enter】《1/Turn》《Colorless×1》《Coin×1》");
+  CHECK(s.size() == 4);
+  if (s.size() != 4) return;
+  CHECK(s[0].image.find("arrival.png") != std::string::npos && s[1].image.find("turn1.png") != std::string::npos);
+  CHECK(s[2].image.find("null.png") != std::string::npos && s[2].count == "1");
+  CHECK(s[3].image.find("coin.png") != std::string::npos && s[3].count == "1");
+}
+
 TEST_CASE("icons: 매핑은 하나, 그림은 lang/<언어>/icons/에 같은 이름이 있으면 그것, 없으면 icons/", "결정 2026-12-13: 언어별 아이콘 그림") {
   namespace fs = std::filesystem;
   const fs::path base = fs::temp_directory_path() / "wx_icon_dirs_case";

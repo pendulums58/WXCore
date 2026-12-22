@@ -9,6 +9,7 @@ CMakeUserPresets.json
 /wixoss.db
 /lang/*/wixoss.db
 tools/texts_ko.json
+tools/texts_en.json
 tools/build_report.txt
 __pycache__/
 

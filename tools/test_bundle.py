@@ -42,11 +42,12 @@ def main():
     shutil.copytree(ROOT / "formats", OUT / "formats")
     shutil.copytree(ROOT / "lflist", OUT / "lflist")
     lang_blocks.copy("클래스", OUT)  # 클래스 이름만(화면 문구는 클라이언트 zip에)
-    shutil.copyfile(ROOT / "lang" / "ja" / "wixoss.db", OUT / "lang" / "ja" / "wixoss.db")  # 언어별 DB의 일본어판
+    for lang in ("ja", "en"):  # 언어별 DB의 일본어판·영어판
+        shutil.copyfile(ROOT / "lang" / lang / "wixoss.db", OUT / "lang" / lang / "wixoss.db")
     if (ROOT / "icons" / "icons.json").exists():
         shutil.copytree(ROOT / "icons", OUT / "icons")
-    if (ROOT / "lang" / "ko" / "icons").exists():  # 한국어판 아이콘 그림(tools/make_icons_ko.py)
-        shutil.copytree(ROOT / "lang" / "ko" / "icons", OUT / "lang" / "ko" / "icons")
+    for icons in sorted((ROOT / "lang").glob("*/icons")):  # 언어판 아이콘 그림(tools/make_icons_ko.py·make_icons_en.py)
+        shutil.copytree(icons, OUT / "lang" / icons.parent.name / "icons")
     missing = []
     for cid, idx in prints:
         src = ROOT / "pics" / (f"{cid}.jpg" if idx == 1 else f"{cid}_{idx}.jpg")
