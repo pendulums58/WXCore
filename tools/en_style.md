@@ -145,3 +145,11 @@
   ゲームから除外する = `Exclude 〜 from the game` · レゾナではない = `non-Resona` · 出現条件を無視して = `ignoring its Appearance Condition` · 能力を失い、新たに得られない = `loses its abilities and cannot gain new abilities` ·
   場に出たとき = `enters the field` · ダウン状態で場に出す = `put 〜 onto the field downed` · 対象の対戦相手のシグニ１体 = `1 target SIGNI of your opponent's`
 - 아직 번역되지 않은 카드를 본문이 인용하면 그 이름을 그대로 쓰고, 그 카드를 번역할 때 같은 이름을 쓴다(합칠 때 check.py로 《》 인용을 카드 이름과 대조한다).
+- 2026-12-22 (WX12~16) 칭호: 冥者 Wraith · 幻怪 Phantom Apparition(幻怪姫 … Princess) · 羅菌 Natural Bacteria · 超罠/大罠/中罠/小罠 Super/Large/Medium/Small Trap · 豪魔 Great Demon · 円卓 of the Round Table ·
+  千夜の一夜~五夜 First~Fifth Night of the Thousand Nights · 〜の十勇 of the Ten Braves · 〜英の〜 = 〜 Wisdom … · 撃弩炎 Striking Ballista Flame · 轟炎/爆炎/小炎 Roaring/Explosive/Small Flame ·
+  계급은 이름 앞(Colonel·Major·Captain·Lieutenant·Second Lieutenant·Sergeant·Corporal·Lance Corporal·Private First Class Flamethro) · 코드 시리즈 추가: Code Eat · Code Order · Code Castle · White Maze · Dark Art.
+  기호 이름은 기호를 반각으로 남긴다(≡Sirius≡, #Pascal#, †Yo-Yo†, §S Ant§).
+- 키워드 문장: ベット― = `Bet—《Coin》` · ベットしていた場合 = `If you bet,` · コイン技 이름은 코인 앞(`【Action】 Honest 《Coin》:`) · 感染状態 = `infected` · 【ウィルス】を取り除く = `remove 【Virus】` ·
+  【トラップ】として設置 = `set 〜 as a 【Trap】 in your SIGNI Zone` · アクセされている = `with an 【Acce】 attached` · 〜をそれの【アクセ】にする = `attach 〜 to it as an 【Acce】` ·
+  【ライズ】 줄 = `【Rise】 Put on top of 〜`(쌍점 없이) · ライズされたとき = `When a SIGNI rises on top of this SIGNI,` · 英知＝N = `Wisdom=N` · アンコール = `Encore −《X》` ·
+  可能ならばアタックしなければならない = `must attack if able`

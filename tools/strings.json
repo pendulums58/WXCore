@@ -435,6 +435,9 @@
     ],
     "ko": [
       "【기】《턴 1회》《어택 페이즈 아이콘》《녹×0》：상대의 파워 12000 이상인 시그니 1체를 대상으로 하여, 그것을 배니시한다."
+    ],
+    "en": [
+      "【Action】《1/Turn》《Attack Phase Icon》《Green×0》: Target 1 of your opponent's SIGNI with power 12000 or more. Banish it."
     ]
   },
   "2745": {
@@ -443,6 +446,9 @@
     ],
     "ko": [
       "【자】：상대의 센터 루리그 1체가 어택했을 때, 상대는 당신의 덱 맨 위 카드가 《트랩 아이콘》을 가지는지 가지지 않는지 선언한다. 당신의 덱 맨 위를 공개한다. 선언이 틀린 경우, 그 어택으로 당신은 데미지를 받지 않는다."
+    ],
+    "en": [
+      "【Auto】: When your opponent's Center LRIG attacks, your opponent declares whether the top card of your deck has 《Trap Icon》 or not. Reveal the top card of your deck. If the declaration is wrong, you take no damage from that attack."
     ]
   },
   "2756": {
@@ -451,6 +457,9 @@
     ],
     "ko": [
       "【자】：상대의 시그니 1체가 어택했을 때, 당신의 덱 맨 위 카드를 트래시에 두어도 된다. 이 방법으로 트래시에 둔 카드가 《버스트 아이콘》을 가지고 있었던 경우, 그 어택을 무효로 한다."
+    ],
+    "en": [
+      "【Auto】: When 1 of your opponent's SIGNI attacks, you may put the top card of your deck into the trash. If the card put into the trash this way has 《Burst Icon》, negate that attack."
     ]
   },
   "574": {
@@ -463,6 +472,11 @@
       "패를 2장 버린다",
       "에나 존에서 카드 2장을 트래시에 둔다",
       "자신의 시그니 1체를 장에서 트래시에 둔다"
+    ],
+    "en": [
+      "Discard 2 cards",
+      "Put 2 cards from your Ener Zone into the trash",
+      "Put 1 of your SIGNI from the field into the trash"
     ]
   },
   "116": {
@@ -481,6 +495,14 @@
       "《녹2》",
       "《흑2》",
       "《무2》"
+    ],
+    "en": [
+      "《White2》",
+      "《Red2》",
+      "《Blue2》",
+      "《Green2》",
+      "《Black2》",
+      "《Colorless2》"
     ]
   },
   "2882": {
@@ -493,6 +515,11 @@
       "레벨을 ＋1한다",
       "레벨을 －1한다",
       "하지 않는다"
+    ],
+    "en": [
+      "Level +1",
+      "Level −1",
+      "Do not"
     ]
   },
   "2885": {
@@ -505,6 +532,11 @@
       "레벨을 ＋1한다",
       "레벨을 ＋2한다",
       "하지 않는다"
+    ],
+    "en": [
+      "Level +1",
+      "Level +2",
+      "Do not"
     ]
   },
   "3044": {
@@ -969,6 +1001,9 @@
     ],
     "ko": [
       "【자】：이 시그니가 어택했을 때, 당신의 장에 <천사> 시그니가 3체 있는 경우, 상대의 모든 시그니를 트래시에 둔다."
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, if there are 3 <Angel> SIGNI on your field, put all of your opponent's SIGNI into the trash."
     ]
   },
   "3214": {
@@ -1279,6 +1314,12 @@
       "패",
       "시그니 존",
       "트래시"
+    ],
+    "en": [
+      "Main deck",
+      "Hand",
+      "SIGNI Zone",
+      "Trash"
     ]
   },
   "7090": {
