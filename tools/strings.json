@@ -545,6 +545,9 @@
     ],
     "ko": [
       "【자】《턴 1회》：이 루리그가 어택했을 때, 이 루리그를 업한다."
+    ],
+    "en": [
+      "【Auto】《1/Turn》: When this LRIG attacks, up this LRIG."
     ]
   },
   "3054": {
@@ -559,6 +562,12 @@
       "레벨 2",
       "레벨 3",
       "하지 않는다"
+    ],
+    "en": [
+      "Level 1",
+      "Level 2",
+      "Level 3",
+      "Don't"
     ]
   },
   "155": {
@@ -567,6 +576,9 @@
     ],
     "ko": [
       "【기】《턴 1회》《어택 페이즈 아이콘》《백×0》：상대의 레벨 3 이하인 시그니 1체를 대상으로 하여, 턴 종료 시까지 그것은 「【상】：어택할 수 없다.」를 얻는다."
+    ],
+    "en": [
+      "【Action】《1/Turn》《Attack Phase Icon》《White×0》: Target 1 of your opponent\"s SIGNI with level 3 or less. Until end of turn, it gains \"【Constant】: Cannot attack.\""
     ]
   },
   "3247": {
@@ -581,6 +593,12 @@
       "패를 2장 버린다",
       "에나 존에서 카드 3장을 트래시에 둔다",
       "아무것도 하지 않는다"
+    ],
+    "en": [
+      "Put 1 of your SIGNI from the field into the trash",
+      "Discard 2 cards from your hand",
+      "Put 3 cards from your Ener Zone into the trash",
+      "Do none of them"
     ]
   },
   "94": {
@@ -1012,6 +1030,9 @@
     ],
     "ko": [
       "【자】：상대의 턴 종료 시, 이 시그니를 장에서 트래시에 두어도 된다. 그렇게 한 경우, 카드를 2장 뽑는다."
+    ],
+    "en": [
+      "【Auto】: At the end of your opponent's turn, you may put this SIGNI from the field into the trash. If you do, draw 2 cards."
     ]
   },
   "3219": {
@@ -1020,6 +1041,9 @@
     ],
     "ko": [
       "【자】：상대의 턴 종료 시, 이 시그니를 장에서 트래시에 두어도 된다. 그렇게 한 경우, 당신의 덱 위에서 카드를 2장 에나 존에 둔다."
+    ],
+    "en": [
+      "【Auto】: At the end of your opponent's turn, you may put this SIGNI from the field into the trash. If you do, put the top 2 cards of your deck into your Ener Zone."
     ]
   },
   "6548": {
@@ -1300,6 +1324,10 @@
     "ko": [
       "《레이어 아이콘》【자】：어택했을 때, 정면의 시그니는 능력을 잃는다",
       "《레이어 아이콘》【자】：배니시되었을 때, 상대의 시그니 1체는 능력을 잃는다"
+    ],
+    "en": [
+      "《Layer Icon》【Auto】: On attack, the SIGNI in front loses its abilities",
+      "《Layer Icon》【Auto】: On banish, 1 of your opponent's SIGNI loses its abilities"
     ]
   },
   "2693": {

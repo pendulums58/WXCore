@@ -153,3 +153,8 @@
   【トラップ】として設置 = `set 〜 as a 【Trap】 in your SIGNI Zone` · アクセされている = `with an 【Acce】 attached` · 〜をそれの【アクセ】にする = `attach 〜 to it as an 【Acce】` ·
   【ライズ】 줄 = `【Rise】 Put on top of 〜`(쌍점 없이) · ライズされたとき = `When a SIGNI rises on top of this SIGNI,` · 英知＝N = `Wisdom=N` · アンコール = `Encore −《X》` ·
   可能ならばアタックしなければならない = `must attack if able`
+- 2026-12-22 (WX17~22) 칭호: 〜之遊 = 〜 Play(死之遊 Death · 異血之遊 Strange Blood · 惨之遊 Misery · 似之遊 Mimic) · 伍ノ遊姫王 Fifth Play Princess King · 中悪 Middle Evil · 神罠 Divine Trap · 中盾 Medium Shield ·
+  特大幻蟲 Extra-Large Phantom Insect · 色+칭호(青幻水 Blue Water Phantom, 赤羅星 Red Natural Star) · 〜し使 = the 〜 Messenger(リワト＝ Riwato=) · 〜し者 = the 〜 One · 〜の鍵主 = Key Lord of 〜 ·
+  코드 시리즈 추가: Code Accel · Code Delicious. フンフ＝ = `Fünf=`. 삼국지 이름은 병음(Lu Bu, Dong Zhuo, Meng Huo).
+- 이름: シャボン・〜 = `Shabon 〜`(Shabon Sudden·Summon·Wave·Succeed) · カーニバル ―Ｘ― = `Carnival —X—`(em dash) · サーバント ＺＥＲＯ = `Servant ZERO` · 【貯菌】 = 【Stored Germ】.
+- ドライブ状態 = `Drive state` · 表記されているパワー = `printed power` · 中央のシグニゾーン = `center SIGNI Zone` · 《コインアイコン》を得る = `Gain 《Coin》` · 【英知】能力 = `【Wisdom】 ability`
