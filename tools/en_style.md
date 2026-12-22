@@ -163,3 +163,8 @@
   //メモリア = `//Memoria` · //フェゾーネ = `//Fesone` · コードエレキ Code Elec · コードラビラント Code Labyrinthe(コードラビリンス Code Labyrinth과 다름) · ロストコード・ピルルク Lost Code Piruluk · 占星術の巫女 Miko of the Astrological Arts.
 - 이름 붙은 능력(《ゲーム１回》 등): `【Action】《1/Game》 Hope 《White×0》:` — 코스트가 글이면 이름 뒤에 ` — `(`Desire — Put 1 SIGNI …:`). リコレクト: `《Recollect Icon》[4 or more] Additionally, …`(代わりに면 Instead).
   『』는 `"`로. 【シャドウ（X）】 = `【Shadow (X)】`.
+- 2026-12-22 (WX25) 블루 아카이브: 학생 이름은 성 먼저(일본어 카드명·블루 아카이브 글로벌판 순서), 긴 모음은 글로벌판처럼(Takanashi Hoshino, Hayase Yuuka, Tendou Aris). 의상은 괄호(水着 Swimsuit · 正月 New Year · ドレス Dress · 体操服 Track · メイド Maid · ガイド Guide · 温泉 Hot Spring · バニーガール Bunny Girl).
+  雷ちゃん = Ikazuchi-chan. 絆を獲得する = `Gain a Bond with 1 student of your choice.`
+- 칭호: 凶 = Wicked(凶魔 Wicked Devil · 凶美 Wicked Beauty · 凶天 Wicked Angel · 凶将 Wicked General) · 紅天/翠天 Crimson/Jade Heaven · 〜将 = 〜 General · 幻闘蟲 Phantom Battle Insect · 羅闘星 Natural Battle Star ·
+  紡ぎし扉 the Spun Door · 冒険の鍵主 Key Lord of Adventure · 閻魔姫 Enma Princess · 爆左砲/爆右砲 Explosive Left/Right Gun · ララ・ルー = `Lala-Ru`(classes.json과 같게) · 코드 시리즈 추가: Code Palace · Code Heat · Code Old · Code Ride · Code Antique(Code Anti와 다름).
+- ブースト― = `Boost—《X》` · ブーストしていた場合 = `If you boosted,` · 覚醒状態 = `awakened` · 共通するクラス/色を持たない = `does not share a class/color with` · 【みこみこ親衛隊】 = 【Mikomiko Royal Guard】
