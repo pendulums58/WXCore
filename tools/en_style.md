@@ -172,3 +172,8 @@
   칭호: 〜へ一歩/前進/飛翔 = `One Step Toward / Advance Toward / Soaring Toward 〜` · 〜型開 = Type 〜 Bloom · 准尉 Warrant Officer · 通信兵 Signalman · 透天 Clear Heaven · 〜し者/〜し使 = the 〜 One / the 〜 Messenger ·
   코드 시리즈 추가: Code Drift · Code Happy · Code Drive · Code Labyrint(コードラビリント, Labyrinth·Labyrinthe와 다름).
 - 팀: 【チーム】＜X＞ = `【Team】 <X>`(うちゅうのはじまり = <Uchu no Hajimari>). 【使用条件】 줄 = `【Use Condition】 <조건>`(쌍점 없이). 【コンバート《X》】 = `【Convert 《X》】`. チアガール = `Cheerleader` · 傀儡状態 = `puppet`.
+- 2026-12-23 (WXDi-P04~16) 루리그 타입 이름은 classes.json대로: 夢限 = Mugen(夢限 -Q- = `Mugen -Q-`, 이름 속에서도. 주문 「夢限の最果」 Edge of Infinite Dreams만 뜻) · エクス = Exe · ハイティ = Highty.
+  //ディソナ = `//Dissona` · //メモリア·//フェゾーネ·//THE DOOR는 `Name//Suffix, Title` · 解放者/闘争者/防衛者 = `Liberator/Struggler/Defender `(이름 앞) · 電音部 = `Den-On-Bu `(이름 앞, 사람 이름은 성 먼저) ·
+  プリパラアイドル = `, PriPara Idol` · 〜の一歩 = One Step of 〜 · 〜へ前進 = Advance Toward 〜 · ν = Nu(Mark Nu) · Dr.タマゴ = `Dr. Tamago` · 【ハスターリク】 = 【Hastalik】 · ＜きゅるきゅるーん☆＞ = <Kyurukyurun☆> · ＜夢限少女＞ = <Mugen Shoujo>.
+- 種類 = 카드명이 다른 것: `N or more <X> SIGNI with different names`. 「それぞれ共通する色を持つ」 = `that all share a common color`(WDK10-008 FAQ 2, 10장 모두가 공통으로 가진 색이 있다).
+- 覚醒する = `awakens`, 설명문 `(When a SIGNI awakens, it remains awakened as long as it is on the field)`. 【ソウル】にする = `attach … to it as its 【Soul】`.
