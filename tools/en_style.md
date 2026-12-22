@@ -182,3 +182,8 @@
   師/讃/仁の遊 = Master/Praise/Benevolence Play · 偉智の遊 = Great Wisdom Play · 遊月・鍵 = `Yuzuki-Key` · トレット = Tret · ムシュフシュ = Mushussu · コードＶＬ = `Code VL `(사람 이름 성 먼저) · ＧＦ = `GF `.
 - 키 키워드: 血晶武装［X］する = `Blood Crystal Arm [X] it` · 血晶武装状態 = `Blood Crystal Armed` · 開花する = `blooms` · 【シード】 = 【Seed】 · 【ビート】 = 【Beat】 · 登録者数 = `subscribers`(`you have reached 500,000 subscribers`) ·
   傀儡状態で場に出す = `put it onto your field as a puppet` · ドライブ状態になる = `enters the Drive state` · 改造素材 = Modification Material.
+- 2026-12-23 (마지막: 구축덱·디바 나머지·PR·SP) 其ノ無 = `Part None` · 3－遊 = `3-Play` · 【センター】 = `【Center】`(【Assist】와 같게) · 弩中砲/轟中砲 = Ballista/Roaring Center Gun · 轟左砲/轟右砲 = Roaring Left/Right Gun ·
+  エナジェ = Energe · エルゼ = Elze · ステコ = Suteko · アイアース = Ajax · サシェ・クロワス = Sashe Croissant · フレン = Fren · 魔使マオ = Matsukai Mao(사람 이름) · 世怜音女学院 = Seraon Girls' Academy(classes.json) ·
+  タマ의 달: 満月 Full Moon · 弦月 Quarter Moon · 半月 Half Moon · 三日月 Crescent Moon · 新月 New Moon. シグニゾーンを消す = `erase 1 of your opponent's SIGNI Zones`.
+  コラボライバー = Collab Liver(화면 문구와 같게) · 서유기 인물은 병음(Wukong · Sanzang · Bajie · Sha Wujing). 니지산지 EN 라이버는 공식 영문 이름(Pomu Rainpuff 등).
+- 2026-12-23 전체 7,137장 번역 끝. strings.json의 _common 선택지 54개도 en.

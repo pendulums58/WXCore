@@ -4,272 +4,326 @@
     {
       "key": "TO_HAND",
       "ja": "手札に加える",
-      "ko": "패에 넣는다"
+      "ko": "패에 넣는다",
+      "en": "Add to your hand"
     },
     {
       "key": "TO_FIELD",
       "ja": "場に出す",
-      "ko": "장에 낸다"
+      "ko": "장에 낸다",
+      "en": "Put onto the field"
     },
     {
       "key": "TO_ENA",
       "ja": "エナゾーンに置く",
-      "ko": "에나 존에 둔다"
+      "ko": "에나 존에 둔다",
+      "en": "Put into the Ener Zone"
     },
     {
       "key": "DRAW1",
       "ja": "カードを１枚引く",
-      "ko": "카드를 1장 뽑는다"
+      "ko": "카드를 1장 뽑는다",
+      "en": "Draw a card"
     },
     {
       "key": "ENA_CHARGE1",
       "ja": "【エナチャージ１】",
-      "ko": "【에나 차지 1】"
+      "ko": "【에나 차지 1】",
+      "en": "【Ener Charge 1】"
     },
     {
       "key": "WHITE",
       "ja": "白",
-      "ko": "백"
+      "ko": "백",
+      "en": "White"
     },
     {
       "key": "RED",
       "ja": "赤",
-      "ko": "적"
+      "ko": "적",
+      "en": "Red"
     },
     {
       "key": "BLUE",
       "ja": "青",
-      "ko": "청"
+      "ko": "청",
+      "en": "Blue"
     },
     {
       "key": "GREEN",
       "ja": "緑",
-      "ko": "녹"
+      "ko": "녹",
+      "en": "Green"
     },
     {
       "key": "BLACK",
       "ja": "黒",
-      "ko": "흑"
+      "ko": "흑",
+      "en": "Black"
     },
     {
       "key": "YOU",
       "ja": "あなた",
-      "ko": "당신"
+      "ko": "당신",
+      "en": "You"
     },
     {
       "key": "OPPONENT",
       "ja": "対戦相手",
-      "ko": "상대"
+      "ko": "상대",
+      "en": "Opponent"
     },
     {
       "key": "DISCARD1",
       "ja": "手札を１枚捨てる",
-      "ko": "패를 1장 버린다"
+      "ko": "패를 1장 버린다",
+      "en": "Discard 1 card"
     },
     {
       "key": "OPP_DISCARD1",
       "ja": "対戦相手は手札を１枚捨てる",
-      "ko": "상대는 패를 1장 버린다"
+      "ko": "상대는 패를 1장 버린다",
+      "en": "Your opponent discards 1 card"
     },
     {
       "key": "PAY_C",
       "ja": "《無》を支払う",
-      "ko": "《무》를 지불한다"
+      "ko": "《무》를 지불한다",
+      "en": "Pay 《Colorless》"
     },
     {
       "key": "FEZONE_WHITE",
       "ja": "フェゾーネマジック・ホワイト",
-      "ko": "페조네 매직・화이트"
+      "ko": "페조네 매직・화이트",
+      "en": "Fesone Magic White"
     },
     {
       "key": "FEZONE_RED",
       "ja": "フェゾーネマジック・烈火",
-      "ko": "페조네 매직・열화"
+      "ko": "페조네 매직・열화",
+      "en": "Fesone Magic Raging Fire"
     },
     {
       "key": "FEZONE_BLUE",
       "ja": "フェゾーネマジック・BLUE",
-      "ko": "페조네 매직・BLUE"
+      "ko": "페조네 매직・BLUE",
+      "en": "Fesone Magic BLUE"
     },
     {
       "key": "FEZONE_GREEN",
       "ja": "フェゾーネマジック・深緑",
-      "ko": "페조네 매직・심록"
+      "ko": "페조네 매직・심록",
+      "en": "Fesone Magic Deep Green"
     },
     {
       "key": "FEZONE_BLACK",
       "ja": "フェゾーネマジック・ブラック",
-      "ko": "페조네 매직・블랙"
+      "ko": "페조네 매직・블랙",
+      "en": "Fesone Magic Black"
     },
     {
       "key": "SHINSEITAI",
       "ja": "【みこみこ親衛隊】【自】：あなたのターン終了時、あなたは手札を１枚捨てる。そうした場合、これを取り除く。",
-      "ko": "【미코미코 친위대】【자】：당신의 턴 종료 시, 당신은 패를 1장 버린다. 그렇게 한 경우, 이것을 제거한다."
+      "ko": "【미코미코 친위대】【자】：당신의 턴 종료 시, 당신은 패를 1장 버린다. 그렇게 한 경우, 이것을 제거한다.",
+      "en": "【Mikomiko Royal Guard】【Auto】: At the end of your turn, you discard 1 card. If you do, remove this."
     },
     {
       "key": "SIGNI_BARRIER",
       "ja": "【シグニバリア】を使う",
-      "ko": "【시그니 배리어】를 쓴다"
+      "ko": "【시그니 배리어】를 쓴다",
+      "en": "Use 【SIGNI Barrier】"
     },
     {
       "key": "LRIG_BARRIER",
       "ja": "【ルリグバリア】を使う",
-      "ko": "【루리그 배리어】를 쓴다"
+      "ko": "【루리그 배리어】를 쓴다",
+      "en": "Use 【LRIG Barrier】"
     },
     {
       "key": "DRAW2",
       "ja": "カードを２枚引く",
-      "ko": "카드를 2장 뽑는다"
+      "ko": "카드를 2장 뽑는다",
+      "en": "Draw 2 cards"
     },
     {
       "key": "DRAW3",
       "ja": "カードを３枚引く",
-      "ko": "카드를 3장 뽑는다"
+      "ko": "카드를 3장 뽑는다",
+      "en": "Draw 3 cards"
     },
     {
       "key": "ENA_CHARGE2",
       "ja": "【エナチャージ２】",
-      "ko": "【에나 차지 2】"
+      "ko": "【에나 차지 2】",
+      "en": "【Ener Charge 2】"
     },
     {
       "key": "ENA_CHARGE3",
       "ja": "【エナチャージ３】",
-      "ko": "【에나 차지 3】"
+      "ko": "【에나 차지 3】",
+      "en": "【Ener Charge 3】"
     },
     {
       "key": "DRAW",
       "ja": "カードを引く",
-      "ko": "카드를 뽑는다"
+      "ko": "카드를 뽑는다",
+      "en": "Draw cards"
     },
     {
       "key": "ENA_CHARGE",
       "ja": "【エナチャージ】をする",
-      "ko": "【에나 차지】를 한다"
+      "ko": "【에나 차지】를 한다",
+      "en": "【Ener Charge】"
     },
     {
       "key": "TO_TRASH",
       "ja": "トラッシュに置く",
-      "ko": "트래시에 둔다"
+      "ko": "트래시에 둔다",
+      "en": "Put into the trash"
     },
     {
       "key": "DECK_TOP",
       "ja": "デッキの一番上に置く",
-      "ko": "덱 맨 위에 둔다"
+      "ko": "덱 맨 위에 둔다",
+      "en": "Put on the top of the deck"
     },
     {
       "key": "DECK_BOTTOM",
       "ja": "デッキの一番下に置く",
-      "ko": "덱 맨 아래에 둔다"
+      "ko": "덱 맨 아래에 둔다",
+      "en": "Put on the bottom of the deck"
     },
     {
       "key": "UP",
       "ja": "アップする",
-      "ko": "업한다"
+      "ko": "업한다",
+      "en": "Up"
     },
     {
       "key": "DOWN",
       "ja": "ダウンする",
-      "ko": "다운한다"
+      "ko": "다운한다",
+      "en": "Down"
     },
     {
       "key": "BANISH",
       "ja": "バニッシュする",
-      "ko": "배니시한다"
+      "ko": "배니시한다",
+      "en": "Banish"
     },
     {
       "key": "USE_FREE",
       "ja": "コストを支払わずに使用する",
-      "ko": "코스트를 지불하지 않고 사용한다"
+      "ko": "코스트를 지불하지 않고 사용한다",
+      "en": "Use without paying its cost"
     },
     {
       "key": "ASSASSIN",
       "ja": "【アサシン】を得る",
-      "ko": "【어새신】을 얻는다"
+      "ko": "【어새신】을 얻는다",
+      "en": "Gain 【Assassin】"
     },
     {
       "key": "DOUBLE_CRUSH",
       "ja": "【ダブルクラッシュ】を得る",
-      "ko": "【더블 크러시】를 얻는다"
+      "ko": "【더블 크러시】를 얻는다",
+      "en": "Gain 【Double Crush】"
     },
     {
       "key": "DISCARD2",
       "ja": "手札を２枚捨てる",
-      "ko": "패를 2장 버린다"
+      "ko": "패를 2장 버린다",
+      "en": "Discard 2 cards"
     },
     {
       "key": "DISCARD_COLORLESS",
       "ja": "無色のカードを１枚捨てる",
-      "ko": "무색 카드를 1장 버린다"
+      "ko": "무색 카드를 1장 버린다",
+      "en": "Discard 1 colorless card"
     },
     {
       "key": "DISCARD_SUIJU",
       "ja": "＜水獣＞のシグニを１枚捨てる",
-      "ko": "<수수> 시그니를 1장 버린다"
+      "ko": "<수수> 시그니를 1장 버린다",
+      "en": "Discard 1 <Water Beast> SIGNI"
     },
     {
       "key": "DISCARD_GUARD",
       "ja": "《ガードアイコン》を持つカードを１枚捨てる",
-      "ko": "《가드 아이콘》을 가진 카드를 1장 버린다"
+      "ko": "《가드 아이콘》을 가진 카드를 1장 버린다",
+      "en": "Discard 1 card with 《Guard Icon》"
     },
     {
       "key": "DISCARD_TRICK2",
       "ja": "＜トリック＞のシグニを２枚捨てる",
-      "ko": "<트릭> 시그니를 2장 버린다"
+      "ko": "<트릭> 시그니를 2장 버린다",
+      "en": "Discard 2 <Trick> SIGNI"
     },
     {
       "key": "PAY_UU",
       "ja": "《青》《青》を支払う",
-      "ko": "《청》《청》을 지불한다"
+      "ko": "《청》《청》을 지불한다",
+      "en": "Pay 《Blue》《Blue》"
     },
     {
       "key": "PAY_CCCC",
       "ja": "《無》《無》《無》《無》を支払う",
-      "ko": "《무》《무》《무》《무》를 지불한다"
+      "ko": "《무》《무》《무》《무》를 지불한다",
+      "en": "Pay 《Colorless》《Colorless》《Colorless》《Colorless》"
     },
     {
       "key": "NOT",
       "ja": "しない",
-      "ko": "하지 않는다"
+      "ko": "하지 않는다",
+      "en": "Do not"
     },
     {
       "key": "REVEAL_HAND",
       "ja": "手札から公開する",
-      "ko": "패에서 공개한다"
+      "ko": "패에서 공개한다",
+      "en": "Reveal from your hand"
     },
     {
       "key": "SELF_TO_TRASH",
       "ja": "このシグニをトラッシュに置く",
-      "ko": "이 시그니를 트래시에 둔다"
+      "ko": "이 시그니를 트래시에 둔다",
+      "en": "Put this SIGNI into the trash"
     },
     {
       "key": "SIGNI",
       "ja": "シグニ",
-      "ko": "시그니"
+      "ko": "시그니",
+      "en": "SIGNI"
     },
     {
       "key": "SPELL",
       "ja": "スペル",
-      "ko": "스펠"
+      "ko": "스펠",
+      "en": "Spell"
     },
     {
       "key": "HAS_TRAP",
       "ja": "《トラップアイコン》を持つ",
-      "ko": "《트랩 아이콘》을 가지고 있다"
+      "ko": "《트랩 아이콘》을 가지고 있다",
+      "en": "Has 《Trap Icon》"
     },
     {
       "key": "NO_TRAP",
       "ja": "《トラップアイコン》を持たない",
-      "ko": "《트랩 아이콘》을 가지고 있지 않다"
+      "ko": "《트랩 아이콘》을 가지고 있지 않다",
+      "en": "Does not have 《Trap Icon》"
     },
     {
       "key": "PUT_VIRUS",
       "ja": "【ウィルス】を置く",
-      "ko": "【바이러스】를 둔다"
+      "ko": "【바이러스】를 둔다",
+      "en": "Put a 【Virus】"
     },
     {
       "key": "REMOVE_VIRUS",
       "ja": "【ウィルス】を取り除く",
-      "ko": "【바이러스】를 제거한다"
+      "ko": "【바이러스】를 제거한다",
+      "en": "Remove a 【Virus】"
     }
   ],
   "4295": {
@@ -297,6 +351,10 @@
     "ko": [
       "<우리스>",
       "<구즈코>(《코인 아이콘》 3개)"
+    ],
+    "en": [
+      "<Ulith>",
+      "<Guzuko> (3 《Coin》)"
     ]
   },
   "1376": {
@@ -307,6 +365,10 @@
     "ko": [
       "<엘도라>",
       "<아야>(《코인 아이콘》 4개)"
+    ],
+    "en": [
+      "<Eldora>",
+      "<Aya> (4 《Coin》)"
     ]
   },
   "1380": {
@@ -317,6 +379,10 @@
     "ko": [
       "업한다",
       "다운한다"
+    ],
+    "en": [
+      "Up",
+      "Down"
     ]
   },
   "1388": {
@@ -327,6 +393,10 @@
     "ko": [
       "업한다",
       "다운한다"
+    ],
+    "en": [
+      "Up",
+      "Down"
     ]
   },
   "1384": {
@@ -337,6 +407,10 @@
     "ko": [
       "상대의 덱 맨 위",
       "상대의 라이프 클로스 맨 위"
+    ],
+    "en": [
+      "The top card of your opponent's deck",
+      "The top card of your opponent's Life Cloth"
     ]
   },
   "1390": {
@@ -347,6 +421,10 @@
     "ko": [
       "패에 넣는다",
       "【트랩】으로 설치한다"
+    ],
+    "en": [
+      "Add it to your hand",
+      "Set it as a 【Trap】"
     ]
   },
   "1391": {
@@ -357,6 +435,10 @@
     "ko": [
       "카드를 1장 뽑는다",
       "패 1장을 【트랩】으로 설치한다"
+    ],
+    "en": [
+      "Draw a card",
+      "Set 1 card from your hand as a 【Trap】"
     ]
   },
   "1022": {
@@ -624,6 +706,13 @@
       "<이오나>",
       "<안>",
       "<미루룬>"
+    ],
+    "en": [
+      "<Eldora>",
+      "<Yuzuki>",
+      "<Iona>",
+      "<Ann>",
+      "<Mirurun>"
     ]
   },
   "95": {
@@ -634,6 +723,10 @@
     "ko": [
       "<리멤버>",
       "<알포우>"
+    ],
+    "en": [
+      "<Remember>",
+      "<Alfou>"
     ]
   },
   "96": {
@@ -644,6 +737,10 @@
     "ko": [
       "<움르>",
       "<타윌>"
+    ],
+    "en": [
+      "<Umr>",
+      "<Tawil>"
     ]
   },
   "156": {
@@ -660,6 +757,13 @@
       "<소우이>",
       "<아이야이>",
       "<뮤>"
+    ],
+    "en": [
+      "<Sashe>",
+      "<Lala-Ru>",
+      "<Soui>",
+      "<Aiyai>",
+      "<Myu>"
     ]
   },
   "248": {
@@ -672,6 +776,11 @@
       "<피루루크>",
       "<움르>",
       "<도나>"
+    ],
+    "en": [
+      "<Piruluk>",
+      "<Umr>",
+      "<Dona>"
     ]
   },
   "241": {
@@ -682,6 +791,10 @@
     "ko": [
       "《백》으로 지불했다",
       "《흑》으로 지불했다"
+    ],
+    "en": [
+      "Paid with 《White》",
+      "Paid with 《Black》"
     ]
   },
   "284": {
@@ -692,6 +805,10 @@
     "ko": [
       "카드를 1장 뽑는다",
       "【에나 차지 1】"
+    ],
+    "en": [
+      "Draw a card",
+      "【Ener Charge 1】"
     ]
   },
   "273": {
@@ -712,6 +829,15 @@
       "<정라>",
       "<정계>",
       "<정생>"
+    ],
+    "en": [
+      "Draw a card",
+      "【Ener Charge 1】",
+      "<Image>",
+      "<Armed>",
+      "<Nature>",
+      "<Machine>",
+      "<Life>"
     ]
   },
   "149": {
@@ -724,6 +850,11 @@
       "【기】엑시드 1：카드를 1장 뽑는다.",
       "【기】엑시드 1：상대의 시그니 1체를 대상으로 하여, 그것을 동결한다.",
       "【기】엑시드 2：카드명 1개를 선언한다. 그 후, 상대의 패를 보고, 선언한 카드를 모두 버리게 한다."
+    ],
+    "en": [
+      "【Action】 Exceed 1: Draw a card.",
+      "【Action】 Exceed 1: Target 1 of your opponent's SIGNI. Freeze it.",
+      "【Action】 Exceed 2: Declare 1 card name. Then, look at your opponent's hand, and they discard all cards with the declared name."
     ]
   },
   "150": {
@@ -736,6 +867,11 @@
       "【기】엑시드 1：상대의 파워 12000 이상인 시그니 1체를 대상으로 하여, 그것을 배니시한다.",
       "【기】엑시드 1：당신의 에나 존에서 카드 1장을 대상으로 하여, 그것을 패에 넣는다.",
       "【기】엑시드 1：당신의 덱 맨 위 카드를 에나 존에 둔다."
+    ],
+    "en": [
+      "【Action】 Exceed 1: Target 1 of your opponent's SIGNI with power 12000 or more. Banish it.",
+      "【Action】 Exceed 1: Target 1 card from your Ener Zone. Add it to your hand.",
+      "【Action】 Exceed 1: Put the top card of your deck into your Ener Zone."
     ]
   },
   "193": {
@@ -748,6 +884,11 @@
       "【기】엑시드 4：상대의 시그니 1체를 대상으로 하여, 그것을 배니시한다.",
       "【기】엑시드 4：카드를 2장 뽑는다.",
       "【기】엑시드 4：당신의 덱 위에서 카드를 2장 에나 존에 둔다."
+    ],
+    "en": [
+      "【Action】 Exceed 4: Target 1 of your opponent's SIGNI. Banish it.",
+      "【Action】 Exceed 4: Draw 2 cards.",
+      "【Action】 Exceed 4: Put the top 2 cards of your deck into your Ener Zone."
     ]
   },
   "384": {
@@ -766,6 +907,14 @@
       "《녹2》",
       "《흑2》",
       "《무2》"
+    ],
+    "en": [
+      "《White2》",
+      "《Red2》",
+      "《Blue2》",
+      "《Green2》",
+      "《Black2》",
+      "《Colorless2》"
     ]
   },
   "371": {
@@ -778,6 +927,11 @@
       "<타마>",
       "<릴>",
       "<피루루크>"
+    ],
+    "en": [
+      "<Tama>",
+      "<Ril>",
+      "<Piruluk>"
     ]
   },
   "374": {
@@ -790,6 +944,11 @@
       "<타마>",
       "<릴>",
       "<피루루크>"
+    ],
+    "en": [
+      "<Tama>",
+      "<Ril>",
+      "<Piruluk>"
     ]
   },
   "392": {
@@ -802,6 +961,11 @@
       "<유즈키>",
       "<뮤>",
       "<구즈코>"
+    ],
+    "en": [
+      "<Yuzuki>",
+      "<Myu>",
+      "<Guzuko>"
     ]
   },
   "363": {
@@ -812,6 +976,10 @@
     "ko": [
       "카드를 1장 뽑는다",
       "【에나 차지 1】"
+    ],
+    "en": [
+      "Draw a card",
+      "【Ener Charge 1】"
     ]
   },
   "367": {
@@ -822,6 +990,10 @@
     "ko": [
       "카드를 1장 뽑는다",
       "【에나 차지 1】"
+    ],
+    "en": [
+      "Draw a card",
+      "【Ener Charge 1】"
     ]
   },
   "593": {
@@ -840,6 +1012,14 @@
       "<타윌>",
       "<사셰>",
       "<도나>(《코인 아이콘》3장)"
+    ],
+    "en": [
+      "<Tama>",
+      "<Iona>",
+      "<Remember>",
+      "<Tawil>",
+      "<Sashe>",
+      "<Dona> (3 《Coin》)"
     ]
   },
   "602": {
@@ -854,6 +1034,12 @@
       "<유즈키>",
       "<릴>(《코인 아이콘》1장)",
       "<카니발>(《코인 아이콘》3장)"
+    ],
+    "en": [
+      "<Hanayo>",
+      "<Yuzuki>",
+      "<Ril> (1 《Coin》)",
+      "<Carnival> (3 《Coin》)"
     ]
   },
   "606": {
@@ -868,6 +1054,12 @@
       "<엘도라>",
       "<미루룬>",
       "<아야>(《코인 아이콘》4장)"
+    ],
+    "en": [
+      "<Piruluk>",
+      "<Eldora>",
+      "<Mirurun>",
+      "<Aya> (4 《Coin》)"
     ]
   },
   "610": {
@@ -884,6 +1076,13 @@
       "<아이야이>",
       "<멜>(《코인 아이콘》3장)",
       "<마마>(《코인 아이콘》4장)"
+    ],
+    "en": [
+      "<Midoriko>",
+      "<Ann>",
+      "<Aiyai>",
+      "<Mel> (3 《Coin》)",
+      "<Mama> (4 《Coin》)"
     ]
   },
   "615": {
@@ -904,6 +1103,15 @@
       "<하나레>",
       "<나나시>(《코인 아이콘》2장)",
       "<구즈코>(《코인 아이콘》3장)"
+    ],
+    "en": [
+      "<Ulith>",
+      "<Umr>",
+      "<Myu>",
+      "<Alfou>",
+      "<Hanare>",
+      "<Nanashi> (2 《Coin》)",
+      "<Guzuko> (3 《Coin》)"
     ]
   },
   "543": {
@@ -912,6 +1120,9 @@
     ],
     "ko": [
       "《레이어 아이콘》【자】：이 시그니가 장을 떠났을 때, 상대의 시그니 1체를 대상으로 하여, 그것을 패로 되돌린다."
+    ],
+    "en": [
+      "《Layer Icon》【Auto】: When this SIGNI leaves the field, target 1 of your opponent's SIGNI. Return it to its owner's hand."
     ]
   },
   "546": {
@@ -920,6 +1131,9 @@
     ],
     "ko": [
       "【자】《턴 1회》：이 시그니가 어택했을 때, 이 시그니를 업한다."
+    ],
+    "en": [
+      "【Auto】《1/Turn》: When this SIGNI attacks, up this SIGNI."
     ]
   },
   "630": {
@@ -928,6 +1142,9 @@
     ],
     "ko": [
       "【기】엑시드 1：이 턴, 상대의 장에 있는 키와 시그니는 능력을 잃고, 새로 얻을 수 없다."
+    ],
+    "en": [
+      "【Action】 Exceed 1: This turn, the KEYs and SIGNI on your opponent's field lose their abilities and cannot gain new abilities."
     ]
   },
   "6221": {
@@ -1446,6 +1663,10 @@
     "ko": [
       "《적》을 낸다",
       "《녹》을 낸다"
+    ],
+    "en": [
+      "Pay 《Red》",
+      "Pay 《Green》"
     ]
   },
   "1470": {
@@ -1456,6 +1677,10 @@
     "ko": [
       "《레이어 아이콘》【상】：상대의 파워 15000 이상인 시그니의 효과를 받지 않는다",
       "《레이어 아이콘》【자】：상대의 효과에 의해 장을 떠났을 때, 카드를 2장 뽑는다"
+    ],
+    "en": [
+      "《Layer Icon》【Constant】: Unaffected by the effects of your opponent's SIGNI with power 15000 or more",
+      "《Layer Icon》【Auto】: When it leaves the field by your opponent's effect, draw 2 cards"
     ]
   },
   "2922": {
@@ -1553,6 +1778,13 @@
       "<피루루크>",
       "<미도리코>",
       "<우리스>"
+    ],
+    "en": [
+      "<Tama>",
+      "<Hanayo>",
+      "<Piruluk>",
+      "<Midoriko>",
+      "<Ulith>"
     ]
   },
   "1035": {
@@ -1905,6 +2137,11 @@
       "【자】：이 시그니가 어택했을 때, 카드를 1장 뽑거나 상대는 패를 1장 버린다.",
       "카드를 1장 뽑는다",
       "상대는 패를 1장 버린다"
+    ],
+    "en": [
+      "【Auto】: When this SIGNI attacks, draw a card or your opponent discards 1 card.",
+      "Draw a card",
+      "Your opponent discards 1 card"
     ]
   },
   "5179": {
@@ -2088,6 +2325,9 @@
     ],
     "ko": [
       "【자】《턴 1회》：이 루리그가 어택했을 때, 상대의 라이프 클로스 1장을 크러시한다. 상대가 그 카드의 라이프 버스트를 사용하는 것을 고른 경우, 《무》《무》를 지불해도 된다. 그렇게 한 경우, 그 카드의 라이프 버스트는 발동하지 않는다."
+    ],
+    "en": [
+      "【Auto】《1/Turn》: When this LRIG attacks, crush 1 of your opponent's Life Cloth. If your opponent chooses to use that card's Life Burst, you may pay 《Colorless》《Colorless》. If you do, that card's Life Burst does not activate."
     ]
   },
   "5264": {
@@ -2461,6 +2701,9 @@
     ],
     "ko": [
       "【자】《턴 1회》：이 루리그가 어택했을 때, 이 루리그를 업하고, 턴 종료 시까지 이 루리그는 능력을 잃는다."
+    ],
+    "en": [
+      "【Auto】《1/Turn》: When this LRIG attacks, up this LRIG, and until end of turn, this LRIG loses its abilities."
     ]
   },
   "5440": {
@@ -4621,6 +4864,10 @@
     "ko": [
       "【어새신(레벨 2 이하인 시그니)】",
       "【섀도(레벨 3 이상인 시그니)】"
+    ],
+    "en": [
+      "【Assassin (SIGNI with level 2 or less)】",
+      "【Shadow (SIGNI with level 3 or more)】"
     ]
   },
   "3273": {
